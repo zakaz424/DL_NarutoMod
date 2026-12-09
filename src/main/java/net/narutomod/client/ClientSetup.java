@@ -1,0 +1,38 @@
+package net.narutomod.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.narutomod.NarutoMod;
+import net.narutomod.entity.ModEntities;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import org.lwjgl.glfw.GLFW;
+
+@EventBusSubscriber(modid = NarutoMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class ClientSetup {
+    public static final String CATEGORY = "key.categories.narutomod";
+
+    /** Удерживать — открыто радиальное меню печатей, отпустить — печати сложены. */
+    public static final KeyMapping SEAL_MENU = new KeyMapping("key.narutomod.seal_menu",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY);
+    /** Удерживать — вливать чакру в сложенную технику, отпустить — применить. */
+    public static final KeyMapping CHAKRA_INFUSE = new KeyMapping("key.narutomod.chakra_infuse",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
+
+    @SubscribeEvent
+    public static void registerKeys(RegisterKeyMappingsEvent event) {
+        event.register(SEAL_MENU);
+        event.register(CHAKRA_INFUSE);
+    }
+
+    @SubscribeEvent
+    public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(ModEntities.FIREBALL.get(), ctx -> new ThrownItemRenderer<>(ctx, 3.0f, true));
+    }
+
+    private ClientSetup() {}
+}
