@@ -20,6 +20,13 @@ public class CastState {
     public float legs, arms;
     /** Кнопка вливания зажата без сложенной техники; true — в руки (присед при нажатии), false — в ноги. */
     public boolean charging, chargeArms;
+    /** Чакра в ведущей руке (печать концентрации чакры в руке) и складывается ли сейчас эта печать. */
+    public float hand;
+    public boolean handCharging;
+
+    // Маркеры наполнения: порог техники пройден (звук уже был), упёрся в максимум по контролю.
+    public boolean thresholdMarked, atMax;
+    public long maxSince;
 
     // Что сообщает клиент о своём движении.
     public boolean concentration, waterWalking, wallWalking;
@@ -48,7 +55,7 @@ public class CastState {
     public float sentSpirit = Float.NaN, sentSpiritMax, sentBody, sentBodyMax;
     public int sentPrepared = -2;
     public boolean sentInfusing;
-    public float sentLegs = Float.NaN, sentArms, sentTension, sentControl;
+    public float sentLegs = Float.NaN, sentArms, sentTension, sentControl, sentHand, sentAgility;
     public boolean sentHorror, sentSustaining;
     public boolean skillDirty = true;
 
@@ -58,5 +65,6 @@ public class CastState {
         infusing = false;
         infused = 0f;
         overflowWarned = false;
+        thresholdMarked = false;
     }
 }

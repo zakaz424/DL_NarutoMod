@@ -15,6 +15,23 @@ public final class ClientState {
     /** Чакра в ногах и руках, контроль, напряжение от чужой чакры (0…1), ужас. */
     public static float legs, arms, control, tension;
     public static boolean horror;
+    /** Чакра в ведущей руке (печать концентрации чакры в руке), ловкость 0…1, опыт печати руки (ранг в дневнике). */
+    public static float hand, agility, handFocus;
+    /** Игрок держит печать концентрации чакры в руке (ЛКМ в меню печатей). */
+    public static boolean handFocusing;
+    /** Упёрся в максимум по контролю: чакра «вытекает» из индикатора. */
+    public static boolean overflowing;
+    /** Время (мс) последнего прохода порога техники — для виньетки. */
+    public static long thresholdAt;
+
+    public static void onInfuseMark(int kind) {
+        switch (kind) {
+            case net.narutomod.network.InfuseMarkPayload.THRESHOLD -> thresholdAt = net.minecraft.Util.getMillis();
+            case net.narutomod.network.InfuseMarkPayload.MAX_ON -> overflowing = true;
+            case net.narutomod.network.InfuseMarkPayload.MAX_OFF -> overflowing = false;
+            default -> { }
+        }
+    }
     /** Действует боевая техника, которую рассеивает ЛКМ (огненный шар). */
     public static boolean sustaining;
     /** Опыт печати концентрации (для ранга в дневнике). */

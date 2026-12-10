@@ -62,8 +62,9 @@ public final class HandAnimation {
             {0.050f, -0.26f, -0.52f, -80f, 15f},  // Кабан
             {0.150f, -0.32f, -0.56f, 0f, 0f},     // руки подняты
             {0.030f, -0.20f, -0.50f, 10f, -5f},   // концентрация
+            {0.060f, -0.19f, -0.46f, 85f, -10f},  // чакра в руке: одна ладонь ребром перед грудью, пальцы вверх
     };
-    private static final int RAISED = 12, CONCENTRATION = 13;
+    private static final int RAISED = 12, CONCENTRATION = 13, HAND_FOCUS = 14;
 
     /** Текущая (плавно догоняющая) поза от первого лица и момент последнего кадра. */
     private static final float[] shown = POSES[RAISED].clone();
@@ -75,11 +76,13 @@ public final class HandAnimation {
         if (SealWheel.active()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSeal()};
         if (ClientEvents.infusing && ClientState.prepared != null) return new int[]{HandPosePayload.INFUSING, -1};
         if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};
+        if (ClientState.handFocusing) return new int[]{HandPosePayload.HAND_FOCUS, -1};
         return new int[]{HandPosePayload.NONE, -1};
     }
 
     private static int poseIndex(int mode, int seal) {
         if (mode == HandPosePayload.CONCENTRATION) return CONCENTRATION;
+        if (mode == HandPosePayload.HAND_FOCUS) return HAND_FOCUS;
         if (mode == HandPosePayload.INFUSING) return seal >= 0 ? seal : 2; // вливание — в последней печати (или Тигр)
         return seal >= 0 ? seal : RAISED;
     }
@@ -125,11 +128,25 @@ public final class HandAnimation {
                         at.y, at.z + (player.getRandom().nextDouble() - 0.5) * 0.2, 0, 0.01, 0);
             }
         }
+        boolean oneHand = pose[0] == HandPosePayload.HAND_FOCUS;
+        if (oneHand) {
+            // Чакра течёт в ладонь: лёгкая дрожь и синие искры у кисти.
+            float t = now / 1000f;
+            p[1] += 0.002f * (float) Math.sin(t * 47);
+            if (player.getRandom().nextFloat() < 0.6f) {
+                Vec3 eye = player.getEyePosition(event.getPartialTick());
+                Vec3 look = player.getViewVector(event.getPartialTick());
+                Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
+                Vec3 at = eye.add(look.scale(0.55)).add(right.scale(0.08)).add(0, -0.18, 0);
+                player.level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, at.x + (player.getRandom().nextDouble() - 0.5) * 0.1,
+                        at.y + (player.getRandom().nextDouble() - 0.5) * 0.1, at.z + (player.getRandom().nextDouble() - 0.5) * 0.1, 0, 0.015, 0);
+            }
+        }
         // Пока руки поднимаются, они «выезжают» снизу.
         float lift = (1f - raise) * 0.6f;
         PlayerRenderer renderer = (PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(player);
         boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
-        for (int side : new int[]{1, -1}) {
+        for (int side : oneHand ? new int[]{1} : new int[]{1, -1}) {
             PoseStack ps = event.getPoseStack();
             ps.pushPose();
             placeArm(ps, side, p, lift, slim);
@@ -208,6 +225,12 @@ public final class HandAnimation {
                 float back = 1.3f, spread = 0.18f;
                 set(m.rightArm, lerp(m.rightArm.xRot, back, run), lerp(m.rightArm.yRot, 0f, run), lerp(m.rightArm.zRot, spread, run));
                 set(m.leftArm, lerp(m.leftArm.xRot, back, run), lerp(m.leftArm.yRot, 0f, run), lerp(m.leftArm.zRot, -spread, run));
+                renderArms(ps, buffers, light, player, m);
+                return;
+            }
+            if (pose[0] == HandPosePayload.HAND_FOCUS) {
+                // Печать чакры в руке: правая рука поднята перед грудью ладонью ребром, левая — как обычно.
+                set(m.rightArm, -1.45f + m.head.xRot * 0.3f + 0.02f * (float) Math.sin(ageInTicks * 2.1f), -0.42f, 0.05f);
                 renderArms(ps, buffers, light, player, m);
                 return;
             }

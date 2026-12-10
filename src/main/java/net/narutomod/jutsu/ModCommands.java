@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 /**
  * Команды из «Команды.md»:
  * /chakra full | clear | set &lt;объём&gt; | add &lt;±запас&gt; и /dev — скрытые значения.
- * /dev max | reset, /control [set &lt;0..1&gt;].
+ * /dev max | reset, /control [set &lt;0..1&gt;], /agility [set &lt;0..1&gt;].
  * В игре чакра цифрами не показывается, поэтому обе команды — для отладки (уровень оператора 2).
  */
 @EventBusSubscriber(modid = NarutoMod.MODID)
@@ -59,6 +59,29 @@ public final class ModCommands {
                                     resyncAll(p);
                                     return showControl(ctx);
                                 }))));
+        d.register(agility());
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> agility() {
+        return Commands.literal("agility").requires(s -> s.hasPermission(2))
+                .executes(ModCommands::showAgility)
+                .then(Commands.literal("set")
+                        .then(Commands.argument("value", FloatArgumentType.floatArg(0f, 1f))
+                                .executes(ctx -> {
+                                    float v = FloatArgumentType.getFloat(ctx, "value");
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    p.getData(ModAttachments.CHAKRA).setAgility(v);
+                                    resyncAll(p);
+                                    return showAgility(ctx);
+                                })));
+    }
+
+    private static int showAgility(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        float a = p.getData(ModAttachments.CHAKRA).agility();
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format("Ловкость: %.3f ", a)).append(rank(Rank.forAgility(a)))
+                .withStyle(ChatFormatting.AQUA), false);
+        return 1;
     }
 
     /** После команд — сразу всё на клиент: HUD, вместимость конечностей, ранги в дневнике. */
@@ -86,6 +109,8 @@ public final class ModCommands {
         c.setBody(c.bodyMax());
         c.setControl(1f);
         c.setMeditation(15000f);
+        c.setHandFocus(15000f);
+        c.setAgility(1f);
         JutsuSkill skill = p.getData(ModAttachments.SKILL);
         for (HandSeal s : HandSeal.values()) skill.setSealUses(s, 200); // складывание 0,15 с — Санин
         for (Jutsu j : Jutsu.values()) {
@@ -106,7 +131,7 @@ public final class ModCommands {
         p.setData(ModAttachments.SKILL, skill);
         CastState st = p.getData(ModAttachments.CAST);
         st.reset();
-        st.legs = st.arms = 0f;
+        st.legs = st.arms = st.hand = 0f;
         resyncAll(p);
         ctx.getSource().sendSuccess(() -> Component.literal("Сброшено к стартовым значениям.").withStyle(ChatFormatting.GOLD), false);
         return 1;
@@ -143,8 +168,12 @@ public final class ModCommands {
                 .append(String.format("   мощь (объём × контроль): %.2f", c.might())).withStyle(ChatFormatting.AQUA), false);
         src.sendSuccess(() -> Component.literal(String.format("Печать концентрации: %.0f восстановлено ", c.meditation()))
                 .append(rank(Rank.forMeditation(c.meditation()))).withStyle(ChatFormatting.AQUA), false);
-        line(src, String.format("Ноги: %.1f   руки: %.1f   концентрация: %s   вода: %s   стена: %s",
-                st.legs, st.arms, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
+        src.sendSuccess(() -> Component.literal(String.format("Печать чакры в руке: %.0f собрано ", c.handFocus()))
+                .append(rank(Rank.forHandFocus(c.handFocus())))
+                .append(String.format("   ловкость: %.3f ", c.agility())).append(rank(Rank.forAgility(c.agility())))
+                .withStyle(ChatFormatting.AQUA), false);
+        line(src, String.format("Ноги: %.1f   руки: %.1f   ладонь: %.1f   концентрация: %s   вода: %s   стена: %s",
+                st.legs, st.arms, st.hand, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
         line(src, String.format("Напряжение: %.2f   ужас: %s", st.tension, yes(p.level().getGameTime() < st.horrorUntil)), ChatFormatting.AQUA);
         line(src, String.format("Истощение: %s", yes(c.exhausted())), ChatFormatting.AQUA);
         line(src, "Геномы: не выбраны (система геномов ещё не реализована)", ChatFormatting.GRAY);

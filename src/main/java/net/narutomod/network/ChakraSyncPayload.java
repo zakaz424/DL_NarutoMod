@@ -11,7 +11,8 @@ import net.narutomod.NarutoMod;
  * и сложенная техника (её название держится на экране, пока техника не применена).
  * prepared = -1, если ничего не сложено.
  */
-public record ChakraSyncPayload(float spirit, float spiritMax, float body, float bodyMax, int prepared, boolean infusing, float meditation)
+public record ChakraSyncPayload(float spirit, float spiritMax, float body, float bodyMax, int prepared, boolean infusing, float meditation,
+                                float handFocus)
         implements CustomPacketPayload {
     public static final Type<ChakraSyncPayload> TYPE = new Type<>(NarutoMod.id("chakra_sync"));
     public static final StreamCodec<ByteBuf, ChakraSyncPayload> STREAM_CODEC = StreamCodec.of(
@@ -23,9 +24,10 @@ public record ChakraSyncPayload(float spirit, float spiritMax, float body, float
                 ByteBufCodecs.VAR_INT.encode(buf, p.prepared());
                 buf.writeBoolean(p.infusing());
                 buf.writeFloat(p.meditation());
+                buf.writeFloat(p.handFocus());
             },
             buf -> new ChakraSyncPayload(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    ByteBufCodecs.VAR_INT.decode(buf), buf.readBoolean(), buf.readFloat()));
+                    ByteBufCodecs.VAR_INT.decode(buf), buf.readBoolean(), buf.readFloat(), buf.readFloat()));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

@@ -30,7 +30,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * Движения на чакре ног — на стороне клиента (движение игрока в Minecraft считает клиент, сервер списывает чакру):
  * усиленный прыжок (только с зажатым шифтом; с направлением — под 45°), рывок в воздухе при отпускании R,
- * отталкивание от стены прыжком, хождение по воде и по стенам. Ужас: ввод движения обнуляется.
+ * зацеп за стену в воздухе (Shift, смотришь на стену) и отскок от неё прыжком, хождение по воде и по стенам,
+ * ловкость в полёте (дольше зависание в верхней точке, медленнее падение). Ужас: ввод движения обнуляется.
  */
 @EventBusSubscriber(modid = NarutoMod.MODID, value = Dist.CLIENT)
 public final class ClientMovement {
@@ -85,6 +86,7 @@ public final class ClientMovement {
         shiftTicks = p.input.shiftKeyDown ? shiftTicks + 1 : 0;
         tickWater(p);
         tickWall(p, jump);
+        agilityAir(p);
         wasJump = jump;
         sendState();
     }
@@ -195,12 +197,10 @@ public final class ClientMovement {
                     p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
                 }
             }
-            // Отталкивание от стены в прыжке (не стоя на ней): летишь туда, куда смотришь.
-            if (jump && !wasJump && !p.onGround() && p.horizontalCollision && legs >= Limbs.BOOST_MIN) {
-                double speed = Limbs.boostedJumpVelocity(legs);
-                Vec3 look = p.getLookAngle();
-                p.setDeltaMovement(look.scale(speed * 0.8).add(0, speed * 0.4, 0));
-                boost(p, MoveBoostPayload.WALL_JUMP, legs);
+            // Зацеп в воздухе: летишь возле стены, смотришь на неё и жмёшь Shift — цепляешься. Дальше прыжок — отскок.
+            if (!p.onGround() && p.input.shiftKeyDown && !water && wallCooldown == 0 && legs >= Limbs.WALL_MIN) {
+                if (!canSurf()) hintConcentration(p);
+                else tryGrab(p);
             }
             if (wallSide < 0) return;
         }
@@ -212,11 +212,14 @@ public final class ClientMovement {
             return;
         }
         if (jump && !wasJump) {
-            // Оттолкнуться от стены: наружу и туда, куда смотришь.
+            // Отскок от стены — по взгляду, с энергией рывка; взгляд в стену отражается наружу.
             Vec3 v;
             if (legs >= Limbs.BOOST_MIN) {
                 double speed = Limbs.boostedJumpVelocity(legs);
-                v = p.getLookAngle().add(out).normalize().scale(speed * 0.9);
+                Vec3 look = p.getLookAngle();
+                double away = look.dot(out);
+                Vec3 dir = away < 0.3 ? look.add(out.scale(0.3 - away)) : look;
+                v = dir.normalize().scale(speed);
                 boost(p, MoveBoostPayload.WALL_JUMP, legs);
             } else {
                 v = out.scale(0.3).add(0, 0.2, 0);
@@ -238,8 +241,9 @@ public final class ClientMovement {
             wallCooldown = 10;
             return;
         }
-        if (p.onGround() && move.y < -0.01) {
-            detach(p, move); // спустился на землю
+        if ((p.onGround() && move.y < -0.01) || !p.level().noCollision(p, WallState.below(p.position(), wallSide))) {
+            // Спустился низко (до земли меньше 1,4 от линии тела): встаёт на землю вертикально, камера плавно возвращается.
+            detach(p, new Vec3(0, -0.1, 0));
             wallCooldown = 10;
             return;
         }
@@ -252,9 +256,13 @@ public final class ClientMovement {
 
     /** Встал на стену: «низ» — в стену, ступни на её поверхности, хитбокс повёрнут (WallState). */
     private static void attach(LocalPlayer p, int side) {
+        attach(p, side, WallState.RAISE);
+    }
+
+    private static void attach(LocalPlayer p, int side, double raise) {
         wallSide = side;
         WallState.CLIENT.put(p.getId(), side);
-        p.setPos(WallState.onWall(p.position(), side));
+        p.setPos(WallState.onWall(p.position(), side, raise));
         p.setDeltaMovement(Vec3.ZERO);
     }
 
@@ -264,6 +272,70 @@ public final class ClientMovement {
         wall = false;
         if (WallState.CLIENT.remove(p.getId()) != null && side >= 0) p.setPos(WallState.offWall(p.position(), side));
         p.setDeltaMovement(v);
+    }
+
+    /**
+     * Зацеп за стену в воздухе: стена в полный рост в пределах блока по направлению взгляда (угол меньше 60°),
+     * для повёрнутого тела есть место. Персонаж подтягивается к стене и встаёт на неё (Shift — висеть).
+     */
+    private static void tryGrab(LocalPlayer p) {
+        Vec3 look = p.getLookAngle();
+        double hl = Math.sqrt(look.x * look.x + look.z * look.z);
+        if (hl < 0.2) return;
+        Direction d = Direction.getNearest(look.x, 0, look.z);
+        if ((look.x * d.getStepX() + look.z * d.getStepZ()) / hl < 0.5) return; // угол с нормалью стены больше 60°
+        boolean xAxis = d.getAxis() == Direction.Axis.X;
+        int step = xAxis ? d.getStepX() : d.getStepZ();
+        double center = xAxis ? p.getX() : p.getZ();
+        double edge = center + step * 0.3;
+        int first = Mth.floor(edge + step * 0.001);
+        for (int k = 0; k <= 1; k++) {
+            int b = first + step * k;
+            double face = step > 0 ? b : b + 1;
+            double gap = (face - edge) * step;
+            if (gap < -0.01 || gap > 1.0) continue;
+            if (!solid(p, xAxis, b, p.getY() + 0.2) || !solid(p, xAxis, b, p.getY() + 0.9) || !solid(p, xAxis, b, p.getY() + 1.2)) continue;
+            double shift = (face - step * 0.3001) - center;
+            Vec3 pos = xAxis ? new Vec3(p.getX() + shift, p.getY(), p.getZ()) : new Vec3(p.getX(), p.getY(), p.getZ() + shift);
+            if (!p.level().noCollision(p, p.getBoundingBox().move(pos.subtract(p.position())).deflate(0.01))) return;
+            int side = d.get2DDataValue();
+            // Та же высота, что при входе с земли: линия тела не ближе 1,4 к земле (иначе земля перед глазами).
+            if (!p.level().noCollision(p, WallState.clearance(WallState.onWall(pos, side, WallState.AIR_RAISE), side))) return;
+            p.setPos(pos);
+            attach(p, side, WallState.AIR_RAISE);
+            p.resetFallDistance();
+            PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.WALL_GRAB, 0f));
+            p.playSound(SoundEvents.STONE_STEP, 0.6f, 0.9f);
+            p.playSound(SoundEvents.BREEZE_LAND, 0.4f, 1.3f);
+            for (int i = 0; i < 10; i++) {
+                p.level().addParticle(ParticleTypes.DOLPHIN, p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.6, p.getY() + (p.getRandom().nextDouble() - 0.5) * 0.6,
+                        p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.6, 0, 0, 0);
+            }
+            return;
+        }
+    }
+
+    private static boolean solid(LocalPlayer p, boolean xAxis, int b, double y) {
+        BlockPos pos = xAxis ? BlockPos.containing(b + 0.5, y, p.getZ()) : BlockPos.containing(p.getX(), y, b + 0.5);
+        return !p.level().getBlockState(pos).getCollisionShape(p.level(), pos).isEmpty();
+    }
+
+    /**
+     * Ловкость в полёте (только в обычном воздухе): у верхней точки прыжка (|vY| &lt; 0,15) гравитация слабее
+     * на 50% × ловкость — дольше зависаешь; при падении — на 20% × ловкость и предельная скорость ниже до 20%.
+     * При ловкости 0 физика ванильная. Урон от падения сервер считает от фактического движения.
+     */
+    private static void agilityAir(LocalPlayer p) {
+        float a = ClientState.agility;
+        if (a <= 0f || wallSide >= 0 || water || p.onGround() || p.isInWater() || p.isInLava() || p.isFallFlying()
+                || p.onClimbable() || p.isNoGravity() || p.getAbilities().flying
+                || p.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION) || p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)) return;
+        Vec3 v = p.getDeltaMovement();
+        double vy = v.y;
+        double relief = Math.abs(vy) < 0.15 ? 0.5 * a : vy < 0 ? 0.2 * a : 0.0;
+        vy += p.getGravity() * relief * Limbs.DRAG;
+        vy = Math.max(vy, -3.92 * (1.0 - 0.2 * a));
+        p.setDeltaMovement(v.x, vy, v.z);
     }
 
     /** Стена в полный рост (у ног и у головы): на ступеньку или блок в один высотой не встаём. */
@@ -278,9 +350,8 @@ public final class ClientMovement {
     /** Есть ли место для повёрнутого тела на стене (иначе не встаём — чтобы не уйти в землю или блок). */
     private static boolean roomOnWall(LocalPlayer p, Direction d) {
         int side = d.get2DDataValue();
-        net.minecraft.world.phys.AABB box = WallState.box(WallState.onWall(p.position(), side), side)
-                .move(-d.getStepX() * 0.01, 0, -d.getStepZ() * 0.01).deflate(0.001);
-        return p.level().noCollision(p, box);
+        // Тело ляжет на уровне прежних глаз: нужно место для него и запас до земли и потолка.
+        return p.level().noCollision(p, WallState.clearance(WallState.onWall(p.position(), side), side));
     }
 
     /** Есть ли твёрдая стена с этой стороны (стоя — у ног или головы, на стене — под ступнями). */

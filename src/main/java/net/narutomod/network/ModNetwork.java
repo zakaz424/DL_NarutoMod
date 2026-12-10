@@ -60,7 +60,9 @@ public final class ModNetwork {
             ctx.enqueueWork(() -> {
                 ClientState.legs = payload.legs();
                 ClientState.arms = payload.arms();
+                ClientState.hand = payload.hand();
                 ClientState.control = payload.control();
+                ClientState.agility = payload.agility();
                 ClientState.tension = payload.tension();
                 ClientState.horror = payload.horror();
                 ClientState.sustaining = payload.sustaining();
@@ -75,7 +77,11 @@ public final class ModNetwork {
                 ClientState.prepared = Jutsu.byId(payload.prepared());
                 ClientState.infusing = payload.infusing();
                 ClientState.meditation = payload.meditation();
+                ClientState.handFocus = payload.handFocus();
             });
+        });
+        registrar.playToClient(InfuseMarkPayload.TYPE, InfuseMarkPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> ClientState.onInfuseMark(payload.kind()));
         });
         registrar.playToClient(SkillSyncPayload.TYPE, SkillSyncPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {

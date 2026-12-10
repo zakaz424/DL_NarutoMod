@@ -11,7 +11,7 @@ import net.narutomod.NarutoMod;
  * на него ушло used чакры из ног. Само движение клиент применяет сразу, сервер списывает чакру.
  */
 public record MoveBoostPayload(int kind, float used) implements CustomPacketPayload {
-    public static final int JUMP = 0, DASH = 1, WALL_JUMP = 2;
+    public static final int JUMP = 0, DASH = 1, WALL_JUMP = 2, WALL_GRAB = 3;
     public static final Type<MoveBoostPayload> TYPE = new Type<>(NarutoMod.id("move_boost"));
     public static final StreamCodec<ByteBuf, MoveBoostPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MoveBoostPayload::kind,

@@ -27,6 +27,21 @@ public final class Limbs {
         return BASE_CAP * (1f + Math.max(0f, Math.min(1f, control)));
     }
 
+    /** Скорость впуска чакры (в тик) в конечность или технику: контроль ускоряет наполнение, ×1 при 0 … ×3 при 1. */
+    public static final float FILL_RATE = 1.0f;
+
+    public static float fillRate(float control) {
+        return FILL_RATE * (1f + 2f * Math.max(0f, Math.min(1f, control)));
+    }
+
+    /**
+     * Сколько чакры можно влить в технику при этом контроле: минимум техники + доля запаса над ним
+     * (40% при нулевом контроле … 100% при полном). Упёрся — дальше чакра не идёт («максимум по контролю»).
+     */
+    public static float jutsuMax(float min, float max, float control) {
+        return min + (max - min) * (0.4f + 0.6f * Math.max(0f, Math.min(1f, control)));
+    }
+
     public static float effectiveControl(float control, boolean concentration) {
         return Math.min(1f, control + (concentration ? CONCENTRATION_BONUS : 0f));
     }

@@ -18,8 +18,13 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class WallState {
     public static final double EYE = 1.62, LENGTH = 1.8, HALF = 0.3;
-    /** На стене ступни выше прежних на столько (тело ложится горизонтально на уровне груди). */
-    public static final double RAISE = 0.9;
+    /**
+     * Встал на стену с земли: ступни выше прежних на столько — тело ложится горизонтально на уровне прежних глаз,
+     * камера по высоте почти не меняется, только поворачивается. Зацеп в воздухе — на уровне груди (AIR_RAISE).
+     */
+    public static final double RAISE = 1.5, AIR_RAISE = 0.9;
+    /** На стене линия тела (глаза) не ближе этого к земле и не ближе CEIL_CLEAR к потолку. */
+    public static final double GROUND_CLEAR = 1.4, CEIL_CLEAR = 1.0;
     /** Клиент: id игрока → сторона стены (Direction 2D). */
     public static final Map<Integer, Integer> CLIENT = new ConcurrentHashMap<>();
 
@@ -50,7 +55,23 @@ public final class WallState {
 
     /** Встал на стену: ступни переносятся на поверхность стены (центр был в 0,3 от неё). */
     public static Vec3 onWall(Vec3 pos, int side) {
-        return pos.add(out(side).scale(-HALF)).add(0, RAISE, 0);
+        return onWall(pos, side, RAISE);
+    }
+
+    public static Vec3 onWall(Vec3 pos, int side, double raise) {
+        return pos.add(out(side).scale(-HALF)).add(0, raise, 0);
+    }
+
+    /** Пространство под телом на стене до GROUND_CLEAR (от линии тела); чуть отодвинуто от самой стены. */
+    public static AABB below(Vec3 feet, int side) {
+        AABB b = box(feet, side).move(out(side).scale(0.01)).deflate(0.001);
+        return new AABB(b.minX, feet.y - GROUND_CLEAR, b.minZ, b.maxX, b.minY, b.maxZ);
+    }
+
+    /** Тело на стене с запасом до земли и потолка (для входа и зацепа). */
+    public static AABB clearance(Vec3 feet, int side) {
+        AABB b = box(feet, side).move(out(side).scale(0.01)).deflate(0.001);
+        return new AABB(b.minX, feet.y - GROUND_CLEAR, b.minZ, b.maxX, feet.y + CEIL_CLEAR, b.maxZ);
     }
 
     /** Сошёл со стены: обратно в обычную стойку у стены (чуть ниже, чтобы не задеть потолок). */

@@ -22,7 +22,9 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("control", 0f).forGetter(d -> d.control),
             Codec.BOOL.optionalFieldOf("exhausted", false).forGetter(d -> d.exhausted),
             Codec.LONG.optionalFieldOf("last_growth", Long.MIN_VALUE / 2).forGetter(d -> d.lastGrowth),
-            Codec.FLOAT.optionalFieldOf("meditation", 0f).forGetter(d -> d.meditation)
+            Codec.FLOAT.optionalFieldOf("meditation", 0f).forGetter(d -> d.meditation),
+            Codec.FLOAT.optionalFieldOf("agility", 0f).forGetter(d -> d.agility),
+            Codec.FLOAT.optionalFieldOf("hand_focus", 0f).forGetter(d -> d.handFocus)
     ).apply(i, ChakraData::new));
 
     private float spirit, spiritMax, body, bodyMax;
@@ -34,18 +36,39 @@ public class ChakraData {
     private long lastGrowth = Long.MIN_VALUE / 2;
     /** Опыт печати концентрации: сколько чакры восстановлено под концентрацией. */
     private float meditation;
+    /** Ловкость 0…1 (скрытая): растёт от мувмента, с ней медленнее падение и дольше зависание в верхней точке. */
+    private float agility;
+    /** Опыт печати концентрации чакры в руке: сколько чакры собрано в руке. */
+    private float handFocus;
 
     /** Порог истощения и восстановления (доли максимума), рост объёма за цикл, перерыв между циклами (тиков). */
     public static final float EXHAUST_BELOW = 0.10f, RECOVERED_AT = 0.90f, CYCLE_GROWTH = 0.04f;
     public static final int CYCLE_COOLDOWN = 6000;
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth,
-                      float meditation) {
+                      float meditation, float agility, float handFocus) {
         this(spirit, spiritMax, body, bodyMax, control);
         this.exhausted = exhausted;
         this.lastGrowth = lastGrowth;
         this.meditation = meditation;
+        this.agility = Math.max(0f, Math.min(1f, agility));
+        this.handFocus = Math.max(0f, handFocus);
     }
+
+    public float agility() { return agility; }
+
+    /** Прирост ловкости замедляется к пределу (как у контроля). */
+    public void trainAgility(float amount) {
+        agility = Math.min(1f, agility + amount * (1f - agility * 0.5f));
+    }
+
+    public void setAgility(float v) { agility = Math.max(0f, Math.min(1f, v)); }
+
+    public float handFocus() { return handFocus; }
+
+    public void addHandFocus(float amount) { handFocus += Math.max(0f, amount); }
+
+    public void setHandFocus(float v) { handFocus = Math.max(0f, v); }
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control) {
         this.spiritMax = spiritMax;

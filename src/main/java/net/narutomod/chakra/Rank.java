@@ -73,6 +73,16 @@ public enum Rank {
         return SANNIN;
     }
 
+    /** Печать концентрации чакры в руке: по чакре, собранной в руке (те же пороги, что у печати концентрации). */
+    public static Rank forHandFocus(float gathered) {
+        return forMeditation(gathered);
+    }
+
+    /** Ловкость 0…1 (пороги как у контроля). */
+    public static Rank forAgility(float agility) {
+        return forControl(agility);
+    }
+
     public static Rank forVolume(float spiritMax) {
         if (spiritMax < 150f) return ACADEMY;
         if (spiritMax < 250f) return GENIN;

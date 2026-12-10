@@ -39,6 +39,7 @@ public final class ChakraHud {
     @SubscribeEvent
     public static void registerLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, NarutoMod.id("tension"), TensionVignette::render);
+        event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, NarutoMod.id("infuse_flash"), InfuseMarkers::renderVignette);
         event.registerAbove(VanillaGuiLayers.HOTBAR, NarutoMod.id("chakra"), ChakraHud::render);
         event.registerAboveAll(NarutoMod.id("seal_wheel"), SealWheel::render);
     }
@@ -53,7 +54,8 @@ public final class ChakraHud {
         shownSpirit += (spirit - shownSpirit) * 0.15f;
         shownBody += (body - shownBody) * 0.15f;
         shownLegs += (ClientState.legs / Limbs.capacity(ClientState.control) - shownLegs) * 0.2f;
-        shownArms += (ClientState.arms / Limbs.capacity(ClientState.control) - shownArms) * 0.2f;
+        // Руки на схеме светятся и от чакры в ладони (печать концентрации чакры в руке).
+        shownArms += (Math.max(ClientState.arms, ClientState.hand) / Limbs.capacity(ClientState.control) - shownArms) * 0.2f;
 
         int hotbarLeft = w / 2 - 91;
         int groupW = SIZE + GAP + FIG_W + 2;
@@ -66,6 +68,7 @@ public final class ChakraHud {
         draw(g, SPIRIT, x, y, MIN_ALPHA + (1f - MIN_ALPHA) * shownSpirit);
         draw(g, BODY, x, y, MIN_ALPHA + (1f - MIN_ALPHA) * shownBody);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        InfuseMarkers.renderOverflow(g, x + SIZE / 2f, y + SIZE / 2f, SIZE / 2f);
         RenderSystem.disableBlend();
 
         drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownArms);

@@ -20,6 +20,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * Клавиши мода. Колесо печатей — слой интерфейса (не экран), поэтому всё движение работает как обычно.
  * Пока колесо открыто: камера стоит (мышь водит курсор колеса), ЛКМ/ПКМ/колёсико/цифры хотбара не срабатывают.
  * ПКМ в колесе закрывает его и складывает печать концентрации — она держится, пока зажата ПКМ.
+ * ЛКМ в колесе закрывает его и складывает печать концентрации чакры в руке — пока зажата ЛКМ, чакра течёт в руку.
  */
 @EventBusSubscriber(modid = NarutoMod.MODID, value = Dist.CLIENT)
 public final class ClientEvents {
@@ -35,7 +36,14 @@ public final class ClientEvents {
         for (KeyMapping k : mc.options.keyHotbarSlots) {
             while (k.consumeClick()) { }
         }
-        while (mc.options.keyAttack.consumeClick()) { }
+        while (mc.options.keyAttack.consumeClick()) {
+            // ЛКМ: колесо закрывается, ведущая рука складывает печать концентрации чакры в руке.
+            if (!ClientState.concentration && !ClientState.handFocusing) {
+                SealWheel.finish();
+                ClientState.handFocusing = true;
+                break;
+            }
+        }
     }
 
     @SubscribeEvent
@@ -44,6 +52,7 @@ public final class ClientEvents {
         if (mc.player == null) {
             infusing = false;
             ClientState.concentration = false;
+            ClientState.handFocusing = false;
             SealWheel.cancel();
             return;
         }
@@ -58,6 +67,8 @@ public final class ClientEvents {
 
         // Печать концентрации держится, пока зажата ПКМ.
         if (ClientState.concentration && !ClientSetup.isHeld(mc.options.keyUse)) ClientState.concentration = false;
+        // Печать чакры в руке — пока зажата ЛКМ (экран — снимается).
+        if (ClientState.handFocusing && (mc.screen != null || !ClientSetup.isHeld(mc.options.keyAttack))) ClientState.handFocusing = false;
 
         boolean down = mc.screen == null && ClientSetup.CHAKRA_INFUSE.isDown();
         if (down != infusing) {
@@ -67,7 +78,8 @@ public final class ClientEvents {
         }
 
         // Поза рук для других игроков.
-        int mode = SealWheel.active() ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION : HandPosePayload.NONE;
+        int mode = SealWheel.active() ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION
+                : ClientState.handFocusing ? HandPosePayload.HAND_FOCUS : HandPosePayload.NONE;
         int seal = SealWheel.lastSeal();
         int packed = (mode << 8) | (seal + 1);
         if (packed != sentPose) {
@@ -102,6 +114,10 @@ public final class ClientEvents {
             }
             event.setCanceled(true);
             event.setSwingHand(false);
+        } else if (ClientState.handFocusing && event.isAttack()) {
+            // Пока ЛКМ держит печать руки, она не бьёт и не ломает блоки (удар — следующим нажатием).
+            event.setCanceled(true);
+            event.setSwingHand(false);
         } else if (ClientState.sustaining && event.isAttack()) {
             // Шаг 8 механики печатей: ЛКМ рассеивает действующую боевую технику (огненный шар).
             PacketDistributor.sendToServer(net.narutomod.network.StopTechniquePayload.INSTANCE);
@@ -123,6 +139,8 @@ public final class ClientEvents {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         SealWheel.cancel();
         ClientState.concentration = false;
+        ClientState.handFocusing = false;
+        ClientState.overflowing = false;
         ClientState.clearPoses();
         ClientMovement.reset();
         BodyPose.reset();

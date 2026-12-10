@@ -51,7 +51,7 @@ public final class Mobility {
 
         if (st.charging && !st.infusing) {
             float pool = st.chargeArms ? st.arms : st.legs;
-            float got = chakra.drainSpirit(Math.max(0f, Math.min(JutsuServer.INFUSE_RATE, cap - pool)));
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.control()), cap - pool)));
             if (st.chargeArms) st.arms += got; else st.legs += got;
             if (got > 0 && p.level().getGameTime() % 4 == 0) {
                 double y = st.chargeArms ? p.getY() + 1.1 : p.getY() + 0.15;
@@ -61,10 +61,12 @@ public final class Mobility {
             if (st.waterWalking) {
                 st.legs -= 0.12f * (1.2f - eff);
                 chakra.trainControl(0.0001f);
+                if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
             if (st.wallWalking) {
                 st.legs -= 0.2f * (1.2f - eff);
                 chakra.trainControl(0.00005f);
+                if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
             // При низком контроле движения сбивают накопленную чакру (печать концентрации не даёт её терять).
             if (moving && !st.concentration) {
@@ -75,6 +77,8 @@ public final class Mobility {
             st.legs -= 0.01f;
             st.arms -= 0.01f;
         }
+
+        tickHand(p, chakra, st, cap);
 
         // Усиленный бег.
         AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
@@ -103,6 +107,43 @@ public final class Mobility {
         broadcastBody(p, st);
     }
 
+    /** Скорость печати руки по её рангу: Академия ×1 … Санин ×2,5 (поверх ускорения от контроля). */
+    private static final float[] HAND_RANK_RATE = {1f, 1.25f, 1.5f, 2f, 2.5f};
+    /** Рост ловкости: усиленный прыжок/рывок, зацеп за стену, отскок от стены, шаг по воде/стене (в тик). */
+    public static final float AGILITY_JUMP = 0.002f, AGILITY_GRAB = 0.003f, AGILITY_WALL_JUMP = 0.004f, AGILITY_SURFACE = 0.00003f;
+
+    /**
+     * Печать концентрации чакры в руке: пока сложена (ЛКМ в колесе, зажата), чакра из синей половины течёт
+     * в ведущую руку — быстрее с контролем и рангом печати, не больше вместимости руки. Отпустил — чакра остаётся
+     * в руке (медленно рассеивается), следующий удар её тратит (HandStrike). Рука светится.
+     */
+    private static void tickHand(ServerPlayer p, ChakraData chakra, CastState st, float cap) {
+        if (st.handCharging && !st.infusing && !st.charging) {
+            float rate = Limbs.fillRate(chakra.control()) * HAND_RANK_RATE[net.narutomod.chakra.Rank.forHandFocus(chakra.handFocus()).ordinal()];
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, cap - st.hand)));
+            st.hand += got;
+            chakra.addHandFocus(got);
+        } else {
+            st.hand -= 0.005f;
+        }
+        st.hand = Math.max(0f, Math.min(cap, st.hand));
+        long now = p.level().getGameTime();
+        if (st.hand > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
+            Vec3 at = handPos(p, st.handCharging);
+            int n = 1 + (int) (st.hand / 15f);
+            p.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, at.x, at.y, at.z, n, 0.06, 0.06, 0.06, 0.004);
+        }
+    }
+
+    /** Где ведущая (правая) рука: поднята перед грудью при печати, иначе опущена сбоку. */
+    public static Vec3 handPos(ServerPlayer p, boolean raised) {
+        double yaw = Math.toRadians(p.yBodyRot);
+        Vec3 fwd = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        return raised ? p.position().add(fwd.scale(0.42)).add(right.scale(0.1)).add(0, 1.3, 0)
+                : p.position().add(right.scale(0.38)).add(fwd.scale(0.05)).add(0, 0.75, 0);
+    }
+
     private static int bodyFlags(ServerPlayer p, CastState st) {
         return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0);
     }
@@ -120,6 +161,7 @@ public final class Mobility {
         CastState st = p.getData(ModAttachments.CAST);
         st.handMode = mode;
         st.handSeal = seal;
+        st.handCharging = mode == HandPosePayload.HAND_FOCUS;
     }
 
     private static int poseMode(CastState st) {
@@ -178,6 +220,14 @@ public final class Mobility {
     /** Клиент сделал усиленный прыжок/рывок: списываем чакру из ног. */
     public static void onBoost(ServerPlayer p, int kind, float used) {
         CastState st = p.getData(ModAttachments.CAST);
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        if (kind == net.narutomod.network.MoveBoostPayload.WALL_GRAB) {
+            // Зацепился за стену в воздухе: падение прервано.
+            p.resetFallDistance();
+            chakra.trainAgility(AGILITY_GRAB);
+            return;
+        }
+        chakra.trainAgility(kind == net.narutomod.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
         float taken = Math.max(0f, Math.min(used, st.legs));
         st.legs -= taken;
         p.resetFallDistance();
@@ -263,12 +313,16 @@ public final class Mobility {
         FireBreath.stop(p);
         CastState st = p.getData(ModAttachments.CAST);
         // Чакра в теле (ноги, руки) и уже влитая в технику рассеивается и в запас не возвращается.
-        boolean hadLimbs = st.legs > 0.5f || st.arms > 0.5f;
-        trainFromDispel(p, st, st.legs + st.arms + st.infused);
+        boolean hadLimbs = st.legs > 0.5f || st.arms > 0.5f || st.hand > 0.5f;
+        trainFromDispel(p, st, st.legs + st.arms + st.hand + st.infused);
         boolean hadInfused = st.infused > 0.5f;
         if (st.legs > 0.5f) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.2, p.getZ(), 6 + (int) st.legs / 3, 0.25, 0.1, 0.25, 0.02);
         if (st.arms > 0.5f || hadInfused) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.1, p.getZ(), 6 + (int) (st.arms + st.infused) / 3, 0.3, 0.15, 0.3, 0.02);
-        st.legs = st.arms = 0f;
+        if (st.hand > 0.5f) {
+            Vec3 at = handPos(p, false);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, at.x, at.y, at.z, 6 + (int) st.hand / 3, 0.15, 0.15, 0.15, 0.02);
+        }
+        st.legs = st.arms = st.hand = 0f;
         st.charging = false;
         if (st.prepared != null) {
             st.reset();
