@@ -76,7 +76,7 @@ public class JutsuSkill {
 
     /** Шанс осечки при правильных печатях: 10% × сложность на первом применении, линейно до 0 к N-му. */
     public float misfireChance(Jutsu j) {
-        float progress = Math.min(1f, count(j) / (float) j.mastery);
+        float progress = Math.min(1f, count(j) / (float) j.requiredUses());
         return 0.10f * j.difficulty * (1f - progress);
     }
 

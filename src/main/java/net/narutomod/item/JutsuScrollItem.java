@@ -42,8 +42,9 @@ public class JutsuScrollItem extends Item {
             tooltip.add(Component.translatable("tooltip.narutomod.scroll.unread").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         } else {
             int count = ClientState.count(jutsu);
-            String stage = count >= jutsu.mastery ? "stage2" : count * 2 >= jutsu.mastery ? "stage1" : "stage0";
-            ChatFormatting color = count >= jutsu.mastery ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
+            int need = jutsu.requiredUses();
+            String stage = count >= need ? "stage2" : count * 2 >= need ? "stage1" : "stage0";
+            ChatFormatting color = count >= need ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
             tooltip.add(Component.translatable("tooltip.narutomod.scroll." + stage).withStyle(color, ChatFormatting.ITALIC));
             if (ClientState.training == jutsu) {
                 tooltip.add(Component.translatable("tooltip.narutomod.scroll.training").withStyle(ChatFormatting.AQUA));

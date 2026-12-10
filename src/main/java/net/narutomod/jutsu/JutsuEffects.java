@@ -20,6 +20,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
@@ -127,8 +128,8 @@ public final class JutsuEffects {
     // ---------------------------------------------------------------- Киригакуре
 
     public static void hidingMist(ServerPlayer p, float t) {
-        double radius = lerp(4f, 9f, t);
-        int ticks = Math.round(lerp(200f, 500f, t));
+        double radius = lerp(6f, 14f, t);
+        int ticks = Math.round(lerp(400f, 1200f, t));
         WorldEffects.addMist(p.serverLevel(), p.position(), radius, ticks, p.getUUID());
         sound(p, SoundEvents.FIRE_EXTINGUISH, 1.0f, 0.5f);
     }
@@ -137,8 +138,9 @@ public final class JutsuEffects {
 
     public static void greatBreakthrough(ServerPlayer p, float t) {
         ServerLevel level = p.serverLevel();
-        double range = lerp(6f, 12f, t);
-        double strength = lerp(1.0f, 2.5f, t);
+        double range = lerp(6f, 14f, t);
+        // Отброс 6–14 блоков: начальная скорость ≈ дальность / 6.5 (с учётом сопротивления воздуха).
+        double strength = lerp(6f, 14f, t) / 6.5;
         double cosHalf = Math.cos(Math.toRadians(35));
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getLookAngle();
@@ -147,8 +149,15 @@ public final class JutsuEffects {
             Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
             double dist = to.length();
             if (dist > range || dist < 1.0e-3 || to.normalize().dot(look) < cosHalf) continue;
-            double k = strength * (1.0 - 0.5 * dist / range);
-            e.push(look.x * k, 0.3 + look.y * k * 0.5, look.z * k);
+            if (e instanceof Projectile proj) {
+                // Снаряды сбивает: ветер разворачивает их по направлению порыва.
+                double speed = Math.max(1.0, proj.getDeltaMovement().length());
+                proj.setDeltaMovement(look.scale(speed));
+                proj.hurtMarked = true;
+                continue;
+            }
+            double k = strength * (1.0 - 0.3 * dist / range);
+            e.push(look.x * k, 0.35 + look.y * k * 0.5, look.z * k);
             e.hurtMarked = true;
             e.clearFire();
         }
@@ -185,9 +194,9 @@ public final class JutsuEffects {
 
     public static void earthWall(ServerPlayer p, float t) {
         ServerLevel level = p.serverLevel();
-        int width = 3 + 2 * Math.round(2 * t);          // 3, 5 или 7
-        int height = 2 + Math.round(2 * t);             // 2…4
-        int lifetime = Math.round(lerp(300f, 600f, t));
+        int width = 5 + 2 * Math.round(2 * t);           // 5, 7 или 9
+        int height = 3 + Math.round(2 * t);              // 3…5
+        int lifetime = Math.round(lerp(600f, 1800f, t)); // 30–90 с
         Vec3 fwd = flatLook(p);
         Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
         Vec3 center = p.position().add(fwd.scale(2.5));
@@ -232,7 +241,7 @@ public final class JutsuEffects {
         ServerLevel level = p.serverLevel();
         double range = lerp(12f, 24f, t);
         float damage = lerp(5f, 12f, t);
-        int slowTicks = Math.round(lerp(60f, 120f, t));
+        int stunTicks = Math.round(lerp(20f, 40f, t)); // оглушение 1–2 с
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getLookAngle();
         Vec3 end = eye.add(look.scale(range));
@@ -251,7 +260,12 @@ public final class JutsuEffects {
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(1.5, 2.0, 1.5))) {
             if (e == p) continue;
             e.hurt(p.damageSources().indirectMagic(p, p), damage);
-            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, slowTicks, 1), p);
+            // Оглушение: почти полная остановка и слабость; мобы ещё и сбиваются с пути.
+            e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, stunTicks, 9, false, true), p);
+            e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, stunTicks, 4, false, true), p);
+            e.setDeltaMovement(0, Math.min(0, e.getDeltaMovement().y), 0);
+            e.hurtMarked = true;
+            if (e instanceof Mob mob) mob.getNavigation().stop();
         }
         Vec3 hand = eye.add(0, -0.4, 0);
         Vec3 path = target.subtract(hand);

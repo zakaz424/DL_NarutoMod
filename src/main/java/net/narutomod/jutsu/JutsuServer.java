@@ -99,7 +99,7 @@ public final class JutsuServer {
             ChakraData chakra = player.getData(ModAttachments.CHAKRA);
             if (player.getRandom().nextFloat() < skill.misfireChance(jutsu)) {
                 // Осечка: половина влитой чакры рассеивается, остальное возвращается.
-                chakra.regenSpirit(infused * 0.5f);
+                chakra.regenSpirit(infused * jutsu.costFactor(player) * 0.5f);
                 player.displayClientMessage(Component.translatable("msg.narutomod.misfire"), true);
                 player.serverLevel().sendParticles(ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.4, player.getZ(), 14, 0.3, 0.2, 0.3, 0.03);
                 player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.9f);
@@ -107,7 +107,7 @@ public final class JutsuServer {
             }
             jutsu.cast(player, infused);
             // Пока техника тренируется, внутренний объём чакры растёт быстрее.
-            if (skill.training() == jutsu && skill.count(jutsu) < jutsu.mastery) chakra.growSpiritMax(TRAINING_GROWTH);
+            if (skill.training() == jutsu && skill.count(jutsu) < jutsu.requiredUses()) chakra.growSpiritMax(TRAINING_GROWTH);
             skill.recordSuccess(jutsu, seals);
             st.skillDirty = true;
         } else {
@@ -129,7 +129,9 @@ public final class JutsuServer {
 
         if (st.infusing && st.prepared != null) {
             float room = st.prepared.maxChakra - st.infused;
-            st.infused += chakra.drainSpirit(Math.min(INFUSE_RATE, room));
+            // costFactor < 1 — техника дешевле (молния в грозу): из запаса уходит меньше, в технику идёт столько же.
+            float k = st.prepared.costFactor(player);
+            st.infused += chakra.drainSpirit(Math.min(INFUSE_RATE, room) * k) / k;
             // Вместо шкалы — ощущение: чем больше влито, тем плотнее свечение у рук.
             if (level.getGameTime() % 3 == 0) {
                 int count = 1 + (int) (st.infused / 10f);

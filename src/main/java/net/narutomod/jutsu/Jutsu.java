@@ -17,23 +17,30 @@ import net.minecraft.server.level.ServerPlayer;
  */
 public enum Jutsu {
     /** Катон: Гокакю но Дзюцу. Тигр|Змея → Баран → Обезьяна → Кабан → Лошадь → Тигр. */
+    // Значения — из таблицы «Стартовые техники» (печати; чакра мин–макс; сложность 1–5; N).
+
+    /** 6. Катон: Гокакю. (Тигр|Змея) → Баран → Обезьяна → Кабан → Лошадь → Тигр; 30–80; 3; N30. */
     FIRE_FIREBALL("fire_fireball", seq(EnumSet.of(HandSeal.TIGER, HandSeal.SNAKE), HandSeal.RAM, HandSeal.MONKEY,
-            HandSeal.BOAR, HandSeal.HORSE, HandSeal.TIGER), 30f, 80f, 2, 25, JutsuEffects::fireball),
-    /** Шуншин: рывок на 4–10 блоков. Тигр. */
-    BODY_FLICKER("body_flicker", seq(HandSeal.TIGER), 10f, 25f, 1, 12, JutsuEffects::bodyFlicker),
-    /** Бушин: 1–3 двойника-приманки. Баран → Змея → Тигр. */
-    CLONE("clone", seq(HandSeal.RAM, HandSeal.SNAKE, HandSeal.TIGER), 15f, 45f, 1, 15, JutsuEffects::clone),
-    /** Киригакуре: облако тумана, мобы теряют цель. Баран → Собака. */
-    HIDING_MIST("hiding_mist", seq(HandSeal.RAM, HandSeal.DOG), 20f, 50f, 2, 20, JutsuEffects::hidingMist),
-    /** Футон: Дайтоппа — конус ветра, отбрасывает и тушит огонь. Тигр → Бык → Собака → Заяц → Змея. */
+            HandSeal.BOAR, HandSeal.HORSE, HandSeal.TIGER), 30f, 80f, 3, 30, JutsuEffects::fireball),
+    /** 1. Телесное мерцание: рывок 4–10 блоков. Тигр; 8–20; 1; N10. */
+    BODY_FLICKER("body_flicker", seq(HandSeal.TIGER), 8f, 20f, 1, 10, JutsuEffects::bodyFlicker),
+    /** 3. Клонирование: 1–3 двойника. Баран → Змея → Тигр; 10–30; 1; N12. */
+    CLONE("clone", seq(HandSeal.RAM, HandSeal.SNAKE, HandSeal.TIGER), 10f, 30f, 1, 12, JutsuEffects::clone),
+    /** 5. Сокрытие в тумане: радиус 6–14 на 20–60 с. Бык → Змея → Кабан; 20–50; 2; N20. */
+    HIDING_MIST("hiding_mist", seq(HandSeal.OX, HandSeal.SNAKE, HandSeal.BOAR), 20f, 50f, 2, 20, JutsuEffects::hidingMist),
+    /** 7. Великий порыв: отброс 6–14 блоков, тушит огонь, сбивает снаряды. Тигр → Бык → Собака → Заяц → Змея; 25–60; 3; N25. */
     GREAT_BREAKTHROUGH("great_breakthrough", seq(HandSeal.TIGER, HandSeal.OX, HandSeal.DOG, HandSeal.HARE, HandSeal.SNAKE),
-            25f, 70f, 2, 20, JutsuEffects::greatBreakthrough),
-    /** Дотон: Дорюхеки — временная земляная стена, только на грунте или камне. Тигр → Заяц → Кабан → Собака. */
-    EARTH_WALL("earth_wall", seq(HandSeal.TIGER, HandSeal.HARE, HandSeal.BOAR, HandSeal.DOG), 25f, 60f, 2, 20,
+            25f, 60f, 3, 25, JutsuEffects::greatBreakthrough),
+    /** 8. Земляная стена: от 5×3 до 9×5, стоит 30–90 с. Тигр → Заяц → Кабан → Собака; 30–90; 3; N30. */
+    EARTH_WALL("earth_wall", seq(HandSeal.TIGER, HandSeal.HARE, HandSeal.BOAR, HandSeal.DOG), 30f, 90f, 3, 30,
             JutsuEffects::earthWall),
-    /** Райтон: разряд в точку взгляда (12–24 блока), урон и замедление. Бык → Заяц → Обезьяна. */
-    LIGHTNING_STRIKE("lightning_strike", seq(HandSeal.OX, HandSeal.HARE, HandSeal.MONKEY), 35f, 90f, 3, 30,
-            JutsuEffects::lightningStrike);
+    /** 10. Удар молнии: разряд 12–24 блока, урон и оглушение 1–2 с, в грозу на 25% дешевле.
+     *  Тигр → Змея → Тигр → Птица → Тигр → Баран; 35–90; 4; N40. */
+    LIGHTNING_STRIKE("lightning_strike", seq(HandSeal.TIGER, HandSeal.SNAKE, HandSeal.TIGER, HandSeal.BIRD, HandSeal.TIGER,
+            HandSeal.RAM), 35f, 90f, 4, 40, JutsuEffects::lightningStrike);
+
+    /** Множитель интеллекта (геном) для N. Пока у всех 1.0. */
+    public static final float INTELLIGENCE_MULTIPLIER = 1.0f;
 
     @FunctionalInterface
     public interface Effect {
@@ -47,7 +54,7 @@ public enum Jutsu {
     public final float minChakra;
     /** Больше этого влить нельзя; столько даёт полную силу. */
     public final float maxChakra;
-    /** Сложность 1–3: шанс осечки на первом применении = 10% × сложность. */
+    /** Сложность 1–5: шанс осечки на первом применении = 10% × сложность. */
     public final int difficulty;
     /** Сколько успешных применений нужно, чтобы техника стала «своей». */
     public final int mastery;
@@ -76,6 +83,16 @@ public enum Jutsu {
     }
 
     public String key() { return key; }
+
+    /** Сколько удачных применений нужно для освоения: N × множитель интеллекта. */
+    public int requiredUses() {
+        return Math.max(1, Math.round(mastery * INTELLIGENCE_MULTIPLIER));
+    }
+
+    /** Во сколько раз чакра «дешевле» сейчас (молния в грозу — 0.75). */
+    public float costFactor(ServerPlayer player) {
+        return this == LIGHTNING_STRIKE && player.level().isThundering() ? 0.75f : 1f;
+    }
 
     public List<Set<HandSeal>> sequence() { return sequence; }
 
