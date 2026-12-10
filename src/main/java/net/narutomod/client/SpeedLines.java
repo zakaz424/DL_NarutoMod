@@ -115,7 +115,7 @@ public final class SpeedLines {
     }
 
     /** Клин: острие (tx,ty), широкий конец (ox,oy). Квад с совпадающими вершинами острия. */
-    private static void wedge(VertexConsumer vc, Matrix4f m, float tx, float ty, float ox, float oy,
+    static void wedge(VertexConsumer vc, Matrix4f m, float tx, float ty, float ox, float oy,
                               float px, float py, float halfWidth, int color) {
         float ax = ox - px * halfWidth, ay = oy - py * halfWidth;
         float bx = ox + px * halfWidth, by = oy + py * halfWidth;
@@ -132,7 +132,7 @@ public final class SpeedLines {
         vc.addVertex(m, tx, ty, 0).setColor(color);
     }
 
-    private static int argb(float alpha, int rgb) {
+    static int argb(float alpha, int rgb) {
         int a = Math.max(0, Math.min(255, (int) (alpha * 255)));
         return (a << 24) | (rgb & 0xFFFFFF);
     }
