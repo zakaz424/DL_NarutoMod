@@ -67,6 +67,30 @@ public final class HandAnimation {
     };
     private static final int RAISED = 12, CONCENTRATION = 13, HAND_FOCUS = 14, GRAB = 15;
 
+    /**
+     * Поворот кисти в запястье на печать (правая кисть, градусы: {сгиб вверх/вниз, разворот, наклон}; левая — зеркально).
+     * Кисть — отдельная кость (Дизайн): предплечье держит позу, кисть складывает печать.
+     */
+    private static final float[][] WRIST = {
+            {-20f, 0f, 10f},   // Крыса
+            {30f, 20f, 0f},    // Бык
+            {-45f, 0f, 0f},    // Тигр: кисти вверх, ладони вместе
+            {10f, -30f, 25f},  // Заяц
+            {-60f, 15f, -10f}, // Дракон
+            {20f, 0f, 45f},    // Змея: сцеплены, кисти поперёк
+            {-75f, -20f, 0f},  // Лошадь
+            {-50f, 0f, 15f},   // Баран
+            {40f, 30f, -15f},  // Обезьяна
+            {-30f, 45f, 30f},  // Птица
+            {60f, 0f, 0f},     // Собака: ладонь на кулаке
+            {80f, -10f, 10f},  // Кабан
+            {0f, 0f, 0f},      // руки подняты
+            {-40f, 0f, 0f},    // концентрация
+            {-65f, 0f, 0f},    // чакра в руке: кисть вверх
+            {0f, 0f, 0f},      // зацеп
+    };
+    private static final float[] shownWrist = new float[3];
+
     /** Сторона стены, за которую игрок зацепился в воздухе, −1 — нет. */
     static int grabSide(AbstractClientPlayer p) {
         if (p == Minecraft.getInstance().player) return ClientMovement.grabSide();
@@ -112,6 +136,8 @@ public final class HandAnimation {
             float[] target = POSES[poseIndex(pose[0], pose[1])];
             float k = Math.min(1f, dt * 25f); // ~0,1 с на смену позы
             for (int i = 0; i < shown.length; i++) shown[i] += (target[i] - shown[i]) * k;
+            float[] wt = WRIST[poseIndex(pose[0], pose[1])];
+            for (int i = 0; i < 3; i++) shownWrist[i] += (wt[i] - shownWrist[i]) * k;
         }
         if (raise < 0.02f) {
             // Бег ниндзя: руки отведены за спину — в кадре их (и предмета) не видно.
@@ -153,14 +179,19 @@ public final class HandAnimation {
         }
         // Пока руки поднимаются, они «выезжают» снизу.
         float lift = (1f - raise) * 0.6f;
-        PlayerRenderer renderer = (PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(player);
         boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
+        ResourceLocation skin = player.getSkin().texture();
+        boolean sleeves = player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.RIGHT_SLEEVE);
         for (int side : oneHand ? new int[]{1} : new int[]{1, -1}) {
             PoseStack ps = event.getPoseStack();
             ps.pushPose();
             placeArm(ps, side, p, lift, slim);
-            if (side > 0) renderer.renderRightHand(ps, event.getMultiBufferSource(), event.getPackedLight(), player);
-            else renderer.renderLeftHand(ps, event.getMultiBufferSource(), event.getPackedLight(), player);
+            // Предплечье в кадре, кисть отдельно складывает печать.
+            SplitArms.Arm arm = SplitArms.get(side > 0, slim);
+            arm.reset(side > 0 ? -5f : 5f, slim ? 2.5f : 2f);
+            float rad = (float) (Math.PI / 180);
+            arm.wrist(shownWrist[0] * rad, side * shownWrist[1] * rad, side * shownWrist[2] * rad);
+            arm.render(ps, event.getMultiBufferSource(), skin, event.getPackedLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, sleeves);
             ps.popPose();
         }
     }
@@ -277,7 +308,7 @@ public final class HandAnimation {
             if (pose[0] == HandPosePayload.HAND_FOCUS) {
                 // Печать чакры в руке: правая рука поднята перед грудью ладонью ребром, левая — как обычно.
                 set(m.rightArm, -1.45f + m.head.xRot * 0.3f + 0.02f * (float) Math.sin(ageInTicks * 2.1f), -0.42f, 0.05f);
-                renderArms(ps, buffers, light, player, m);
+                renderSplit(ps, buffers, light, player, m, WRIST[HAND_FOCUS], WRIST[RAISED]);
                 return;
             }
             float[] p = POSES[poseIndex(pose[0], pose[1])];
@@ -292,7 +323,8 @@ public final class HandAnimation {
             pitch += m.head.xRot * 0.3f; // немного следуют за взглядом
             set(m.rightArm, pitch, -yaw, roll);
             set(m.leftArm, pitch, yaw, -roll);
-            renderArms(ps, buffers, light, player, m);
+            float[] w = WRIST[poseIndex(pose[0], pose[1])];
+            renderSplit(ps, buffers, light, player, m, w, w);
         }
 
         private static float lerp(float a, float b, float t) {
@@ -315,6 +347,23 @@ public final class HandAnimation {
             for (ModelPart sleeve : new ModelPart[]{m.rightSleeve, m.leftSleeve}) {
                 sleeve.visible = showSleeves;
                 if (showSleeves) sleeve.render(ps, wear, light, overlay);
+            }
+        }
+
+        /** Руки с отдельными кистями: предплечья в позе модели, кисти повёрнуты в запястье на печать. */
+        private static void renderSplit(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer player,
+                                        PlayerModel<AbstractClientPlayer> m, float[] right, float[] left) {
+            boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
+            ResourceLocation skin = player.getSkin().texture();
+            int overlay = LivingEntityRenderer.getOverlayCoords(player, 0f);
+            boolean sleeves = player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_SLEEVE);
+            float rad = (float) (Math.PI / 180);
+            for (int side : new int[]{1, -1}) {
+                SplitArms.Arm arm = SplitArms.get(side > 0, slim);
+                arm.pose(side > 0 ? m.rightArm : m.leftArm);
+                float[] wrist = side > 0 ? right : left;
+                arm.wrist(wrist[0] * rad, side * wrist[1] * rad, side * wrist[2] * rad);
+                arm.render(ps, buffers, skin, light, overlay, sleeves);
             }
         }
 
