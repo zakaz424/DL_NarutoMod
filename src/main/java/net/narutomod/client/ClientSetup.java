@@ -12,7 +12,8 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import org.lwjgl.glfw.GLFW;
 
-@EventBusSubscriber(modid = NarutoMod.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+// Шина (MOD/GAME) определяется NeoForge автоматически по типу события.
+@EventBusSubscriber(modid = NarutoMod.MODID, value = Dist.CLIENT)
 public final class ClientSetup {
     public static final String CATEGORY = "key.categories.narutomod";
 
