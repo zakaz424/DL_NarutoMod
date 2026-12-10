@@ -265,14 +265,16 @@ public final class JutsuServer {
                 || Math.abs(st.legs - st.sentLegs) >= 0.25f || Math.abs(st.arms - st.sentArms) >= 0.25f
                 || (st.legs == 0f) != (st.sentLegs == 0f) || (st.arms == 0f) != (st.sentArms == 0f)
                 || Math.abs(c.control() - st.sentControl) >= 0.002f
-                || Math.abs(st.tension - st.sentTension) >= 0.02f || horror != st.sentHorror;
+                || Math.abs(st.tension - st.sentTension) >= 0.02f || horror != st.sentHorror
+                || FireBreath.isActive(player) != st.sentSustaining;
         if (limbs) {
             st.sentLegs = st.legs;
             st.sentArms = st.arms;
             st.sentControl = c.control();
             st.sentTension = st.tension;
             st.sentHorror = horror;
-            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.arms, c.control(), st.tension, horror));
+            st.sentSustaining = FireBreath.isActive(player);
+            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.arms, c.control(), st.tension, horror, st.sentSustaining));
         }
     }
 

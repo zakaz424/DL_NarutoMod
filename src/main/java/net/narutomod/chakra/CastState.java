@@ -45,7 +45,7 @@ public class CastState {
     public int sentPrepared = -2;
     public boolean sentInfusing;
     public float sentLegs = Float.NaN, sentArms, sentTension, sentControl;
-    public boolean sentHorror;
+    public boolean sentHorror, sentSustaining;
     public boolean skillDirty = true;
 
     public void reset() {

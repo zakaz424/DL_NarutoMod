@@ -30,6 +30,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /**
  * Катон: Гокакю — не снаряд. Персонаж выдыхает перед собой (изо рта, по направлению взгляда) поток частиц огня,
  * который за 1–2 с выдоха разрастается в большой огненный шар перед ним. Поворот головы ведёт поток, двигаться можно.
+ * Дальше шар держится перед игроком и жжёт всё, что в него попадает, пока игрок не рассеет его ЛКМ
+ * (шаг 8 механики печатей) или кнопкой рассеивания, либо пока не выгорит влитая чакра (5–10 с).
  * <ul>
  *   <li>чакра (0…1) — длительность выдоха, размер шара, дальность и урон (всего 6–16);</li>
  *   <li>контроль — лучше: шар крупнее и ровнее; слабый: рваный, разброс направления и размера, непредсказуемо.</li>
@@ -43,15 +45,18 @@ public final class FireBreath {
 
     private static final class Breath {
         final UUID owner;
-        final int duration;
+        final int duration, sustain;
         final float power, scale, chaos;
         final float totalDamage;
         int age;
+        Vec3 lastCenter;
+        double lastRadius;
         double jitterX, jitterY, jitterZ;
 
         Breath(UUID owner, int duration, float power, float scale, float chaos) {
             this.owner = owner;
             this.duration = duration;
+            this.sustain = 100 + Math.round(100 * power);
             this.power = power;
             this.scale = scale;
             this.chaos = chaos;
@@ -80,7 +85,8 @@ public final class FireBreath {
         while (it.hasNext()) {
             Breath b = it.next();
             ServerPlayer p = event.getServer().getPlayerList().getPlayer(b.owner);
-            if (p == null || !p.isAlive() || b.age >= b.duration) {
+            if (p == null || !p.isAlive() || b.age >= b.duration + b.sustain) {
+                if (p != null) fizzle(p.serverLevel(), b, p);
                 it.remove();
                 continue;
             }
@@ -92,7 +98,8 @@ public final class FireBreath {
     private static void tick(ServerPlayer p, Breath b) {
         ServerLevel level = p.serverLevel();
         RandomSource rnd = p.getRandom();
-        float progress = (b.age + 1) / (float) b.duration;
+        float progress = Math.min(1f, (b.age + 1) / (float) b.duration);
+        boolean exhaling = b.age < b.duration;
 
         // Направление — взгляд; при слабом контроле поток «гуляет».
         b.jitterX = b.jitterX * 0.85 + (rnd.nextDouble() - 0.5) * 0.12 * b.chaos;
@@ -108,22 +115,24 @@ public final class FireBreath {
         double distance = 1.0 + radius + (1.0 + 2.0 * b.power) * progress;
         Vec3 center = mouth.add(dir.scale(distance));
 
-        spawnParticles(level, rnd, b, mouth, dir, center, radius, distance);
+        b.lastCenter = center;
+        b.lastRadius = radius;
+        spawnParticles(level, rnd, b, mouth, dir, center, radius, distance, exhaling);
 
         if (b.age % 6 == 0) {
             level.playSound(null, center.x, center.y, center.z, SoundEvents.FIRE_AMBIENT, SoundSource.PLAYERS, 1.2f, 0.6f + rnd.nextFloat() * 0.3f);
         }
         if (b.age % HIT_INTERVAL == 0) {
             int hits = Math.max(1, (b.duration + HIT_INTERVAL - 1) / HIT_INTERVAL);
-            damage(level, p, b, mouth, dir, center, radius, distance, b.totalDamage / hits);
+            damage(level, p, b, mouth, dir, center, radius, exhaling ? distance : 0, b.totalDamage / hits);
             ignite(level, rnd, center, radius);
         }
     }
 
     private static void spawnParticles(ServerLevel level, RandomSource rnd, Breath b, Vec3 mouth, Vec3 dir, Vec3 center,
-                                       double radius, double distance) {
-        // Поток изо рта к шару: частицы летят вперёд и расходятся конусом.
-        int stream = 6;
+                                       double radius, double distance, boolean exhaling) {
+        // Поток изо рта к шару (только пока выдыхает): частицы летят вперёд и расходятся конусом.
+        int stream = exhaling ? 6 : 0;
         for (int i = 0; i < stream; i++) {
             double f = rnd.nextDouble() * distance;
             double spread = 0.08 + f * 0.12 + b.chaos * 0.2;
@@ -190,6 +199,32 @@ public final class FireBreath {
                 level.setBlockAndUpdate(pos, BaseFireBlock.getState(level, pos));
             }
         }
+    }
+
+    public static boolean isActive(ServerPlayer p) {
+        for (Breath b : ACTIVE) if (b.owner.equals(p.getUUID())) return true;
+        return false;
+    }
+
+    /** ЛКМ или кнопка рассеивания: шар распадается. */
+    public static void stop(ServerPlayer p) {
+        Iterator<Breath> it = ACTIVE.iterator();
+        while (it.hasNext()) {
+            Breath b = it.next();
+            if (!b.owner.equals(p.getUUID())) continue;
+            fizzle(p.serverLevel(), b, p);
+            it.remove();
+        }
+    }
+
+    /** Шар распадается облаком дыма и искр. */
+    private static void fizzle(ServerLevel level, Breath b, ServerPlayer p) {
+        if (b.lastCenter == null) return;
+        Vec3 c = b.lastCenter;
+        double r = b.lastRadius;
+        level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 12, r * 0.5, r * 0.5, r * 0.5, 0.03);
+        level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 20, r * 0.6, r * 0.6, r * 0.6, 0.08);
+        level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8f, 0.8f);
     }
 
     @SubscribeEvent

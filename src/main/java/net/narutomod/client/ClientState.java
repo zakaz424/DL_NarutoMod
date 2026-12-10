@@ -15,6 +15,8 @@ public final class ClientState {
     /** Чакра в ногах и руках, контроль, напряжение от чужой чакры (0…1), ужас. */
     public static float legs, arms, control, tension;
     public static boolean horror;
+    /** Действует боевая техника, которую рассеивает ЛКМ (огненный шар). */
+    public static boolean sustaining;
     /** Игрок держит печать экономной концентрации (ПКМ в меню печатей). */
     public static boolean concentration;
 

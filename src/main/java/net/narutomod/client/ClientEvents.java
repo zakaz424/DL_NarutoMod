@@ -102,6 +102,12 @@ public final class ClientEvents {
             }
             event.setCanceled(true);
             event.setSwingHand(false);
+        } else if (ClientState.sustaining && event.isAttack()) {
+            // Шаг 8 механики печатей: ЛКМ рассеивает действующую боевую технику (огненный шар).
+            PacketDistributor.sendToServer(net.narutomod.network.StopTechniquePayload.INSTANCE);
+            ClientState.sustaining = false;
+            event.setCanceled(true);
+            event.setSwingHand(true);
         } else if (ClientState.concentration && event.isUseItem()) {
             event.setCanceled(true);
             event.setSwingHand(false);
