@@ -63,8 +63,15 @@ public final class HandAnimation {
             {0.150f, -0.32f, -0.56f, 0f, 0f},     // руки подняты
             {0.030f, -0.20f, -0.50f, 10f, -5f},   // концентрация
             {0.060f, -0.19f, -0.46f, 85f, -10f},  // чакра в руке: одна ладонь ребром перед грудью, пальцы вверх
+            {0.200f, 0.16f, -0.50f, 0f, 0f},      // зацеп: рука вверху справа держится за стену
     };
-    private static final int RAISED = 12, CONCENTRATION = 13, HAND_FOCUS = 14;
+    private static final int RAISED = 12, CONCENTRATION = 13, HAND_FOCUS = 14, GRAB = 15;
+
+    /** Сторона стены, за которую игрок зацепился в воздухе, −1 — нет. */
+    static int grabSide(AbstractClientPlayer p) {
+        if (p == Minecraft.getInstance().player) return ClientMovement.grabSide();
+        return ((ClientState.body(p.getId()) >> net.narutomod.network.BodyStatePayload.GRAB_SHIFT) & 7) - 1;
+    }
 
     /** Текущая (плавно догоняющая) поза от первого лица и момент последнего кадра. */
     private static final float[] shown = POSES[RAISED].clone();
@@ -74,6 +81,7 @@ public final class HandAnimation {
     /** Поза своего игрока: {режим, печать}. */
     static int[] localPose() {
         if (SealWheel.active()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSeal()};
+        if (ClientMovement.grabSide() >= 0) return new int[]{HandPosePayload.GRAB, -1};
         if (ClientEvents.infusing && ClientState.prepared != null) return new int[]{HandPosePayload.INFUSING, -1};
         if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};
         if (ClientState.handFocusing) return new int[]{HandPosePayload.HAND_FOCUS, -1};
@@ -83,6 +91,7 @@ public final class HandAnimation {
     private static int poseIndex(int mode, int seal) {
         if (mode == HandPosePayload.CONCENTRATION) return CONCENTRATION;
         if (mode == HandPosePayload.HAND_FOCUS) return HAND_FOCUS;
+        if (mode == HandPosePayload.GRAB) return GRAB;
         if (mode == HandPosePayload.INFUSING) return seal >= 0 ? seal : 2; // вливание — в последней печати (или Тигр)
         return seal >= 0 ? seal : RAISED;
     }
@@ -128,8 +137,8 @@ public final class HandAnimation {
                         at.y, at.z + (player.getRandom().nextDouble() - 0.5) * 0.2, 0, 0.01, 0);
             }
         }
-        boolean oneHand = pose[0] == HandPosePayload.HAND_FOCUS;
-        if (oneHand) {
+        boolean oneHand = pose[0] == HandPosePayload.HAND_FOCUS || pose[0] == HandPosePayload.GRAB;
+        if (pose[0] == HandPosePayload.HAND_FOCUS) {
             // Чакра течёт в ладонь: лёгкая дрожь и синие искры у кисти.
             float t = now / 1000f;
             p[1] += 0.002f * (float) Math.sin(t * 47);
@@ -181,8 +190,13 @@ public final class HandAnimation {
     // ------------------------------------------------------------------ от третьего лица
 
     private static int[] poseOf(AbstractClientPlayer player) {
+        if (player != Minecraft.getInstance().player && grabSide(player) >= 0) return new int[]{HandPosePayload.GRAB, -1};
         return player == Minecraft.getInstance().player ? localPose() : ClientState.pose(player.getId());
     }
+
+    /** Зацеп: корпус лицом к стене и чуть отклонён от неё; что вернуть после кадра. */
+    private static float savedBody, savedBodyO;
+    private static boolean leaned;
 
     @SubscribeEvent
     public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
@@ -191,12 +205,31 @@ public final class HandAnimation {
         PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
         // Ванильные руки не рисуем: их нарисует слой в позе печати.
         m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
+        int grab = grabSide(player);
+        if (grab >= 0 && BodyPose.run(player) <= 0.02f) {
+            m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = false;
+            float yaw = net.minecraft.core.Direction.from2DDataValue(grab).toYRot();
+            savedBody = player.yBodyRot;
+            savedBodyO = player.yBodyRotO;
+            player.yBodyRot = player.yBodyRotO = yaw;
+            double r = Math.toRadians(yaw);
+            event.getPoseStack().pushPose();
+            event.getPoseStack().mulPose(new Quaternionf().rotateAxis((float) Math.toRadians(14), (float) -Math.cos(r), 0f, (float) -Math.sin(r)));
+            leaned = true;
+        }
     }
 
     @SubscribeEvent
     public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
         PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
         m.leftArm.visible = m.rightArm.visible = true;
+        m.leftLeg.visible = m.rightLeg.visible = true;
+        if (leaned) {
+            leaned = false;
+            event.getPoseStack().popPose();
+            event.getEntity().yBodyRot = savedBody;
+            event.getEntity().yBodyRotO = savedBodyO;
+        }
     }
 
     @SubscribeEvent
@@ -226,6 +259,16 @@ public final class HandAnimation {
                 set(m.rightArm, lerp(m.rightArm.xRot, back, run), lerp(m.rightArm.yRot, 0f, run), lerp(m.rightArm.zRot, spread, run));
                 set(m.leftArm, lerp(m.leftArm.xRot, back, run), lerp(m.leftArm.yRot, 0f, run), lerp(m.leftArm.zRot, -spread, run));
                 renderArms(ps, buffers, light, player, m);
+                return;
+            }
+            if (pose[0] == HandPosePayload.GRAB) {
+                // Зацеп: руки вцепились в стену над головой, ноги согнуты и упёрты в стену.
+                set(m.rightArm, -2.75f, -0.12f, 0.12f);
+                set(m.leftArm, -2.75f, 0.12f, -0.12f);
+                renderArms(ps, buffers, light, player, m);
+                set(m.rightLeg, -0.75f, 0.1f, 0.06f);
+                set(m.leftLeg, -0.45f, -0.1f, -0.06f);
+                renderLegs(ps, buffers, light, player, m);
                 return;
             }
             if (pose[0] == HandPosePayload.HAND_FOCUS) {
@@ -269,6 +312,25 @@ public final class HandAnimation {
             for (ModelPart sleeve : new ModelPart[]{m.rightSleeve, m.leftSleeve}) {
                 sleeve.visible = showSleeves;
                 if (showSleeves) sleeve.render(ps, wear, light, overlay);
+            }
+        }
+
+        private static void renderLegs(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer player,
+                                       PlayerModel<AbstractClientPlayer> m) {
+            m.rightPants.copyFrom(m.rightLeg);
+            m.leftPants.copyFrom(m.leftLeg);
+            ResourceLocation skin = player.getSkin().texture();
+            int overlay = LivingEntityRenderer.getOverlayCoords(player, 0f);
+            VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(skin));
+            for (ModelPart leg : new ModelPart[]{m.rightLeg, m.leftLeg}) {
+                leg.visible = true;
+                leg.render(ps, solid, light, overlay);
+            }
+            boolean show = player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG);
+            VertexConsumer wear = buffers.getBuffer(RenderType.entityTranslucent(skin));
+            for (ModelPart pants : new ModelPart[]{m.rightPants, m.leftPants}) {
+                pants.visible = show;
+                if (show) pants.render(ps, wear, light, overlay);
             }
         }
 

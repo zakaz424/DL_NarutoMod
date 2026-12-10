@@ -37,6 +37,8 @@ public class CastState {
     /** Сторона стены (Direction.get2DDataValue() + 1, 0 — не на стене) и последнее разосланное состояние тела. */
     public int wallSide;
     public boolean wallRun;
+    /** Зацеп за стену в воздухе: сторона + 1, 0 — нет. */
+    public int grabSide;
     public int sentBodyState;
 
     // Усиленное движение: до какого тика смягчается падение и на сколько блоков.

@@ -14,7 +14,9 @@ import net.narutomod.NarutoMod;
  * seal — последняя сложенная печать (порядковый номер) или -1.
  */
 public record HandPosePayload(int entityId, int mode, int seal) implements CustomPacketPayload {
-    public static final int NONE = 0, SEALING = 1, INFUSING = 2, CONCENTRATION = 3, HAND_FOCUS = 4;
+    public static final int NONE = 0, SEALING = 1, INFUSING = 2, CONCENTRATION = 3, HAND_FOCUS = 4,
+            /** Только локально: зацеп за стену (другим — через BodyStatePayload). */
+            GRAB = 5;
     public static final Type<HandPosePayload> TYPE = new Type<>(NarutoMod.id("hand_pose"));
     public static final StreamCodec<ByteBuf, HandPosePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, HandPosePayload::entityId,

@@ -9,10 +9,11 @@ import net.narutomod.NarutoMod;
 /**
  * Сервер → наблюдатели: положение тела другого игрока.
  * flags: биты 0–2 — сторона стены, по которой он идёт (0 — нет, 1…4 — Direction.get2DDataValue() + 1),
- * бит 3 — бежит на чакре в ногах (руки назад).
+ * бит 3 — бежит на чакре в ногах (руки назад), биты 4–6 — сторона стены, за которую он зацепился в воздухе
+ * (0 — нет, 1…4 — Direction.get2DDataValue() + 1; тело вертикально).
  */
 public record BodyStatePayload(int entityId, int flags) implements CustomPacketPayload {
-    public static final int SIDE_MASK = 7, RUN = 8;
+    public static final int SIDE_MASK = 7, RUN = 8, GRAB_SHIFT = 4;
     public static final Type<BodyStatePayload> TYPE = new Type<>(NarutoMod.id("body_state"));
     public static final StreamCodec<ByteBuf, BodyStatePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, BodyStatePayload::entityId,

@@ -94,7 +94,7 @@ public final class Mobility {
 
         // Щит: удержание шифта тратит чакру из рук. Шифт+прыжок с чакрой в ногах — прыжок, щит в полёте не держится.
         boolean jumping = !p.onGround() && p.level().getGameTime() <= st.boostUntil;
-        if (p.isShiftKeyDown() && st.arms > 0 && !st.charging && !jumping) {
+        if (p.isShiftKeyDown() && st.arms > 0 && !st.charging && !jumping && st.grabSide == 0) {
             st.arms -= 0.1f;
             if (p.level().getGameTime() % 5 == 0) {
                 p.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.0, p.getZ(), 1, 0.35, 0.4, 0.35, 0.0);
@@ -145,7 +145,8 @@ public final class Mobility {
     }
 
     private static int bodyFlags(ServerPlayer p, CastState st) {
-        return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0);
+        return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0)
+                | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT);
     }
 
     /** Стена и бег ниндзя — наблюдателям. */

@@ -30,7 +30,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * Движения на чакре ног — на стороне клиента (движение игрока в Minecraft считает клиент, сервер списывает чакру):
  * усиленный прыжок (только с зажатым шифтом; с направлением — под 45°), рывок в воздухе при отпускании R,
- * зацеп за стену в воздухе (Shift, смотришь на стену) и отскок от неё прыжком, хождение по воде и по стенам,
+ * зацеп за стену в воздухе (Shift, смотришь на стену; отпустил Shift — рывок), хождение по воде и по стенам,
  * ловкость в полёте (дольше зависание в верхней точке, медленнее падение). Ужас: ввод движения обнуляется.
  */
 @EventBusSubscriber(modid = NarutoMod.MODID, value = Dist.CLIENT)
@@ -41,6 +41,14 @@ public final class ClientMovement {
     private static int wallCooldown;
     /** Сколько тиков подряд игрок шагом упирается в стену (на стену встают не от случайного касания). */
     private static int pushTicks;
+    /** Зацеп за стену в воздухе: сторона стены (Direction 2D), −1 — нет; сколько тиков висит. Тело вертикально. */
+    private static int grabSide = -1, grabTicks;
+    /** Shift до того, как его сняли на зацепе (иначе ваниль присаживает персонажа в воздухе). */
+    private static boolean inShift;
+
+    static int grabSide() {
+        return grabSide;
+    }
     /** Сколько тиков подряд зажат шифт (на воде ныряем не сразу — шифт+прыжок прыгает с воды). */
     private static int shiftTicks;
     /** Ввод движения, снятый до того, как его обнулили на стене (ваниль не должна двигать игрока по своему yaw). */
@@ -78,6 +86,7 @@ public final class ClientMovement {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger()) {
             water = wall = false;
+            grabSide = -1;
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
             sendState();
             return;
@@ -186,7 +195,7 @@ public final class ClientMovement {
         if (wallSide < 0) {
             wall = false;
             // На стену встают только шагом: подбежал спринтом — просто упёрся. На стене бежать можно.
-            boolean into = p.horizontalCollision && p.input.forwardImpulse > 0 && !water && wallCooldown == 0 && !p.isSprinting()
+            boolean into = grabSide < 0 && p.horizontalCollision && p.input.forwardImpulse > 0 && !water && wallCooldown == 0 && !p.isSprinting()
                     && !Minecraft.getInstance().options.keySprint.isDown();
             pushTicks = into ? pushTicks + 1 : 0;
             if (into && pushTicks >= 4 && legs >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
@@ -197,10 +206,11 @@ public final class ClientMovement {
                     p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
                 }
             }
-            // Зацеп в воздухе: летишь возле стены, смотришь на неё и жмёшь Shift — цепляешься. Дальше прыжок — отскок.
-            if (!p.onGround() && p.input.shiftKeyDown && !water && wallCooldown == 0 && legs >= Limbs.WALL_MIN) {
-                if (!canSurf()) hintConcentration(p);
-                else tryGrab(p);
+            // Зацеп в воздухе (отдельно от хождения по стене): летишь возле стены, смотришь на неё и жмёшь Shift.
+            if (grabSide >= 0) {
+                tickGrab(p);
+            } else if (!p.onGround() && p.input.shiftKeyDown && shiftTicks <= 6 && !water && wallCooldown == 0 && !p.isInWater()) {
+                startGrab(p);
             }
             if (wallSide < 0) return;
         }
@@ -275,15 +285,15 @@ public final class ClientMovement {
     }
 
     /**
-     * Зацеп за стену в воздухе: стена в полный рост в пределах блока по направлению взгляда (угол меньше 60°),
-     * для повёрнутого тела есть место. Персонаж подтягивается к стене и встаёт на неё (Shift — висеть).
+     * Зацеп: стена в пределах блока по взгляду (угол с её нормалью меньше 60°), на уровне рук — твёрдый блок.
+     * Чакра не нужна, ориентация не меняется: персонаж подтягивается к стене и висит вертикально.
      */
-    private static void tryGrab(LocalPlayer p) {
+    private static void startGrab(LocalPlayer p) {
         Vec3 look = p.getLookAngle();
         double hl = Math.sqrt(look.x * look.x + look.z * look.z);
         if (hl < 0.2) return;
         Direction d = Direction.getNearest(look.x, 0, look.z);
-        if ((look.x * d.getStepX() + look.z * d.getStepZ()) / hl < 0.5) return; // угол с нормалью стены больше 60°
+        if ((look.x * d.getStepX() + look.z * d.getStepZ()) / hl < 0.5) return;
         boolean xAxis = d.getAxis() == Direction.Axis.X;
         int step = xAxis ? d.getStepX() : d.getStepZ();
         double center = xAxis ? p.getX() : p.getZ();
@@ -294,25 +304,72 @@ public final class ClientMovement {
             double face = step > 0 ? b : b + 1;
             double gap = (face - edge) * step;
             if (gap < -0.01 || gap > 1.0) continue;
-            if (!solid(p, xAxis, b, p.getY() + 0.2) || !solid(p, xAxis, b, p.getY() + 0.9) || !solid(p, xAxis, b, p.getY() + 1.2)) continue;
+            if (!solid(p, xAxis, b, p.getY() + 1.1)) continue;
             double shift = (face - step * 0.3001) - center;
-            Vec3 pos = xAxis ? new Vec3(p.getX() + shift, p.getY(), p.getZ()) : new Vec3(p.getX(), p.getY(), p.getZ() + shift);
-            if (!p.level().noCollision(p, p.getBoundingBox().move(pos.subtract(p.position())).deflate(0.01))) return;
-            int side = d.get2DDataValue();
-            // Та же высота, что при входе с земли: линия тела не ближе 1,4 к земле (иначе земля перед глазами).
-            if (!p.level().noCollision(p, WallState.clearance(WallState.onWall(pos, side, WallState.AIR_RAISE), side))) return;
-            p.setPos(pos);
-            attach(p, side, WallState.AIR_RAISE);
+            Vec3 delta = xAxis ? new Vec3(shift, 0, 0) : new Vec3(0, 0, shift);
+            if (!p.level().noCollision(p, p.getBoundingBox().move(delta).deflate(0.01))) return;
+            p.setPos(p.position().add(delta));
+            p.setDeltaMovement(Vec3.ZERO);
             p.resetFallDistance();
+            grabSide = d.get2DDataValue();
+            grabTicks = 0;
             PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.WALL_GRAB, 0f));
-            p.playSound(SoundEvents.STONE_STEP, 0.6f, 0.9f);
-            p.playSound(SoundEvents.BREEZE_LAND, 0.4f, 1.3f);
-            for (int i = 0; i < 10; i++) {
-                p.level().addParticle(ParticleTypes.DOLPHIN, p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.6, p.getY() + (p.getRandom().nextDouble() - 0.5) * 0.6,
-                        p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.6, 0, 0, 0);
+            BlockPos at = xAxis ? BlockPos.containing(b + 0.5, p.getY() + 1.1, p.getZ()) : BlockPos.containing(p.getX(), p.getY() + 1.1, b + 0.5);
+            BlockState state = p.level().getBlockState(at);
+            p.playSound(state.getSoundType(p.level(), at, p).getHitSound(), 0.8f, 0.8f);
+            p.playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.5f, 1.4f);
+            for (int i = 0; i < 12; i++) {
+                p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state), p.getX() + d.getStepX() * 0.3,
+                        p.getY() + 1.6 + (p.getRandom().nextDouble() - 0.5) * 0.3, p.getZ() + d.getStepZ() * 0.3, 0, -0.05, 0);
             }
             return;
         }
+    }
+
+    /** Висит у стены до ~2,5 с (с ловкостью до 4 с), можно вертеть камерой и копить чакру. Отпустил Shift — рывок. */
+    private static void tickGrab(LocalPlayer p) {
+        Direction d = Direction.from2DDataValue(grabSide);
+        Vec3 out = new Vec3(-d.getStepX(), 0, -d.getStepZ());
+        grabTicks++;
+        boolean xAxis = d.getAxis() == Direction.Axis.X;
+        int step = xAxis ? d.getStepX() : d.getStepZ();
+        int column = Mth.floor((xAxis ? p.getX() : p.getZ()) + step * 0.31);
+        if (p.onGround() || water || p.isInWater() || !solid(p, xAxis, column, p.getY() + 1.1)) {
+            endGrab(p, p.getDeltaMovement());
+            return;
+        }
+        if (grabTicks > 50 + Math.round(30 * ClientState.agility)) {
+            // Руки устали — соскальзывает.
+            endGrab(p, new Vec3(0, -0.15, 0));
+            p.playSound(SoundEvents.GRAVEL_STEP, 0.4f, 1.3f);
+            return;
+        }
+        if (!inShift) {
+            // Рывок по взгляду (взгляд в стену отражается наружу). Без чакры — слабый, с чакрой — как Ctrl-рывок.
+            Vec3 look = p.getLookAngle();
+            double away = look.dot(out);
+            Vec3 dir = (away < 0.3 ? look.add(out.scale(0.3 - away)) : look).normalize();
+            float legs = legs();
+            Vec3 v;
+            if (legs >= Limbs.BOOST_MIN) {
+                v = dir.scale(Limbs.boostedJumpVelocity(legs));
+                boost(p, MoveBoostPayload.WALL_JUMP, legs);
+            } else {
+                v = dir.scale(0.5);
+                p.playSound(SoundEvents.BREEZE_JUMP, 0.3f, 1.5f);
+            }
+            endGrab(p, v);
+            return;
+        }
+        p.setDeltaMovement(Vec3.ZERO);
+        p.resetFallDistance();
+    }
+
+    private static void endGrab(LocalPlayer p, Vec3 v) {
+        grabSide = -1;
+        grabTicks = 0;
+        wallCooldown = 8;
+        p.setDeltaMovement(v);
     }
 
     private static boolean solid(LocalPlayer p, boolean xAxis, int b, double y) {
@@ -327,7 +384,7 @@ public final class ClientMovement {
      */
     private static void agilityAir(LocalPlayer p) {
         float a = ClientState.agility;
-        if (a <= 0f || wallSide >= 0 || water || p.onGround() || p.isInWater() || p.isInLava() || p.isFallFlying()
+        if (a <= 0f || wallSide >= 0 || grabSide >= 0 || water || p.onGround() || p.isInWater() || p.isInLava() || p.isFallFlying()
                 || p.onClimbable() || p.isNoGravity() || p.getAbilities().flying
                 || p.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION) || p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)) return;
         Vec3 v = p.getDeltaMovement();
@@ -421,7 +478,7 @@ public final class ClientMovement {
     }
     /** Отпустил R без сложенной техники в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
-        if (ClientState.prepared != null || p.onGround() || water || wall) return;
+        if (ClientState.prepared != null || p.onGround() || water || wall || grabSide >= 0) return;
         float legs = legs();
         if (legs < Limbs.BOOST_MIN) return;
         p.setDeltaMovement(p.getLookAngle().scale(Limbs.boostedJumpVelocity(legs)));
@@ -449,7 +506,8 @@ public final class ClientMovement {
         int flags = (ClientState.concentration ? MovementStatePayload.CONCENTRATION : 0)
                 | (water ? MovementStatePayload.WATER : 0) | (wall ? MovementStatePayload.WALL : 0)
                 | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0)
-                | (wall && wallRunning() ? MovementStatePayload.WALL_RUN : 0);
+                | (wall && wallRunning() ? MovementStatePayload.WALL_RUN : 0)
+                | (grabSide >= 0 ? (grabSide + 1) << MovementStatePayload.GRAB_SHIFT : 0);
         if (flags != sentFlags || !sentAny) {
             sentFlags = flags;
             sentAny = true;
@@ -460,6 +518,7 @@ public final class ClientMovement {
     static void reset() {
         water = wall = false;
         wallSide = -1;
+        grabSide = -1;
         sentAny = false;
         spent = 0;
     }
@@ -468,10 +527,13 @@ public final class ClientMovement {
     @SubscribeEvent
     public static void onInput(MovementInputUpdateEvent event) {
         var in = event.getInput();
+        inShift = in.shiftKeyDown;
+        if (grabSide >= 0) in.shiftKeyDown = false;
         if (!ClientState.horror) {
             inForward = in.forwardImpulse;
             inStrafe = in.leftImpulse;
-            if (wallSide >= 0) {
+            if (wallSide >= 0 || grabSide >= 0) {
+                if (grabSide >= 0) in.jumping = false; // на зацепе W/прыжок ничего не делают: рывок — отпусканием Shift
                 in.forwardImpulse = 0;
                 in.leftImpulse = 0;
             }

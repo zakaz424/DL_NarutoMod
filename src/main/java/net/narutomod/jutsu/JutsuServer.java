@@ -135,6 +135,7 @@ public final class JutsuServer {
             if (side > 0) player.setPos(net.narutomod.chakra.WallState.onWall(player.position(), side - 1));
         }
         st.wallRun = st.wallWalking && (flags & MovementStatePayload.WALL_RUN) != 0;
+        st.grabSide = (flags >> MovementStatePayload.GRAB_SHIFT) & 7;
     }
 
     private static void release(ServerPlayer player, CastState st) {
