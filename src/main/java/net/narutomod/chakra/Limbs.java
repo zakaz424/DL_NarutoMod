@@ -34,12 +34,20 @@ public final class Limbs {
         return FILL_RATE * (1f + 2f * Math.max(0f, Math.min(1f, control)));
     }
 
+    /** Доля запаса техники над минимумом, которую можно влить, по рангу владения техникой: Академия … Санин. */
+    public static final float[] MASTERY_SHARE = {0.4f, 0.55f, 0.7f, 0.85f, 1f};
+
     /**
-     * Сколько чакры можно влить в технику при этом контроле: минимум техники + доля запаса над ним
-     * (40% при нулевом контроле … 100% при полном). Упёрся — дальше чакра не идёт («максимум по контролю»).
+     * Сколько чакры можно влить в технику: минимум + доля запаса над ним по владению этой техникой.
+     * Упёрся — дальше чакра не идёт («максимум»).
      */
-    public static float jutsuMax(float min, float max, float control) {
-        return min + (max - min) * (0.4f + 0.6f * Math.max(0f, Math.min(1f, control)));
+    public static float jutsuMax(float min, float max, Rank mastery) {
+        return min + (max - min) * MASTERY_SHARE[mastery.ordinal()];
+    }
+
+    /** Множитель урона/силы атакующих техник от контроля: ×0,75 при 0 … ×1,25 при 1. */
+    public static float controlPower(float control) {
+        return 0.75f + 0.5f * Math.max(0f, Math.min(1f, control));
     }
 
     public static float effectiveControl(float control, boolean concentration) {

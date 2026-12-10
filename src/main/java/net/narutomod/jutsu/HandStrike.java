@@ -33,9 +33,18 @@ public final class HandStrike {
         /** Игрок её знает (выучил по свитку) и она сейчас подходит. */
         boolean available(ServerPlayer player);
 
+        /** Нужный контроль (ранг): Расенган — RASENGAN_CONTROL, Райкири — RAIKIRI_CONTROL. Ниже — чакра не держит форму. */
+        default net.narutomod.chakra.Rank minControl() {
+            return net.narutomod.chakra.Rank.ACADEMY;
+        }
+
         /** Удар: вся чакра руки уходит в технику. */
         void strike(ServerPlayer player, LivingEntity target, float chakra, LivingIncomingDamageEvent event);
     }
+
+    /** Требуемый контроль для будущих ударных техник. */
+    public static final net.narutomod.chakra.Rank RASENGAN_CONTROL = net.narutomod.chakra.Rank.CHUNIN,
+            RAIKIRI_CONTROL = net.narutomod.chakra.Rank.JONIN;
 
     /** Ударные техники (пока пусто: Расенган и Райкири добавятся сюда). */
     public static final List<Technique> TECHNIQUES = new ArrayList<>();
@@ -60,9 +69,10 @@ public final class HandStrike {
             }
         }
         // Базовое усиление атаки.
-        event.setAmount(event.getAmount() + chakra * DAMAGE_PER_CHAKRA);
+        float k = net.narutomod.chakra.Limbs.controlPower(p.getData(ModAttachments.CHAKRA).control());
+        event.setAmount(event.getAmount() + chakra * DAMAGE_PER_CHAKRA * k);
         double dx = p.getX() - target.getX(), dz = p.getZ() - target.getZ();
-        target.knockback(KNOCKBACK_BASE + chakra * KNOCKBACK_PER_CHAKRA, dx, dz);
+        target.knockback((KNOCKBACK_BASE + chakra * KNOCKBACK_PER_CHAKRA) * k, dx, dz);
         ServerLevel level = p.serverLevel();
         double y = target.getY() + target.getBbHeight() * 0.6;
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, target.getX(), y, target.getZ(), 8 + (int) (chakra / 3), 0.25, 0.25, 0.25, 0.08);

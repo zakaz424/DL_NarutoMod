@@ -39,6 +39,8 @@
   "msg.narutomod.seals_unknown": "The seals crumble: you don't know this technique",
   "msg.narutomod.seals_faded": "The seals faded",
   "msg.narutomod.not_enough_chakra": "Not enough chakra, the technique fell apart",
+  "msg.narutomod.unstable": "The chakra will not hold its shape",
+  "msg.narutomod.unstable_training": "The chakra will not hold its shape: your hands cannot feel it that finely yet",
   "msg.narutomod.misfire": "The technique slipped: the chakra dissipated",
   "msg.narutomod.no_earth": "No earth here for the wall to rise from",
   "msg.narutomod.training_start": "You unroll the scroll: %s",

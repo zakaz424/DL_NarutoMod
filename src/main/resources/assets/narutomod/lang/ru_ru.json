@@ -39,6 +39,8 @@
   "msg.narutomod.seals_unknown": "Печати рассыпаются: ты не знаешь этой техники",
   "msg.narutomod.seals_faded": "Печати рассеялись",
   "msg.narutomod.not_enough_chakra": "Не хватило чакры, техника рассыпалась",
+  "msg.narutomod.unstable": "Чакра не держит форму",
+  "msg.narutomod.unstable_training": "Чакра не держит форму: руки ещё не чувствуют её так тонко",
   "msg.narutomod.misfire": "Техника сорвалась: чакра рассеялась",
   "msg.narutomod.no_earth": "Здесь нет земли, стене не из чего подняться",
   "msg.narutomod.training_start": "Ты разворачиваешь свиток: %s",

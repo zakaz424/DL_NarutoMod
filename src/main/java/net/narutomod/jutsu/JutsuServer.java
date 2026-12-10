@@ -216,7 +216,7 @@ public final class JutsuServer {
     }
 
     private static void infuse(ServerPlayer player, ChakraData chakra, CastState st, ServerLevel level) {
-        float room = Math.max(0f, net.narutomod.chakra.Limbs.jutsuMax(st.prepared.minChakra, st.prepared.maxChakra, chakra.control()) - st.infused);
+        float room = Math.max(0f, st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - st.infused);
         // costFactor < 1 — техника дешевле (молния в грозу): из запаса уходит меньше, в технику идёт столько же.
         float k = st.prepared.costFactor(player);
         float need = Math.min(net.narutomod.chakra.Limbs.fillRate(chakra.control()), room) * k;
@@ -225,6 +225,18 @@ public final class JutsuServer {
             got += overflow(player, chakra, st, need - got);
         }
         st.infused += got / k;
+        if (!st.prepared.controlEnough(net.narutomod.chakra.Limbs.effectiveControl(chakra.control(), st.concentration))
+                && st.infused >= st.prepared.minChakra * 0.5f) {
+            // Контроля не хватает для этой техники: чакра не держит форму — техника срывается, влитое теряется.
+            boolean training = player.getData(ModAttachments.SKILL).training() == st.prepared;
+            st.reset();
+            player.displayClientMessage(Component.translatable(training ? "msg.narutomod.unstable_training" : "msg.narutomod.unstable"), true);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getEyeY() - 0.5, player.getZ(), 24, 0.4, 0.3, 0.4, 0.12);
+            level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.5, player.getZ(), 12, 0.3, 0.2, 0.3, 0.05);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.8f);
+            return;
+        }
         if (!st.thresholdMarked && st.infused >= st.prepared.minChakra) {
             // Порог пройден — техника сработает: звонкий отклик (слышен и рядом), у себя — лёгкая виньетка.
             st.thresholdMarked = true;
@@ -273,7 +285,7 @@ public final class JutsuServer {
         float cap = net.narutomod.chakra.Limbs.capacity(chakra.control());
         boolean full = false;
         if (st.infusing && st.prepared != null) {
-            full = st.infused >= net.narutomod.chakra.Limbs.jutsuMax(st.prepared.minChakra, st.prepared.maxChakra, chakra.control()) - 0.01f;
+            full = st.infused >= st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - 0.01f;
         } else if (st.charging) {
             full = (st.chargeArms ? st.arms : st.legs) >= cap - 0.01f;
         } else if (st.handCharging) {

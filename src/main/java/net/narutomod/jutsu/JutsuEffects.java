@@ -132,7 +132,7 @@ public final class JutsuEffects {
         ServerLevel level = p.serverLevel();
         double range = lerp(6f, 14f, t);
         // Отброс 6–14 блоков: начальная скорость ≈ дальность / 6.5 (с учётом сопротивления воздуха).
-        double strength = lerp(6f, 14f, t) / 6.5;
+        double strength = lerp(6f, 14f, t) / 6.5 * net.narutomod.chakra.Limbs.controlPower(p.getData(net.narutomod.chakra.ModAttachments.CHAKRA).control());
         double cosHalf = Math.cos(Math.toRadians(35));
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getLookAngle();
@@ -232,7 +232,7 @@ public final class JutsuEffects {
     public static void lightningStrike(ServerPlayer p, float t) {
         ServerLevel level = p.serverLevel();
         double range = lerp(12f, 24f, t);
-        float damage = lerp(5f, 12f, t);
+        float damage = lerp(5f, 12f, t) * net.narutomod.chakra.Limbs.controlPower(p.getData(net.narutomod.chakra.ModAttachments.CHAKRA).control());
         int stunTicks = Math.round(lerp(20f, 40f, t)); // оглушение 1–2 с
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getLookAngle();

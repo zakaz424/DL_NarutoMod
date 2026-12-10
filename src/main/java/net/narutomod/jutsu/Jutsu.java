@@ -37,7 +37,7 @@ public enum Jutsu {
     /** 10. Удар молнии: разряд 12–24 блока, урон и оглушение 1–2 с, в грозу на 25% дешевле.
      *  Тигр → Змея → Тигр → Птица → Тигр → Баран; 35–90; 4; N40. */
     LIGHTNING_STRIKE("lightning_strike", seq(HandSeal.TIGER, HandSeal.SNAKE, HandSeal.TIGER, HandSeal.BIRD, HandSeal.TIGER,
-            HandSeal.RAM), 35f, 90f, 4, 40, JutsuEffects::lightningStrike);
+            HandSeal.RAM), 35f, 90f, 4, 40, net.narutomod.chakra.Rank.GENIN, JutsuEffects::lightningStrike);
 
     /** Множитель интеллекта (геном) для N. Пока у всех 1.0. */
     public static final float INTELLIGENCE_MULTIPLIER = 1.0f;
@@ -59,8 +59,19 @@ public enum Jutsu {
     /** Сколько успешных применений нужно, чтобы техника стала «своей». */
     public final int mastery;
     private final Effect effect;
+    /**
+     * Какой контроль нужен, чтобы техника вообще сформировалась (ранг контроля). Ниже — чакра «не держит форму»,
+     * техника срывается при вливании. Для будущих: Расенган — Чунин, Райкири — Джонин (HandStrike).
+     */
+    public final net.narutomod.chakra.Rank minControl;
 
     Jutsu(String key, List<Set<HandSeal>> sequence, float minChakra, float maxChakra, int difficulty, int mastery, Effect effect) {
+        this(key, sequence, minChakra, maxChakra, difficulty, mastery, net.narutomod.chakra.Rank.ACADEMY, effect);
+    }
+
+    Jutsu(String key, List<Set<HandSeal>> sequence, float minChakra, float maxChakra, int difficulty, int mastery,
+          net.narutomod.chakra.Rank minControl, Effect effect) {
+        this.minControl = minControl;
         this.key = key;
         this.sequence = sequence;
         this.minChakra = minChakra;
@@ -95,6 +106,16 @@ public enum Jutsu {
     }
 
     public List<Set<HandSeal>> sequence() { return sequence; }
+
+    /** Предел вливания для игрока — по рангу владения этой техникой. */
+    public float maxFor(net.narutomod.chakra.JutsuSkill skill) {
+        return net.narutomod.chakra.Limbs.jutsuMax(minChakra, maxChakra, net.narutomod.chakra.Rank.forJutsu(skill.count(this), requiredUses()));
+    }
+
+    /** Хватает ли контроля, чтобы техника держала форму. */
+    public boolean controlEnough(float control) {
+        return net.narutomod.chakra.Rank.forControl(control).ordinal() >= minControl.ordinal();
+    }
 
     /** Сила техники 0…1 по влитой чакре. */
     public float power(float infused) {
