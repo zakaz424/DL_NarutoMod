@@ -3,6 +3,7 @@ package net.narutomod.mixin;
 import net.minecraft.client.Camera;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
 import net.narutomod.client.BodyPose;
@@ -12,7 +13,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Камера от первого лица на стене — в глазах повёрнутого тела (1,62 от стены), с плавным переходом. */
+/**
+ * Камера на стене опирается на глаза повёрнутого тела (ступни на стене + нормаль × 1,62), а не на y + 1,62.
+ * От первого лица — прямо в глазах; от третьего — отъезд назад по взгляду от этой точки с ванильной
+ * проверкой столкновений (камера не залезает в стену).
+ */
 @Mixin(Camera.class)
 public abstract class CameraWallMixin {
     @Shadow
@@ -21,12 +26,30 @@ public abstract class CameraWallMixin {
     @Shadow
     public abstract Vec3 getPosition();
 
+    @Shadow
+    protected abstract void move(float zoom, float dy, float dx);
+
+    @Shadow
+    private float getMaxZoom(float maxZoom) {
+        throw new AssertionError();
+    }
+
     @Inject(method = "setup", at = @At("TAIL"))
     private void narutomod$wallEye(BlockGetter level, Entity entity, boolean detached, boolean reverse, float partialTick, CallbackInfo ci) {
-        if (detached) return;
         Vec3 feet = new Vec3(Mth.lerp(partialTick, entity.xo, entity.getX()), Mth.lerp(partialTick, entity.yo, entity.getY()),
                 Mth.lerp(partialTick, entity.zo, entity.getZ()));
-        Vec3 eye = BodyPose.cameraEye(entity, feet, getPosition());
-        if (eye != null) setPosition(eye);
+        Vec3 vanillaEye = new Vec3(feet.x, getPosition().y, feet.z);
+        if (detached) {
+            // Ванильная точка опоры отъезда — y + высота глаз; на стене берём её же как «прежние глаза».
+            vanillaEye = new Vec3(feet.x, feet.y + entity.getEyeHeight(), feet.z);
+        }
+        Vec3 eye = BodyPose.cameraEye(entity, feet, detached ? vanillaEye : getPosition());
+        if (eye == null) return;
+        setPosition(eye);
+        if (detached) {
+            float scale = entity instanceof LivingEntity living ? living.getScale() : 1.0F;
+            float dist = net.neoforged.neoforge.client.ClientHooks.getDetachedCameraDistance((Camera) (Object) this, reverse, scale, 4.0F);
+            move(-getMaxZoom(dist * scale), 0.0F, 0.0F);
+        }
     }
 }

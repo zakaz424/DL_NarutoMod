@@ -287,11 +287,7 @@ public final class BodyPose {
             p.yHeadRot = p.yHeadRotO = yaw;
             p.setXRot(pitch);
             p.xRotO = pitch;
-            if (b.run > 0f) {
-                // Бег по стене: тот же наклон вперёд, в повёрнутой системе.
-                float yr = (float) Math.toRadians(yaw);
-                ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run, new Vector3f((float) Math.cos(yr), 0, (float) Math.sin(yr))));
-            }
+            // На стене корпус не наклоняется: тело лежит ровно по оси хитбокса (поза бега — только руки).
         } else {
             // Бег ниндзя: корпус наклонён вперёд по направлению тела.
             float bodyYaw = (float) Math.toRadians(p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * event.getPartialTick());
