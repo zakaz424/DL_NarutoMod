@@ -50,10 +50,20 @@ public final class JutsuEffects {
     // ---------------------------------------------------------------- Катон: Гокакю
 
     public static void fireball(ServerPlayer p, float t) {
-        Vec3 look = p.getLookAngle();
+        // Контроль: лучше — шар крупнее; слабый — бесформенный, с разбросом силы и курса.
+        float control = net.narutomod.chakra.Limbs.effectiveControl(
+                p.getData(net.narutomod.chakra.ModAttachments.CHAKRA).control(),
+                p.getData(net.narutomod.chakra.ModAttachments.CAST).concentration);
+        float chaos = Math.max(0f, Math.min(1f, (0.35f - control) / 0.35f));
+        float scale = 0.75f + 0.5f * control;
+        var rnd = p.getRandom();
+        t = Math.max(0f, Math.min(1f, t * (1f + (rnd.nextFloat() - 0.5f) * 0.6f * chaos)));
+        float spread = 0.25f * chaos;
+        Vec3 look = p.getLookAngle().add((rnd.nextFloat() - 0.5f) * spread, (rnd.nextFloat() - 0.5f) * spread, (rnd.nextFloat() - 0.5f) * spread).normalize();
         FireballJutsuEntity fireball = new FireballJutsuEntity(ModEntities.FIREBALL.get(), p.level());
         fireball.setOwner(p);
         fireball.setPower(t);
+        fireball.setControl(scale, chaos);
         fireball.setPos(p.getX() + look.x * 1.8, p.getEyeY() - 0.5 + look.y * 1.8, p.getZ() + look.z * 1.8);
         fireball.setDeltaMovement(look.scale(0.7 + 0.3 * t));
         p.level().addFreshEntity(fireball);
