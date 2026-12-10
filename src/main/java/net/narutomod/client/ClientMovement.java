@@ -51,6 +51,9 @@ public final class ClientMovement {
     private static final int CLIMB_TIME = 8;
     /** Shift до того, как его сняли на зацепе (иначе ваниль присаживает персонажа в воздухе). */
     private static boolean inShift;
+    /** После отрыва от земли был прыжок/рывок/отскок (тогда рывок в воздухе разрешён); «магнит к земле» на бегу. */
+    private static boolean jumped, magnet;
+    private static final net.minecraft.resources.ResourceLocation STEP_ID = NarutoMod.id("chakra_step");
     /** Притягивание к стене (Shift в воздухе, стена дальше блока): точка зацепа (ступни), сторона, рывок на чакре или «тянется». */
     private static Vec3 reachTarget;
     private static int reachSide = -1, reachTicks;
@@ -113,6 +116,7 @@ public final class ClientMovement {
         shiftTicks = p.input.shiftKeyDown ? shiftTicks + 1 : 0;
         tickWater(p);
         tickWall(p, jump);
+        tickRun(p);
         agilityAir(p);
         wasJump = jump;
         sendState();
@@ -300,6 +304,7 @@ public final class ClientMovement {
         int side = wallSide;
         wallSide = -1;
         wall = false;
+        jumped = true;
         if (WallState.CLIENT.remove(p.getId()) != null && side >= 0) p.setPos(WallState.offWall(p.position(), side));
         p.setDeltaMovement(v);
     }
@@ -505,7 +510,46 @@ public final class ClientMovement {
         return hl > 0.05 && (look.x * d.getStepX() + look.z * d.getStepZ()) / hl >= Math.cos(Math.toRadians(50)) && pitch >= -30f && pitch <= 60f;
     }
 
+    /** Бежит на чакре в ногах: спринт, ввод вперёд, в ногах есть чакра. */
+    private static boolean chakraRunning(LocalPlayer p) {
+        return p.isSprinting() && inForward > 0 && legs() > 1f;
+    }
+
+    /**
+     * Бег с чакрой в ногах: заходит на блоки до 1 высотой без прыжка; сошёл с края (не прыгал) — тянет к земле
+     * (гравитация ×2,5 до приземления, приземление мягче), рывок в воздухе в это время не срабатывает.
+     * Перестал бежать — магнит выключается.
+     */
+    private static void tickRun(LocalPlayer p) {
+        if (p.onGround() || water || wallSide >= 0 || grabSide >= 0 || p.isInWater()) {
+            jumped = false;
+            magnet = false;
+        }
+        boolean running = chakraRunning(p) && wallSide < 0 && grabSide < 0;
+        var step = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT);
+        if (step != null) {
+            if (running) {
+                step.addOrUpdateTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(STEP_ID, 0.45,
+                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+            } else if (step.hasModifier(STEP_ID)) {
+                step.removeModifier(STEP_ID);
+            }
+        }
+        if (p.onGround() || water || wallSide >= 0 || grabSide >= 0 || reachTarget != null || p.isInWater() || p.isFallFlying()
+                || p.getAbilities().flying) return;
+        if (!magnet && running && !jumped && p.getDeltaMovement().y < 0) {
+            magnet = true;
+            PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.MAGNET, 0f));
+        }
+        if (magnet && !running) magnet = false;
+        if (magnet) {
+            Vec3 v = p.getDeltaMovement();
+            p.setDeltaMovement(v.x, Math.max(-3.0, v.y - p.getGravity() * 1.5 * Limbs.DRAG), v.z);
+        }
+    }
+
     private static void endGrab(LocalPlayer p, Vec3 v) {
+        jumped = true;
         climbTicks = -1;
         ledge = false;
         grabSide = -1;
@@ -526,7 +570,7 @@ public final class ClientMovement {
      */
     private static void agilityAir(LocalPlayer p) {
         float a = ClientState.agility;
-        if (a <= 0f || wallSide >= 0 || grabSide >= 0 || reachTarget != null || water || p.onGround() || p.isInWater() || p.isInLava() || p.isFallFlying()
+        if (a <= 0f || magnet || wallSide >= 0 || grabSide >= 0 || reachTarget != null || water || p.onGround() || p.isInWater() || p.isInLava() || p.isFallFlying()
                 || p.onClimbable() || p.isNoGravity() || p.getAbilities().flying
                 || p.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION) || p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)) return;
         Vec3 v = p.getDeltaMovement();
@@ -598,6 +642,7 @@ public final class ClientMovement {
     @SubscribeEvent
     public static void onJump(LivingEvent.LivingJumpEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player || wallSide >= 0) return;
+        jumped = true;
         var options = Minecraft.getInstance().options;
         boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
         if (!up && !dash) return;
@@ -620,14 +665,18 @@ public final class ClientMovement {
     }
     /** Отпустил R без сложенной техники в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
-        if (ClientState.prepared != null || p.onGround() || water || wall || grabSide >= 0) return;
+        // На бегу, сойдя с края без прыжка, рывка нет (магнит к земле): только после прыжка или если уже не бежит.
+        if (ClientState.prepared != null || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
         float legs = legs();
         if (legs < Limbs.BOOST_MIN) return;
-        p.setDeltaMovement(p.getLookAngle().scale(Limbs.boostedJumpVelocity(legs)));
-        boost(p, MoveBoostPayload.DASH, legs);
+        Vec3 look = p.getLookAngle();
+        p.setDeltaMovement(look.scale(Limbs.boostedJumpVelocity(legs)));
+        // Смотришь вниз круче 45° — рывок вниз, чтобы быстрее приземлиться (приземление смягчается сильнее).
+        boost(p, p.getXRot() > 45f ? MoveBoostPayload.DASH_DOWN : MoveBoostPayload.DASH, legs);
     }
 
     private static void boost(Player p, int kind, float used) {
+        jumped = true;
         spent += used;
         PacketDistributor.sendToServer(new MoveBoostPayload(kind, used));
         p.playSound(SoundEvents.BREEZE_JUMP, 0.5f, 1.2f);
@@ -662,6 +711,7 @@ public final class ClientMovement {
         wallSide = -1;
         grabSide = -1;
         climbTicks = -1;
+        jumped = magnet = false;
         reachTarget = null;
         sentAny = false;
         spent = 0;

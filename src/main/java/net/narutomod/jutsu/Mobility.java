@@ -222,6 +222,12 @@ public final class Mobility {
     public static void onBoost(ServerPlayer p, int kind, float used) {
         CastState st = p.getData(ModAttachments.CAST);
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        if (kind == net.narutomod.network.MoveBoostPayload.MAGNET) {
+            // Сошёл с края на бегу: тянет к земле, приземление мягче на несколько блоков.
+            st.boostSoften = Math.max(st.boostSoften, 4f);
+            st.boostUntil = Math.max(st.boostUntil, p.level().getGameTime() + 60);
+            return;
+        }
         if (kind == net.narutomod.network.MoveBoostPayload.WALL_GRAB) {
             // Зацепился за стену в воздухе: падение прервано.
             p.resetFallDistance();
@@ -233,7 +239,7 @@ public final class Mobility {
         st.legs -= taken;
         p.resetFallDistance();
         // Смягчить приземление на ту высоту, что прибавила чакра (+ запас), в течение 5 секунд.
-        st.boostSoften = (float) Limbs.jumpExtra(taken) + 1.5f;
+        st.boostSoften = (float) Limbs.jumpExtra(taken) + 1.5f + (kind == net.narutomod.network.MoveBoostPayload.DASH_DOWN ? 4f : 0f);
         st.boostUntil = p.level().getGameTime() + 100;
         p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
     }
