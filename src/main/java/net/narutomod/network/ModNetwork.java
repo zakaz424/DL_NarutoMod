@@ -36,6 +36,14 @@ public final class ModNetwork {
                 ClientState.infusing = payload.infusing();
             });
         });
+        registrar.playToClient(SkillSyncPayload.TYPE, SkillSyncPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                ClientState.training = Jutsu.byId(payload.training());
+                ClientState.sealUses = payload.sealUses().stream().mapToInt(Integer::intValue).toArray();
+                ClientState.jutsuCounts = payload.jutsuCounts().stream().mapToInt(Integer::intValue).toArray();
+                ClientState.unlockedMask = payload.unlocked();
+            });
+        });
     }
 
     private ModNetwork() {}

@@ -14,7 +14,9 @@ import net.narutomod.NarutoMod;
 import net.narutomod.chakra.CastState;
 import net.narutomod.chakra.ChakraData;
 import net.narutomod.chakra.ModAttachments;
+import net.narutomod.chakra.JutsuSkill;
 import net.narutomod.network.ChakraSyncPayload;
+import net.narutomod.network.SkillSyncPayload;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
@@ -35,6 +37,22 @@ public final class JutsuServer {
     public static final float BODY_REGEN_FULL = 0.05f, BODY_REGEN_FED = 0.015f;
     /** Сколько тиков сложенные печати «держатся» без вливания чакры. */
     public static final int PREPARED_TIMEOUT = 200;
+    /** На сколько растёт объём синей чакры за удачное применение тренируемой техники. */
+    public static final float TRAINING_GROWTH = 0.5f;
+
+    public static void onScrollUse(ServerPlayer player, Jutsu jutsu) {
+        JutsuSkill skill = player.getData(ModAttachments.SKILL);
+        skill.unlock(jutsu);
+        if (skill.training() == jutsu) {
+            skill.setTraining(null);
+            player.displayClientMessage(Component.translatable("msg.narutomod.training_stop"), true);
+        } else {
+            skill.setTraining(jutsu);
+            player.displayClientMessage(Component.translatable("msg.narutomod.training_start", jutsu.displayName()), true);
+        }
+        player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 1.0f);
+        player.getData(ModAttachments.CAST).skillDirty = true;
+    }
 
     public static void onSeals(ServerPlayer player, List<HandSeal> seals) {
         CastState st = player.getData(ModAttachments.CAST);
@@ -49,7 +67,14 @@ public final class JutsuServer {
             level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.4, player.getZ(), 6, 0.2, 0.1, 0.2, 0.01);
             return;
         }
+        if (!player.getData(ModAttachments.SKILL).isUnlocked(jutsu)) {
+            // Без свитка невыученная техника не складывается.
+            player.displayClientMessage(Component.translatable("msg.narutomod.seals_unknown"), true);
+            level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.4, player.getZ(), 8, 0.25, 0.1, 0.25, 0.01);
+            return;
+        }
         st.prepared = jutsu;
+        st.preparedSeals = List.copyOf(seals);
         st.preparedAt = level.getGameTime();
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.6f, 1.4f);
     }
@@ -65,11 +90,26 @@ public final class JutsuServer {
 
     private static void release(ServerPlayer player, CastState st) {
         Jutsu jutsu = st.prepared;
+        List<HandSeal> seals = st.preparedSeals;
         float infused = st.infused;
         st.reset();
         if (jutsu == null) return;
         if (infused >= jutsu.minChakra) {
+            JutsuSkill skill = player.getData(ModAttachments.SKILL);
+            ChakraData chakra = player.getData(ModAttachments.CHAKRA);
+            if (player.getRandom().nextFloat() < skill.misfireChance(jutsu)) {
+                // Осечка: половина влитой чакры рассеивается, остальное возвращается.
+                chakra.regenSpirit(infused * 0.5f);
+                player.displayClientMessage(Component.translatable("msg.narutomod.misfire"), true);
+                player.serverLevel().sendParticles(ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.4, player.getZ(), 14, 0.3, 0.2, 0.3, 0.03);
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.9f);
+                return;
+            }
             jutsu.cast(player, infused);
+            // Пока техника тренируется, внутренний объём чакры растёт быстрее.
+            if (skill.training() == jutsu && skill.count(jutsu) < jutsu.mastery) chakra.growSpiritMax(TRAINING_GROWTH);
+            skill.recordSuccess(jutsu, seals);
+            st.skillDirty = true;
         } else {
             // Чакры не хватило: она рассеивается, техника не выходит.
             player.displayClientMessage(Component.translatable("msg.narutomod.not_enough_chakra"), true);
@@ -131,6 +171,10 @@ public final class JutsuServer {
                 || Math.abs(c.spirit() - st.sentSpirit) >= 0.5f || Math.abs(c.body() - st.sentBody) >= 0.5f
                 || c.spiritMax() != st.sentSpiritMax || c.bodyMax() != st.sentBodyMax
                 || prepared != st.sentPrepared || st.infusing != st.sentInfusing;
+        if (st.skillDirty) {
+            st.skillDirty = false;
+            PacketDistributor.sendToPlayer(player, SkillSyncPayload.of(player.getData(ModAttachments.SKILL)));
+        }
         if (!changed) return;
         st.sentSpirit = c.spirit();
         st.sentSpiritMax = c.spiritMax();

@@ -2,6 +2,7 @@ package net.narutomod;
 
 import net.narutomod.chakra.ModAttachments;
 import net.narutomod.entity.ModEntities;
+import net.narutomod.item.ModItems;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -14,6 +15,8 @@ public class NarutoMod {
     public NarutoMod(IEventBus modBus, ModContainer container) {
         ModAttachments.ATTACHMENTS.register(modBus);
         ModEntities.ENTITIES.register(modBus);
+        ModItems.ITEMS.register(modBus);
+        ModItems.TABS.register(modBus);
     }
 
     public static ResourceLocation id(String path) {

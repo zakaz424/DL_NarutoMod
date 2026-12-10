@@ -17,6 +17,12 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    public static final Supplier<AttachmentType<JutsuSkill>> SKILL = ATTACHMENTS.register("skill",
+            () -> AttachmentType.builder(() -> new JutsuSkill())
+                    .serialize(JutsuSkill.CODEC)
+                    .copyOnDeath()
+                    .build());
+
     public static final Supplier<AttachmentType<CastState>> CAST = ATTACHMENTS.register("cast",
             () -> AttachmentType.builder(() -> new CastState()).build());
 

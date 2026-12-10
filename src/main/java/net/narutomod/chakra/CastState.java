@@ -1,10 +1,15 @@
 package net.narutomod.chakra;
 
+import java.util.List;
+
+import net.narutomod.jutsu.HandSeal;
 import net.narutomod.jutsu.Jutsu;
 
 /** Временное (не сохраняемое) состояние каста: сложенная техника, влитая чакра, что уже отослано клиенту. */
 public class CastState {
     public Jutsu prepared;
+    /** Какими именно печатями сложена техника (для опыта печатей). */
+    public List<HandSeal> preparedSeals = List.of();
     public long preparedAt;
     public boolean infusing;
     public float infused;
@@ -21,6 +26,7 @@ public class CastState {
 
     public void reset() {
         prepared = null;
+        preparedSeals = List.of();
         infusing = false;
         infused = 0f;
     }

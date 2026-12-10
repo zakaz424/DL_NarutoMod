@@ -1,0 +1,88 @@
+package net.narutomod.chakra;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.narutomod.jutsu.HandSeal;
+import net.narutomod.jutsu.Jutsu;
+
+/**
+ * Скрытый навык игрока: какие свитки он разворачивал, сколько раз успешно применил каждую технику
+ * и сколько раз каждая печать участвовала в удачной технике. Игроку числа не показываются:
+ * он чувствует их по скорости складывания печатей, по осечкам и по описанию свитка.
+ */
+public class JutsuSkill {
+    public static final Codec<JutsuSkill> CODEC = RecordCodecBuilder.create(i -> i.group(
+            Codec.STRING.optionalFieldOf("training", "").forGetter(s -> s.training),
+            Codec.STRING.listOf().optionalFieldOf("unlocked", List.of()).forGetter(s -> List.copyOf(s.unlocked)),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("counts", Map.of()).forGetter(s -> s.counts),
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("seal_uses", Map.of()).forGetter(s -> s.sealUses)
+    ).apply(i, JutsuSkill::new));
+
+    private String training;
+    private final Set<String> unlocked;
+    private final Map<String, Integer> counts;
+    private final Map<String, Integer> sealUses;
+
+    public JutsuSkill() {
+        this("", List.of(), Map.of(), Map.of());
+    }
+
+    private JutsuSkill(String training, List<String> unlocked, Map<String, Integer> counts, Map<String, Integer> sealUses) {
+        this.training = training;
+        this.unlocked = new HashSet<>(unlocked);
+        this.counts = new HashMap<>(counts);
+        this.sealUses = new HashMap<>(sealUses);
+    }
+
+    private static String sealKey(HandSeal s) {
+        return s.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    public Jutsu training() {
+        return training.isEmpty() ? null : Jutsu.byKey(training);
+    }
+
+    public void setTraining(Jutsu j) {
+        training = j == null ? "" : j.key();
+    }
+
+    public boolean isUnlocked(Jutsu j) {
+        return unlocked.contains(j.key());
+    }
+
+    public void unlock(Jutsu j) {
+        unlocked.add(j.key());
+    }
+
+    public int count(Jutsu j) {
+        return counts.getOrDefault(j.key(), 0);
+    }
+
+    public int sealUses(HandSeal s) {
+        return sealUses.getOrDefault(sealKey(s), 0);
+    }
+
+    /** Удачное применение: растёт счётчик техники и каждой печати, что в ней была сложена. */
+    public void recordSuccess(Jutsu j, List<HandSeal> seals) {
+        counts.merge(j.key(), 1, Integer::sum);
+        for (HandSeal s : seals) sealUses.merge(sealKey(s), 1, Integer::sum);
+    }
+
+    /** Шанс осечки при правильных печатях: 10% × сложность на первом применении, линейно до 0 к N-му. */
+    public float misfireChance(Jutsu j) {
+        float progress = Math.min(1f, count(j) / (float) j.mastery);
+        return 0.10f * j.difficulty * (1f - progress);
+    }
+
+    public long unlockedMask() {
+        long mask = 0;
+        for (Jutsu j : Jutsu.values()) if (isUnlocked(j)) mask |= 1L << j.ordinal();
+        return mask;
+    }
+}
