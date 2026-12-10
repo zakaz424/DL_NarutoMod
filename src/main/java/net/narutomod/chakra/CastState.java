@@ -5,7 +5,7 @@ import java.util.List;
 import net.narutomod.jutsu.HandSeal;
 import net.narutomod.jutsu.Jutsu;
 
-/** Временное (не сохраняемое) состояние каста: сложенная техника, влитая чакра, что уже отослано клиенту. */
+/** Временное (не сохраняемое) состояние: сложенная техника, влитая чакра, чакра в конечностях, что отослано клиенту. */
 public class CastState {
     public Jutsu prepared;
     /** Какими именно печатями сложена техника (для опыта печатей). */
@@ -13,6 +13,20 @@ public class CastState {
     public long preparedAt;
     public boolean infusing;
     public float infused;
+    /** Влито из телесной энергии (излишек), уже предупредили игрока. */
+    public boolean overflowWarned;
+
+    // Чакра в конечностях (мобильность): накапливается кнопкой вливания, когда техника не сложена.
+    public float legs, arms;
+    /** Кнопка вливания зажата без сложенной техники; true — в руки (присед при нажатии), false — в ноги. */
+    public boolean charging, chargeArms;
+
+    // Что сообщает клиент о своём движении.
+    public boolean concentration, waterWalking, wallWalking;
+
+    // Распознавание силы.
+    public float tension;
+    public long horrorUntil;
 
     // Для медитации: положение в прошлом тике.
     public double lastX = Double.NaN, lastZ = Double.NaN;
@@ -22,6 +36,8 @@ public class CastState {
     public float sentSpirit = Float.NaN, sentSpiritMax, sentBody, sentBodyMax;
     public int sentPrepared = -2;
     public boolean sentInfusing;
+    public float sentLegs = Float.NaN, sentArms, sentTension, sentControl;
+    public boolean sentHorror;
     public boolean skillDirty = true;
 
     public void reset() {
@@ -29,5 +45,6 @@ public class CastState {
         preparedSeals = List.of();
         infusing = false;
         infused = 0f;
+        overflowWarned = false;
     }
 }

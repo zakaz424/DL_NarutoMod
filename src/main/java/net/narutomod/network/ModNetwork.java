@@ -5,6 +5,7 @@ import net.narutomod.NarutoMod;
 import net.narutomod.client.ClientState;
 import net.narutomod.jutsu.Jutsu;
 import net.narutomod.jutsu.JutsuServer;
+import net.narutomod.jutsu.Mobility;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -24,6 +25,30 @@ public final class ModNetwork {
         registrar.playToServer(ChakraInfusePayload.TYPE, ChakraInfusePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onInfuse(player, payload.pressed());
+            });
+        });
+        registrar.playToServer(MovementStatePayload.TYPE, MovementStatePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onMovementState(player, payload.flags());
+            });
+        });
+        registrar.playToServer(MoveBoostPayload.TYPE, MoveBoostPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) Mobility.onBoost(player, payload.kind(), payload.used());
+            });
+        });
+        registrar.playToServer(DispelPayload.TYPE, DispelPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) Mobility.dispel(player);
+            });
+        });
+        registrar.playToClient(LimbSyncPayload.TYPE, LimbSyncPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                ClientState.legs = payload.legs();
+                ClientState.arms = payload.arms();
+                ClientState.control = payload.control();
+                ClientState.tension = payload.tension();
+                ClientState.horror = payload.horror();
             });
         });
         registrar.playToClient(ChakraSyncPayload.TYPE, ChakraSyncPayload.STREAM_CODEC, (payload, ctx) -> {

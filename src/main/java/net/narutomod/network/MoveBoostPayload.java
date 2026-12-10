@@ -1,0 +1,25 @@
+package net.narutomod.network;
+
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.narutomod.NarutoMod;
+
+/**
+ * Клиент → сервер: игрок сделал усиленное чакрой движение (прыжок, рывок в воздухе, отталкивание от стены),
+ * на него ушло used чакры из ног. Само движение клиент применяет сразу, сервер списывает чакру.
+ */
+public record MoveBoostPayload(int kind, float used) implements CustomPacketPayload {
+    public static final int JUMP = 0, DASH = 1, WALL_JUMP = 2;
+    public static final Type<MoveBoostPayload> TYPE = new Type<>(NarutoMod.id("move_boost"));
+    public static final StreamCodec<ByteBuf, MoveBoostPayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, MoveBoostPayload::kind,
+            ByteBufCodecs.FLOAT, MoveBoostPayload::used,
+            MoveBoostPayload::new);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

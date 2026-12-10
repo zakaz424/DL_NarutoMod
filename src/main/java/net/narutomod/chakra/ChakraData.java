@@ -17,20 +17,51 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("chakra", DEFAULT_MAX).forGetter(d -> d.spirit),
             Codec.FLOAT.optionalFieldOf("max", DEFAULT_MAX).forGetter(d -> d.spiritMax),
             Codec.FLOAT.optionalFieldOf("body", DEFAULT_MAX).forGetter(d -> d.body),
-            Codec.FLOAT.optionalFieldOf("body_max", DEFAULT_MAX).forGetter(d -> d.bodyMax)
+            Codec.FLOAT.optionalFieldOf("body_max", DEFAULT_MAX).forGetter(d -> d.bodyMax),
+            Codec.FLOAT.optionalFieldOf("control", 0f).forGetter(d -> d.control)
     ).apply(i, ChakraData::new));
 
     private float spirit, spiritMax, body, bodyMax;
+    /** Контроль чакры 0…1 (скрытый). Растёт от удачных техник, ходьбы по воде и стенам. */
+    private float control;
 
-    public ChakraData(float spirit, float spiritMax, float body, float bodyMax) {
+    public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control) {
         this.spiritMax = spiritMax;
         this.bodyMax = bodyMax;
         this.spirit = clamp(spirit, spiritMax);
         this.body = clamp(body, bodyMax);
+        this.control = Math.max(0f, Math.min(1f, control));
     }
 
     public static ChakraData fresh() {
-        return new ChakraData(DEFAULT_MAX, DEFAULT_MAX, DEFAULT_MAX, DEFAULT_MAX);
+        return new ChakraData(DEFAULT_MAX, DEFAULT_MAX, DEFAULT_MAX, DEFAULT_MAX, 0f);
+    }
+
+    public float control() { return control; }
+
+    /** Прирост контроля замедляется к максимуму. */
+    public void trainControl(float amount) {
+        control = Math.min(1f, control + amount * (1f - control * 0.5f));
+    }
+
+    public void setControl(float v) { control = Math.max(0f, Math.min(1f, v)); }
+
+    /** Новый максимальный объём синей чакры (запас обрезается по нему). */
+    public void setSpiritMax(float v) {
+        spiritMax = Math.max(1f, v);
+        spirit = clamp(spirit, spiritMax);
+    }
+
+    /** Забирает до amount красной (телесной) энергии, возвращает сколько реально забрано. */
+    public float drainBody(float amount) {
+        float taken = Math.max(0f, Math.min(amount, body));
+        body -= taken;
+        return taken;
+    }
+
+    /** Условная «мощь» для распознавания силы: объём × (1 + контроль). */
+    public float might() {
+        return spiritMax / DEFAULT_MAX * (1f + control);
     }
 
     private static float clamp(float v, float max) { return Math.max(0f, Math.min(max, v)); }

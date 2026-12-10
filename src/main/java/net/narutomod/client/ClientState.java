@@ -12,6 +12,12 @@ public final class ClientState {
     public static Jutsu prepared;
     public static boolean infusing;
 
+    /** Чакра в ногах и руках, контроль, напряжение от чужой чакры (0…1), ужас. */
+    public static float legs, arms, control, tension;
+    public static boolean horror;
+    /** Игрок держит печать экономной концентрации (ПКМ в меню печатей). */
+    public static boolean concentration;
+
     /** Техника, которую игрок сейчас учит по свитку (подсказки в меню печатей). */
     public static Jutsu training;
     public static int[] sealUses = new int[HandSeal.values().length];

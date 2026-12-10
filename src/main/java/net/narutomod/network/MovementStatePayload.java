@@ -1,0 +1,23 @@
+package net.narutomod.network;
+
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.narutomod.NarutoMod;
+
+/**
+ * Клиент → сервер: состояние движения, которое видно только клиенту.
+ * flags: 1 — сложена печать экономной концентрации (ПКМ в колесе), 2 — идёт по воде, 4 — идёт по стене.
+ */
+public record MovementStatePayload(int flags) implements CustomPacketPayload {
+    public static final int CONCENTRATION = 1, WATER = 2, WALL = 4;
+    public static final Type<MovementStatePayload> TYPE = new Type<>(NarutoMod.id("movement_state"));
+    public static final StreamCodec<ByteBuf, MovementStatePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, MovementStatePayload::flags, MovementStatePayload::new);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

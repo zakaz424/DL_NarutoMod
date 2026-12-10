@@ -46,5 +46,22 @@
   "msg.narutomod.misfire": "The technique slipped: the chakra dissipated",
   "msg.narutomod.no_earth": "No earth here for the wall to rise from",
   "msg.narutomod.training_start": "You unroll the scroll: %s",
-  "msg.narutomod.training_stop": "You roll the scroll up"
+  "msg.narutomod.training_stop": "You roll the scroll up",
+  "msg.narutomod.overflow": "Spirit chakra is gone - the technique draws on your body",
+  "msg.narutomod.horror": "Their chakra is so heavy your body won't obey",
+  "msg.narutomod.need_concentration": "Not enough control: hold the concentration seal",
+  "key.narutomod.dispel": "Dispel technique (clones, mist, seals)",
+  "key.narutomod.seal.rat": "Seal: Rat",
+  "key.narutomod.seal.ox": "Seal: Ox",
+  "key.narutomod.seal.tiger": "Seal: Tiger",
+  "key.narutomod.seal.hare": "Seal: Hare",
+  "key.narutomod.seal.dragon": "Seal: Dragon",
+  "key.narutomod.seal.snake": "Seal: Snake",
+  "key.narutomod.seal.horse": "Seal: Horse",
+  "key.narutomod.seal.ram": "Seal: Ram",
+  "key.narutomod.seal.monkey": "Seal: Monkey",
+  "key.narutomod.seal.bird": "Seal: Bird",
+  "key.narutomod.seal.dog": "Seal: Dog",
+  "key.narutomod.seal.boar": "Seal: Boar",
+  "screen.narutomod.concentration": "Concentration seal"
 }

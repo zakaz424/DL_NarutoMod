@@ -61,6 +61,11 @@ public final class WorldEffects {
         MISTS.add(new Mist(level.dimension(), center, radius, level.getGameTime() + ticks, owner));
     }
 
+    /** Рассеивает весь туман, выпущенный игроком. */
+    public static void removeMists(ServerLevel level, UUID owner) {
+        MISTS.removeIf(m -> m.owner.equals(owner) && m.dim.equals(level.dimension()));
+    }
+
     @SubscribeEvent
     public static void onLevelTick(LevelTickEvent.Post event) {
         if (!(event.getLevel() instanceof ServerLevel level)) return;

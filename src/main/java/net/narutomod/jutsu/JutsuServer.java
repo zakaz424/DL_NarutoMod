@@ -2,8 +2,6 @@ package net.narutomod.jutsu;
 
 import java.util.List;
 
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -13,13 +11,14 @@ import net.minecraft.sounds.SoundSource;
 import net.narutomod.NarutoMod;
 import net.narutomod.chakra.CastState;
 import net.narutomod.chakra.ChakraData;
-import net.narutomod.chakra.ModAttachments;
 import net.narutomod.chakra.JutsuSkill;
+import net.narutomod.chakra.ModAttachments;
 import net.narutomod.network.ChakraSyncPayload;
+import net.narutomod.network.LimbSyncPayload;
+import net.narutomod.network.MovementStatePayload;
 import net.narutomod.network.SkillSyncPayload;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -31,6 +30,8 @@ public final class JutsuServer {
     public static final float INFUSE_RATE = 1.0f;
     /** Восстановление синей чакры в тик: обычное, в медитации (присел и не двигаешься), во сне. */
     public static final float SPIRIT_REGEN = 0.025f, SPIRIT_REGEN_MEDITATION = 0.15f, SPIRIT_REGEN_SLEEP = 0.35f;
+    /** Печать экономной концентрации умножает восстановление. */
+    public static final float CONCENTRATION_REGEN_MULT = 2f;
     /** Сколько тиков неподвижности в приседе нужно, чтобы началась медитация. */
     public static final int MEDITATION_DELAY = 30;
     /** Восстановление красной чакры в тик: сытый / не голодный. */
@@ -39,6 +40,8 @@ public final class JutsuServer {
     public static final int PREPARED_TIMEOUT = 200;
     /** На сколько растёт объём синей чакры за удачное применение тренируемой техники. */
     public static final float TRAINING_GROWTH = 0.5f;
+    /** Прирост контроля за удачную технику (× сложность). */
+    public static final float CONTROL_PER_SUCCESS = 0.004f;
 
     public static void onScrollUse(ServerPlayer player, Jutsu jutsu) {
         JutsuSkill skill = player.getData(ModAttachments.SKILL);
@@ -79,13 +82,31 @@ public final class JutsuServer {
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.6f, 1.4f);
     }
 
+    /**
+     * Кнопка вливания. Есть сложенная техника — чакра идёт в неё.
+     * Нет — чакра копится в ногах (с шифтом — в руках) для мобильности.
+     */
     public static void onInfuse(ServerPlayer player, boolean pressed) {
         CastState st = player.getData(ModAttachments.CAST);
         if (pressed) {
-            if (st.prepared != null) st.infusing = true;
+            if (st.prepared != null) {
+                st.infusing = true;
+            } else {
+                st.charging = true;
+                st.chargeArms = player.isShiftKeyDown();
+            }
         } else if (st.infusing) {
             release(player, st);
+        } else if (st.charging) {
+            Mobility.onChargeRelease(player, st);
         }
+    }
+
+    public static void onMovementState(ServerPlayer player, int flags) {
+        CastState st = player.getData(ModAttachments.CAST);
+        st.concentration = (flags & MovementStatePayload.CONCENTRATION) != 0;
+        st.waterWalking = (flags & MovementStatePayload.WATER) != 0;
+        st.wallWalking = (flags & MovementStatePayload.WALL) != 0;
     }
 
     private static void release(ServerPlayer player, CastState st) {
@@ -108,6 +129,8 @@ public final class JutsuServer {
             jutsu.cast(player, infused);
             // Пока техника тренируется, внутренний объём чакры растёт быстрее.
             if (skill.training() == jutsu && skill.count(jutsu) < jutsu.requiredUses()) chakra.growSpiritMax(TRAINING_GROWTH);
+            // Удачные техники развивают контроль; сложные — сильнее.
+            chakra.trainControl(CONTROL_PER_SUCCESS * jutsu.difficulty);
             skill.recordSuccess(jutsu, seals);
             st.skillDirty = true;
         } else {
@@ -124,42 +147,91 @@ public final class JutsuServer {
         ChakraData chakra = player.getData(ModAttachments.CHAKRA);
         CastState st = player.getData(ModAttachments.CAST);
         ServerLevel level = player.serverLevel();
+        long now = level.getGameTime();
 
         tickBody(player, chakra);
+        boolean moving = trackMovement(player, st);
 
         if (st.infusing && st.prepared != null) {
-            float room = st.prepared.maxChakra - st.infused;
-            // costFactor < 1 — техника дешевле (молния в грозу): из запаса уходит меньше, в технику идёт столько же.
-            float k = st.prepared.costFactor(player);
-            st.infused += chakra.drainSpirit(Math.min(INFUSE_RATE, room) * k) / k;
-            // Вместо шкалы — ощущение: чем больше влито, тем плотнее свечение у рук.
-            if (level.getGameTime() % 3 == 0) {
-                int count = 1 + (int) (st.infused / 10f);
-                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getEyeY() - 0.6, player.getZ(),
-                        count, 0.25, 0.2, 0.25, 0.005);
-            }
+            infuse(player, chakra, st, level);
         } else {
-            if (st.prepared != null && level.getGameTime() - st.preparedAt > PREPARED_TIMEOUT) {
+            if (st.prepared != null && now - st.preparedAt > PREPARED_TIMEOUT) {
                 st.reset();
                 player.displayClientMessage(Component.translatable("msg.narutomod.seals_faded"), true);
             }
-            chakra.regenSpirit(spiritRegen(player, st));
+            if (!st.charging) {
+                float regen = spiritRegen(player, st);
+                if (st.concentration) regen *= CONCENTRATION_REGEN_MULT;
+                chakra.regenSpirit(regen);
+            }
         }
-        sync(player, chakra, st, level.getGameTime() % 40 == 0);
+        if (!player.isAlive()) return;
+
+        Mobility.tick(player, chakra, st, moving);
+        if (now % 4 == 0) Mobility.sense(player, chakra, st);
+        sync(player, chakra, st, now % 40 == 0);
     }
 
-    private static float spiritRegen(ServerPlayer player, CastState st) {
-        if (player.isSleeping()) return SPIRIT_REGEN_SLEEP;
+    private static void infuse(ServerPlayer player, ChakraData chakra, CastState st, ServerLevel level) {
+        float room = st.prepared.maxChakra - st.infused;
+        // costFactor < 1 — техника дешевле (молния в грозу): из запаса уходит меньше, в технику идёт столько же.
+        float k = st.prepared.costFactor(player);
+        float need = Math.min(INFUSE_RATE, room) * k;
+        float got = chakra.drainSpirit(need);
+        if (got < need && need > 0) {
+            got += overflow(player, chakra, st, need - got);
+        }
+        st.infused += got / k;
+        // Вместо шкалы — ощущение: чем больше влито, тем плотнее свечение у рук.
+        if (level.getGameTime() % 3 == 0) {
+            int count = 1 + (int) (st.infused / 10f);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getEyeY() - 0.6, player.getZ(),
+                    count, 0.25, 0.2, 0.25, 0.005);
+        }
+    }
+
+    /**
+     * Излишек: духовная чакра кончилась, техника тянет телесную энергию. Телесная энергия — это здоровье:
+     * каждая единица отнимает maxHealth / bodyMax здоровья, всё потратишь — умрёшь.
+     */
+    private static float overflow(ServerPlayer player, ChakraData chakra, CastState st, float amount) {
+        if (!st.overflowWarned) {
+            st.overflowWarned = true;
+            player.displayClientMessage(Component.translatable("msg.narutomod.overflow"), true);
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.0f, 1.0f);
+        }
+        float taken = chakra.drainBody(amount);
+        float damage = taken * player.getMaxHealth() / Math.max(1f, chakra.bodyMax());
+        float health = player.getHealth() - damage;
+        if (chakra.body() <= 0f || health <= 0f) {
+            player.invulnerableTime = 0;
+            player.hurt(player.damageSources().magic(), Float.MAX_VALUE);
+        } else {
+            player.setHealth(health);
+        }
+        if (player.level().getGameTime() % 4 == 0) {
+            player.serverLevel().sendParticles(ParticleTypes.DAMAGE_INDICATOR, player.getX(), player.getEyeY() - 0.5, player.getZ(), 1, 0.2, 0.2, 0.2, 0.0);
+        }
+        return taken;
+    }
+
+    /** Запоминает позицию; true — если игрок за тик сдвинулся. */
+    private static boolean trackMovement(ServerPlayer player, CastState st) {
         double dx = Double.isNaN(st.lastX) ? 0 : player.getX() - st.lastX;
         double dz = Double.isNaN(st.lastZ) ? 0 : player.getZ() - st.lastZ;
         st.lastX = player.getX();
         st.lastZ = player.getZ();
-        boolean still = player.isShiftKeyDown() && player.onGround() && dx * dx + dz * dz < 1.0e-4;
-        st.stillTicks = still ? st.stillTicks + 1 : 0;
+        boolean still = dx * dx + dz * dz < 1.0e-4;
+        st.stillTicks = still && player.isShiftKeyDown() && player.onGround() ? st.stillTicks + 1 : 0;
+        return !still;
+    }
+
+    private static float spiritRegen(ServerPlayer player, CastState st) {
+        if (player.isSleeping()) return SPIRIT_REGEN_SLEEP;
         return st.stillTicks >= MEDITATION_DELAY ? SPIRIT_REGEN_MEDITATION : SPIRIT_REGEN;
     }
 
-    /** Красная (телесная) энергия копится от сытости. Пока ничем не тратится. */
+    /** Красная (телесная) энергия копится от сытости. Тратится на излишек при технике. */
     private static void tickBody(ServerPlayer player, ChakraData chakra) {
         int food = player.getFoodData().getFoodLevel();
         if (food >= 18) chakra.regenBody(BODY_REGEN_FULL);
@@ -177,15 +249,31 @@ public final class JutsuServer {
             st.skillDirty = false;
             PacketDistributor.sendToPlayer(player, SkillSyncPayload.of(player.getData(ModAttachments.SKILL)));
         }
-        if (!changed) return;
-        st.sentSpirit = c.spirit();
-        st.sentSpiritMax = c.spiritMax();
-        st.sentBody = c.body();
-        st.sentBodyMax = c.bodyMax();
-        st.sentPrepared = prepared;
-        st.sentInfusing = st.infusing;
-        PacketDistributor.sendToPlayer(player,
-                new ChakraSyncPayload(c.spirit(), c.spiritMax(), c.body(), c.bodyMax(), prepared, st.infusing));
+        if (changed) {
+            st.sentSpirit = c.spirit();
+            st.sentSpiritMax = c.spiritMax();
+            st.sentBody = c.body();
+            st.sentBodyMax = c.bodyMax();
+            st.sentPrepared = prepared;
+            st.sentInfusing = st.infusing;
+            PacketDistributor.sendToPlayer(player,
+                    new ChakraSyncPayload(c.spirit(), c.spiritMax(), c.body(), c.bodyMax(), prepared, st.infusing));
+        }
+
+        boolean horror = player.level().getGameTime() < st.horrorUntil;
+        boolean limbs = force || Float.isNaN(st.sentLegs)
+                || Math.abs(st.legs - st.sentLegs) >= 0.25f || Math.abs(st.arms - st.sentArms) >= 0.25f
+                || (st.legs == 0f) != (st.sentLegs == 0f) || (st.arms == 0f) != (st.sentArms == 0f)
+                || Math.abs(c.control() - st.sentControl) >= 0.002f
+                || Math.abs(st.tension - st.sentTension) >= 0.02f || horror != st.sentHorror;
+        if (limbs) {
+            st.sentLegs = st.legs;
+            st.sentArms = st.arms;
+            st.sentControl = c.control();
+            st.sentTension = st.tension;
+            st.sentHorror = horror;
+            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.arms, c.control(), st.tension, horror));
+        }
     }
 
     @SubscribeEvent
@@ -195,7 +283,16 @@ public final class JutsuServer {
 
     @SubscribeEvent
     public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p) resync(p);
+        if (event.getEntity() instanceof ServerPlayer p) {
+            CastState st = p.getData(ModAttachments.CAST);
+            st.reset();
+            st.legs = st.arms = 0f;
+            st.charging = false;
+            // Умер от излишка — встаёт хотя бы с небольшим запасом телесной энергии.
+            ChakraData c = p.getData(ModAttachments.CHAKRA);
+            if (c.body() < c.bodyMax() * 0.25f) c.setBody(c.bodyMax() * 0.25f);
+            resync(p);
+        }
     }
 
     @SubscribeEvent
@@ -207,27 +304,6 @@ public final class JutsuServer {
         CastState st = p.getData(ModAttachments.CAST);
         st.skillDirty = true;
         sync(p, p.getData(ModAttachments.CHAKRA), st, true);
-    }
-
-    /** Отладочная команда: /chakra и /chakra set <n>. В игре чакра цифрами не показывается. */
-    @SubscribeEvent
-    public static void onRegisterCommands(RegisterCommandsEvent event) {
-        event.getDispatcher().register(Commands.literal("chakra")
-                .executes(ctx -> {
-                    ServerPlayer p = ctx.getSource().getPlayerOrException();
-                    ChakraData c = p.getData(ModAttachments.CHAKRA);
-                    ctx.getSource().sendSuccess(() -> Component.literal(String.format(
-                            "精 духовная: %.1f / %.1f   身 телесная: %.1f / %.1f",
-                            c.spirit(), c.spiritMax(), c.body(), c.bodyMax())), false);
-                    return 1;
-                })
-                .then(Commands.literal("set").requires(s -> s.hasPermission(2))
-                        .then(Commands.argument("amount", FloatArgumentType.floatArg(0))
-                                .executes(ctx -> {
-                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
-                                    p.getData(ModAttachments.CHAKRA).setSpirit(FloatArgumentType.getFloat(ctx, "amount"));
-                                    return 1;
-                                }))));
     }
 
     private JutsuServer() {}
