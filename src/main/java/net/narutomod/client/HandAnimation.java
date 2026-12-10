@@ -1,0 +1,237 @@
+package net.narutomod.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.RenderLayerParent;
+import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.entity.player.PlayerRenderer;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.Vec3;
+import net.narutomod.NarutoMod;
+import net.narutomod.network.HandPosePayload;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * Анимация рук при складывании печатей — без библиотек.
+ * <ul>
+ *   <li>От первого лица (RenderHandEvent): обе руки поднимаются к центру экрана; на каждой сложенной печати —
+ *       своя поза (расстояние между кистями, высота, наклон ладоней), переход ~0,1 с. При вливании чакры
+ *       руки сведены, дрожат, у кистей синие искры. Печать концентрации — сведённые ладони.</li>
+ *   <li>От третьего лица и у других игроков (слой модели игрока): руки подняты к груди и сложены,
+ *       поза меняется с печатью. Ванильные руки на это время скрываются и рисуются слоем заново.</li>
+ * </ul>
+ * Ноги и туловище не трогаются: анимация не мешает движению.
+ */
+@EventBusSubscriber(modid = NarutoMod.MODID, value = Dist.CLIENT)
+public final class HandAnimation {
+    /**
+     * Поза на печать: {разведение кистей, высота, глубина, поворот ладоней°, наклон предплечий°}.
+     * Индекс 12 — руки подняты, печати ещё нет; 13 — печать концентрации.
+     */
+    private static final float[][] POSES = {
+            {0.060f, -0.20f, -0.52f, 20f, 0f},    // Крыса
+            {0.050f, -0.25f, -0.50f, -30f, 10f},  // Бык
+            {0.025f, -0.18f, -0.50f, 0f, -10f},   // Тигр: ладони вместе, указательные вверх
+            {0.070f, -0.27f, -0.54f, 45f, 15f},   // Заяц
+            {0.040f, -0.17f, -0.48f, -15f, -15f}, // Дракон
+            {0.020f, -0.23f, -0.50f, 70f, 5f},    // Змея: пальцы сцеплены
+            {0.050f, -0.15f, -0.52f, -45f, -20f}, // Лошадь
+            {0.030f, -0.21f, -0.50f, 10f, 0f},    // Баран
+            {0.060f, -0.24f, -0.48f, 60f, 10f},   // Обезьяна
+            {0.080f, -0.19f, -0.54f, -60f, -5f},  // Птица
+            {0.040f, -0.29f, -0.50f, 90f, 20f},   // Собака: ладонь на кулаке
+            {0.050f, -0.26f, -0.52f, -80f, 15f},  // Кабан
+            {0.150f, -0.32f, -0.56f, 0f, 0f},     // руки подняты
+            {0.030f, -0.20f, -0.50f, 10f, -5f},   // концентрация
+    };
+    private static final int RAISED = 12, CONCENTRATION = 13;
+
+    /** Текущая (плавно догоняющая) поза от первого лица и момент последнего кадра. */
+    private static final float[] shown = POSES[RAISED].clone();
+    private static float raise; // 0 — руки опущены, 1 — подняты
+    private static long lastFrame;
+
+    /** Поза своего игрока: {режим, печать}. */
+    static int[] localPose() {
+        if (SealWheel.active()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSeal()};
+        if (ClientEvents.infusing && ClientState.prepared != null) return new int[]{HandPosePayload.INFUSING, -1};
+        if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};
+        return new int[]{HandPosePayload.NONE, -1};
+    }
+
+    private static int poseIndex(int mode, int seal) {
+        if (mode == HandPosePayload.CONCENTRATION) return CONCENTRATION;
+        if (mode == HandPosePayload.INFUSING) return seal >= 0 ? seal : 2; // вливание — в последней печати (или Тигр)
+        return seal >= 0 ? seal : RAISED;
+    }
+
+    // ------------------------------------------------------------------ от первого лица
+
+    @SubscribeEvent
+    public static void onRenderHand(RenderHandEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        AbstractClientPlayer player = mc.player;
+        if (player == null) return;
+        int[] pose = localPose();
+        long now = Util.getMillis();
+        float dt = lastFrame == 0 ? 0f : Math.min(0.1f, (now - lastFrame) / 1000f);
+        if (event.getHand() == InteractionHand.MAIN_HAND) {
+            lastFrame = now;
+            raise += ((pose[0] != 0 ? 1f : 0f) - raise) * Math.min(1f, dt * 14f);
+            float[] target = POSES[poseIndex(pose[0], pose[1])];
+            float k = Math.min(1f, dt * 25f); // ~0,1 с на смену позы
+            for (int i = 0; i < shown.length; i++) shown[i] += (target[i] - shown[i]) * k;
+        }
+        if (raise < 0.02f) return;
+        event.setCanceled(true);
+        if (event.getHand() != InteractionHand.MAIN_HAND) return;
+
+        float[] p = shown.clone();
+        boolean infusing = pose[0] == HandPosePayload.INFUSING;
+        if (infusing) {
+            // Вливание: кисти сведены и дрожат.
+            p[0] = Math.min(p[0], 0.03f);
+            float t = now / 1000f;
+            p[1] += 0.004f * (float) Math.sin(t * 61) + 0.003f * (float) Math.sin(t * 37);
+            p[0] += 0.003f * (float) Math.sin(t * 53);
+            if (player.getRandom().nextFloat() < 0.5f) {
+                Vec3 eye = player.getEyePosition(event.getPartialTick());
+                Vec3 look = player.getViewVector(event.getPartialTick());
+                Vec3 at = eye.add(look.scale(0.6)).add(0, -0.3, 0);
+                player.level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, at.x + (player.getRandom().nextDouble() - 0.5) * 0.2,
+                        at.y, at.z + (player.getRandom().nextDouble() - 0.5) * 0.2, 0, 0.01, 0);
+            }
+        }
+        // Пока руки поднимаются, они «выезжают» снизу.
+        float lift = (1f - raise) * 0.6f;
+        PlayerRenderer renderer = (PlayerRenderer) mc.getEntityRenderDispatcher().getRenderer(player);
+        boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
+        for (int side : new int[]{1, -1}) {
+            PoseStack ps = event.getPoseStack();
+            ps.pushPose();
+            placeArm(ps, side, p, lift, slim);
+            if (side > 0) renderer.renderRightHand(ps, event.getMultiBufferSource(), event.getPackedLight(), player);
+            else renderer.renderLeftHand(ps, event.getMultiBufferSource(), event.getPackedLight(), player);
+            ps.popPose();
+        }
+    }
+
+    /**
+     * Ставит руку так, чтобы кисть оказалась в точке H перед камерой, а плечо — внизу сбоку экрана.
+     * Модель руки: от плеча к кисти по +Y модели (12 пикселей), центр кисти — в pivot + (±1, 10, 0) px.
+     */
+    private static void placeArm(PoseStack ps, int side, float[] p, float lift, boolean slim) {
+        Vector3f hand = new Vector3f(side * p[0], p[1] - lift, p[2]);
+        Vector3f shoulder = new Vector3f(side * 0.42f, -0.85f - lift, -0.22f + p[4] * 0.004f);
+        Vector3f dir = new Vector3f(hand).sub(shoulder).normalize();
+        // Внутренняя сторона руки (модельная ±X) смотрит к центру экрана.
+        Vector3f inward = new Vector3f(-1, 0, 0);
+        inward.sub(new Vector3f(dir).mul(inward.dot(dir))).normalize();
+        Vector3f third = new Vector3f(inward).cross(dir);
+        Quaternionf q = new Quaternionf().setFromNormalized(new Matrix3f(inward, dir, third));
+        q.rotateAxis((float) Math.toRadians(side * p[3]), 0, 1, 0);
+
+        float pivotX = side > 0 ? -5f : 5f, pivotY = slim ? 2.5f : 2f;
+        float handX = pivotX + (side > 0 ? -1f : 1f) * (slim ? 0.5f : 1f);
+        ps.translate(hand.x, hand.y, hand.z);
+        ps.mulPose(q);
+        ps.translate(-handX / 16f, -(pivotY + 10f) / 16f, 0f);
+    }
+
+    // ------------------------------------------------------------------ от третьего лица
+
+    private static int[] poseOf(AbstractClientPlayer player) {
+        return player == Minecraft.getInstance().player ? localPose() : ClientState.pose(player.getId());
+    }
+
+    @SubscribeEvent
+    public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
+        if (!(event.getEntity() instanceof AbstractClientPlayer player) || poseOf(player)[0] == 0) return;
+        PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
+        // Ванильные руки не рисуем: их нарисует слой в позе печати.
+        m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
+    }
+
+    @SubscribeEvent
+    public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
+        PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
+        m.leftArm.visible = m.rightArm.visible = true;
+    }
+
+    @SubscribeEvent
+    @SuppressWarnings("unchecked")
+    public static void addLayers(EntityRenderersEvent.AddLayers event) {
+        for (PlayerSkin.Model skin : event.getSkins()) {
+            if (event.getSkin(skin) instanceof PlayerRenderer renderer) renderer.addLayer(new SealArmsLayer(renderer));
+        }
+    }
+
+    static final class SealArmsLayer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+        SealArmsLayer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
+            super(parent);
+        }
+
+        @Override
+        public void render(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
+                           float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
+            int[] pose = poseOf(player);
+            if (pose[0] == 0 || player.isInvisible()) return;
+            float[] p = POSES[poseIndex(pose[0], pose[1])];
+            PlayerModel<AbstractClientPlayer> m = getParentModel();
+            // Руки к груди: подняты вперёд, кисти сведены к центру. Поза печати меняет наклон и разворот.
+            float pitch = -1.15f + p[1] * 1.2f + (float) Math.toRadians(p[4]) * 0.5f;
+            float yaw = 0.62f - p[0] * 3f;
+            float roll = (float) Math.toRadians(p[3]) * 0.15f;
+            if (pose[0] == HandPosePayload.INFUSING) {
+                pitch += 0.03f * (float) Math.sin(ageInTicks * 2.7f);
+                yaw += 0.02f * (float) Math.sin(ageInTicks * 3.3f);
+            }
+            pitch += m.head.xRot * 0.3f; // немного следуют за взглядом
+            set(m.rightArm, pitch, -yaw, roll);
+            set(m.leftArm, pitch, yaw, -roll);
+            m.rightSleeve.copyFrom(m.rightArm);
+            m.leftSleeve.copyFrom(m.leftArm);
+
+            ResourceLocation skin = player.getSkin().texture();
+            int overlay = LivingEntityRenderer.getOverlayCoords(player, 0f);
+            VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(skin));
+            for (ModelPart arm : new ModelPart[]{m.rightArm, m.leftArm}) {
+                arm.visible = true;
+                arm.render(ps, solid, light, overlay);
+            }
+            VertexConsumer wear = buffers.getBuffer(RenderType.entityTranslucent(skin));
+            boolean showSleeves = player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_SLEEVE);
+            for (ModelPart sleeve : new ModelPart[]{m.rightSleeve, m.leftSleeve}) {
+                sleeve.visible = showSleeves;
+                if (showSleeves) sleeve.render(ps, wear, light, overlay);
+            }
+        }
+
+        private static void set(ModelPart part, float x, float y, float z) {
+            part.xRot = x;
+            part.yRot = y;
+            part.zRot = z;
+        }
+    }
+
+    private HandAnimation() {}
+}

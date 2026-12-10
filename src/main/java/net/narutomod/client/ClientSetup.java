@@ -4,7 +4,6 @@ import java.util.Locale;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.narutomod.NarutoMod;
 import net.narutomod.entity.ModEntities;
 import net.narutomod.jutsu.HandSeal;
@@ -54,8 +53,6 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        // Огненный шар целиком из частиц пламени (рисует сама сущность).
-        event.registerEntityRenderer(ModEntities.FIREBALL.get(), NoopRenderer::new);
         event.registerEntityRenderer(ModEntities.CLONE.get(), CloneRenderer::new);
     }
 
