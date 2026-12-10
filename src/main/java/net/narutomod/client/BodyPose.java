@@ -136,12 +136,13 @@ public final class BodyPose {
     private static int[] target(Player p) {
         if (p == Minecraft.getInstance().player) {
             int side = ClientMovement.wallSide();
-            boolean run = side < 0 && p.isSprinting() && ClientState.legs > 1f && HandAnimation.localPose()[0] == 0;
+            boolean running = side < 0 ? p.isSprinting() : ClientMovement.wallRunning();
+            boolean run = running && ClientState.legs > 1f && HandAnimation.localPose()[0] == 0;
             return new int[]{side, run ? 1 : 0};
         }
         int flags = ClientState.body(p.getId());
         int side = (flags & BodyStatePayload.SIDE_MASK) - 1;
-        boolean run = side < 0 && (flags & BodyStatePayload.RUN) != 0 && p.isSprinting() && ClientState.pose(p.getId())[0] == 0;
+        boolean run = (flags & BodyStatePayload.RUN) != 0 && (side >= 0 || p.isSprinting()) && ClientState.pose(p.getId())[0] == 0;
         return new int[]{side, run ? 1 : 0};
     }
 
@@ -254,6 +255,11 @@ public final class BodyPose {
             p.yHeadRot = p.yHeadRotO = yaw;
             p.setXRot(pitch);
             p.xRotO = pitch;
+            if (b.run > 0f) {
+                // Бег по стене: тот же наклон вперёд, в повёрнутой системе.
+                float yr = (float) Math.toRadians(yaw);
+                ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run, new Vector3f((float) Math.cos(yr), 0, (float) Math.sin(yr))));
+            }
         } else {
             // Бег ниндзя: корпус наклонён вперёд по направлению тела.
             float bodyYaw = (float) Math.toRadians(p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * event.getPartialTick());

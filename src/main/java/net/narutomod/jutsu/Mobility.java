@@ -104,7 +104,7 @@ public final class Mobility {
     }
 
     private static int bodyFlags(ServerPlayer p, CastState st) {
-        return (st.wallSide & BodyStatePayload.SIDE_MASK) | (p.isSprinting() && st.legs > 1f ? BodyStatePayload.RUN : 0);
+        return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0);
     }
 
     /** Стена и бег ниндзя — наблюдателям. */

@@ -124,6 +124,7 @@ public final class JutsuServer {
         st.waterWalking = (flags & MovementStatePayload.WATER) != 0;
         st.wallWalking = (flags & MovementStatePayload.WALL) != 0;
         st.wallSide = st.wallWalking ? (flags >> MovementStatePayload.SIDE_SHIFT) & 7 : 0;
+        st.wallRun = st.wallWalking && (flags & MovementStatePayload.WALL_RUN) != 0;
     }
 
     private static void release(ServerPlayer player, CastState st) {

@@ -45,6 +45,12 @@ public final class ClientMovement {
     static int wallSide() {
         return wallSide;
     }
+
+    /** Бежит по стене: Ctrl зажат и есть ввод движения (ванильный спринт на стене сбрасывается). */
+    static boolean wallRunning() {
+        return wallSide >= 0 && Minecraft.getInstance().options.keySprint.isDown() && (inForward != 0 || inStrafe != 0)
+                && !Minecraft.getInstance().player.input.shiftKeyDown;
+    }
     private static int sentFlags = -1;
     /** Потрачено локально, пока сервер не прислал новое значение (чтобы не потратить дважды). */
     private static float spent;
@@ -174,7 +180,9 @@ public final class ClientMovement {
         if (wallCooldown > 0) wallCooldown--;
         if (wallSide < 0) {
             wall = false;
-            boolean into = p.horizontalCollision && p.input.forwardImpulse > 0 && !water && wallCooldown == 0;
+            // На стену встают только шагом: подбежал спринтом — просто упёрся. На стене бежать можно.
+            boolean into = p.horizontalCollision && p.input.forwardImpulse > 0 && !water && wallCooldown == 0 && !p.isSprinting()
+                    && !Minecraft.getInstance().options.keySprint.isDown();
             if (into && legs >= Limbs.WALL_MIN && wallAt(p, p.getDirection())) {
                 if (!canSurf()) {
                     hintConcentration(p);
@@ -331,7 +339,8 @@ public final class ClientMovement {
     private static void sendState() {
         int flags = (ClientState.concentration ? MovementStatePayload.CONCENTRATION : 0)
                 | (water ? MovementStatePayload.WATER : 0) | (wall ? MovementStatePayload.WALL : 0)
-                | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0);
+                | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0)
+                | (wall && wallRunning() ? MovementStatePayload.WALL_RUN : 0);
         if (flags != sentFlags || !sentAny) {
             sentFlags = flags;
             sentAny = true;
