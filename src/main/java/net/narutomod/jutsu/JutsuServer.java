@@ -42,6 +42,8 @@ public final class JutsuServer {
     public static final float TRAINING_GROWTH = 0.5f;
     /** Прирост контроля за удачную технику (× сложность). */
     public static final float CONTROL_PER_SUCCESS = 0.004f;
+    /** Прирост объёма за удачную технику (× сложность × замедление у предела). */
+    public static final float VOLUME_PER_SUCCESS = 0.3f;
 
     public static void onScrollUse(ServerPlayer player, Jutsu jutsu) {
         JutsuSkill skill = player.getData(ModAttachments.SKILL);
@@ -131,6 +133,8 @@ public final class JutsuServer {
             if (skill.training() == jutsu && skill.count(jutsu) < jutsu.requiredUses()) chakra.growSpiritMax(TRAINING_GROWTH);
             // Удачные техники развивают контроль; сложные — сильнее.
             chakra.trainControl(CONTROL_PER_SUCCESS * jutsu.difficulty);
+            // Каждая удачная техника (и уже выученная) понемногу растит объём.
+            chakra.growSpiritMax(VOLUME_PER_SUCCESS * jutsu.difficulty * chakra.growthFactor());
             skill.recordSuccess(jutsu, seals);
             st.skillDirty = true;
         } else {
@@ -166,6 +170,11 @@ public final class JutsuServer {
             }
         }
         if (!player.isAlive()) return;
+        if (chakra.tryCycleGrowth(now)) {
+            // Объём вырос после истощения: тихий глубокий вдох, без чисел.
+            player.playNotifySound(SoundEvents.BREEZE_INHALE, SoundSource.PLAYERS, 0.5f, 0.6f);
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 1.0, player.getZ(), 12, 0.35, 0.5, 0.35, 0.01);
+        }
 
         Mobility.tick(player, chakra, st, moving);
         if (now % 4 == 0) Mobility.sense(player, chakra, st);

@@ -19,12 +19,28 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("max", DEFAULT_MAX).forGetter(d -> d.spiritMax),
             Codec.FLOAT.optionalFieldOf("body", DEFAULT_MAX).forGetter(d -> d.body),
             Codec.FLOAT.optionalFieldOf("body_max", DEFAULT_MAX).forGetter(d -> d.bodyMax),
-            Codec.FLOAT.optionalFieldOf("control", 0f).forGetter(d -> d.control)
+            Codec.FLOAT.optionalFieldOf("control", 0f).forGetter(d -> d.control),
+            Codec.BOOL.optionalFieldOf("exhausted", false).forGetter(d -> d.exhausted),
+            Codec.LONG.optionalFieldOf("last_growth", Long.MIN_VALUE / 2).forGetter(d -> d.lastGrowth)
     ).apply(i, ChakraData::new));
 
     private float spirit, spiritMax, body, bodyMax;
     /** Контроль чакры 0…1 (скрытый). Растёт от удачных техник, ходьбы по воде и стенам. */
     private float control;
+    /** Чакра опускалась ниже 10% тратой (техники, мобильность) и ещё не восстановилась. */
+    private boolean exhausted;
+    /** Игровое время последнего роста объёма от цикла истощения. */
+    private long lastGrowth = Long.MIN_VALUE / 2;
+
+    /** Порог истощения и восстановления (доли максимума), рост объёма за цикл, перерыв между циклами (тиков). */
+    public static final float EXHAUST_BELOW = 0.10f, RECOVERED_AT = 0.90f, CYCLE_GROWTH = 0.04f;
+    public static final int CYCLE_COOLDOWN = 6000;
+
+    public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth) {
+        this(spirit, spiritMax, body, bodyMax, control);
+        this.exhausted = exhausted;
+        this.lastGrowth = lastGrowth;
+    }
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control) {
         this.spiritMax = spiritMax;
@@ -82,10 +98,38 @@ public class ChakraData {
         spiritMax = Math.min(SPIRIT_CAP, spiritMax + amount);
     }
 
-    /** Забирает до amount синей чакры, возвращает сколько реально забрано. */
+    /** Забирает до amount синей чакры (тратой), возвращает сколько реально забрано. Отмечает истощение. */
     public float drainSpirit(float amount) {
         float taken = Math.max(0f, Math.min(amount, spirit));
         spirit -= taken;
+        if (taken > 0 && spirit < spiritMax * EXHAUST_BELOW) exhausted = true;
         return taken;
+    }
+
+    /** Множитель замедления роста у предела: 1 − max/800. */
+    public float growthFactor() {
+        return Math.max(0f, 1f - spiritMax / SPIRIT_CAP);
+    }
+
+    /**
+     * Цикл «истощение → восстановление»: после истощения запас вернулся к 90% — объём растёт на 4% (медленнее у предела).
+     * Не чаще раза в CYCLE_COOLDOWN тиков; раньше — цикл просто не засчитывается. Возвращает true, если объём вырос.
+     */
+    public boolean tryCycleGrowth(long now) {
+        if (!exhausted || spirit < spiritMax * RECOVERED_AT) return false;
+        exhausted = false;
+        if (now - lastGrowth < CYCLE_COOLDOWN) return false;
+        lastGrowth = now;
+        growSpiritMax(spiritMax * CYCLE_GROWTH * growthFactor());
+        return true;
+    }
+
+    /** Команды не должны засчитывать истощение. */
+    public void clearExhausted() {
+        exhausted = false;
+    }
+
+    public boolean exhausted() {
+        return exhausted;
     }
 }

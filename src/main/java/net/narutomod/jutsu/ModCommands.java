@@ -49,7 +49,9 @@ public final class ModCommands {
 
     private static int change(CommandContext<CommandSourceStack> ctx, java.util.function.Consumer<ChakraData> op) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
-        op.accept(p.getData(ModAttachments.CHAKRA));
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        op.accept(chakra);
+        chakra.clearExhausted(); // команды истощение не засчитывают
         JutsuServer.resync(p);
         return show(ctx);
     }
@@ -77,6 +79,7 @@ public final class ModCommands {
         line(src, String.format("Ноги: %.1f   руки: %.1f   концентрация: %s   вода: %s   стена: %s",
                 st.legs, st.arms, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
         line(src, String.format("Напряжение: %.2f   ужас: %s", st.tension, yes(p.level().getGameTime() < st.horrorUntil)), ChatFormatting.AQUA);
+        line(src, String.format("Истощение: %s", yes(c.exhausted())), ChatFormatting.AQUA);
         line(src, "Геномы: не выбраны (система геномов ещё не реализована)", ChatFormatting.GRAY);
 
         Jutsu training = skill.training();
