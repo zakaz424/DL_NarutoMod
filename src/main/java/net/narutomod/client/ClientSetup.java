@@ -2,7 +2,7 @@ package net.narutomod.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.renderer.entity.ThrownItemRenderer;
+import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.narutomod.NarutoMod;
 import net.narutomod.entity.ModEntities;
 import net.neoforged.api.distmarker.Dist;
@@ -32,7 +32,9 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerEntityRenderer(ModEntities.FIREBALL.get(), ctx -> new ThrownItemRenderer<>(ctx, 3.0f, true));
+        // Огненный шар целиком из частиц пламени (рисует сама сущность).
+        event.registerEntityRenderer(ModEntities.FIREBALL.get(), NoopRenderer::new);
+        event.registerEntityRenderer(ModEntities.CLONE.get(), CloneRenderer::new);
     }
 
     private ClientSetup() {}
