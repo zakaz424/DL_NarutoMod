@@ -71,18 +71,27 @@ public class SealRadialScreen extends Screen {
         for (KeyMapping k : new KeyMapping[]{o.keyUp, o.keyDown, o.keyLeft, o.keyRight, o.keyJump, o.keySprint, o.keyShift}) {
             k.setDown(isHeld(k));
         }
+        // ПКМ — экономная печать концентрации: держится, пока зажата.
+        ClientState.concentration = GLFW.glfwGetMouseButton(minecraft.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
     }
 
     private boolean isHeld(KeyMapping mapping) {
-        long window = minecraft.getWindow().getWindow();
-        InputConstants.Key key = mapping.getKey();
-        if (key.getValue() == InputConstants.UNKNOWN.getValue()) return false;
-        if (key.getType() == InputConstants.Type.MOUSE) {
-            return GLFW.glfwGetMouseButton(window, key.getValue()) == GLFW.GLFW_PRESS;
-        }
-        return InputConstants.isKeyDown(window, key.getValue());
+        return ClientSetup.isHeld(mapping);
     }
 
+    /** Печать, клавиша которой сейчас зажата (печати с клавиатуры), или -1. */
+    private int keyboardSeal() {
+        for (int i = 0; i < SEALS; i++) {
+            if (isHeld(ClientSetup.SEAL_KEYS[i])) return i;
+        }
+        return -1;
+    }
+
+    @Override
+    public void removed() {
+        ClientState.concentration = false;
+        super.removed();
+    }
     private void finish() {
         if (finished) return;
         finished = true;
@@ -118,7 +127,9 @@ public class SealRadialScreen extends Screen {
     }
 
     private void updateHover(int mouseX, int mouseY) {
-        int now = sealAt(mouseX, mouseY);
+        int key = keyboardSeal();
+        // Пока руки сложены в печать концентрации, другие печати не складываются.
+        int now = ClientState.concentration ? -1 : key >= 0 ? key : sealAt(mouseX, mouseY);
         long time = Util.getMillis();
         if (now != hovered) {
             hovered = now;
@@ -178,6 +189,13 @@ public class SealRadialScreen extends Screen {
                 g.fill(x + 1, y + BOX_H - 3, x + 1 + (int) ((BOX_W - 2) * p), y + BOX_H - 1, 0xFFFFC060);
             }
             g.drawCenteredString(font, seal.displayName(), x + BOX_W / 2, y + 6, 0xFFFFFFFF);
+        }
+
+        if (ClientState.concentration) {
+            Component c = Component.translatable("screen.narutomod.concentration");
+            int cw = font.width(c) / 2 + 4;
+            g.fill(cx - cw, cy - 27, cx + cw, cy - 13, 0xB0001030);
+            g.drawCenteredString(font, c, cx, cy - 24, 0xFF9FD8FF);
         }
 
         // В центре — тренируемая техника (при обучении по свитку).
