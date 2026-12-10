@@ -12,7 +12,7 @@ public final class ModAttachments {
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, NarutoMod.MODID);
 
     public static final Supplier<AttachmentType<ChakraData>> CHAKRA = ATTACHMENTS.register("chakra",
-            () -> AttachmentType.builder(() -> new ChakraData(ChakraData.DEFAULT_MAX, ChakraData.DEFAULT_MAX))
+            () -> AttachmentType.builder(ChakraData::fresh)
                     .serialize(ChakraData.CODEC)
                     .copyOnDeath()
                     .build());

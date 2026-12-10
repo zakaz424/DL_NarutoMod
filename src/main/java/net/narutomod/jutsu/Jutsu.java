@@ -68,6 +68,11 @@ public enum Jutsu {
         return true;
     }
 
+    public static Jutsu byId(int id) {
+        Jutsu[] all = values();
+        return id >= 0 && id < all.length ? all[id] : null;
+    }
+
     public static Jutsu match(List<HandSeal> seals) {
         for (Jutsu j : values()) {
             if (j.matches(seals)) return j;

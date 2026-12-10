@@ -2,6 +2,8 @@ package net.narutomod.network;
 
 import net.minecraft.server.level.ServerPlayer;
 import net.narutomod.NarutoMod;
+import net.narutomod.client.ClientState;
+import net.narutomod.jutsu.Jutsu;
 import net.narutomod.jutsu.JutsuServer;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,6 +24,16 @@ public final class ModNetwork {
         registrar.playToServer(ChakraInfusePayload.TYPE, ChakraInfusePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onInfuse(player, payload.pressed());
+            });
+        });
+        registrar.playToClient(ChakraSyncPayload.TYPE, ChakraSyncPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                ClientState.spirit = payload.spirit();
+                ClientState.spiritMax = payload.spiritMax();
+                ClientState.body = payload.body();
+                ClientState.bodyMax = payload.bodyMax();
+                ClientState.prepared = Jutsu.byId(payload.prepared());
+                ClientState.infusing = payload.infusing();
             });
         });
     }

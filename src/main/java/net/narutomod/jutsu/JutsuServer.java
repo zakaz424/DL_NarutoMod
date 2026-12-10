@@ -14,18 +14,25 @@ import net.narutomod.NarutoMod;
 import net.narutomod.chakra.CastState;
 import net.narutomod.chakra.ChakraData;
 import net.narutomod.chakra.ModAttachments;
+import net.narutomod.network.ChakraSyncPayload;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Серверная логика: проверка печатей, вливание чакры, применение техники. */
+/** Серверная логика: проверка печатей, вливание чакры, применение техники, восстановление энергий. */
 @EventBusSubscriber(modid = NarutoMod.MODID)
 public final class JutsuServer {
-    /** Чакра в тик при вливании (20 тиков = 1 сек). */
+    /** Синяя чакра в тик при вливании (20 тиков = 1 сек). */
     public static final float INFUSE_RATE = 1.0f;
-    /** Восстановление чакры в тик, когда игрок ничего не вливает. */
-    public static final float REGEN_RATE = 0.05f;
+    /** Восстановление синей чакры в тик: обычное, в медитации (присел и не двигаешься), во сне. */
+    public static final float SPIRIT_REGEN = 0.025f, SPIRIT_REGEN_MEDITATION = 0.15f, SPIRIT_REGEN_SLEEP = 0.35f;
+    /** Сколько тиков неподвижности в приседе нужно, чтобы началась медитация. */
+    public static final int MEDITATION_DELAY = 30;
+    /** Восстановление красной чакры в тик: сытый / не голодный. */
+    public static final float BODY_REGEN_FULL = 0.05f, BODY_REGEN_FED = 0.015f;
     /** Сколько тиков сложенные печати «держатся» без вливания чакры. */
     public static final int PREPARED_TIMEOUT = 200;
 
@@ -34,6 +41,7 @@ public final class JutsuServer {
         st.reset();
         if (seals.isEmpty()) return;
 
+        // Складывание печатей чакру не тратит: печати только формируют технику.
         Jutsu jutsu = Jutsu.match(seals);
         ServerLevel level = player.serverLevel();
         if (jutsu == null) {
@@ -43,7 +51,6 @@ public final class JutsuServer {
         }
         st.prepared = jutsu;
         st.preparedAt = level.getGameTime();
-        player.displayClientMessage(Component.translatable("msg.narutomod.seals_ready", jutsu.displayName()), true);
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.6f, 1.4f);
     }
 
@@ -78,23 +85,82 @@ public final class JutsuServer {
         CastState st = player.getData(ModAttachments.CAST);
         ServerLevel level = player.serverLevel();
 
+        tickBody(player, chakra);
+
         if (st.infusing && st.prepared != null) {
             float room = st.prepared.maxChakra - st.infused;
-            st.infused += chakra.drain(Math.min(INFUSE_RATE, room));
+            st.infused += chakra.drainSpirit(Math.min(INFUSE_RATE, room));
             // Вместо шкалы — ощущение: чем больше влито, тем плотнее свечение у рук.
             if (level.getGameTime() % 3 == 0) {
                 int count = 1 + (int) (st.infused / 10f);
                 level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getEyeY() - 0.6, player.getZ(),
                         count, 0.25, 0.2, 0.25, 0.005);
             }
-            return;
+        } else {
+            if (st.prepared != null && level.getGameTime() - st.preparedAt > PREPARED_TIMEOUT) {
+                st.reset();
+                player.displayClientMessage(Component.translatable("msg.narutomod.seals_faded"), true);
+            }
+            chakra.regenSpirit(spiritRegen(player, st));
         }
+        sync(player, chakra, st, level.getGameTime() % 40 == 0);
+    }
 
-        if (st.prepared != null && level.getGameTime() - st.preparedAt > PREPARED_TIMEOUT) {
-            st.reset();
-            player.displayClientMessage(Component.translatable("msg.narutomod.seals_faded"), true);
-        }
-        chakra.regen(REGEN_RATE);
+    private static float spiritRegen(ServerPlayer player, CastState st) {
+        if (player.isSleeping()) return SPIRIT_REGEN_SLEEP;
+        double dx = Double.isNaN(st.lastX) ? 0 : player.getX() - st.lastX;
+        double dz = Double.isNaN(st.lastZ) ? 0 : player.getZ() - st.lastZ;
+        st.lastX = player.getX();
+        st.lastZ = player.getZ();
+        boolean still = player.isShiftKeyDown() && player.onGround() && dx * dx + dz * dz < 1.0e-4;
+        st.stillTicks = still ? st.stillTicks + 1 : 0;
+        return st.stillTicks >= MEDITATION_DELAY ? SPIRIT_REGEN_MEDITATION : SPIRIT_REGEN;
+    }
+
+    /** Красная (телесная) энергия копится от сытости. Пока ничем не тратится. */
+    private static void tickBody(ServerPlayer player, ChakraData chakra) {
+        int food = player.getFoodData().getFoodLevel();
+        if (food >= 18) chakra.regenBody(BODY_REGEN_FULL);
+        else if (food >= 7) chakra.regenBody(BODY_REGEN_FED);
+    }
+
+    /** Отправляет клиенту запас энергий, если он заметно изменился (или force). */
+    public static void sync(ServerPlayer player, ChakraData c, CastState st, boolean force) {
+        int prepared = st.prepared == null ? -1 : st.prepared.ordinal();
+        boolean changed = force || Float.isNaN(st.sentSpirit)
+                || Math.abs(c.spirit() - st.sentSpirit) >= 0.5f || Math.abs(c.body() - st.sentBody) >= 0.5f
+                || c.spiritMax() != st.sentSpiritMax || c.bodyMax() != st.sentBodyMax
+                || prepared != st.sentPrepared || st.infusing != st.sentInfusing;
+        if (!changed) return;
+        st.sentSpirit = c.spirit();
+        st.sentSpiritMax = c.spiritMax();
+        st.sentBody = c.body();
+        st.sentBodyMax = c.bodyMax();
+        st.sentPrepared = prepared;
+        st.sentInfusing = st.infusing;
+        PacketDistributor.sendToPlayer(player,
+                new ChakraSyncPayload(c.spirit(), c.spiritMax(), c.body(), c.bodyMax(), prepared, st.infusing));
+    }
+
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) resync(p);
+    }
+
+    @SubscribeEvent
+    public static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) resync(p);
+    }
+
+    @SubscribeEvent
+    public static void onDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) resync(p);
+    }
+
+    public static void resync(ServerPlayer p) {
+        CastState st = p.getData(ModAttachments.CAST);
+        st.skillDirty = true;
+        sync(p, p.getData(ModAttachments.CHAKRA), st, true);
     }
 
     /** Отладочная команда: /chakra и /chakra set <n>. В игре чакра цифрами не показывается. */
@@ -104,14 +170,16 @@ public final class JutsuServer {
                 .executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     ChakraData c = p.getData(ModAttachments.CHAKRA);
-                    ctx.getSource().sendSuccess(() -> Component.literal(String.format("Чакра: %.1f / %.1f", c.get(), c.max())), false);
+                    ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                            "精 духовная: %.1f / %.1f   身 телесная: %.1f / %.1f",
+                            c.spirit(), c.spiritMax(), c.body(), c.bodyMax())), false);
                     return 1;
                 })
                 .then(Commands.literal("set").requires(s -> s.hasPermission(2))
                         .then(Commands.argument("amount", FloatArgumentType.floatArg(0))
                                 .executes(ctx -> {
                                     ServerPlayer p = ctx.getSource().getPlayerOrException();
-                                    p.getData(ModAttachments.CHAKRA).set(FloatArgumentType.getFloat(ctx, "amount"));
+                                    p.getData(ModAttachments.CHAKRA).setSpirit(FloatArgumentType.getFloat(ctx, "amount"));
                                     return 1;
                                 }))));
     }

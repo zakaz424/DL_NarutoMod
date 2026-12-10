@@ -1,0 +1,36 @@
+package net.narutomod.client;
+
+import net.narutomod.jutsu.HandSeal;
+import net.narutomod.jutsu.Jutsu;
+
+/**
+ * То, что клиент знает о своём игроке (приходит с сервера). Без клиентских импортов,
+ * поэтому класс безопасно грузится и на выделенном сервере.
+ */
+public final class ClientState {
+    public static float spirit = 100f, spiritMax = 100f, body = 100f, bodyMax = 100f;
+    public static Jutsu prepared;
+    public static boolean infusing;
+
+    /** Техника, которую игрок сейчас учит по свитку (подсказки в меню печатей). */
+    public static Jutsu training;
+    public static int[] sealUses = new int[HandSeal.values().length];
+    public static int[] jutsuCounts = new int[Jutsu.values().length];
+    public static long unlockedMask;
+
+    public static boolean isUnlocked(Jutsu j) {
+        return (unlockedMask & (1L << j.ordinal())) != 0;
+    }
+
+    public static int count(Jutsu j) {
+        return j.ordinal() < jutsuCounts.length ? jutsuCounts[j.ordinal()] : 0;
+    }
+
+    /** Сколько держать курсор на печати, мс. */
+    public static long holdMs(HandSeal seal) {
+        int uses = seal.ordinal() < sealUses.length ? sealUses[seal.ordinal()] : 0;
+        return HandSeal.holdMs(uses);
+    }
+
+    private ClientState() {}
+}
