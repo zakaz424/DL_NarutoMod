@@ -12,6 +12,7 @@ import net.narutomod.NarutoMod;
 import net.narutomod.chakra.CastState;
 import net.narutomod.chakra.ChakraData;
 import net.narutomod.chakra.JutsuSkill;
+import net.narutomod.chakra.Rank;
 import net.narutomod.chakra.ModAttachments;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -70,7 +71,9 @@ public final class ModCommands {
 
         line(src, "— Скрытые значения —", ChatFormatting.GOLD);
         line(src, String.format("精 духовная: %.1f / %.1f   身 телесная: %.1f / %.1f", c.spirit(), c.spiritMax(), c.body(), c.bodyMax()), ChatFormatting.AQUA);
-        line(src, String.format("Контроль: %.3f   мощь (объём × контроль): %.2f", c.control(), c.might()), ChatFormatting.AQUA);
+        src.sendSuccess(() -> Component.literal(String.format("Объём: %.0f ", c.spiritMax())).append(rank(Rank.forVolume(c.spiritMax())))
+                .append(String.format("   контроль: %.3f ", c.control())).append(rank(Rank.forControl(c.control())))
+                .append(String.format("   мощь (объём × контроль): %.2f", c.might())).withStyle(ChatFormatting.AQUA), false);
         line(src, String.format("Ноги: %.1f   руки: %.1f   концентрация: %s   вода: %s   стена: %s",
                 st.legs, st.arms, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
         line(src, String.format("Напряжение: %.2f   ужас: %s", st.tension, yes(p.level().getGameTime() < st.horrorUntil)), ChatFormatting.AQUA);
@@ -80,16 +83,22 @@ public final class ModCommands {
         line(src, "Техники (применений / N, осечка):", ChatFormatting.GOLD);
         for (Jutsu j : Jutsu.values()) {
             String mark = !skill.isUnlocked(j) ? " (свиток не прочитан)" : j == training ? " ← тренируется" : "";
-            line(src, String.format("  %s: %d / %d, %.0f%%%s", j.displayName().getString(), skill.count(j), j.requiredUses(),
-                    skill.misfireChance(j) * 100f, mark), ChatFormatting.WHITE);
+            Rank r = Rank.forJutsu(skill.count(j), j.requiredUses());
+            String text = String.format(": %d / %d, осечка %.0f%%%s ", skill.count(j), j.requiredUses(), skill.misfireChance(j) * 100f, mark);
+            src.sendSuccess(() -> Component.literal("  ").append(j.displayName()).append(text).append(rank(r)).withStyle(ChatFormatting.WHITE), false);
         }
-        StringBuilder seals = new StringBuilder("Печати (применений → удержание, мс): ");
+        line(src, "Печати (применений → удержание, мс):", ChatFormatting.GOLD);
         for (HandSeal s : HandSeal.values()) {
             int uses = skill.sealUses(s);
-            seals.append(s.displayName().getString()).append(' ').append(uses).append("→").append(HandSeal.holdMs(uses)).append("  ");
+            src.sendSuccess(() -> Component.literal("  ").append(s.displayName())
+                    .append(String.format(": %d → %d ", uses, HandSeal.holdMs(uses))).append(rank(Rank.forSeal(uses))).withStyle(ChatFormatting.WHITE), false);
         }
-        line(src, seals.toString().trim(), ChatFormatting.WHITE);
         return 1;
+    }
+
+    /** Ранг словом в скобках, своим цветом. */
+    private static Component rank(Rank r) {
+        return Component.literal("[").append(r.text()).append("]").withStyle(r.color);
     }
 
     private static String yes(boolean b) { return b ? "да" : "нет"; }

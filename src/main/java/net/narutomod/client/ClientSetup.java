@@ -52,6 +52,11 @@ public final class ClientSetup {
     }
 
     @SubscribeEvent
+    public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        net.narutomod.item.ShinobiJournalItem.openScreen = JournalScreen::open;
+    }
+
+    @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.CLONE.get(), CloneRenderer::new);
     }

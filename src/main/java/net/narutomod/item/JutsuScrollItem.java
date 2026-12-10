@@ -12,6 +12,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
+import net.narutomod.chakra.Rank;
 import net.narutomod.client.ClientState;
 import net.narutomod.jutsu.Jutsu;
 import net.narutomod.jutsu.JutsuServer;
@@ -41,11 +42,10 @@ public class JutsuScrollItem extends Item {
         if (!ClientState.isUnlocked(jutsu)) {
             tooltip.add(Component.translatable("tooltip.narutomod.scroll.unread").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         } else {
-            int count = ClientState.count(jutsu);
-            int need = jutsu.requiredUses();
-            String stage = count >= need ? "stage2" : count * 2 >= need ? "stage1" : "stage0";
-            ChatFormatting color = count >= need ? ChatFormatting.GOLD : ChatFormatting.YELLOW;
-            tooltip.add(Component.translatable("tooltip.narutomod.scroll." + stage).withStyle(color, ChatFormatting.ITALIC));
+            Rank rank = Rank.forJutsu(ClientState.count(jutsu), jutsu.requiredUses());
+            tooltip.add(Component.translatable("tooltip.narutomod.scroll." + rank.name().toLowerCase(java.util.Locale.ROOT))
+                    .withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC));
+            tooltip.add(rank.text().withStyle(rank.color));
             if (ClientState.training == jutsu) {
                 tooltip.add(Component.translatable("tooltip.narutomod.scroll.training").withStyle(ChatFormatting.AQUA));
             }

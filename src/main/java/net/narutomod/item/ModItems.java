@@ -29,10 +29,15 @@ public final class ModItems {
         }
     }
 
+    /** Дневник шиноби — ранги умений словами. */
+    public static final DeferredItem<ShinobiJournalItem> JOURNAL = ITEMS.register("shinobi_journal",
+            () -> new ShinobiJournalItem(new Item.Properties().stacksTo(1)));
+
     public static final Supplier<CreativeModeTab> TAB = TABS.register("scrolls", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.narutomod"))
             .icon(() -> new ItemStack(SCROLLS.get(Jutsu.FIRE_FIREBALL).get()))
             .displayItems((params, output) -> {
+                output.accept(JOURNAL.get());
                 for (Jutsu j : Jutsu.values()) output.accept(SCROLLS.get(j).get());
             })
             .build());

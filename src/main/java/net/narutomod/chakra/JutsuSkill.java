@@ -21,19 +21,23 @@ public class JutsuSkill {
             Codec.STRING.optionalFieldOf("training", "").forGetter(s -> s.training),
             Codec.STRING.listOf().optionalFieldOf("unlocked", List.of()).forGetter(s -> List.copyOf(s.unlocked)),
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("counts", Map.of()).forGetter(s -> s.counts),
-            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("seal_uses", Map.of()).forGetter(s -> s.sealUses)
+            Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("seal_uses", Map.of()).forGetter(s -> s.sealUses),
+            Codec.BOOL.optionalFieldOf("journal_given", false).forGetter(s -> s.journalGiven)
     ).apply(i, JutsuSkill::new));
 
     private String training;
     private final Set<String> unlocked;
     private final Map<String, Integer> counts;
     private final Map<String, Integer> sealUses;
+    /** Дневник шиноби уже выдан (при первом входе в мир). */
+    private boolean journalGiven;
 
     public JutsuSkill() {
-        this("", List.of(), Map.of(), Map.of());
+        this("", List.of(), Map.of(), Map.of(), false);
     }
 
-    private JutsuSkill(String training, List<String> unlocked, Map<String, Integer> counts, Map<String, Integer> sealUses) {
+    private JutsuSkill(String training, List<String> unlocked, Map<String, Integer> counts, Map<String, Integer> sealUses, boolean journalGiven) {
+        this.journalGiven = journalGiven;
         this.training = training;
         this.unlocked = new HashSet<>(unlocked);
         this.counts = new HashMap<>(counts);
@@ -78,6 +82,14 @@ public class JutsuSkill {
     public float misfireChance(Jutsu j) {
         float progress = Math.min(1f, count(j) / (float) j.requiredUses());
         return 0.10f * j.difficulty * (1f - progress);
+    }
+
+    public boolean journalGiven() {
+        return journalGiven;
+    }
+
+    public void setJournalGiven() {
+        journalGiven = true;
     }
 
     public long unlockedMask() {

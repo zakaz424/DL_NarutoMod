@@ -220,9 +220,19 @@ public final class Mobility {
         }
         WorldEffects.removeMists(level, id);
         CastState st = p.getData(ModAttachments.CAST);
-        if (st.prepared != null && !st.infusing) {
+        // Чакра в теле (ноги, руки) и уже влитая в технику рассеивается и в запас не возвращается.
+        boolean hadLimbs = st.legs > 0.5f || st.arms > 0.5f;
+        boolean hadInfused = st.infused > 0.5f;
+        if (st.legs > 0.5f) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.2, p.getZ(), 6 + (int) st.legs / 3, 0.25, 0.1, 0.25, 0.02);
+        if (st.arms > 0.5f || hadInfused) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.1, p.getZ(), 6 + (int) (st.arms + st.infused) / 3, 0.3, 0.15, 0.3, 0.02);
+        st.legs = st.arms = 0f;
+        st.charging = false;
+        if (st.prepared != null) {
             st.reset();
             p.displayClientMessage(Component.translatable("msg.narutomod.seals_faded"), true);
+        }
+        if (hadLimbs || hadInfused) {
+            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.3f, 1.6f);
         }
     }
 

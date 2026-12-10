@@ -10,7 +10,8 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
  */
 public class ChakraData {
     public static final float DEFAULT_MAX = 100f;
-    public static final float SPIRIT_CAP = 200f;
+    /** Предел роста объёма (ранг Санин начинается с 600). */
+    public static final float SPIRIT_CAP = 800f;
 
     /** Поля "chakra"/"max" — из версии 0.1 (тогда шкала была одна, она стала синей). */
     public static final Codec<ChakraData> CODEC = RecordCodecBuilder.create(i -> i.group(

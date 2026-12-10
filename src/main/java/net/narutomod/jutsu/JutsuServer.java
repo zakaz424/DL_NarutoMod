@@ -278,7 +278,16 @@ public final class JutsuServer {
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer p) resync(p);
+        if (event.getEntity() instanceof ServerPlayer p) {
+            // При первом входе в мир — дневник шиноби.
+            JutsuSkill skill = p.getData(ModAttachments.SKILL);
+            if (!skill.journalGiven()) {
+                skill.setJournalGiven();
+                net.minecraft.world.item.ItemStack book = new net.minecraft.world.item.ItemStack(net.narutomod.item.ModItems.JOURNAL.get());
+                if (!p.getInventory().add(book)) p.drop(book, false);
+            }
+            resync(p);
+        }
     }
 
     @SubscribeEvent

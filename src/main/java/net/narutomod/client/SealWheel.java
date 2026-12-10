@@ -35,7 +35,7 @@ public final class SealWheel {
 
     private static boolean active;
     private static final List<HandSeal> sequence = new ArrayList<>();
-    private static int hovered = -1, locked = -1, errorSeal = -1;
+    private static int hovered = -1, locked = -1, errorSeal = -1, inspected = -1;
     private static long hoverStart, errorAt;
     private static SpeedLines speedLines;
     /** Положение мыши (в пикселях окна) в момент, принятый за центр колеса. */
@@ -128,7 +128,8 @@ public final class SealWheel {
 
     private static void updateHover(Minecraft mc) {
         int key = keyboardSeal();
-        // Пока руки сложены в печать концентрации, другие печати не складываются.
+        // Пока руки сложены в печать концентрации (медитация), печати не складываются — наведение показывает их ранг.
+        inspected = ClientState.concentration ? (key >= 0 ? key : sealAtCursor()) : -1;
         int now = ClientState.concentration ? -1 : key >= 0 ? key : sealAtCursor();
         long time = Util.getMillis();
         if (now != hovered) {
@@ -172,7 +173,7 @@ public final class SealWheel {
             double angle = -Math.PI / 2 + i * Math.PI * 2 / SEALS;
             int x = cx + (int) (Math.cos(angle) * rx) - BOX_W / 2;
             int y = cy + (int) (Math.sin(angle) * ry) - BOX_H / 2;
-            boolean isHover = i == hovered;
+            boolean isHover = i == hovered || i == inspected;
             boolean isHint = expected != null && expected.contains(seal);
             boolean isError = i == errorSeal && time - errorAt < ERROR_FLASH_MS;
 
@@ -191,6 +192,18 @@ public final class SealWheel {
                 g.fill(x + 1, y + BOX_H - 3, x + 1 + (int) ((BOX_W - 2) * p), y + BOX_H - 1, 0xFFFFC060);
             }
             g.drawCenteredString(font, seal.displayName(), x + BOX_W / 2, y + 6, 0xFFFFFFFF);
+        }
+
+        // Медитация: ранг печати под курсором словом.
+        if (inspected >= 0) {
+            HandSeal s = HandSeal.values()[inspected];
+            int uses = inspected < ClientState.sealUses.length ? ClientState.sealUses[inspected] : 0;
+            net.narutomod.chakra.Rank rank = net.narutomod.chakra.Rank.forSeal(uses);
+            Component label = Component.empty().append(s.displayName()).append(" — ")
+                    .append(rank.text().withStyle(rank.color));
+            int lw = font.width(label) / 2 + 4;
+            g.fill(cx - lw, cy - 27, cx + lw, cy - 13, 0xC0001030);
+            g.drawCenteredString(font, label, cx, cy - 24, 0xFFFFFFFF);
         }
 
         // Виртуальный курсор.

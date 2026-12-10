@@ -94,7 +94,8 @@ public final class ClientEvents {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onInteract(InputEvent.InteractionKeyMappingTriggered event) {
         if (SealWheel.active()) {
-            if (event.isUseItem()) {
+            // Если ПКМ уже держит печать концентрации (колесо открыто поверх неё — медитация), колесо не закрываем.
+            if (event.isUseItem() && !ClientState.concentration) {
                 // ПКМ: колесо закрывается, руки складывают печать концентрации.
                 SealWheel.finish();
                 ClientState.concentration = true;
