@@ -42,6 +42,8 @@ public class SealRadialScreen extends Screen {
     private int errorSeal = -1;
     private long errorAt;
     private boolean finished;
+    /** Манга-штриховка: разделители секторов и обрамление колеса (статичная). */
+    private final SpeedLines speedLines = new SpeedLines(SEALS, Util.getMillis());
 
     public SealRadialScreen() {
         super(Component.translatable("screen.narutomod.seals"));
@@ -88,15 +90,19 @@ public class SealRadialScreen extends Screen {
         onClose();
     }
 
-    /** Кнопки печатей — на 3/4 расстояния от центра до края экрана. */
-    private int radius() {
-        return (int) (Math.min(width, height) / 2.0 * 0.75);
+    /** Кнопки печатей — на 3/4 расстояния от центра до края экрана (по ширине и по высоте: колесо — эллипс). */
+    private int radiusX() {
+        return (int) (width / 2.0 * 0.75);
+    }
+
+    private int radiusY() {
+        return (int) (height / 2.0 * 0.75);
     }
 
     private int sealAt(int mouseX, int mouseY) {
-        double dx = mouseX - width / 2.0, dy = mouseY - height / 2.0;
-        double dead = radius() * 0.3;
-        if (dx * dx + dy * dy < dead * dead) return -1; // мёртвая зона в центре
+        // Нормированные координаты эллипса: колесо становится кругом радиуса 1.
+        double dx = (mouseX - width / 2.0) / radiusX(), dy = (mouseY - height / 2.0) / radiusY();
+        if (dx * dx + dy * dy < 0.3 * 0.3) return -1; // мёртвая зона в центре
         double step = Math.PI * 2 / SEALS;
         double angle = Math.atan2(dy, dx) + Math.PI / 2 + step / 2; // 0 = верх
         angle = (angle % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
@@ -141,18 +147,18 @@ public class SealRadialScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         updateHover(mouseX, mouseY);
 
-        int cx = width / 2, cy = height / 2, r = radius();
+        int cx = width / 2, cy = height / 2, rx = radiusX(), ry = radiusY();
         long time = Util.getMillis();
         Set<HandSeal> expected = expected();
         float pulse = 0.5f + 0.5f * (float) Math.sin(time / 150.0);
 
-        drawSeparators(g, cx, cy, r);
+        speedLines.render(g, cx, cy, rx, ry, BOX_W / 2f, BOX_H / 2f, time);
 
         for (int i = 0; i < SEALS; i++) {
             HandSeal seal = HandSeal.values()[i];
             double angle = -Math.PI / 2 + i * Math.PI * 2 / SEALS;
-            int x = cx + (int) (Math.cos(angle) * r) - BOX_W / 2;
-            int y = cy + (int) (Math.sin(angle) * r) - BOX_H / 2;
+            int x = cx + (int) (Math.cos(angle) * rx) - BOX_W / 2;
+            int y = cy + (int) (Math.sin(angle) * ry) - BOX_H / 2;
             boolean isHover = i == hovered;
             boolean isHint = expected != null && expected.contains(seal);
             boolean isError = i == errorSeal && time - errorAt < ERROR_FLASH_MS;
@@ -176,31 +182,22 @@ public class SealRadialScreen extends Screen {
 
         // В центре — тренируемая техника (при обучении по свитку).
         if (ClientState.training != null) {
-            g.drawCenteredString(font, ClientState.training.displayName(), cx, cy - 4, 0xFF9FE8A0);
+            int tw = font.width(ClientState.training.displayName()) / 2 + 4;
+            g.fill(cx - tw, cy - 11, cx + tw, cy + 3, 0xB0000000);
+            g.drawCenteredString(font, ClientState.training.displayName(), cx, cy - 8, 0xFF9FE8A0);
         }
 
-        // Уже сложенные печати — снизу, без подсказок, какая техника выйдет.
+        // Уже сложенные печати — в чистом центре колеса, без подсказок, какая техника выйдет.
         if (!sequence.isEmpty()) {
             MutableComponent line = Component.empty();
             for (int i = 0; i < sequence.size(); i++) {
                 if (i > 0) line.append(" · ");
                 line.append(sequence.get(i).displayName());
             }
-            g.drawCenteredString(font, line, cx, Math.min(height - 12, cy + r + BOX_H + 4), 0xFFFFE0A0);
+            int lw = font.width(line) / 2 + 4;
+            g.fill(cx - lw, cy + 5, cx + lw, cy + 19, 0xB0000000);
+            g.drawCenteredString(font, line, cx, cy + 8, 0xFFFFE0A0);
         }
     }
 
-    /** Границы секторов: области активации печатей визуально разделены. */
-    private void drawSeparators(GuiGraphics g, int cx, int cy, int r) {
-        double step = Math.PI * 2 / SEALS;
-        double from = r * 0.3, to = r * 1.25;
-        for (int i = 0; i < SEALS; i++) {
-            double angle = -Math.PI / 2 + i * step + step / 2;
-            double cos = Math.cos(angle), sin = Math.sin(angle);
-            for (double d = from; d <= to; d += 3) {
-                int x = cx + (int) Math.round(cos * d), y = cy + (int) Math.round(sin * d);
-                g.fill(x, y, x + 1, y + 1, 0x50FFFFFF);
-            }
-        }
-    }
 }
