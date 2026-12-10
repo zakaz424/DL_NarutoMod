@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import net.narutomod.network.BodyStatePayload;
 import net.narutomod.network.HandPosePayload;
 
 /**
@@ -87,8 +88,9 @@ public final class Mobility {
             }
         }
 
-        // Щит: удержание шифта тратит чакру из рук.
-        if (p.isShiftKeyDown() && st.arms > 0 && !st.charging) {
+        // Щит: удержание шифта тратит чакру из рук. Шифт+прыжок с чакрой в ногах — прыжок, щит в полёте не держится.
+        boolean jumping = !p.onGround() && p.level().getGameTime() <= st.boostUntil;
+        if (p.isShiftKeyDown() && st.arms > 0 && !st.charging && !jumping) {
             st.arms -= 0.1f;
             if (p.level().getGameTime() % 5 == 0) {
                 p.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.0, p.getZ(), 1, 0.35, 0.4, 0.35, 0.0);
@@ -98,6 +100,19 @@ public final class Mobility {
         st.legs = Math.max(0f, Math.min(cap, st.legs));
         st.arms = Math.max(0f, Math.min(cap, st.arms));
         broadcastPose(p, st);
+        broadcastBody(p, st);
+    }
+
+    private static int bodyFlags(ServerPlayer p, CastState st) {
+        return (st.wallSide & BodyStatePayload.SIDE_MASK) | (p.isSprinting() && st.legs > 1f ? BodyStatePayload.RUN : 0);
+    }
+
+    /** Стена и бег ниндзя — наблюдателям. */
+    private static void broadcastBody(ServerPlayer p, CastState st) {
+        int flags = bodyFlags(p, st);
+        if (flags == st.sentBodyState) return;
+        st.sentBodyState = flags;
+        PacketDistributor.sendToPlayersTrackingEntity(p, new BodyStatePayload(p.getId(), flags));
     }
 
     /** Клиент сообщил позу рук (складывает печати / концентрация). */
@@ -132,6 +147,8 @@ public final class Mobility {
             CastState st = target.getData(ModAttachments.CAST);
             int mode = poseMode(st);
             if (mode != 0) PacketDistributor.sendToPlayer(viewer, new HandPosePayload(target.getId(), mode, poseSeal(st)));
+            int body = bodyFlags(target, st);
+            if (body != 0) PacketDistributor.sendToPlayer(viewer, new BodyStatePayload(target.getId(), body));
         }
     }
 

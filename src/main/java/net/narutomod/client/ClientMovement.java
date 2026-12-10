@@ -28,12 +28,23 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Движения на чакре ног — на стороне клиента (движение игрока в Minecraft считает клиент, сервер списывает чакру):
- * усиленный прыжок (только с зажатым Ctrl; с направлением — под 45°), рывок в воздухе при отпускании R,
+ * усиленный прыжок (только с зажатым шифтом; с направлением — под 45°), рывок в воздухе при отпускании R,
  * отталкивание от стены прыжком, хождение по воде и по стенам. Ужас: ввод движения обнуляется.
  */
 @EventBusSubscriber(modid = NarutoMod.MODID, value = Dist.CLIENT)
 public final class ClientMovement {
     private static boolean water, wall, wasJump, sentAny;
+    /** Сторона стены, на которой стоит игрок (Direction 2D), −1 — не на стене. */
+    private static int wallSide = -1;
+    private static int wallCooldown;
+    /** Сколько тиков подряд зажат шифт (на воде ныряем не сразу — шифт+прыжок прыгает с воды). */
+    private static int shiftTicks;
+    /** Ввод движения, снятый до того, как его обнулили на стене (ваниль не должна двигать игрока по своему yaw). */
+    private static float inForward, inStrafe;
+
+    static int wallSide() {
+        return wallSide;
+    }
     private static int sentFlags = -1;
     /** Потрачено локально, пока сервер не прислал новое значение (чтобы не потратить дважды). */
     private static float spent;
@@ -57,10 +68,12 @@ public final class ClientMovement {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger()) {
             water = wall = false;
+            wallSide = -1;
             sendState();
             return;
         }
         boolean jump = p.input.jumping;
+        shiftTicks = p.input.shiftKeyDown ? shiftTicks + 1 : 0;
         tickWater(p);
         tickWall(p, jump);
         wasJump = jump;
@@ -78,7 +91,9 @@ public final class ClientMovement {
     private static void tickWater(LocalPlayer p) {
         float legs = legs();
         boolean enough = legs >= Limbs.WATER_MIN;
-        boolean able = enough && canSurf() && !p.input.shiftKeyDown;
+        // Шифт — нырнуть, но не в первые тики: шифт+прыжок — усиленный прыжок с воды.
+        boolean dive = p.input.shiftKeyDown && shiftTicks > 6 && !p.input.jumping;
+        boolean able = enough && canSurf() && !dive;
         BlockPos feet = BlockPos.containing(p.getX(), p.getY() + 0.05, p.getZ());
         double surface = Double.NaN;
         boolean deep = false;
@@ -148,46 +163,112 @@ public final class ClientMovement {
         p.playSound(SoundEvents.PLAYER_SPLASH, 0.3f, 0.8f);
     }
 
-    /** Хождение по стене: упрись в стену и иди вперёд — поднимаешься; с шифтом — висишь. */
+    /**
+     * Хождение по стене: упрись в стену (иди в неё) — персонаж встаёт на стену ногами, горизонтально
+     * (поворот модели и камеры — BodyPose). На стене W/S/A/D двигают по стене относительно взгляда,
+     * шифт — висеть, прыжок — оттолкнуться от стены. Кончилась чакра или стена — падаешь;
+     * дошёл до верхнего края — запрыгиваешь наверх.
+     */
     private static void tickWall(LocalPlayer p, boolean jump) {
         float legs = legs();
-        boolean into = p.horizontalCollision && p.input.forwardImpulse > 0 && !water;
-        if (into && legs >= Limbs.WALL_MIN && !canSurf()) hintConcentration(p);
-        if (into && legs >= Limbs.WALL_MIN && canSurf()) {
-            Vec3 v = p.getDeltaMovement();
-            p.setDeltaMovement(v.x, p.input.shiftKeyDown ? 0 : 0.2, v.z);
-            p.resetFallDistance();
-            if (!wall) p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
-            wall = true;
-            wallFeedback(p);
-        } else {
+        if (wallCooldown > 0) wallCooldown--;
+        if (wallSide < 0) {
             wall = false;
+            boolean into = p.horizontalCollision && p.input.forwardImpulse > 0 && !water && wallCooldown == 0;
+            if (into && legs >= Limbs.WALL_MIN && wallAt(p, p.getDirection())) {
+                if (!canSurf()) {
+                    hintConcentration(p);
+                } else {
+                    wallSide = p.getDirection().get2DDataValue();
+                    p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
+                }
+            }
+            // Отталкивание от стены в прыжке (не стоя на ней): летишь туда, куда смотришь.
+            if (jump && !wasJump && !p.onGround() && p.horizontalCollision && legs >= Limbs.BOOST_MIN) {
+                double speed = Limbs.boostedJumpVelocity(legs);
+                Vec3 look = p.getLookAngle();
+                p.setDeltaMovement(look.scale(speed * 0.8).add(0, speed * 0.4, 0));
+                boost(p, MoveBoostPayload.WALL_JUMP, legs);
+            }
+            if (wallSide < 0) return;
         }
-        // Отталкивание от стены: в воздухе, упёрся в стену, нажал прыжок — летишь туда, куда смотришь.
-        if (jump && !wasJump && !p.onGround() && p.horizontalCollision && legs >= Limbs.BOOST_MIN) {
-            double speed = Limbs.boostedJumpVelocity(legs);
-            Vec3 look = p.getLookAngle();
-            p.setDeltaMovement(look.scale(speed * 0.8).add(0, speed * 0.4, 0));
-            boost(p, MoveBoostPayload.WALL_JUMP, legs);
-            wall = false;
+
+        Direction side = Direction.from2DDataValue(wallSide);
+        Vec3 out = new Vec3(-side.getStepX(), 0, -side.getStepZ());
+        if (legs < Limbs.WALL_MIN || !canSurf() || water) {
+            detach(p, p.getDeltaMovement().add(out.scale(0.15)));
+            return;
         }
+        if (jump && !wasJump) {
+            // Оттолкнуться от стены: наружу и туда, куда смотришь.
+            Vec3 v;
+            if (legs >= Limbs.BOOST_MIN) {
+                double speed = Limbs.boostedJumpVelocity(legs);
+                v = p.getLookAngle().add(out).normalize().scale(speed * 0.9);
+                boost(p, MoveBoostPayload.WALL_JUMP, legs);
+            } else {
+                v = out.scale(0.3).add(0, 0.2, 0);
+            }
+            detach(p, v);
+            wallCooldown = 10;
+            return;
+        }
+
+        float f = inForward, s = inStrafe;
+        if (p.input.shiftKeyDown) f = s = 0f; // висеть
+        Vec3 move = BodyPose.wallMove(wallSide, p.getYRot(), p.getXRot(), f, s);
+        double speed = Minecraft.getInstance().options.keySprint.isDown() ? 0.22 : 0.13;
+        move = move.scale(speed);
+
+        if (!wallAt(p, side)) {
+            // Стена кончилась: наверху — запрыгнуть на край, иначе — падение.
+            detach(p, move.y > 0.01 ? out.scale(-0.25).add(0, 0.45, 0) : p.getDeltaMovement());
+            wallCooldown = 10;
+            return;
+        }
+        if (p.onGround() && move.y < -0.01) {
+            detach(p, move); // спустился на землю
+            wallCooldown = 10;
+            return;
+        }
+        // Чуть прижимаемся к стене, чтобы оставаться в касании; гравитацию гасит то, что скорость задаётся каждый тик.
+        p.setDeltaMovement(move.add(out.scale(-0.08)));
+        p.resetFallDistance();
+        wall = true;
+        wallFeedback(p, side, move.length() > 0.01);
     }
 
-    /** Частицы блока стены и чакры под ногами, шаги по стене. */
-    private static void wallFeedback(LocalPlayer p) {
-        Direction facing = p.getDirection();
-        BlockPos wallPos = BlockPos.containing(p.getX(), p.getY() + 0.3, p.getZ()).relative(facing);
-        BlockState state = p.level().getBlockState(wallPos);
-        if (p.tickCount % 3 == 0 && !state.isAir()) {
-            p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state),
-                    p.getX() + facing.getStepX() * 0.35, p.getY() + 0.1, p.getZ() + facing.getStepZ() * 0.35, 0, 0, 0);
+    private static void detach(LocalPlayer p, Vec3 v) {
+        wallSide = -1;
+        wall = false;
+        p.setDeltaMovement(v);
+    }
+
+    /** Есть ли твёрдая стена с этой стороны на уровне ног или головы. */
+    private static boolean wallAt(LocalPlayer p, Direction d) {
+        for (double dy : new double[]{0.2, 1.2}) {
+            BlockPos pos = BlockPos.containing(p.getX() + d.getStepX() * 0.5, p.getY() + dy, p.getZ() + d.getStepZ() * 0.5);
+            if (!p.level().getBlockState(pos).getCollisionShape(p.level(), pos).isEmpty()) return true;
         }
-        chakraFeet(p, 0.3);
-        if (p.tickCount % 8 == 0 && p.getDeltaMovement().y > 0.01) {
+        return false;
+    }
+
+    /** Частицы блока стены и чакры у ступней, шаги по стене. */
+    private static void wallFeedback(LocalPlayer p, Direction facing, boolean moving) {
+        BlockPos wallPos = BlockPos.containing(p.getX(), p.getY() + 0.6, p.getZ()).relative(facing);
+        BlockState state = p.level().getBlockState(wallPos);
+        if (p.tickCount % 3 == 0 && !state.isAir() && moving) {
+            p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state),
+                    p.getX() + facing.getStepX() * 0.35, p.getY() + 0.6, p.getZ() + facing.getStepZ() * 0.35, 0, 0, 0);
+        }
+        if (p.getRandom().nextDouble() < 0.6) {
+            p.level().addParticle(ParticleTypes.DOLPHIN, p.getX() + facing.getStepX() * 0.3, p.getY() + 0.6 + (p.getRandom().nextDouble() - 0.5) * 0.6,
+                    p.getZ() + facing.getStepZ() * 0.3, 0, 0, 0);
+        }
+        if (p.tickCount % 8 == 0 && moving) {
             p.playSound(state.getSoundType(p.level(), wallPos, p).getStepSound(), 0.25f, 1.1f);
         }
     }
-
     /** Синие искры у ступней — видно, что держит чакра. */
     private static void chakraFeet(Player p, double chance) {
         if (p.getRandom().nextDouble() > chance * 2) return;
@@ -196,11 +277,11 @@ public final class ClientMovement {
                 p.getZ() + Math.sin(a) * 0.35, 0, 0.01, 0);
     }
 
-    /** Усиленный прыжок: только с зажатым Ctrl (бег) и чакрой в ногах. С направлением — под 45° туда, куда жмёшь. */
+    /** Усиленный прыжок: только шифт + прыжок и чакра в ногах. С направлением — под 45° туда, куда жмёшь. */
     @SubscribeEvent
     public static void onJump(LivingEvent.LivingJumpEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
-        if (!Minecraft.getInstance().options.keySprint.isDown()) return;
+        if (!Minecraft.getInstance().options.keyShift.isDown() || wallSide >= 0) return;
         float legs = legs();
         if (legs < Limbs.BOOST_MIN) return;
         double v0 = Limbs.boostedJumpVelocity(legs);
@@ -249,7 +330,8 @@ public final class ClientMovement {
 
     private static void sendState() {
         int flags = (ClientState.concentration ? MovementStatePayload.CONCENTRATION : 0)
-                | (water ? MovementStatePayload.WATER : 0) | (wall ? MovementStatePayload.WALL : 0);
+                | (water ? MovementStatePayload.WATER : 0) | (wall ? MovementStatePayload.WALL : 0)
+                | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0);
         if (flags != sentFlags || !sentAny) {
             sentFlags = flags;
             sentAny = true;
@@ -259,15 +341,25 @@ public final class ClientMovement {
 
     static void reset() {
         water = wall = false;
+        wallSide = -1;
         sentAny = false;
         spent = 0;
     }
 
-    /** Ужас: тело не слушается. */
+    /** Ужас: тело не слушается. На стене ввод снимается себе и обнуляется для ванили. */
     @SubscribeEvent
     public static void onInput(MovementInputUpdateEvent event) {
-        if (!ClientState.horror) return;
         var in = event.getInput();
+        if (!ClientState.horror) {
+            inForward = in.forwardImpulse;
+            inStrafe = in.leftImpulse;
+            if (wallSide >= 0) {
+                in.forwardImpulse = 0;
+                in.leftImpulse = 0;
+            }
+            return;
+        }
+        inForward = inStrafe = 0f;
         in.forwardImpulse = 0;
         in.leftImpulse = 0;
         in.up = in.down = in.left = in.right = false;

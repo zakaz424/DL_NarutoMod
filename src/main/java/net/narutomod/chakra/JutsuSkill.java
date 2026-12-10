@@ -64,6 +64,15 @@ public class JutsuSkill {
         unlocked.add(j.key());
     }
 
+    /** Команды: задать счётчики напрямую. */
+    public void setCount(Jutsu j, int n) {
+        counts.put(j.key(), n);
+    }
+
+    public void setSealUses(HandSeal s, int n) {
+        sealUses.put(sealKey(s), n);
+    }
+
     public int count(Jutsu j) {
         return counts.getOrDefault(j.key(), 0);
     }

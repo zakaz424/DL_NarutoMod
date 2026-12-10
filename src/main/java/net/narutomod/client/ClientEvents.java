@@ -84,8 +84,8 @@ public final class ClientEvents {
     /** Пока колесо открыто, мышь водит курсор колеса, а камера стоит. */
     @SubscribeEvent
     public static void onTurn(CalculatePlayerTurnEvent event) {
-        if (!SealWheel.active()) return;
-        // Чувствительность −1/3 даёт множитель (s·0.6 + 0.2)³ = 0: поворота нет.
+        if (!SealWheel.active() && !BodyPose.cameraActive()) return;
+        // На стене мышь ведёт BodyPose (поворот относительно стены). Чувствительность −1/3 даёт множитель (s·0.6 + 0.2)³ = 0: поворота нет.
         event.setMouseSensitivity(-1.0 / 3.0);
         event.setCinematicCameraEnabled(false);
     }
@@ -125,6 +125,7 @@ public final class ClientEvents {
         ClientState.concentration = false;
         ClientState.clearPoses();
         ClientMovement.reset();
+        BodyPose.reset();
         infusing = false;
         sentPose = -1;
     }

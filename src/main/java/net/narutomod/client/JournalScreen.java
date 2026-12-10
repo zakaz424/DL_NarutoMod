@@ -44,6 +44,7 @@ public class JournalScreen extends Screen {
         List<Line> chakra = new ArrayList<>();
         chakra.add(new Line(Component.translatable("journal.narutomod.control"), Rank.forControl(ClientState.control)));
         chakra.add(new Line(Component.translatable("journal.narutomod.volume"), Rank.forVolume(ClientState.spiritMax)));
+        chakra.add(new Line(Component.translatable("journal.narutomod.meditation"), Rank.forMeditation(ClientState.meditation)));
         pages.add(chakra);
 
         List<Line> seals = new ArrayList<>();

@@ -17,6 +17,8 @@ public final class ClientState {
     public static boolean horror;
     /** Действует боевая техника, которую рассеивает ЛКМ (огненный шар). */
     public static boolean sustaining;
+    /** Опыт печати концентрации (для ранга в дневнике). */
+    public static float meditation;
     /** Игрок держит печать экономной концентрации (ПКМ в меню печатей). */
     public static boolean concentration;
 
@@ -40,8 +42,21 @@ public final class ClientState {
         return p == null ? new int[]{0, -1} : new int[]{p >> 8, (p & 0xFF) - 1};
     }
 
+    private static final java.util.Map<Integer, Integer> BODY = new java.util.HashMap<>();
+
+    public static void setBody(int entityId, int flags) {
+        if (flags == 0) BODY.remove(entityId);
+        else BODY.put(entityId, flags);
+    }
+
+    /** Флаги BodyStatePayload другого игрока. */
+    public static int body(int entityId) {
+        return BODY.getOrDefault(entityId, 0);
+    }
+
     public static void clearPoses() {
         POSES.clear();
+        BODY.clear();
     }
 
     public static boolean isUnlocked(Jutsu j) {

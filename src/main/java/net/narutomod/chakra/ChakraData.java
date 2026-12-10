@@ -21,7 +21,8 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("body_max", DEFAULT_MAX).forGetter(d -> d.bodyMax),
             Codec.FLOAT.optionalFieldOf("control", 0f).forGetter(d -> d.control),
             Codec.BOOL.optionalFieldOf("exhausted", false).forGetter(d -> d.exhausted),
-            Codec.LONG.optionalFieldOf("last_growth", Long.MIN_VALUE / 2).forGetter(d -> d.lastGrowth)
+            Codec.LONG.optionalFieldOf("last_growth", Long.MIN_VALUE / 2).forGetter(d -> d.lastGrowth),
+            Codec.FLOAT.optionalFieldOf("meditation", 0f).forGetter(d -> d.meditation)
     ).apply(i, ChakraData::new));
 
     private float spirit, spiritMax, body, bodyMax;
@@ -31,15 +32,19 @@ public class ChakraData {
     private boolean exhausted;
     /** Игровое время последнего роста объёма от цикла истощения. */
     private long lastGrowth = Long.MIN_VALUE / 2;
+    /** Опыт печати концентрации: сколько чакры восстановлено под концентрацией. */
+    private float meditation;
 
     /** Порог истощения и восстановления (доли максимума), рост объёма за цикл, перерыв между циклами (тиков). */
     public static final float EXHAUST_BELOW = 0.10f, RECOVERED_AT = 0.90f, CYCLE_GROWTH = 0.04f;
     public static final int CYCLE_COOLDOWN = 6000;
 
-    public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth) {
+    public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth,
+                      float meditation) {
         this(spirit, spiritMax, body, bodyMax, control);
         this.exhausted = exhausted;
         this.lastGrowth = lastGrowth;
+        this.meditation = meditation;
     }
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control) {
@@ -57,6 +62,11 @@ public class ChakraData {
     public float control() { return control; }
 
     /** Прирост контроля замедляется к максимуму. */
+    /** Команды: задать опыт концентрации напрямую. */
+    public void setMeditation(float v) {
+        meditation = Math.max(0f, v);
+    }
+
     public void trainControl(float amount) {
         control = Math.min(1f, control + amount * (1f - control * 0.5f));
     }
@@ -90,7 +100,16 @@ public class ChakraData {
 
     public void setSpirit(float v) { spirit = clamp(v, spiritMax); }
     public void setBody(float v) { body = clamp(v, bodyMax); }
-    public void regenSpirit(float amount) { setSpirit(spirit + amount); }
+    /** Восстанавливает синюю чакру, возвращает сколько реально прибавилось (не больше максимума). */
+    public float regenSpirit(float amount) {
+        float before = spirit;
+        setSpirit(spirit + amount);
+        return spirit - before;
+    }
+
+    public float meditation() { return meditation; }
+
+    public void addMeditation(float amount) { meditation += Math.max(0f, amount); }
     public void regenBody(float amount) { setBody(body + amount); }
 
     /** Рост духовного объёма (тренировка техник). */

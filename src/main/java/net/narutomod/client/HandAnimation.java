@@ -101,7 +101,11 @@ public final class HandAnimation {
             float k = Math.min(1f, dt * 25f); // ~0,1 с на смену позы
             for (int i = 0; i < shown.length; i++) shown[i] += (target[i] - shown[i]) * k;
         }
-        if (raise < 0.02f) return;
+        if (raise < 0.02f) {
+            // Бег ниндзя: руки отведены за спину — в кадре их (и предмета) не видно.
+            if (BodyPose.run(player) > 0.5f) event.setCanceled(true);
+            return;
+        }
         event.setCanceled(true);
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
 
@@ -165,7 +169,8 @@ public final class HandAnimation {
 
     @SubscribeEvent
     public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
-        if (!(event.getEntity() instanceof AbstractClientPlayer player) || poseOf(player)[0] == 0) return;
+        if (!(event.getEntity() instanceof AbstractClientPlayer player)) return;
+        if (poseOf(player)[0] == 0 && BodyPose.run(player) <= 0.02f) return;
         PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
         // Ванильные руки не рисуем: их нарисует слой в позе печати.
         m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
@@ -194,9 +199,19 @@ public final class HandAnimation {
         public void render(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer player, float limbSwing,
                            float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
             int[] pose = poseOf(player);
-            if (pose[0] == 0 || player.isInvisible()) return;
-            float[] p = POSES[poseIndex(pose[0], pose[1])];
+            if (player.isInvisible()) return;
             PlayerModel<AbstractClientPlayer> m = getParentModel();
+            if (pose[0] == 0) {
+                float run = BodyPose.run(player);
+                if (run <= 0.02f) return;
+                // Бег ниндзя: руки вытянуты назад (~75°) и чуть разведены; переход от ванильной позы.
+                float back = 1.3f, spread = 0.18f;
+                set(m.rightArm, lerp(m.rightArm.xRot, back, run), lerp(m.rightArm.yRot, 0f, run), lerp(m.rightArm.zRot, spread, run));
+                set(m.leftArm, lerp(m.leftArm.xRot, back, run), lerp(m.leftArm.yRot, 0f, run), lerp(m.leftArm.zRot, -spread, run));
+                renderArms(ps, buffers, light, player, m);
+                return;
+            }
+            float[] p = POSES[poseIndex(pose[0], pose[1])];
             // Руки к груди: подняты вперёд, кисти сведены к центру. Поза печати меняет наклон и разворот.
             float pitch = -1.15f + p[1] * 1.2f + (float) Math.toRadians(p[4]) * 0.5f;
             float yaw = 0.62f - p[0] * 3f;
@@ -208,9 +223,17 @@ public final class HandAnimation {
             pitch += m.head.xRot * 0.3f; // немного следуют за взглядом
             set(m.rightArm, pitch, -yaw, roll);
             set(m.leftArm, pitch, yaw, -roll);
+            renderArms(ps, buffers, light, player, m);
+        }
+
+        private static float lerp(float a, float b, float t) {
+            return a + (b - a) * t;
+        }
+
+        private static void renderArms(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer player,
+                                       PlayerModel<AbstractClientPlayer> m) {
             m.rightSleeve.copyFrom(m.rightArm);
             m.leftSleeve.copyFrom(m.leftArm);
-
             ResourceLocation skin = player.getSkin().texture();
             int overlay = LivingEntityRenderer.getOverlayCoords(player, 0f);
             VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(skin));

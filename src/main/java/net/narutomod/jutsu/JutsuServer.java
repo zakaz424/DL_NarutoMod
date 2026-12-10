@@ -13,6 +13,7 @@ import net.narutomod.chakra.CastState;
 import net.narutomod.chakra.ChakraData;
 import net.narutomod.chakra.JutsuSkill;
 import net.narutomod.chakra.ModAttachments;
+import net.narutomod.chakra.Rank;
 import net.narutomod.network.ChakraSyncPayload;
 import net.narutomod.network.LimbSyncPayload;
 import net.narutomod.network.MovementStatePayload;
@@ -31,7 +32,20 @@ public final class JutsuServer {
     /** Восстановление синей чакры в тик: обычное, в медитации (присел и не двигаешься), во сне. */
     public static final float SPIRIT_REGEN = 0.025f, SPIRIT_REGEN_MEDITATION = 0.15f, SPIRIT_REGEN_SLEEP = 0.35f;
     /** Печать экономной концентрации умножает восстановление. */
-    public static final float CONCENTRATION_REGEN_MULT = 2f;
+    /** Восстановление под печатью концентрации по рангу: Академия ×2, Генин ×5, Чунин ×15, Джонин ×40. */
+    public static final float[] CONCENTRATION_REGEN_MULT = {2f, 5f, 15f, 40f, 40f};
+    /** Санин: базовые 100 чакры примерно за секунду. */
+    public static final float SANNIN_REGEN = 5f;
+
+    /** Частицы концентрации: с рангом гуще и спокойнее. */
+    private static void concentrationAura(ServerPlayer player, ServerLevel level, Rank rank, long now) {
+        if (now % 4 != 0) return;
+        int r = rank.ordinal();
+        double speed = 0.02 / (1 + r);
+        double spread = 0.6 - r * 0.06;
+        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 0.9, player.getZ(),
+                1 + r * 2, spread, 0.5, spread, speed);
+    }
     /** Сколько тиков неподвижности в приседе нужно, чтобы началась медитация. */
     public static final int MEDITATION_DELAY = 30;
     /** Восстановление красной чакры в тик: сытый / не голодный. */
@@ -109,6 +123,7 @@ public final class JutsuServer {
         st.concentration = (flags & MovementStatePayload.CONCENTRATION) != 0;
         st.waterWalking = (flags & MovementStatePayload.WATER) != 0;
         st.wallWalking = (flags & MovementStatePayload.WALL) != 0;
+        st.wallSide = st.wallWalking ? (flags >> MovementStatePayload.SIDE_SHIFT) & 7 : 0;
     }
 
     private static void release(ServerPlayer player, CastState st) {
@@ -165,8 +180,15 @@ public final class JutsuServer {
             }
             if (!st.charging) {
                 float regen = spiritRegen(player, st);
-                if (st.concentration) regen *= CONCENTRATION_REGEN_MULT;
-                chakra.regenSpirit(regen);
+                if (st.concentration) {
+                    Rank rank = Rank.forMeditation(chakra.meditation());
+                    regen = rank == Rank.SANNIN ? Math.max(regen, SANNIN_REGEN) : regen * CONCENTRATION_REGEN_MULT[rank.ordinal()];
+                    // Опыт концентрации — только реально восстановленная чакра (полный запас ничего не даёт).
+                    chakra.addMeditation(chakra.regenSpirit(regen));
+                    concentrationAura(player, level, rank, now);
+                } else {
+                    chakra.regenSpirit(regen);
+                }
             }
         }
         if (!player.isAlive()) return;
@@ -266,7 +288,7 @@ public final class JutsuServer {
             st.sentPrepared = prepared;
             st.sentInfusing = st.infusing;
             PacketDistributor.sendToPlayer(player,
-                    new ChakraSyncPayload(c.spirit(), c.spiritMax(), c.body(), c.bodyMax(), prepared, st.infusing));
+                    new ChakraSyncPayload(c.spirit(), c.spiritMax(), c.body(), c.bodyMax(), prepared, st.infusing, c.meditation()));
         }
 
         boolean horror = player.level().getGameTime() < st.horrorUntil;

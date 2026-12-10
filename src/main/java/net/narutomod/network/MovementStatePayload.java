@@ -12,6 +12,8 @@ import net.narutomod.NarutoMod;
  */
 public record MovementStatePayload(int flags) implements CustomPacketPayload {
     public static final int CONCENTRATION = 1, WATER = 2, WALL = 4;
+    /** Биты 4–6: сторона стены (0 — нет, 1…4 — Direction.get2DDataValue() + 1). */
+    public static final int SIDE_SHIFT = 4;
     public static final Type<MovementStatePayload> TYPE = new Type<>(NarutoMod.id("movement_state"));
     public static final StreamCodec<ByteBuf, MovementStatePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MovementStatePayload::flags, MovementStatePayload::new);

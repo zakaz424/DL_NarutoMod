@@ -30,8 +30,9 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 /**
  * Катон: Гокакю — не снаряд. Персонаж выдыхает перед собой (изо рта, по направлению взгляда) поток частиц огня,
  * который за 1–2 с выдоха разрастается в большой огненный шар перед ним. Поворот головы ведёт поток, двигаться можно.
- * Дальше шар держится перед игроком и жжёт всё, что в него попадает, пока игрок не рассеет его ЛКМ
- * (шаг 8 механики печатей) или кнопкой рассеивания, либо пока не выгорит влитая чакра (5–10 с).
+ * Игрок выдувает огонь непрерывно, пока сам не отменит: ЛКМ (шаг 8 механики печатей) или кнопка рассеивания.
+ * Поток всё это время идёт изо рта по взгляду и держит шар перед игроком. Прерывается смертью,
+ * сменой измерения и выходом из мира. Размер и урон — от влитой чакры и контроля.
  * <ul>
  *   <li>чакра (0…1) — длительность выдоха, размер шара, дальность и урон (всего 6–16);</li>
  *   <li>контроль — лучше: шар крупнее и ровнее; слабый: рваный, разброс направления и размера, непредсказуемо.</li>
@@ -45,7 +46,8 @@ public final class FireBreath {
 
     private static final class Breath {
         final UUID owner;
-        final int duration, sustain;
+        final int duration;
+        ServerLevel level;
         final float power, scale, chaos;
         final float totalDamage;
         int age;
@@ -56,7 +58,6 @@ public final class FireBreath {
         Breath(UUID owner, int duration, float power, float scale, float chaos) {
             this.owner = owner;
             this.duration = duration;
-            this.sustain = 100 + Math.round(100 * power);
             this.power = power;
             this.scale = scale;
             this.chaos = chaos;
@@ -85,8 +86,9 @@ public final class FireBreath {
         while (it.hasNext()) {
             Breath b = it.next();
             ServerPlayer p = event.getServer().getPlayerList().getPlayer(b.owner);
-            if (p == null || !p.isAlive() || b.age >= b.duration + b.sustain) {
-                if (p != null) fizzle(p.serverLevel(), b, p);
+            if (b.level == null && p != null) b.level = p.serverLevel();
+            if (p == null || !p.isAlive() || p.serverLevel() != b.level) {
+                if (p != null && p.isAlive()) fizzle(b.level, b, p);
                 it.remove();
                 continue;
             }
@@ -99,7 +101,7 @@ public final class FireBreath {
         ServerLevel level = p.serverLevel();
         RandomSource rnd = p.getRandom();
         float progress = Math.min(1f, (b.age + 1) / (float) b.duration);
-        boolean exhaling = b.age < b.duration;
+        boolean exhaling = true; // выдувает, пока не отменит
 
         // Направление — взгляд; при слабом контроле поток «гуляет».
         b.jitterX = b.jitterX * 0.85 + (rnd.nextDouble() - 0.5) * 0.12 * b.chaos;

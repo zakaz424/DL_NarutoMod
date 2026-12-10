@@ -27,6 +27,9 @@ public class CastState {
     // Поза рук, которую сообщил клиент (складывает печати / концентрация), и что разослано другим.
     public int handMode, handSeal = -1;
     public int sentPose = 0;
+    /** Сторона стены (Direction.get2DDataValue() + 1, 0 — не на стене) и последнее разосланное состояние тела. */
+    public int wallSide;
+    public int sentBodyState;
 
     // Усиленное движение: до какого тика смягчается падение и на сколько блоков.
     public long boostUntil;

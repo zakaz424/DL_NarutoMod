@@ -48,6 +48,9 @@ public final class ModNetwork {
                 else ClientState.setPose(payload.entityId(), payload.mode(), payload.seal());
             });
         });
+        registrar.playToClient(BodyStatePayload.TYPE, BodyStatePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> ClientState.setBody(payload.entityId(), payload.flags()));
+        });
         registrar.playToServer(StopTechniquePayload.TYPE, StopTechniquePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) net.narutomod.jutsu.FireBreath.stop(player);
@@ -71,6 +74,7 @@ public final class ModNetwork {
                 ClientState.bodyMax = payload.bodyMax();
                 ClientState.prepared = Jutsu.byId(payload.prepared());
                 ClientState.infusing = payload.infusing();
+                ClientState.meditation = payload.meditation();
             });
         });
         registrar.playToClient(SkillSyncPayload.TYPE, SkillSyncPayload.STREAM_CODEC, (payload, ctx) -> {

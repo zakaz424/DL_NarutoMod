@@ -64,6 +64,15 @@ public enum Rank {
     }
 
     /** Объём духовной чакры (стартовый 100). */
+    /** Печать концентрации: по чакре, восстановленной под концентрацией. */
+    public static Rank forMeditation(float restored) {
+        if (restored < 500f) return ACADEMY;
+        if (restored < 2000f) return GENIN;
+        if (restored < 6000f) return CHUNIN;
+        if (restored < 15000f) return JONIN;
+        return SANNIN;
+    }
+
     public static Rank forVolume(float spiritMax) {
         if (spiritMax < 150f) return ACADEMY;
         if (spiritMax < 250f) return GENIN;
