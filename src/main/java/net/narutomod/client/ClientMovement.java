@@ -321,7 +321,8 @@ public final class ClientMovement {
 
     /**
      * Прыжки на чакре в ногах: Shift + прыжок — усиленный прыжок вверх (+1,5…+3 блока);
-     * Ctrl + прыжок — рывок туда, куда смотришь (та же энергия), если при этом бежал — в 1,5 раза сильнее.
+     * Ctrl + прыжок — рывок туда, куда смотришь (та же энергия); если при этом бежал — в 1,5 раза сильнее
+     * и с подбросом вверх (дуга, как прыжки с ветки на ветку).
      * Без Shift и Ctrl — обычный прыжок, чакра не тратится.
      */
     @SubscribeEvent
@@ -337,8 +338,12 @@ public final class ClientMovement {
             Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x, v0, v.z);
         } else {
-            double k = p.isSprinting() ? 1.5 : 1.0;
-            p.setDeltaMovement(p.getLookAngle().scale(v0 * k));
+            if (p.isSprinting()) {
+                // На бегу — сильнее и с подбросом вверх: дуга, как прыжки ниндзя с ветки на ветку.
+                p.setDeltaMovement(p.getLookAngle().scale(v0 * 1.5).add(0, 0.5, 0));
+            } else {
+                p.setDeltaMovement(p.getLookAngle().scale(v0));
+            }
         }
         water = false;
         boost(p, MoveBoostPayload.JUMP, legs);
