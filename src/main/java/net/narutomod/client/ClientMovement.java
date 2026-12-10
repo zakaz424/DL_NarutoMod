@@ -45,6 +45,12 @@ public final class ClientMovement {
     private static int grabSide = -1, grabTicks;
     /** Shift до того, как его сняли на зацепе (иначе ваниль присаживает персонажа в воздухе). */
     private static boolean inShift;
+    /** Притягивание к стене (Shift в воздухе, стена дальше блока): точка зацепа (ступни), сторона, рывок на чакре или «тянется». */
+    private static Vec3 reachTarget;
+    private static int reachSide = -1, reachTicks;
+    private static boolean reachFast;
+    /** Дальность притягивания: без чакры, с минимумом чакры в ногах, с полными ногами. */
+    private static final double REACH_PLAIN = 3, REACH_CHAKRA = 6, REACH_FULL = 8;
 
     static int grabSide() {
         return grabSide;
@@ -87,6 +93,7 @@ public final class ClientMovement {
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger()) {
             water = wall = false;
             grabSide = -1;
+            reachTarget = null;
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
             sendState();
             return;
@@ -209,8 +216,10 @@ public final class ClientMovement {
             // Зацеп в воздухе (отдельно от хождения по стене): летишь возле стены, смотришь на неё и жмёшь Shift.
             if (grabSide >= 0) {
                 tickGrab(p);
-            } else if (!p.onGround() && p.input.shiftKeyDown && shiftTicks <= 6 && !water && wallCooldown == 0 && !p.isInWater()) {
-                startGrab(p);
+            } else if (reachTarget != null) {
+                tickReach(p);
+            } else if (!p.onGround() && inShift && !water && wallCooldown == 0 && !p.isInWater()) {
+                if (!startGrab(p)) startReach(p);
             }
             if (wallSide < 0) return;
         }
@@ -288,12 +297,17 @@ public final class ClientMovement {
      * Зацеп: стена в пределах блока по взгляду (угол с её нормалью меньше 60°), на уровне рук — твёрдый блок.
      * Чакра не нужна, ориентация не меняется: персонаж подтягивается к стене и висит вертикально.
      */
-    private static void startGrab(LocalPlayer p) {
+    private static boolean startGrab(LocalPlayer p) {
         Vec3 look = p.getLookAngle();
         double hl = Math.sqrt(look.x * look.x + look.z * look.z);
-        if (hl < 0.2) return;
+        if (hl < 0.2) return false;
         Direction d = Direction.getNearest(look.x, 0, look.z);
-        if ((look.x * d.getStepX() + look.z * d.getStepZ()) / hl < 0.5) return;
+        if ((look.x * d.getStepX() + look.z * d.getStepZ()) / hl < 0.5) return false;
+        return grabToward(p, d);
+    }
+
+    /** Зацепиться за стену в стороне d, если она в пределах блока. */
+    private static boolean grabToward(LocalPlayer p, Direction d) {
         boolean xAxis = d.getAxis() == Direction.Axis.X;
         int step = xAxis ? d.getStepX() : d.getStepZ();
         double center = xAxis ? p.getX() : p.getZ();
@@ -307,7 +321,7 @@ public final class ClientMovement {
             if (!solid(p, xAxis, b, p.getY() + 1.1)) continue;
             double shift = (face - step * 0.3001) - center;
             Vec3 delta = xAxis ? new Vec3(shift, 0, 0) : new Vec3(0, 0, shift);
-            if (!p.level().noCollision(p, p.getBoundingBox().move(delta).deflate(0.01))) return;
+            if (!p.level().noCollision(p, p.getBoundingBox().move(delta).deflate(0.01))) return false;
             p.setPos(p.position().add(delta));
             p.setDeltaMovement(Vec3.ZERO);
             p.resetFallDistance();
@@ -322,8 +336,75 @@ public final class ClientMovement {
                 p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state), p.getX() + d.getStepX() * 0.3,
                         p.getY() + 1.6 + (p.getRandom().nextDouble() - 0.5) * 0.3, p.getZ() + d.getStepZ() * 0.3, 0, -0.05, 0);
             }
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Притягивание: Shift зажат, взгляд на стену дальше блока (угол с нормалью меньше 60°). С чакрой в ногах (≥6) —
+     * рывок к стене до 6…8 блоков (чакра из ног пропорционально расстоянию), без неё — тянется до 3 блоков (мягко,
+     * гравитация слабее). Долетел — зацеп; отпустил Shift — обычное падение.
+     */
+    private static void startReach(LocalPlayer p) {
+        float legs = legs();
+        boolean chakra = legs >= Limbs.WALL_MIN;
+        double fill = Math.min(1.0, (legs - Limbs.WALL_MIN) / Math.max(1.0, Limbs.capacity(ClientState.control) - Limbs.WALL_MIN));
+        double range = chakra ? REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * Math.max(0.0, fill) : REACH_PLAIN;
+        Vec3 target = reachPoint(p, range);
+        if (target == null) return;
+        reachSide = reachDir;
+        reachTarget = target;
+        reachTicks = 0;
+        reachFast = chakra;
+        if (chakra) {
+            float used = (float) Math.min(legs, 1.5 * target.distanceTo(p.position()));
+            boost(p, MoveBoostPayload.DASH, used);
+        }
+    }
+
+    private static int reachDir;
+
+    /** Точка зацепа (ступни) по лучу взгляда на стену в пределах range или null. */
+    private static Vec3 reachPoint(LocalPlayer p, double range) {
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        net.minecraft.world.phys.BlockHitResult hit = p.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(look.scale(range)),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+        Direction face = hit.getDirection();
+        if (face.getAxis() == Direction.Axis.Y) return null;
+        if (-(look.x * face.getStepX() + look.z * face.getStepZ()) < 0.5) return null;
+        Vec3 at = hit.getLocation();
+        Vec3 feet = new Vec3(at.x + face.getStepX() * 0.3001, at.y - 1.1, at.z + face.getStepZ() * 0.3001);
+        if (!p.level().noCollision(p, p.getDimensions(p.getPose()).makeBoundingBox(feet).deflate(0.01))) return null;
+        reachDir = face.getOpposite().get2DDataValue();
+        return feet;
+    }
+
+    private static void tickReach(LocalPlayer p) {
+        reachTicks++;
+        Direction d = Direction.from2DDataValue(reachSide);
+        Vec3 to = reachTarget.subtract(p.position());
+        double dist = to.length();
+        // Индикатор без цифр: свечение на точке зацепа (синее — с чакрой, белое — без).
+        if (p.tickCount % 2 == 0) {
+            Vec3 at = reachTarget.add(d.getStepX() * 0.3, 1.1, d.getStepZ() * 0.3);
+            p.level().addParticle(reachFast ? ParticleTypes.DOLPHIN : ParticleTypes.END_ROD, at.x, at.y, at.z, 0, 0, 0);
+        }
+        if (dist < 0.4 || p.horizontalCollision) {
+            reachTarget = null;
+            if (inShift && !grabToward(p, d)) p.setDeltaMovement(p.getDeltaMovement().scale(0.3));
             return;
         }
+        if (!inShift || p.onGround() || p.isInWater() || reachTicks > 40) {
+            reachTarget = null; // отпустил Shift или не долетел — обычное падение
+            return;
+        }
+        double speed = reachFast ? Math.min(1.2, dist) : Math.min(0.35, dist);
+        Vec3 v = to.scale(speed / dist);
+        if (!reachFast) v = v.add(0, -0.03 * Math.min(1, reachTicks / 10.0), 0); // тянется: гравитация действует, но слабее
+        p.setDeltaMovement(v);
+        p.resetFallDistance();
     }
 
     /** Висит у стены до ~2,5 с (с ловкостью до 4 с), можно вертеть камерой и копить чакру. Отпустил Shift — рывок. */
@@ -339,8 +420,9 @@ public final class ClientMovement {
             return;
         }
         if (grabTicks > 50 + Math.round(30 * ClientState.agility)) {
-            // Руки устали — соскальзывает.
+            // Руки устали — соскальзывает (и сразу снова не цепляется).
             endGrab(p, new Vec3(0, -0.15, 0));
+            wallCooldown = 30;
             p.playSound(SoundEvents.GRAVEL_STEP, 0.4f, 1.3f);
             return;
         }
@@ -384,7 +466,7 @@ public final class ClientMovement {
      */
     private static void agilityAir(LocalPlayer p) {
         float a = ClientState.agility;
-        if (a <= 0f || wallSide >= 0 || grabSide >= 0 || water || p.onGround() || p.isInWater() || p.isInLava() || p.isFallFlying()
+        if (a <= 0f || wallSide >= 0 || grabSide >= 0 || reachTarget != null || water || p.onGround() || p.isInWater() || p.isInLava() || p.isFallFlying()
                 || p.onClimbable() || p.isNoGravity() || p.getAbilities().flying
                 || p.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION) || p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)) return;
         Vec3 v = p.getDeltaMovement();
@@ -519,6 +601,7 @@ public final class ClientMovement {
         water = wall = false;
         wallSide = -1;
         grabSide = -1;
+        reachTarget = null;
         sentAny = false;
         spent = 0;
     }
