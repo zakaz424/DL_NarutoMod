@@ -210,6 +210,30 @@ public final class Mobility {
         }
     }
 
+    /**
+     * Рассеивание тренирует контроль (+0,001 × рассеянная/20, от 5 чакры). Рассеянная чакра уже была потрачена
+     * из запаса, так что для истощения она обычная трата. Единственная защита от фарма — удар по телесной чакре:
+     * половина рассеянного; не хватает телесной — недостаток бьёт по здоровью, как при излишке.
+     */
+    public static final float DISPEL_MIN = 5f, DISPEL_CONTROL = 0.001f, DISPEL_BODY_COST = 0.5f;
+
+    private static void trainFromDispel(ServerPlayer p, CastState st, float amount) {
+        if (amount < DISPEL_MIN) return;
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        chakra.trainControl(DISPEL_CONTROL * (amount / 20f));
+        float cost = amount * DISPEL_BODY_COST;
+        float deficit = cost - chakra.drainBody(cost);
+        if (deficit > 0f) {
+            float health = p.getHealth() - deficit * p.getMaxHealth() / Math.max(1f, chakra.bodyMax());
+            if (health <= 0f) {
+                p.invulnerableTime = 0;
+                p.hurt(p.damageSources().magic(), Float.MAX_VALUE);
+            } else {
+                p.setHealth(health);
+            }
+        }
+    }
+
     /** Кнопка рассеивания: свои клоны исчезают, туман рассеивается, сложенные печати распадаются. */
     public static void dispel(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
@@ -223,6 +247,7 @@ public final class Mobility {
         CastState st = p.getData(ModAttachments.CAST);
         // Чакра в теле (ноги, руки) и уже влитая в технику рассеивается и в запас не возвращается.
         boolean hadLimbs = st.legs > 0.5f || st.arms > 0.5f;
+        trainFromDispel(p, st, st.legs + st.arms + st.infused);
         boolean hadInfused = st.infused > 0.5f;
         if (st.legs > 0.5f) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.2, p.getZ(), 6 + (int) st.legs / 3, 0.25, 0.1, 0.25, 0.02);
         if (st.arms > 0.5f || hadInfused) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.1, p.getZ(), 6 + (int) (st.arms + st.infused) / 3, 0.3, 0.15, 0.3, 0.02);
