@@ -224,6 +224,11 @@ public final class BodyPose {
         p.xRotO = pitch;
         p.setYHeadRot(yaw);
         p.yHeadRotO = yaw;
+        // Без покачивания камеры и раскачки рук на стене: мировой yaw у взгляда «вверх по стене» скачет,
+        // ванильная раскачка рук (xBob/yBob) и шаги (bob) давали бы дрожь.
+        p.xBob = p.xBobO = pitch;
+        p.yBob = p.yBobO = yaw;
+        p.bob = p.oBob = 0f;
         if (mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT) return; // вид спереди — без крена
         float[] a = cameraAngles(f, localYaw, localPitch);
         event.setYaw(a[0]);

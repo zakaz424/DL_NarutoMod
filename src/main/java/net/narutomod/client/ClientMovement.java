@@ -240,8 +240,8 @@ public final class ClientMovement {
             wallCooldown = 10;
             return;
         }
-        // Чуть прижимаемся к стене, чтобы оставаться в касании; гравитацию гасит то, что скорость задаётся каждый тик.
-        p.setDeltaMovement(move.add(out.scale(-0.08)));
+        // Лёгкий прижим к стене (хитбокс и так упирается в неё); гравитацию гасит то, что скорость задаётся каждый тик.
+        p.setDeltaMovement(move.add(out.scale(-0.02)));
         p.resetFallDistance();
         wall = true;
         wallFeedback(p, side, move.length() > 0.01);
