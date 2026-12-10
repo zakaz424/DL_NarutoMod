@@ -43,6 +43,12 @@ public final class ClientMovement {
     private static int pushTicks;
     /** Зацеп за стену в воздухе: сторона стены (Direction 2D), −1 — нет; сколько тиков висит. Тело вертикально. */
     private static int grabSide = -1, grabTicks;
+    /** Зацеп за уступ (верхний край стены, сверху можно встать): верх стены; взбирание — откуда, куда, сколько тиков. */
+    private static boolean ledge;
+    private static double ledgeTop;
+    private static Vec3 climbFrom, climbTo;
+    private static int climbTicks = -1;
+    private static final int CLIMB_TIME = 8;
     /** Shift до того, как его сняли на зацепе (иначе ваниль присаживает персонажа в воздухе). */
     private static boolean inShift;
     /** Притягивание к стене (Shift в воздухе, стена дальше блока): точка зацепа (ступни), сторона, рывок на чакре или «тянется». */
@@ -54,6 +60,11 @@ public final class ClientMovement {
 
     static int grabSide() {
         return grabSide;
+    }
+
+    /** Доля взбирания на уступ 0…1, −1 — не взбирается. */
+    static float climb() {
+        return climbTicks < 0 ? -1f : Math.min(1f, climbTicks / (float) CLIMB_TIME);
     }
     /** Сколько тиков подряд зажат шифт (на воде ныряем не сразу — шифт+прыжок прыгает с воды). */
     private static int shiftTicks;
@@ -321,7 +332,13 @@ public final class ClientMovement {
             if (!solid(p, xAxis, b, p.getY() + 1.1)) continue;
             double shift = (face - step * 0.3001) - center;
             Vec3 delta = xAxis ? new Vec3(shift, 0, 0) : new Vec3(0, 0, shift);
+            // Уступ: над блоком на уровне рук свободно на два блока — сверху можно встать. Висим чуть ниже края.
+            int by = Mth.floor(p.getY() + 1.1);
+            boolean isLedge = !solid(p, xAxis, b, by + 1.5) && !solid(p, xAxis, b, by + 2.5);
+            if (isLedge) delta = delta.add(0, (by + 1) - 1.55 - p.getY(), 0);
             if (!p.level().noCollision(p, p.getBoundingBox().move(delta).deflate(0.01))) return false;
+            ledge = isLedge;
+            ledgeTop = by + 1;
             p.setPos(p.position().add(delta));
             p.setDeltaMovement(Vec3.ZERO);
             p.resetFallDistance();
@@ -411,11 +428,28 @@ public final class ClientMovement {
     private static void tickGrab(LocalPlayer p) {
         Direction d = Direction.from2DDataValue(grabSide);
         Vec3 out = new Vec3(-d.getStepX(), 0, -d.getStepZ());
+        if (climbTicks >= 0) {
+            // Взбирается на уступ: сначала подтягивается вверх вдоль стены, потом переносит себя на край.
+            climbTicks++;
+            float t = Math.min(1f, climbTicks / (float) CLIMB_TIME);
+            double up = Math.min(1.0, t / 0.6), fwd = Math.max(0.0, (t - 0.6) / 0.4);
+            Vec3 pos = new Vec3(Mth.lerp(fwd, climbFrom.x, climbTo.x), Mth.lerp(up, climbFrom.y, climbTo.y + 0.05), Mth.lerp(fwd, climbFrom.z, climbTo.z));
+            p.setPos(pos);
+            p.setDeltaMovement(Vec3.ZERO);
+            p.resetFallDistance();
+            if (t >= 1f) {
+                climbTicks = -1;
+                p.setPos(climbTo);
+                endGrab(p, Vec3.ZERO);
+                p.playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.5f, 1.1f);
+            }
+            return;
+        }
         grabTicks++;
         boolean xAxis = d.getAxis() == Direction.Axis.X;
         int step = xAxis ? d.getStepX() : d.getStepZ();
         int column = Mth.floor((xAxis ? p.getX() : p.getZ()) + step * 0.31);
-        if (p.onGround() || water || p.isInWater() || !solid(p, xAxis, column, p.getY() + 1.1)) {
+        if (p.onGround() || water || p.isInWater() || !solid(p, xAxis, column, ledge ? ledgeTop - 0.5 : p.getY() + 1.1)) {
             endGrab(p, p.getDeltaMovement());
             return;
         }
@@ -425,6 +459,22 @@ public final class ClientMovement {
             wallCooldown = 30;
             p.playSound(SoundEvents.GRAVEL_STEP, 0.4f, 1.3f);
             return;
+        }
+        if (!inShift && ledge && lookingAtLedge(p, d)) {
+            // Взгляд на уступ — взбирается наверх (чакра не тратится).
+            boolean xAxisL = d.getAxis() == Direction.Axis.X;
+            int stepL = xAxisL ? d.getStepX() : d.getStepZ();
+            double face = (xAxisL ? p.getX() : p.getZ()) + stepL * 0.3001;
+            double onTop = face + stepL * 0.32;
+            Vec3 to = xAxisL ? new Vec3(onTop, ledgeTop, p.getZ()) : new Vec3(p.getX(), ledgeTop, onTop);
+            if (p.level().noCollision(p, p.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(to).deflate(0.01))) {
+                climbFrom = p.position();
+                climbTo = to;
+                climbTicks = 0;
+                p.playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.5f, 0.8f);
+                p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.0f);
+                return;
+            }
         }
         if (!inShift) {
             // Рывок по взгляду (взгляд в стену отражается наружу). Без чакры — слабый, с чакрой — как Ctrl-рывок.
@@ -447,7 +497,17 @@ public final class ClientMovement {
         p.resetFallDistance();
     }
 
+    /** Взгляд на уступ: горизонтально к стене ±50°, вверх не круче 30°, вниз до 60°. */
+    private static boolean lookingAtLedge(LocalPlayer p, Direction d) {
+        Vec3 look = p.getLookAngle();
+        double hl = Math.sqrt(look.x * look.x + look.z * look.z);
+        float pitch = p.getXRot();
+        return hl > 0.05 && (look.x * d.getStepX() + look.z * d.getStepZ()) / hl >= Math.cos(Math.toRadians(50)) && pitch >= -30f && pitch <= 60f;
+    }
+
     private static void endGrab(LocalPlayer p, Vec3 v) {
+        climbTicks = -1;
+        ledge = false;
         grabSide = -1;
         grabTicks = 0;
         wallCooldown = 8;
@@ -601,6 +661,7 @@ public final class ClientMovement {
         water = wall = false;
         wallSide = -1;
         grabSide = -1;
+        climbTicks = -1;
         reachTarget = null;
         sentAny = false;
         spent = 0;

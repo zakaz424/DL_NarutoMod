@@ -263,8 +263,11 @@ public final class HandAnimation {
             }
             if (pose[0] == HandPosePayload.GRAB) {
                 // Зацеп: руки вцепились в стену над головой, ноги согнуты и упёрты в стену.
-                set(m.rightArm, -2.75f, -0.12f, 0.12f);
-                set(m.leftArm, -2.75f, 0.12f, -0.12f);
+                // Взбирается на уступ: руки опираются о край и выжимают тело наверх.
+                float c = player == Minecraft.getInstance().player ? Math.max(0f, ClientMovement.climb()) : 0f;
+                float armX = lerp(-2.75f, -0.5f, c);
+                set(m.rightArm, armX, -0.12f, 0.12f);
+                set(m.leftArm, armX, 0.12f, -0.12f);
                 renderArms(ps, buffers, light, player, m);
                 set(m.rightLeg, -0.75f, 0.1f, 0.06f);
                 set(m.leftLeg, -0.45f, -0.1f, -0.06f);
