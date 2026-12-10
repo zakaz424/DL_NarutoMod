@@ -1,0 +1,9 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "net.narutomod.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["EntityWallMixin"],
+  "client": ["CameraWallMixin"],
+  "injectors": { "defaultRequire": 1 }
+}

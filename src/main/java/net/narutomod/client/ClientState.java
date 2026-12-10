@@ -47,6 +47,13 @@ public final class ClientState {
     public static void setBody(int entityId, int flags) {
         if (flags == 0) BODY.remove(entityId);
         else BODY.put(entityId, flags);
+        // Сторона стены — для повёрнутого хитбокса и глаз другого игрока.
+        int side = (flags & net.narutomod.network.BodyStatePayload.SIDE_MASK) - 1;
+        Integer old = side >= 0 ? net.narutomod.chakra.WallState.CLIENT.put(entityId, side) : net.narutomod.chakra.WallState.CLIENT.remove(entityId);
+        if ((old == null ? -1 : old) != side && net.minecraft.client.Minecraft.getInstance().level != null) {
+            var e = net.minecraft.client.Minecraft.getInstance().level.getEntity(entityId);
+            if (e != null) e.setPos(e.position());
+        }
     }
 
     /** Флаги BodyStatePayload другого игрока. */
@@ -57,6 +64,7 @@ public final class ClientState {
     public static void clearPoses() {
         POSES.clear();
         BODY.clear();
+        net.narutomod.chakra.WallState.CLIENT.clear();
     }
 
     public static boolean isUnlocked(Jutsu j) {

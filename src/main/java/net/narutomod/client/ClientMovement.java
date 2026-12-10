@@ -16,6 +16,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.narutomod.NarutoMod;
 import net.narutomod.chakra.Limbs;
+import net.narutomod.chakra.WallState;
 import net.narutomod.network.MoveBoostPayload;
 import net.narutomod.network.MovementStatePayload;
 import net.neoforged.api.distmarker.Dist;
@@ -74,7 +75,7 @@ public final class ClientMovement {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger()) {
             water = wall = false;
-            wallSide = -1;
+            if (wallSide >= 0) detach(p, p.getDeltaMovement());
             sendState();
             return;
         }
@@ -187,7 +188,7 @@ public final class ClientMovement {
                 if (!canSurf()) {
                     hintConcentration(p);
                 } else {
-                    wallSide = p.getDirection().get2DDataValue();
+                    attach(p, p.getDirection().get2DDataValue());
                     p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
                 }
             }
@@ -246,15 +247,26 @@ public final class ClientMovement {
         wallFeedback(p, side, move.length() > 0.01);
     }
 
+    /** Встал на стену: «низ» — в стену, ступни на её поверхности, хитбокс повёрнут (WallState). */
+    private static void attach(LocalPlayer p, int side) {
+        wallSide = side;
+        WallState.CLIENT.put(p.getId(), side);
+        p.setPos(WallState.onWall(p.position(), side));
+        p.setDeltaMovement(Vec3.ZERO);
+    }
+
     private static void detach(LocalPlayer p, Vec3 v) {
+        int side = wallSide;
         wallSide = -1;
         wall = false;
+        if (WallState.CLIENT.remove(p.getId()) != null && side >= 0) p.setPos(WallState.offWall(p.position(), side));
         p.setDeltaMovement(v);
     }
 
-    /** Есть ли твёрдая стена с этой стороны на уровне ног или головы. */
+    /** Есть ли твёрдая стена с этой стороны (стоя — у ног или головы, на стене — под ступнями). */
     private static boolean wallAt(LocalPlayer p, Direction d) {
-        for (double dy : new double[]{0.2, 1.2}) {
+        double[] heights = wallSide >= 0 ? new double[]{-0.25, 0.25} : new double[]{0.2, 1.2};
+        for (double dy : heights) {
             BlockPos pos = BlockPos.containing(p.getX() + d.getStepX() * 0.5, p.getY() + dy, p.getZ() + d.getStepZ() * 0.5);
             if (!p.level().getBlockState(pos).getCollisionShape(p.level(), pos).isEmpty()) return true;
         }
@@ -263,15 +275,17 @@ public final class ClientMovement {
 
     /** Частицы блока стены и чакры у ступней, шаги по стене. */
     private static void wallFeedback(LocalPlayer p, Direction facing, boolean moving) {
-        BlockPos wallPos = BlockPos.containing(p.getX(), p.getY() + 0.6, p.getZ()).relative(facing);
+        // Ступни стоят на поверхности стены: блок под ними — по направлению к стене.
+        BlockPos wallPos = BlockPos.containing(p.getX() + facing.getStepX() * 0.5, p.getY(), p.getZ() + facing.getStepZ() * 0.5);
         BlockState state = p.level().getBlockState(wallPos);
+        double ox = -facing.getStepX() * 0.1, oz = -facing.getStepZ() * 0.1;
         if (p.tickCount % 3 == 0 && !state.isAir() && moving) {
-            p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state),
-                    p.getX() + facing.getStepX() * 0.35, p.getY() + 0.6, p.getZ() + facing.getStepZ() * 0.35, 0, 0, 0);
+            p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state), p.getX() + ox, p.getY(), p.getZ() + oz, 0, 0, 0);
         }
         if (p.getRandom().nextDouble() < 0.6) {
-            p.level().addParticle(ParticleTypes.DOLPHIN, p.getX() + facing.getStepX() * 0.3, p.getY() + 0.6 + (p.getRandom().nextDouble() - 0.5) * 0.6,
-                    p.getZ() + facing.getStepZ() * 0.3, 0, 0, 0);
+            double a = p.getRandom().nextDouble() * Math.PI * 2;
+            p.level().addParticle(ParticleTypes.DOLPHIN, p.getX() + ox + Math.cos(a) * 0.3 * Math.abs(facing.getStepZ()),
+                    p.getY() + Math.sin(a) * 0.3, p.getZ() + oz + Math.cos(a) * 0.3 * Math.abs(facing.getStepX()), 0, 0, 0);
         }
         if (p.tickCount % 8 == 0 && moving) {
             p.playSound(state.getSoundType(p.level(), wallPos, p).getStepSound(), 0.25f, 1.1f);
@@ -285,31 +299,30 @@ public final class ClientMovement {
                 p.getZ() + Math.sin(a) * 0.35, 0, 0.01, 0);
     }
 
-    /** Усиленный прыжок: только шифт + прыжок и чакра в ногах. С направлением — под 45° туда, куда жмёшь. */
+    /**
+     * Прыжки на чакре в ногах: Shift + прыжок — усиленный прыжок вверх (+1,5…+3 блока);
+     * Ctrl + прыжок — рывок туда, куда смотришь (та же энергия), если при этом бежал — в 1,5 раза сильнее.
+     * Без Shift и Ctrl — обычный прыжок, чакра не тратится.
+     */
     @SubscribeEvent
     public static void onJump(LivingEvent.LivingJumpEvent event) {
-        if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
-        if (!Minecraft.getInstance().options.keyShift.isDown() || wallSide >= 0) return;
+        if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player || wallSide >= 0) return;
+        var options = Minecraft.getInstance().options;
+        boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
+        if (!up && !dash) return;
         float legs = legs();
         if (legs < Limbs.BOOST_MIN) return;
         double v0 = Limbs.boostedJumpVelocity(legs);
-        float strafe = p.input.leftImpulse, forward = p.input.forwardImpulse;
-        Vec3 v = p.getDeltaMovement();
-        if (strafe * strafe + forward * forward > 0.01f) {
-            float yaw = p.getYRot() * Mth.DEG_TO_RAD;
-            double sin = Mth.sin(yaw), cos = Mth.cos(yaw);
-            double dx = strafe * cos - forward * sin, dz = forward * cos + strafe * sin;
-            double len = Math.sqrt(dx * dx + dz * dz);
-            // Та же энергия, но под 45°: скорость делится поровну между вертикалью и горизонталью.
-            double c = v0 * Math.sqrt(0.5);
-            p.setDeltaMovement(dx / len * c, c, dz / len * c);
-        } else {
+        if (up) {
+            Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x, v0, v.z);
+        } else {
+            double k = p.isSprinting() ? 1.5 : 1.0;
+            p.setDeltaMovement(p.getLookAngle().scale(v0 * k));
         }
         water = false;
         boost(p, MoveBoostPayload.JUMP, legs);
     }
-
     /** Отпустил R без сложенной техники в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
         if (ClientState.prepared != null || p.onGround() || water || wall) return;

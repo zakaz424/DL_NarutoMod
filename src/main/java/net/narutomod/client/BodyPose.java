@@ -163,6 +163,27 @@ public final class BodyPose {
         return v < target ? Math.min(target, v + step) : Math.max(target, v - step);
     }
 
+    /**
+     * Позиция камеры от первого лица (из миксина Camera): на стене — глаза повёрнутого тела (1,62 от стены),
+     * в переходе — плавно от прежних глаз. null — не трогать.
+     */
+    public static net.minecraft.world.phys.Vec3 cameraEye(net.minecraft.world.entity.Entity e, net.minecraft.world.phys.Vec3 feet,
+                                                         net.minecraft.world.phys.Vec3 vanilla) {
+        Blend b = BLENDS.get(e.getId());
+        if (b == null || b.side < 0 || b.wall <= 0f) return null;
+        net.minecraft.world.phys.Vec3 n = net.narutomod.chakra.WallState.out(b.side);
+        double eye = net.narutomod.chakra.WallState.EYE, half = net.narutomod.chakra.WallState.HALF;
+        net.minecraft.world.phys.Vec3 wallEye, other;
+        if (net.narutomod.chakra.WallState.side(e) >= 0) {
+            wallEye = feet.add(n.scale(eye));
+            other = feet.add(n.scale(half)).add(0, eye - net.narutomod.chakra.WallState.RAISE, 0); // где были глаза стоя
+        } else {
+            other = vanilla;
+            wallEye = feet.add(n.scale(eye - half)).add(0, 0.3, 0); // ступни на стене были выше и ближе к ней
+        }
+        return other.lerp(wallEye, b.wall);
+    }
+
     /** Насколько игрок в позе бега ниндзя (0…1) — для рук в HandAnimation. */
     static float run(Player p) {
         Blend b = BLENDS.get(p.getId());
@@ -245,8 +266,14 @@ public final class BodyPose {
         if (wall) {
             Quaternionf f = frame(b.side, b.wall);
             Vector3f n = outward(b.side);
-            // Ступни — к стене (хитбокс касается её на 0,3 блока от центра), тело — горизонтально над ними.
-            ps.translate(-n.x * 0.3f * b.wall, 0.6f * b.wall, -n.z * 0.3f * b.wall);
+            // Опора — ступни на стене. Пока игрок на стене, его позиция уже там; в переходе опора плавно
+            // смещается от прежних ступней (стоя у стены) к ступням на стене.
+            float k = 1f - b.wall;
+            if (net.narutomod.chakra.WallState.side(p) >= 0) {
+                ps.translate(n.x * 0.3f * k, -0.9f * k, n.z * 0.3f * k);
+            } else {
+                ps.translate(-n.x * 0.3f * b.wall, 0.3f * b.wall, -n.z * 0.3f * b.wall);
+            }
             ps.mulPose(f);
             // Тело смотрит по локальному взгляду.
             Vector3f local = new Quaternionf(f).conjugate().transform(dir(p.getYRot(), p.getXRot()));

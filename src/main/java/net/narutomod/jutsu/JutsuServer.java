@@ -123,7 +123,17 @@ public final class JutsuServer {
         st.concentration = (flags & MovementStatePayload.CONCENTRATION) != 0;
         st.waterWalking = (flags & MovementStatePayload.WATER) != 0;
         st.wallWalking = (flags & MovementStatePayload.WALL) != 0;
-        st.wallSide = st.wallWalking ? (flags >> MovementStatePayload.SIDE_SHIFT) & 7 : 0;
+        int side = st.wallWalking ? (flags >> MovementStatePayload.SIDE_SHIFT) & 7 : 0;
+        if (side != st.wallSide) {
+            // Тот же перенос ступней, что сделал клиент: на поверхность стены и обратно (хитбокс поворачивается).
+            if (st.wallSide > 0) {
+                int old = st.wallSide - 1;
+                st.wallSide = 0;
+                player.setPos(net.narutomod.chakra.WallState.offWall(player.position(), old));
+            }
+            st.wallSide = side;
+            if (side > 0) player.setPos(net.narutomod.chakra.WallState.onWall(player.position(), side - 1));
+        }
         st.wallRun = st.wallWalking && (flags & MovementStatePayload.WALL_RUN) != 0;
     }
 
