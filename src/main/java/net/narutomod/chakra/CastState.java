@@ -24,6 +24,14 @@ public class CastState {
     // Что сообщает клиент о своём движении.
     public boolean concentration, waterWalking, wallWalking;
 
+    // Поза рук, которую сообщил клиент (складывает печати / концентрация), и что разослано другим.
+    public int handMode, handSeal = -1;
+    public int sentPose = 0;
+
+    // Усиленное движение: до какого тика смягчается падение и на сколько блоков.
+    public long boostUntil;
+    public float boostSoften;
+
     // Распознавание силы.
     public float tension;
     public long horrorUntil;

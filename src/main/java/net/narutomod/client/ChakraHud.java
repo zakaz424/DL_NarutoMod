@@ -40,6 +40,7 @@ public final class ChakraHud {
     public static void registerLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, NarutoMod.id("tension"), TensionVignette::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, NarutoMod.id("chakra"), ChakraHud::render);
+        event.registerAboveAll(NarutoMod.id("seal_wheel"), SealWheel::render);
     }
 
     private static void render(GuiGraphics g, DeltaTracker delta) {
@@ -51,8 +52,8 @@ public final class ChakraHud {
         float body = ClientState.bodyMax > 0 ? ClientState.body / ClientState.bodyMax : 0f;
         shownSpirit += (spirit - shownSpirit) * 0.15f;
         shownBody += (body - shownBody) * 0.15f;
-        shownLegs += (ClientState.legs / Limbs.CAP - shownLegs) * 0.2f;
-        shownArms += (ClientState.arms / Limbs.CAP - shownArms) * 0.2f;
+        shownLegs += (ClientState.legs / Limbs.capacity(ClientState.control) - shownLegs) * 0.2f;
+        shownArms += (ClientState.arms / Limbs.capacity(ClientState.control) - shownArms) * 0.2f;
 
         int hotbarLeft = w / 2 - 91;
         int groupW = SIZE + GAP + FIG_W + 2;
@@ -70,6 +71,9 @@ public final class ChakraHud {
         drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownArms);
 
         // Название сложенной техники держится, пока техника не применена.
+        if (ClientState.concentration) {
+            g.drawCenteredString(mc.font, net.minecraft.network.chat.Component.translatable("screen.narutomod.concentration"), w / 2, h - 92, 0xFF9FD8FF);
+        }
         if (ClientState.prepared != null) {
             int color = ClientState.infusing ? 0xFF9FD8FF : 0xFFFFE0A0;
             g.drawCenteredString(mc.font, ClientState.prepared.displayName(), w / 2, h - 80, color);

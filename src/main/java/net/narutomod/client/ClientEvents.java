@@ -1,19 +1,42 @@
 package net.narutomod.client;
 
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.narutomod.NarutoMod;
 import net.narutomod.network.ChakraInfusePayload;
 import net.narutomod.network.DispelPayload;
+import net.narutomod.network.HandPosePayload;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.CalculatePlayerTurnEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+/**
+ * Клавиши мода. Колесо печатей — слой интерфейса (не экран), поэтому всё движение работает как обычно.
+ * Пока колесо открыто: камера стоит (мышь водит курсор колеса), ЛКМ/ПКМ/колёсико/цифры хотбара не срабатывают.
+ * ПКМ в колесе закрывает его и складывает печать концентрации — она держится, пока зажата ПКМ.
+ */
 @EventBusSubscriber(modid = NarutoMod.MODID, value = Dist.CLIENT)
 public final class ClientEvents {
     /** Кнопка вливания сейчас зажата (отправлено на сервер). */
     static boolean infusing;
+    private static int sentPose = -1;
+
+    @SubscribeEvent
+    public static void onClientTickPre(ClientTickEvent.Pre event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null || !SealWheel.active()) return;
+        // Цифры 1…= в колесе — печати, а не слоты хотбара.
+        for (KeyMapping k : mc.options.keyHotbarSlots) {
+            while (k.consumeClick()) { }
+        }
+        while (mc.options.keyAttack.consumeClick()) { }
+    }
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
@@ -21,30 +44,82 @@ public final class ClientEvents {
         if (mc.player == null) {
             infusing = false;
             ClientState.concentration = false;
+            SealWheel.cancel();
             return;
         }
 
         while (ClientSetup.SEAL_MENU.consumeClick()) {
-            if (mc.screen == null) mc.setScreen(new SealRadialScreen());
+            if (mc.screen == null && !SealWheel.active()) SealWheel.open();
         }
+        if (SealWheel.active() && (mc.screen != null || !ClientSetup.SEAL_MENU.isDown())) SealWheel.finish();
         while (ClientSetup.DISPEL.consumeClick()) {
             PacketDistributor.sendToServer(DispelPayload.INSTANCE);
         }
 
-        // Вливать чакру можно и с открытым меню печатей (мобильность во время складывания).
-        boolean wheel = mc.screen instanceof SealRadialScreen;
-        boolean down = (mc.screen == null && ClientSetup.CHAKRA_INFUSE.isDown()) || (wheel && ClientSetup.isHeld(ClientSetup.CHAKRA_INFUSE));
+        // Печать концентрации держится, пока зажата ПКМ.
+        if (ClientState.concentration && !ClientSetup.isHeld(mc.options.keyUse)) ClientState.concentration = false;
+
+        boolean down = mc.screen == null && ClientSetup.CHAKRA_INFUSE.isDown();
         if (down != infusing) {
             infusing = down;
             if (!down) ClientMovement.onChargeRelease(mc.player);
             PacketDistributor.sendToServer(new ChakraInfusePayload(down));
         }
-        if (!wheel) ClientState.concentration = false;
+
+        // Поза рук для других игроков.
+        int mode = SealWheel.active() ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION : HandPosePayload.NONE;
+        int seal = SealWheel.lastSeal();
+        int packed = (mode << 8) | (seal + 1);
+        if (packed != sentPose) {
+            sentPose = packed;
+            PacketDistributor.sendToServer(new HandPosePayload(0, mode, seal));
+        }
     }
 
     /** R зажата и техника не сложена — чакра копится в конечностях. */
     static boolean charging() {
         return infusing && ClientState.prepared == null;
+    }
+
+    /** Пока колесо открыто, мышь водит курсор колеса, а камера стоит. */
+    @SubscribeEvent
+    public static void onTurn(CalculatePlayerTurnEvent event) {
+        if (!SealWheel.active()) return;
+        // Чувствительность −1/3 даёт множитель (s·0.6 + 0.2)³ = 0: поворота нет.
+        event.setMouseSensitivity(-1.0 / 3.0);
+        event.setCinematicCameraEnabled(false);
+    }
+
+    /** ЛКМ/ПКМ в колесе и ПКМ при печати концентрации не бьют и не используют предметы. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onInteract(InputEvent.InteractionKeyMappingTriggered event) {
+        if (SealWheel.active()) {
+            if (event.isUseItem()) {
+                // ПКМ: колесо закрывается, руки складывают печать концентрации.
+                SealWheel.finish();
+                ClientState.concentration = true;
+            }
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        } else if (ClientState.concentration && event.isUseItem()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onScroll(InputEvent.MouseScrollingEvent event) {
+        if (SealWheel.active()) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        SealWheel.cancel();
+        ClientState.concentration = false;
+        ClientState.clearPoses();
+        ClientMovement.reset();
+        infusing = false;
+        sentPose = -1;
     }
 
     private ClientEvents() {}

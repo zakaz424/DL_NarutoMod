@@ -42,6 +42,12 @@ public final class ModNetwork {
                 if (ctx.player() instanceof ServerPlayer player) Mobility.dispel(player);
             });
         });
+        registrar.playBidirectional(HandPosePayload.TYPE, HandPosePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) Mobility.onHandPose(player, payload.mode(), payload.seal());
+                else ClientState.setPose(payload.entityId(), payload.mode(), payload.seal());
+            });
+        });
         registrar.playToClient(LimbSyncPayload.TYPE, LimbSyncPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 ClientState.legs = payload.legs();

@@ -23,7 +23,11 @@ import net.narutomod.chakra.ModAttachments;
 import net.narutomod.entity.CloneEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.narutomod.network.HandPosePayload;
 
 /**
  * Чакра в конечностях (серверная часть): накопление кнопкой вливания без сложенной техники,
@@ -42,10 +46,11 @@ public final class Mobility {
 
     public static void tick(ServerPlayer p, ChakraData chakra, CastState st, boolean moving) {
         float eff = Limbs.effectiveControl(chakra.control(), st.concentration);
+        float cap = Limbs.capacity(chakra.control());
 
         if (st.charging && !st.infusing) {
             float pool = st.chargeArms ? st.arms : st.legs;
-            float got = chakra.drainSpirit(Math.min(JutsuServer.INFUSE_RATE, Limbs.CAP - pool));
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(JutsuServer.INFUSE_RATE, cap - pool)));
             if (st.chargeArms) st.arms += got; else st.legs += got;
             if (got > 0 && p.level().getGameTime() % 4 == 0) {
                 double y = st.chargeArms ? p.getY() + 1.1 : p.getY() + 0.15;
@@ -74,7 +79,7 @@ public final class Mobility {
         AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
             if (p.isSprinting() && st.legs > 1f) {
-                double amount = 0.3 + 0.7 * st.legs / Limbs.CAP;
+                double amount = 0.3 + 0.7 * Math.min(1f, st.legs / Limbs.BASE_CAP);
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 st.legs -= 0.25f;
             } else if (speed.hasModifier(SPRINT_ID)) {
@@ -90,18 +95,64 @@ public final class Mobility {
             }
         }
 
-        st.legs = Math.max(0f, Math.min(Limbs.CAP, st.legs));
-        st.arms = Math.max(0f, Math.min(Limbs.CAP, st.arms));
+        st.legs = Math.max(0f, Math.min(cap, st.legs));
+        st.arms = Math.max(0f, Math.min(cap, st.arms));
+        broadcastPose(p, st);
+    }
+
+    /** Клиент сообщил позу рук (складывает печати / концентрация). */
+    public static void onHandPose(ServerPlayer p, int mode, int seal) {
+        CastState st = p.getData(ModAttachments.CAST);
+        st.handMode = mode;
+        st.handSeal = seal;
+    }
+
+    private static int poseMode(CastState st) {
+        return st.infusing ? HandPosePayload.INFUSING : st.handMode;
+    }
+
+    private static int poseSeal(CastState st) {
+        if (st.infusing && !st.preparedSeals.isEmpty()) return st.preparedSeals.get(st.preparedSeals.size() - 1).ordinal();
+        return st.handSeal;
+    }
+
+    /** Рассылает позу рук игрокам, которые его видят (самому — не нужно, он рисует свою позу сам). */
+    private static void broadcastPose(ServerPlayer p, CastState st) {
+        int mode = poseMode(st), seal = poseSeal(st);
+        int packed = (mode << 8) | (seal + 1);
+        if (packed == st.sentPose) return;
+        st.sentPose = packed;
+        PacketDistributor.sendToPlayersTrackingEntity(p, new HandPosePayload(p.getId(), mode, seal));
+    }
+
+    /** Новый наблюдатель сразу видит, что игрок складывает печати. */
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getTarget() instanceof ServerPlayer target && event.getEntity() instanceof ServerPlayer viewer) {
+            CastState st = target.getData(ModAttachments.CAST);
+            int mode = poseMode(st);
+            if (mode != 0) PacketDistributor.sendToPlayer(viewer, new HandPosePayload(target.getId(), mode, poseSeal(st)));
+        }
+    }
+
+    /** После усиленного прыжка/рывка приземление мягче на ту высоту, что дала чакра. */
+    @SubscribeEvent
+    public static void onFall(LivingFallEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        CastState st = p.getData(ModAttachments.CAST);
+        if (p.level().getGameTime() > st.boostUntil) return;
+        event.setDistance(Math.max(0f, event.getDistance() - st.boostSoften));
     }
 
     /** Отпустил кнопку вливания без сложенной техники. Переборщил с чакрой на воде — отпрыгивает. */
     public static void onChargeRelease(ServerPlayer p, CastState st) {
         st.charging = false;
-        if (st.waterWalking && st.legs > Limbs.WATER_MAX) {
+        float cap = Limbs.capacity(p.getData(ModAttachments.CHAKRA).control());
+        if (st.waterWalking && st.legs > cap * Limbs.WATER_OVERFILL) {
             Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x, 0.9, v.z);
             p.hurtMarked = true;
-            st.legs = Limbs.WATER_MAX * 0.6f;
+            st.legs = cap * 0.5f;
             p.serverLevel().sendParticles(ParticleTypes.SPLASH, p.getX(), p.getY(), p.getZ(), 30, 0.4, 0.1, 0.4, 0.2);
             p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS, 0.6f, 1.4f);
         }
@@ -110,8 +161,12 @@ public final class Mobility {
     /** Клиент сделал усиленный прыжок/рывок: списываем чакру из ног. */
     public static void onBoost(ServerPlayer p, int kind, float used) {
         CastState st = p.getData(ModAttachments.CAST);
-        st.legs = Math.max(0f, st.legs - Math.max(0f, Math.min(used, Limbs.BOOST_USE)));
+        float taken = Math.max(0f, Math.min(used, st.legs));
+        st.legs -= taken;
         p.resetFallDistance();
+        // Смягчить приземление на ту высоту, что прибавила чакра (+ запас), в течение 5 секунд.
+        st.boostSoften = (float) Limbs.jumpExtra(taken) + 1.5f;
+        st.boostUntil = p.level().getGameTime() + 100;
         p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
     }
 

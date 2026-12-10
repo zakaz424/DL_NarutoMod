@@ -24,6 +24,24 @@ public final class ClientState {
     public static int[] jutsuCounts = new int[Jutsu.values().length];
     public static long unlockedMask;
 
+    /** Позы рук других игроков: id сущности → (режим << 8) | (печать + 1). */
+    private static final java.util.Map<Integer, Integer> POSES = new java.util.HashMap<>();
+
+    public static void setPose(int entityId, int mode, int seal) {
+        if (mode == 0) POSES.remove(entityId);
+        else POSES.put(entityId, (mode << 8) | ((seal + 1) & 0xFF));
+    }
+
+    /** {режим, печать} другого игрока; режим 0 — руки свободны. */
+    public static int[] pose(int entityId) {
+        Integer p = POSES.get(entityId);
+        return p == null ? new int[]{0, -1} : new int[]{p >> 8, (p & 0xFF) - 1};
+    }
+
+    public static void clearPoses() {
+        POSES.clear();
+    }
+
     public static boolean isUnlocked(Jutsu j) {
         return (unlockedMask & (1L << j.ordinal())) != 0;
     }

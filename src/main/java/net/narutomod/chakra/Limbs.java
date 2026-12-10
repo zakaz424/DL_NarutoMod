@@ -2,20 +2,30 @@ package net.narutomod.chakra;
 
 /** Общие для клиента и сервера числа чакры в конечностях и контроля. */
 public final class Limbs {
-    /** Сколько чакры помещается в ноги / руки. */
-    public static final float CAP = 40f;
-    /** Ходьба по воде: встать можно, если в ногах от MIN до MAX; держаться — пока не меньше MIN. */
-    public static final float WATER_MIN = 10f, WATER_MAX = 30f;
+    /** Сколько чакры помещается в ногу/руку при начальном контроле. */
+    public static final float BASE_CAP = 30f;
+    /** Встать на воду можно, если в ногах не меньше этого; меньше — проваливаешься. */
+    public static final float WATER_MIN = 6f;
+    /** Перебор на воде (доля вместимости): отпустил R — отскок вверх. */
+    public static final float WATER_OVERFILL = 0.85f;
     /** Ходьба по стене: столько чакры в ногах нужно, чтобы держаться. */
-    public static final float WALL_MIN = 12f;
+    public static final float WALL_MIN = 6f;
     /** Меньше этого в ногах — усиленного прыжка/рывка не будет. */
     public static final float BOOST_MIN = 4f;
-    /** Сколько чакры максимум уходит на один прыжок/рывок. */
-    public static final float BOOST_USE = 15f;
     /** Ниже этого контроля ходьба по воде и стенам требует печати концентрации. */
     public static final float LOW_CONTROL = 0.25f;
     /** Печать экономной концентрации повышает контроль на столько. */
     public static final float CONCENTRATION_BONUS = 0.25f;
+
+    /** Прибавка высоты усиленного прыжка (блоков): при минимальном наполнении и при полном (начальный контроль). */
+    public static final double JUMP_EXTRA_MIN = 1.5, JUMP_EXTRA_FULL = 3.0;
+    /** Обычный прыжок Minecraft: начальная скорость 0.42, гравитация 0.08, сопротивление 0.98. */
+    public static final double VANILLA_JUMP = 0.42, GRAVITY = 0.08, DRAG = 0.98;
+
+    /** Контроль определяет, сколько чакры вообще можно влить в конечность: ×1 … ×2. */
+    public static float capacity(float control) {
+        return BASE_CAP * (1f + Math.max(0f, Math.min(1f, control)));
+    }
 
     public static float effectiveControl(float control, boolean concentration) {
         return Math.min(1f, control + (concentration ? CONCENTRATION_BONUS : 0f));
@@ -23,6 +33,41 @@ public final class Limbs {
 
     public static boolean canWalkOnSurfaces(float control, boolean concentration) {
         return control >= LOW_CONTROL || concentration;
+    }
+
+    /**
+     * Сколько блоков прибавляет усиленный прыжок при чакре legs в ногах: линейно от +1,5 (минимум) до +3 (полные ноги
+     * при начальном контроле). Больше контроля — больше чакры помещается — выше прыжок по той же прямой.
+     */
+    public static double jumpExtra(float legs) {
+        double f = (legs - BOOST_MIN) / (BASE_CAP - BOOST_MIN);
+        return JUMP_EXTRA_MIN + (JUMP_EXTRA_FULL - JUMP_EXTRA_MIN) * Math.max(0, f);
+    }
+
+    /** Высота подъёма при вертикальной скорости v0 по физике Minecraft: сдвиг, затем (v − g) × 0.98 каждый тик. */
+    public static double apex(double v0) {
+        double y = 0, v = v0, max = 0;
+        for (int i = 0; i < 200 && v > 0; i++) {
+            y += v;
+            max = Math.max(max, y);
+            v = (v - GRAVITY) * DRAG;
+        }
+        return max;
+    }
+
+    /** Начальная скорость, нужная, чтобы подняться на height блоков. */
+    public static double velocityFor(double height) {
+        double lo = 0, hi = 3;
+        for (int i = 0; i < 40; i++) {
+            double mid = (lo + hi) / 2;
+            if (apex(mid) < height) lo = mid; else hi = mid;
+        }
+        return (lo + hi) / 2;
+    }
+
+    /** Начальная скорость усиленного прыжка: высота обычного прыжка + прибавка. */
+    public static double boostedJumpVelocity(float legs) {
+        return velocityFor(apex(VANILLA_JUMP) + jumpExtra(legs));
     }
 
     private Limbs() {}

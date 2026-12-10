@@ -3,16 +3,21 @@ package net.narutomod.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import net.narutomod.NarutoMod;
 import net.narutomod.chakra.Limbs;
 import net.narutomod.network.MoveBoostPayload;
 import net.narutomod.network.MovementStatePayload;
-import net.minecraft.tags.FluidTags;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -22,20 +27,20 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Движения на чакре ног — на стороне клиента (движение игрока в Minecraft считает клиент):
- * усиленный прыжок (с направлением — под 45°), рывок в воздухе при отпускании R,
- * отталкивание от стены прыжком, хождение по воде и по стенам. Сервер списывает чакру по пакетам.
- * Ужас: тело не слушается — ввод движения обнуляется.
+ * Движения на чакре ног — на стороне клиента (движение игрока в Minecraft считает клиент, сервер списывает чакру):
+ * усиленный прыжок (только с зажатым Ctrl; с направлением — под 45°), рывок в воздухе при отпускании R,
+ * отталкивание от стены прыжком, хождение по воде и по стенам. Ужас: ввод движения обнуляется.
  */
 @EventBusSubscriber(modid = NarutoMod.MODID, value = Dist.CLIENT)
 public final class ClientMovement {
     private static boolean water, wall, wasJump, sentAny;
     private static int sentFlags = -1;
-    /** Чтобы не тратить чакру дважды, пока сервер не прислал новое значение. */
+    /** Потрачено локально, пока сервер не прислал новое значение (чтобы не потратить дважды). */
     private static float spent;
     private static float lastSyncedLegs = -1f;
+    private static long lastHintTick;
 
-    private static float legs() {
+    static float legs() {
         if (ClientState.legs != lastSyncedLegs) {
             lastSyncedLegs = ClientState.legs;
             spent = 0f;
@@ -62,84 +67,143 @@ public final class ClientMovement {
         sendState();
     }
 
-    /** Хождение по воде: в ногах от WATER_MIN (встать можно только до WATER_MAX); шифт — нырнуть. */
+    /** Подсказка без цифр: чакры хватает, но контроля мало — нужна печать концентрации. */
+    private static void hintConcentration(LocalPlayer p) {
+        if (p.tickCount - lastHintTick < 60) return;
+        lastHintTick = p.tickCount;
+        p.displayClientMessage(Component.translatable("msg.narutomod.need_concentration"), true);
+    }
+
+    /** Хождение по воде: в ногах не меньше WATER_MIN; шифт — нырнуть. Под водой с зажатой R — всплываешь. */
     private static void tickWater(LocalPlayer p) {
         float legs = legs();
-        boolean able = legs >= Limbs.WATER_MIN && canSurf() && !p.input.shiftKeyDown;
+        boolean enough = legs >= Limbs.WATER_MIN;
+        boolean able = enough && canSurf() && !p.input.shiftKeyDown;
         BlockPos feet = BlockPos.containing(p.getX(), p.getY() + 0.05, p.getZ());
-        BlockPos below = feet.below();
         double surface = Double.NaN;
+        boolean deep = false;
         FluidState f = p.level().getFluidState(feet);
         if (f.is(FluidTags.WATER)) {
-            surface = feet.getY() + f.getHeight(p.level(), feet);
-            // Глубоко под водой: держишь R — чакра выталкивает к поверхности.
-            if (p.level().getFluidState(feet.above()).is(FluidTags.WATER)) {
-                if (able && ClientEvents.charging()) {
-                    Vec3 v = p.getDeltaMovement();
-                    p.setDeltaMovement(v.x, Math.max(v.y, 0.22), v.z);
-                }
-                water = false;
-                return;
+            BlockPos top = feet;
+            // Поверхность — верх самого верхнего блока воды над ногами (до 2 блоков).
+            for (int i = 0; i < 2 && p.level().getFluidState(top.above()).is(FluidTags.WATER); i++) {
+                top = top.above();
+                deep = true;
+            }
+            if (p.level().getFluidState(top.above()).is(FluidTags.WATER)) {
+                deep = true;
+                surface = Double.NaN; // слишком глубоко — только всплывать
+            } else {
+                surface = top.getY() + p.level().getFluidState(top).getHeight(p.level(), top);
             }
         } else {
+            BlockPos below = feet.below();
             FluidState fb = p.level().getFluidState(below);
-            if (fb.is(FluidTags.WATER) && p.level().getBlockState(feet).isAir()) surface = below.getY() + fb.getHeight(p.level(), below);
+            if (fb.is(FluidTags.WATER) && p.level().getBlockState(feet).getCollisionShape(p.level(), feet).isEmpty()) {
+                surface = below.getY() + fb.getHeight(p.level(), below);
+            }
         }
-        if (!Double.isNaN(surface) && legs >= Limbs.WATER_MIN && !canSurf() && p.tickCount % 60 == 0) {
-            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.narutomod.need_concentration"), true);
+
+        boolean nearWater = deep || !Double.isNaN(surface);
+        if (nearWater && enough && !canSurf()) hintConcentration(p);
+
+        // Под водой: зажатая R (копишь чакру в ногах) выталкивает к поверхности.
+        if (deep && able && ClientEvents.charging()) {
+            Vec3 v = p.getDeltaMovement();
+            p.setDeltaMovement(v.x, Math.max(v.y, 0.25), v.z);
         }
         if (Double.isNaN(surface) || !able) {
+            if (water) sink(p);
             water = false;
             return;
         }
         double gap = p.getY() - surface;
-        // Встать: идёшь уже по воде, или опускаешься на неё, или поднялся из-под неё (окно WATER_MIN…WATER_MAX).
-        boolean landing = !water && legs <= Limbs.WATER_MAX && p.getDeltaMovement().y <= 0.05;
-        if ((water || landing) && gap > -0.7 && gap < 0.12 && p.getDeltaMovement().y <= 0.05) {
+        double vy = p.getDeltaMovement().y;
+        // Стоим, опускаемся на воду или поднялись из-под неё к поверхности.
+        boolean snap = gap > -1.2 && gap < 0.15 && (water || vy <= 0.05 || gap < 0);
+        if (snap && vy <= 0.3) {
             Vec3 v = p.getDeltaMovement();
             p.setPos(p.getX(), surface, p.getZ());
             p.setDeltaMovement(v.x, 0, v.z);
             p.setOnGround(true);
             p.resetFallDistance();
-            if (!water) splash(p, 8);
+            p.setSwimming(false);
+            if (!water) {
+                splash(p, 10);
+                p.playSound(SoundEvents.PLAYER_SPLASH, 0.35f, 1.6f);
+            }
             water = true;
-            if (p.tickCount % 6 == 0 && p.getDeltaMovement().horizontalDistanceSqr() > 0.004) splash(p, 2);
-        } else if (gap >= 0.12 || p.getDeltaMovement().y > 0.05) {
+            chakraFeet(p, 0.15);
+            if (p.tickCount % 5 == 0 && p.getDeltaMovement().horizontalDistanceSqr() > 0.003) splash(p, 3);
+            if (p.tickCount % 14 == 0 && p.getDeltaMovement().horizontalDistanceSqr() > 0.003) {
+                p.playSound(SoundEvents.GENERIC_SPLASH, 0.15f, 1.8f);
+            }
+        } else if (gap >= 0.15 || vy > 0.3) {
             water = false; // прыгнул с воды
         }
+    }
+
+    private static void sink(LocalPlayer p) {
+        splash(p, 6);
+        p.playSound(SoundEvents.PLAYER_SPLASH, 0.3f, 0.8f);
     }
 
     /** Хождение по стене: упрись в стену и иди вперёд — поднимаешься; с шифтом — висишь. */
     private static void tickWall(LocalPlayer p, boolean jump) {
         float legs = legs();
-        boolean into = p.horizontalCollision && p.input.forwardImpulse > 0;
-        if (into && !water && legs >= Limbs.WALL_MIN && canSurf()) {
+        boolean into = p.horizontalCollision && p.input.forwardImpulse > 0 && !water;
+        if (into && legs >= Limbs.WALL_MIN && !canSurf()) hintConcentration(p);
+        if (into && legs >= Limbs.WALL_MIN && canSurf()) {
             Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x, p.input.shiftKeyDown ? 0 : 0.2, v.z);
             p.resetFallDistance();
+            if (!wall) p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
             wall = true;
+            wallFeedback(p);
         } else {
             wall = false;
         }
         // Отталкивание от стены: в воздухе, упёрся в стену, нажал прыжок — летишь туда, куда смотришь.
         if (jump && !wasJump && !p.onGround() && p.horizontalCollision && legs >= Limbs.BOOST_MIN) {
-            float used = Math.min(legs, Limbs.BOOST_USE);
-            float k = used / Limbs.BOOST_USE;
+            double speed = Limbs.boostedJumpVelocity(legs);
             Vec3 look = p.getLookAngle();
-            p.setDeltaMovement(look.scale(0.7 + 0.8 * k).add(0, 0.3, 0));
-            boost(p, MoveBoostPayload.WALL_JUMP, used);
+            p.setDeltaMovement(look.scale(speed * 0.8).add(0, speed * 0.4, 0));
+            boost(p, MoveBoostPayload.WALL_JUMP, legs);
             wall = false;
         }
     }
 
-    /** Усиленный прыжок: с направлением — под 45° туда, куда жмёшь; без — вверх. */
+    /** Частицы блока стены и чакры под ногами, шаги по стене. */
+    private static void wallFeedback(LocalPlayer p) {
+        Direction facing = p.getDirection();
+        BlockPos wallPos = BlockPos.containing(p.getX(), p.getY() + 0.3, p.getZ()).relative(facing);
+        BlockState state = p.level().getBlockState(wallPos);
+        if (p.tickCount % 3 == 0 && !state.isAir()) {
+            p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state),
+                    p.getX() + facing.getStepX() * 0.35, p.getY() + 0.1, p.getZ() + facing.getStepZ() * 0.35, 0, 0, 0);
+        }
+        chakraFeet(p, 0.3);
+        if (p.tickCount % 8 == 0 && p.getDeltaMovement().y > 0.01) {
+            p.playSound(state.getSoundType(p.level(), wallPos, p).getStepSound(), 0.25f, 1.1f);
+        }
+    }
+
+    /** Синие искры у ступней — видно, что держит чакра. */
+    private static void chakraFeet(Player p, double chance) {
+        if (p.getRandom().nextDouble() > chance * 2) return;
+        double a = p.getRandom().nextDouble() * Math.PI * 2;
+        p.level().addParticle(ParticleTypes.DOLPHIN, p.getX() + Math.cos(a) * 0.35, p.getY() + 0.05,
+                p.getZ() + Math.sin(a) * 0.35, 0, 0.01, 0);
+    }
+
+    /** Усиленный прыжок: только с зажатым Ctrl (бег) и чакрой в ногах. С направлением — под 45° туда, куда жмёшь. */
     @SubscribeEvent
     public static void onJump(LivingEvent.LivingJumpEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
+        if (!Minecraft.getInstance().options.keySprint.isDown()) return;
         float legs = legs();
         if (legs < Limbs.BOOST_MIN) return;
-        float used = Math.min(legs, Limbs.BOOST_USE);
-        float k = used / Limbs.BOOST_USE;
+        double v0 = Limbs.boostedJumpVelocity(legs);
         float strafe = p.input.leftImpulse, forward = p.input.forwardImpulse;
         Vec3 v = p.getDeltaMovement();
         if (strafe * strafe + forward * forward > 0.01f) {
@@ -147,13 +211,14 @@ public final class ClientMovement {
             double sin = Mth.sin(yaw), cos = Mth.cos(yaw);
             double dx = strafe * cos - forward * sin, dz = forward * cos + strafe * sin;
             double len = Math.sqrt(dx * dx + dz * dz);
-            double speed = 0.55 + 0.75 * k; // под 45°: горизонталь = вертикаль
-            p.setDeltaMovement(dx / len * speed, Math.max(v.y, speed), dz / len * speed);
+            // Та же энергия, но под 45°: скорость делится поровну между вертикалью и горизонталью.
+            double c = v0 * Math.sqrt(0.5);
+            p.setDeltaMovement(dx / len * c, c, dz / len * c);
         } else {
-            p.setDeltaMovement(v.x, v.y + 0.3 + 0.6 * k, v.z);
+            p.setDeltaMovement(v.x, v0, v.z);
         }
         water = false;
-        boost(p, MoveBoostPayload.JUMP, used);
+        boost(p, MoveBoostPayload.JUMP, legs);
     }
 
     /** Отпустил R без сложенной техники в воздухе — рывок туда, куда смотришь. */
@@ -161,16 +226,15 @@ public final class ClientMovement {
         if (ClientState.prepared != null || p.onGround() || water || wall) return;
         float legs = legs();
         if (legs < Limbs.BOOST_MIN) return;
-        float used = Math.min(legs, Limbs.BOOST_USE);
-        float k = used / Limbs.BOOST_USE;
-        p.setDeltaMovement(p.getLookAngle().scale(0.8 + 1.0 * k));
-        boost(p, MoveBoostPayload.DASH, used);
+        p.setDeltaMovement(p.getLookAngle().scale(Limbs.boostedJumpVelocity(legs)));
+        boost(p, MoveBoostPayload.DASH, legs);
     }
 
     private static void boost(Player p, int kind, float used) {
         spent += used;
         PacketDistributor.sendToServer(new MoveBoostPayload(kind, used));
-        for (int i = 0; i < 6; i++) {
+        p.playSound(SoundEvents.BREEZE_JUMP, 0.5f, 1.2f);
+        for (int i = 0; i < 8; i++) {
             p.level().addParticle(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(),
                     (p.getRandom().nextDouble() - 0.5) * 0.2, 0.02, (p.getRandom().nextDouble() - 0.5) * 0.2);
         }
@@ -191,6 +255,12 @@ public final class ClientMovement {
             sentAny = true;
             PacketDistributor.sendToServer(new MovementStatePayload(flags));
         }
+    }
+
+    static void reset() {
+        water = wall = false;
+        sentAny = false;
+        spent = 0;
     }
 
     /** Ужас: тело не слушается. */
