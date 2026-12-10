@@ -5,6 +5,9 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.narutomod.client.BodyPose;
 import org.spongepowered.asm.mixin.Mixin;
@@ -45,6 +48,15 @@ public abstract class CameraWallMixin {
         }
         Vec3 eye = BodyPose.cameraEye(entity, feet, detached ? vanillaEye : getPosition());
         if (eye == null) return;
+        // Камера никогда не уходит в блоки: путь от безопасной точки (центр тела) к глазам проверяется на столкновение.
+        Vec3 safe = entity.getBoundingBox().getCenter();
+        if (partialTick < 1f) safe = safe.subtract(entity.getX() - feet.x, entity.getY() - feet.y, entity.getZ() - feet.z);
+        BlockHitResult hit = level.clip(new ClipContext(safe, eye, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, entity));
+        if (hit.getType() != HitResult.Type.MISS) {
+            Vec3 dir = eye.subtract(safe);
+            double len = dir.length();
+            eye = len < 1.0E-4 ? safe : safe.add(dir.scale(Math.max(0.0, hit.getLocation().distanceTo(safe) - 0.15) / len));
+        }
         setPosition(eye);
         if (detached) {
             float scale = entity instanceof LivingEntity living ? living.getScale() : 1.0F;

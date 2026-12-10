@@ -38,6 +38,8 @@ public final class ClientMovement {
     /** Сторона стены, на которой стоит игрок (Direction 2D), −1 — не на стене. */
     private static int wallSide = -1;
     private static int wallCooldown;
+    /** Сколько тиков подряд игрок шагом упирается в стену (на стену встают не от случайного касания). */
+    private static int pushTicks;
     /** Сколько тиков подряд зажат шифт (на воде ныряем не сразу — шифт+прыжок прыгает с воды). */
     private static int shiftTicks;
     /** Ввод движения, снятый до того, как его обнулили на стене (ваниль не должна двигать игрока по своему yaw). */
@@ -184,7 +186,8 @@ public final class ClientMovement {
             // На стену встают только шагом: подбежал спринтом — просто упёрся. На стене бежать можно.
             boolean into = p.horizontalCollision && p.input.forwardImpulse > 0 && !water && wallCooldown == 0 && !p.isSprinting()
                     && !Minecraft.getInstance().options.keySprint.isDown();
-            if (into && legs >= Limbs.WALL_MIN && wallAt(p, p.getDirection())) {
+            pushTicks = into ? pushTicks + 1 : 0;
+            if (into && pushTicks >= 4 && legs >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
                 if (!canSurf()) {
                     hintConcentration(p);
                 } else {
@@ -261,6 +264,23 @@ public final class ClientMovement {
         wall = false;
         if (WallState.CLIENT.remove(p.getId()) != null && side >= 0) p.setPos(WallState.offWall(p.position(), side));
         p.setDeltaMovement(v);
+    }
+
+    /** Стена в полный рост (у ног и у головы): на ступеньку или блок в один высотой не встаём. */
+    private static boolean tallWallAt(LocalPlayer p, Direction d) {
+        for (double dy : new double[]{0.2, 1.2}) {
+            BlockPos pos = BlockPos.containing(p.getX() + d.getStepX() * 0.5, p.getY() + dy, p.getZ() + d.getStepZ() * 0.5);
+            if (p.level().getBlockState(pos).getCollisionShape(p.level(), pos).isEmpty()) return false;
+        }
+        return true;
+    }
+
+    /** Есть ли место для повёрнутого тела на стене (иначе не встаём — чтобы не уйти в землю или блок). */
+    private static boolean roomOnWall(LocalPlayer p, Direction d) {
+        int side = d.get2DDataValue();
+        net.minecraft.world.phys.AABB box = WallState.box(WallState.onWall(p.position(), side), side)
+                .move(-d.getStepX() * 0.01, 0, -d.getStepZ() * 0.01).deflate(0.001);
+        return p.level().noCollision(p, box);
     }
 
     /** Есть ли твёрдая стена с этой стороны (стоя — у ног или головы, на стене — под ступнями). */
