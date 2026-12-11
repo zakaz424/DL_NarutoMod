@@ -26,6 +26,8 @@ public class CastState {
 
     // Маркеры наполнения: порог техники пройден (звук уже был), упёрся в максимум по контролю.
     public boolean thresholdMarked, atMax;
+    /** Ввод движения в момент отпускания R (вперёд, влево) — направление Телесного мерцания. */
+    public float castForward, castStrafe;
     public long maxSince;
 
     // Что сообщает клиент о своём движении.

@@ -102,8 +102,10 @@ public final class JutsuServer {
      * Кнопка вливания. Есть сложенная техника — чакра идёт в неё.
      * Нет — чакра копится в ногах (с шифтом — в руках) для мобильности.
      */
-    public static void onInfuse(ServerPlayer player, boolean pressed) {
+    public static void onInfuse(ServerPlayer player, boolean pressed, float forward, float strafe) {
         CastState st = player.getData(ModAttachments.CAST);
+        st.castForward = forward;
+        st.castStrafe = strafe;
         if (pressed) {
             if (st.prepared != null) {
                 st.infusing = true;
@@ -220,7 +222,7 @@ public final class JutsuServer {
         float room = Math.max(0f, st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - st.infused);
         // costFactor < 1 — техника дешевле (молния в грозу): из запаса уходит меньше, в технику идёт столько же.
         float k = st.prepared.costFactor(player);
-        float need = Math.min(net.narutomod.chakra.Limbs.fillRate(chakra.control()), room) * k;
+        float need = Math.min(net.narutomod.chakra.Limbs.fillRate(chakra.control()) * st.prepared.fillMult(), room) * k;
         float got = chakra.drainSpirit(need);
         if (got < need && need > 0) {
             got += overflow(player, chakra, st, need - got);

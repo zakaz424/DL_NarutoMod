@@ -61,6 +61,15 @@ public final class ClientMovement {
     /** Дальность притягивания: без чакры, с минимумом чакры в ногах, с полными ногами. */
     private static final double REACH_PLAIN = 3, REACH_CHAKRA = 6, REACH_FULL = 8;
 
+    /** Ввод движения игрока (до обнуления на стене/зацепе): вперёд, влево. */
+    static float inputForward() {
+        return inForward;
+    }
+
+    static float inputStrafe() {
+        return inStrafe;
+    }
+
     static int grabSide() {
         return grabSide;
     }

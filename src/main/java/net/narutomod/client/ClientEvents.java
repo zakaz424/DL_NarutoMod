@@ -74,7 +74,7 @@ public final class ClientEvents {
         if (down != infusing) {
             infusing = down;
             if (!down) ClientMovement.onChargeRelease(mc.player);
-            PacketDistributor.sendToServer(new ChakraInfusePayload(down));
+            PacketDistributor.sendToServer(new ChakraInfusePayload(down, ClientMovement.inputForward(), ClientMovement.inputStrafe()));
         }
 
         // Поза рук для других игроков.

@@ -6,11 +6,17 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.narutomod.NarutoMod;
 
-/** Клиент → сервер: кнопка вливания чакры нажата (true) или отпущена (false). */
-public record ChakraInfusePayload(boolean pressed) implements CustomPacketPayload {
+/**
+ * Клиент → сервер: кнопка вливания чакры нажата (true) или отпущена (false) и ввод движения в этот момент
+ * (вперёд/назад, влево/вправо: −1…1) — для техник, направленных клавишами (Телесное мерцание).
+ */
+public record ChakraInfusePayload(boolean pressed, float forward, float strafe) implements CustomPacketPayload {
     public static final Type<ChakraInfusePayload> TYPE = new Type<>(NarutoMod.id("chakra_infuse"));
     public static final StreamCodec<ByteBuf, ChakraInfusePayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.BOOL, ChakraInfusePayload::pressed, ChakraInfusePayload::new);
+            ByteBufCodecs.BOOL, ChakraInfusePayload::pressed,
+            ByteBufCodecs.FLOAT, ChakraInfusePayload::forward,
+            ByteBufCodecs.FLOAT, ChakraInfusePayload::strafe,
+            ChakraInfusePayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

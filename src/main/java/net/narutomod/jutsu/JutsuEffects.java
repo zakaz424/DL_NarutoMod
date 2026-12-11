@@ -55,32 +55,62 @@ public final class JutsuEffects {
 
     // ---------------------------------------------------------------- Шуншин
 
+    /**
+     * Телесное мерцание (шуншин): мгновенный телепорт на 4–10 блоков по нажатым клавишам движения относительно
+     * горизонтального взгляда (W вперёд, S назад, A/D вбок, диагонали); ничего не нажато — вперёд. Путь проверяется
+     * по шагам: перед препятствием останавливается, на ступеньку в блок перескакивает, в лаву и огонь не встаёт.
+     * Места нет совсем — техника срывается. В воздухе скорость сохраняется, падение сбрасывается.
+     */
     public static void bodyFlicker(ServerPlayer p, float t) {
         ServerLevel level = p.serverLevel();
-        Vec3 dir = flatLook(p);
+        net.narutomod.chakra.CastState st = p.getData(net.narutomod.chakra.ModAttachments.CAST);
+        Vec3 fwd = flatLook(p);
+        Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
+        Vec3 dir = fwd.scale(Math.signum(st.castForward)).subtract(right.scale(Math.signum(st.castStrafe)));
+        dir = dir.lengthSqr() < 1.0e-4 ? fwd : dir.normalize();
         double dist = lerp(4f, 10f, t);
         Vec3 start = p.position();
         Vec3 best = start;
         AABB box = p.getBoundingBox();
+        double lift = 0;
         for (double d = 0.25; d <= dist + 1.0e-6; d += 0.25) {
-            Vec3 off = dir.scale(d);
-            if (level.noCollision(p, box.move(off))) {
-                best = start.add(off);
-            } else if (level.noCollision(p, box.move(off.add(0, 1.0, 0)))) {
+            Vec3 off = dir.scale(d).add(0, lift, 0);
+            AABB at = box.move(off);
+            if (!level.noCollision(p, at)) {
                 // Ступенька в блок высотой — перескакиваем.
+                if (!level.noCollision(p, at.move(0, 1.0, 0))) break;
+                lift += 1.0;
                 off = off.add(0, 1.0, 0);
-                box = box.move(0, 1.0, 0);
-                start = start.add(0, 1.0, 0);
-                best = start.add(dir.scale(d));
-            } else {
-                break;
+                at = at.move(0, 1.0, 0);
             }
+            if (hazard(level, at)) continue; // через огонь и лаву проходим, но не встаём в них
+            best = start.add(off);
         }
-        level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1, p.getZ(), 12, 0.3, 0.5, 0.3, 0.02);
+        if (best.distanceToSqr(start) < 1.0) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.narutomod.flicker_blocked"), true);
+            level.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + 1, p.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
+            return;
+        }
+        Vec3 v = p.getDeltaMovement();
+        level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1, p.getZ(), 14, 0.3, 0.6, 0.3, 0.03);
+        level.sendParticles(ParticleTypes.POOF, p.getX(), p.getY() + 0.8, p.getZ(), 8, 0.25, 0.5, 0.25, 0.02);
+        level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_SHOOT, SoundSource.PLAYERS, 0.6f, 1.9f);
         p.teleportTo(best.x, best.y, best.z);
         p.resetFallDistance();
-        level.sendParticles(ParticleTypes.POOF, best.x, best.y + 1, best.z, 10, 0.3, 0.5, 0.3, 0.02);
+        if (!p.onGround()) {
+            p.setDeltaMovement(v);
+            p.hurtMarked = true;
+        }
+        level.sendParticles(ParticleTypes.POOF, best.x, best.y + 1, best.z, 12, 0.3, 0.5, 0.3, 0.02);
+        level.sendParticles(ParticleTypes.CLOUD, best.x, best.y + 0.5, best.z, 8, 0.3, 0.3, 0.3, 0.02);
         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 1.6f);
+    }
+
+    private static boolean hazard(ServerLevel level, AABB box) {
+        return level.getBlockStates(box.inflate(0.0, -0.01, 0.0)).anyMatch(s -> s.is(net.minecraft.tags.BlockTags.FIRE)
+                || s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || s.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK))
+                || level.getBlockState(net.minecraft.core.BlockPos.containing(box.getCenter().x, box.minY - 0.5, box.getCenter().z))
+                .getFluidState().is(net.minecraft.tags.FluidTags.LAVA);
     }
 
     // ---------------------------------------------------------------- Бушин

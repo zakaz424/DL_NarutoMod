@@ -22,7 +22,7 @@ public enum Jutsu {
     /** 6. Катон: Гокакю. (Тигр|Змея) → Баран → Обезьяна → Кабан → Лошадь → Тигр; 30–80; 3; N30. */
     FIRE_FIREBALL("fire_fireball", seq(EnumSet.of(HandSeal.TIGER, HandSeal.SNAKE), HandSeal.RAM, HandSeal.MONKEY,
             HandSeal.BOAR, HandSeal.HORSE, HandSeal.TIGER), 30f, 80f, 3, 30, JutsuEffects::fireball),
-    /** 1. Телесное мерцание: рывок 4–10 блоков. Тигр; 8–20; 1; N10. */
+    /** 1. Телесное мерцание: телепорт 4–10 блоков по клавишам движения. Тигр; 8–20; 1; N10; заряжается в 3,5 раза быстрее. */
     BODY_FLICKER("body_flicker", seq(HandSeal.TIGER), 8f, 20f, 1, 10, JutsuEffects::bodyFlicker),
     /** 3. Клонирование: 1–3 двойника. Баран → Змея → Тигр; 10–30; 1; N12. */
     CLONE("clone", seq(HandSeal.RAM, HandSeal.SNAKE, HandSeal.TIGER), 10f, 30f, 1, 12, JutsuEffects::clone),
@@ -106,6 +106,11 @@ public enum Jutsu {
     }
 
     public List<Set<HandSeal>> sequence() { return sequence; }
+
+    /** Во сколько раз быстрее обычного вливается чакра: Телесное мерцание заряжается почти мгновенно. */
+    public float fillMult() {
+        return this == BODY_FLICKER ? 3.5f : 1f;
+    }
 
     /** Предел вливания для игрока — по рангу владения этой техникой. */
     public float maxFor(net.narutomod.chakra.JutsuSkill skill) {

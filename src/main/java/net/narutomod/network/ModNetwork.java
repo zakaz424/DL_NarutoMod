@@ -24,7 +24,7 @@ public final class ModNetwork {
         });
         registrar.playToServer(ChakraInfusePayload.TYPE, ChakraInfusePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onInfuse(player, payload.pressed());
+                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onInfuse(player, payload.pressed(), payload.forward(), payload.strafe());
             });
         });
         registrar.playToServer(MovementStatePayload.TYPE, MovementStatePayload.STREAM_CODEC, (payload, ctx) -> {
