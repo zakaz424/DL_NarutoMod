@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "net.narutomod.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["EntityWallMixin"],
+  "mixins": ["EntityWallMixin", "PlayerWallFitMixin"],
   "client": ["CameraWallMixin", "LocalPlayerWallMixin", "HitboxDebugWallMixin", "MistSilhouetteMixin", "HandItemLayerMixin"],
   "injectors": { "defaultRequire": 1 }
 }

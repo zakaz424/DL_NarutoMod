@@ -38,7 +38,7 @@ public final class TeethItem {
         m.head.translateAndRotate(ps);
         ps.translate(0f, -1.7f / 16f, -4.7f / 16f);
         ps.scale(0.55f, -0.55f, -0.55f);
-        ps.mulPose(Axis.ZP.rotationDegrees(-45f)); // рисунок предмета идёт по диагонали — кладём горизонтально
+        ps.mulPose(Axis.ZP.rotationDegrees(45f)); // рисунок предмета идёт по диагонали — кладём горизонтально
         Minecraft.getInstance().gameRenderer.itemInHandRenderer.renderItem(p, s, ItemDisplayContext.FIXED, false, ps, buffers, light);
         ps.popPose();
     }
@@ -49,9 +49,9 @@ public final class TeethItem {
         if (s.isEmpty()) return;
         float t = Math.min(1f, raise);
         ps.pushPose();
-        ps.translate(0.42f * (1f - t), -0.5f + 0.215f * t, -0.45f + 0.03f * t);
+        ps.translate(0.42f * (1f - t), -0.5f + 0.3f * t, -0.45f + 0.03f * t);
         ps.mulPose(Axis.XP.rotationDegrees(-25f));
-        ps.mulPose(Axis.ZP.rotationDegrees(-45f * t));
+        ps.mulPose(Axis.ZP.rotationDegrees(45f * t));
         ps.scale(0.34f, 0.34f, 0.34f);
         Minecraft.getInstance().gameRenderer.itemInHandRenderer.renderItem(p, s, ItemDisplayContext.FIXED, false, ps, buffers, light);
         ps.popPose();
