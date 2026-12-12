@@ -166,9 +166,21 @@ public final class Mobility {
     public static void onHandPose(ServerPlayer p, int mode, int seal) {
         CastState st = p.getData(ModAttachments.CAST);
         if (st.faint && mode != HandPosePayload.CONCENTRATION) mode = HandPosePayload.NONE; // из обморока — только в лотос
+        if (mode == HandPosePayload.SEALING && st.handMode == HandPosePayload.NONE) dropBlock(p);
         st.handMode = mode;
         st.handSeal = seal;
         st.handCharging = mode == HandPosePayload.HAND_FOCUS;
+    }
+
+    /** Блок в зубы не возьмёшь: начиная складывать печати, персонаж бросает его перед собой (можно подобрать). */
+    private static void dropBlock(ServerPlayer p) {
+        net.minecraft.world.item.ItemStack stack = p.getMainHandItem();
+        if (p.isCreative() || p.isSpectator() || !(stack.getItem() instanceof net.minecraft.world.item.BlockItem block)) return;
+        // Факел, семена, цветок — не блок, их можно зажать в зубах.
+        if (!block.getBlock().defaultBlockState().blocksMotion()) return;
+        net.minecraft.world.item.ItemStack thrown = stack.copy();
+        p.getInventory().setItem(p.getInventory().selected, net.minecraft.world.item.ItemStack.EMPTY);
+        p.drop(thrown, false, true);
     }
 
     private static int poseMode(CastState st) {

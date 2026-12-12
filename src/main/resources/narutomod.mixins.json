@@ -4,6 +4,6 @@
   "package": "net.narutomod.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["EntityWallMixin"],
-  "client": ["CameraWallMixin", "LocalPlayerWallMixin", "HitboxDebugWallMixin", "MistSilhouetteMixin"],
+  "client": ["CameraWallMixin", "LocalPlayerWallMixin", "HitboxDebugWallMixin", "MistSilhouetteMixin", "HandItemLayerMixin"],
   "injectors": { "defaultRequire": 1 }
 }

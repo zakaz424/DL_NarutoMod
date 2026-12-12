@@ -177,6 +177,9 @@ public final class HandAnimation {
                         at.y + (player.getRandom().nextDouble() - 0.5) * 0.1, at.z + (player.getRandom().nextDouble() - 0.5) * 0.1, 0, 0.015, 0);
             }
         }
+        if (pose[0] != HandPosePayload.GRAB && pose[0] != HandPosePayload.NONE) {
+            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, raise);
+        }
         // Пока руки поднимаются, они «выезжают» снизу.
         float lift = (1f - raise) * 0.6f;
         boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
@@ -220,7 +223,7 @@ public final class HandAnimation {
 
     // ------------------------------------------------------------------ от третьего лица
 
-    private static int[] poseOf(AbstractClientPlayer player) {
+    static int[] poseOf(AbstractClientPlayer player) {
         if (player != Minecraft.getInstance().player && grabSide(player) >= 0) return new int[]{HandPosePayload.GRAB, -1};
         return player == Minecraft.getInstance().player ? localPose() : ClientState.pose(player.getId());
     }
@@ -288,6 +291,7 @@ public final class HandAnimation {
                 SplitLegs.render(ps, buffers, player.getSkin().texture(), light, LivingEntityRenderer.getOverlayCoords(player, 0f),
                         player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG));
             }
+            if (TeethItem.busy(player)) TeethItem.renderOnHead(ps, buffers, light, player, m);
             if (pose[0] == 0) {
                 float run = BodyPose.run(player);
                 if (run <= 0.02f) return;
