@@ -47,6 +47,8 @@
   "msg.narutomod.training_start": "Ты разворачиваешь свиток: %s",
   "msg.narutomod.training_stop": "Ты сворачиваешь свиток",
   "msg.narutomod.overflow": "Духовная чакра иссякла — техника тянет силы из тела",
+  "msg.narutomod.weak": "Чакра иссякла: ноги подкашиваются",
+  "msg.narutomod.faint": "Тело больше не держит тебя",
   "msg.narutomod.horror": "Чужая чакра давит так, что тело не слушается",
   "msg.narutomod.need_concentration": "Не хватает контроля: сложи печать концентрации",
   "key.narutomod.dispel": "Рассеять технику (клоны, туман, печати)",

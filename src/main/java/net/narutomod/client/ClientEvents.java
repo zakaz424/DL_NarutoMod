@@ -57,8 +57,17 @@ public final class ClientEvents {
             return;
         }
 
+        if (mc.player.getForcedPose() != (ClientState.faint ? net.minecraft.world.entity.Pose.SWIMMING : null)) {
+            mc.player.setForcedPose(ClientState.faint ? net.minecraft.world.entity.Pose.SWIMMING : null);
+        }
+        if (ClientState.faint) {
+            // Обморок: печати рассыпаются, руки не слушаются.
+            SealWheel.cancel();
+            ClientState.concentration = false;
+            ClientState.handFocusing = false;
+        }
         while (ClientSetup.SEAL_MENU.consumeClick()) {
-            if (mc.screen == null && !SealWheel.active()) SealWheel.open();
+            if (mc.screen == null && !ClientState.faint && !SealWheel.active()) SealWheel.open();
         }
         if (SealWheel.active() && (mc.screen != null || !ClientSetup.SEAL_MENU.isDown())) SealWheel.finish();
         while (ClientSetup.DISPEL.consumeClick()) {
@@ -70,10 +79,10 @@ public final class ClientEvents {
         // Печать чакры в руке — пока зажата ЛКМ (экран — снимается).
         if (ClientState.handFocusing && (mc.screen != null || !ClientSetup.isHeld(mc.options.keyAttack))) ClientState.handFocusing = false;
 
-        boolean down = mc.screen == null && ClientSetup.CHAKRA_INFUSE.isDown();
+        boolean down = mc.screen == null && !ClientState.faint && ClientSetup.CHAKRA_INFUSE.isDown();
         if (down != infusing) {
             infusing = down;
-            if (!down) ClientMovement.onChargeRelease(mc.player);
+            if (!down && !ClientState.faint) ClientMovement.onChargeRelease(mc.player);
             PacketDistributor.sendToServer(new ChakraInfusePayload(down, ClientMovement.inputForward(), ClientMovement.inputStrafe()));
         }
 
@@ -105,6 +114,11 @@ public final class ClientEvents {
     /** ЛКМ/ПКМ в колесе и ПКМ при печати концентрации не бьют и не используют предметы. */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onInteract(InputEvent.InteractionKeyMappingTriggered event) {
+        if (ClientState.faint) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         if (SealWheel.active()) {
             // Если ПКМ уже держит печать концентрации (колесо открыто поверх неё — медитация), колесо не закрываем.
             if (event.isUseItem() && !ClientState.concentration) {
@@ -141,6 +155,7 @@ public final class ClientEvents {
         ClientState.concentration = false;
         ClientState.handFocusing = false;
         ClientState.overflowing = false;
+        ClientState.weak = ClientState.faint = false;
         ClientState.clearPoses();
         ClientMovement.reset();
         BodyPose.reset();

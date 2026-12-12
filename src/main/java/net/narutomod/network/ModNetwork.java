@@ -66,6 +66,8 @@ public final class ModNetwork {
                 ClientState.tension = payload.tension();
                 ClientState.horror = payload.horror();
                 ClientState.sustaining = payload.sustaining();
+                ClientState.weak = (payload.condition() & LimbSyncPayload.WEAK) != 0;
+                ClientState.faint = (payload.condition() & LimbSyncPayload.FAINT) != 0;
             });
         });
         registrar.playToClient(ChakraSyncPayload.TYPE, ChakraSyncPayload.STREAM_CODEC, (payload, ctx) -> {

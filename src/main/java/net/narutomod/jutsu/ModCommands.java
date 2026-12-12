@@ -175,7 +175,7 @@ public final class ModCommands {
         line(src, String.format("Ноги: %.1f   руки: %.1f   ладонь: %.1f   концентрация: %s   вода: %s   стена: %s",
                 st.legs, st.arms, st.hand, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
         line(src, String.format("Напряжение: %.2f   ужас: %s", st.tension, yes(p.level().getGameTime() < st.horrorUntil)), ChatFormatting.AQUA);
-        line(src, String.format("Истощение: %s", yes(c.exhausted())), ChatFormatting.AQUA);
+        line(src, String.format("Истощение: %s   слабость: %s   обморок: %s   контроль с учётом тела: %.3f", yes(c.exhausted()), yes(st.weak), yes(st.faint), c.controlNow()), ChatFormatting.AQUA);
         line(src, "Геномы: не выбраны (система геномов ещё не реализована)", ChatFormatting.GRAY);
 
         Jutsu training = skill.training();

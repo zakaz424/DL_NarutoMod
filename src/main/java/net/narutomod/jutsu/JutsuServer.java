@@ -76,7 +76,7 @@ public final class JutsuServer {
     public static void onSeals(ServerPlayer player, List<HandSeal> seals) {
         CastState st = player.getData(ModAttachments.CAST);
         st.reset();
-        if (seals.isEmpty()) return;
+        if (seals.isEmpty() || st.faint) return;
 
         // Складывание печатей чакру не тратит: печати только формируют технику.
         Jutsu jutsu = Jutsu.match(seals);
@@ -106,6 +106,7 @@ public final class JutsuServer {
         CastState st = player.getData(ModAttachments.CAST);
         st.castForward = forward;
         st.castStrafe = strafe;
+        if (st.faint) return;
         if (pressed) {
             if (st.prepared != null) {
                 st.infusing = true;
@@ -183,6 +184,7 @@ public final class JutsuServer {
         long now = level.getGameTime();
 
         tickBody(player, chakra);
+        Exhaustion.tick(player, chakra, st);
         boolean moving = trackMovement(player, st);
 
         if (st.infusing && st.prepared != null) {
@@ -222,13 +224,13 @@ public final class JutsuServer {
         float room = Math.max(0f, st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - st.infused);
         // costFactor < 1 — техника дешевле (молния в грозу): из запаса уходит меньше, в технику идёт столько же.
         float k = st.prepared.costFactor(player);
-        float need = Math.min(net.narutomod.chakra.Limbs.fillRate(chakra.control()) * st.prepared.fillMult(), room) * k;
+        float need = Math.min(net.narutomod.chakra.Limbs.fillRate(chakra.controlNow()) * st.prepared.fillMult(), room) * k;
         float got = chakra.drainSpirit(need);
         if (got < need && need > 0) {
             got += overflow(player, chakra, st, need - got);
         }
         st.infused += got / k;
-        if (!st.prepared.controlEnough(net.narutomod.chakra.Limbs.effectiveControl(chakra.control(), st.concentration))
+        if (!st.prepared.controlEnough(net.narutomod.chakra.Limbs.effectiveControl(chakra.controlNow(), st.concentration))
                 && st.infused >= st.prepared.minChakra * 0.5f) {
             // Контроля не хватает для этой техники: чакра не держит форму — техника срывается, влитое теряется.
             boolean training = player.getData(ModAttachments.SKILL).training() == st.prepared;
@@ -365,7 +367,7 @@ public final class JutsuServer {
                 || Math.abs(c.control() - st.sentControl) >= 0.002f || Math.abs(c.agility() - st.sentAgility) >= 0.002f
                 || Math.abs(st.hand - st.sentHand) >= 0.25f || (st.hand == 0f) != (st.sentHand == 0f)
                 || Math.abs(st.tension - st.sentTension) >= 0.02f || horror != st.sentHorror
-                || FireBreath.isActive(player) != st.sentSustaining;
+                || FireBreath.isActive(player) != st.sentSustaining || Exhaustion.flags(st) != st.sentCondition;
         if (limbs) {
             st.sentLegs = st.legs;
             st.sentArms = st.arms;
@@ -375,7 +377,8 @@ public final class JutsuServer {
             st.sentTension = st.tension;
             st.sentHorror = horror;
             st.sentSustaining = FireBreath.isActive(player);
-            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.arms, st.hand, c.control(), c.agility(), st.tension, horror, st.sentSustaining));
+            st.sentCondition = Exhaustion.flags(st);
+            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.arms, st.hand, c.control(), c.agility(), st.tension, horror, st.sentSustaining, st.sentCondition));
         }
     }
 
@@ -400,6 +403,8 @@ public final class JutsuServer {
             st.reset();
             st.legs = st.arms = st.hand = 0f;
             st.charging = st.handCharging = false;
+            st.weak = false;
+            Exhaustion.wake(p, st);
             // Умер от излишка — встаёт хотя бы с небольшим запасом телесной энергии.
             ChakraData c = p.getData(ModAttachments.CHAKRA);
             if (c.body() < c.bodyMax() * 0.25f) c.setBody(c.bodyMax() * 0.25f);

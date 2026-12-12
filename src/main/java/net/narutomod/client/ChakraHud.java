@@ -40,6 +40,7 @@ public final class ChakraHud {
     public static void registerLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, NarutoMod.id("tension"), TensionVignette::render);
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, NarutoMod.id("infuse_flash"), InfuseMarkers::renderVignette);
+        event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, NarutoMod.id("condition"), ConditionOverlay::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, NarutoMod.id("chakra"), ChakraHud::render);
         event.registerAboveAll(NarutoMod.id("seal_wheel"), SealWheel::render);
     }

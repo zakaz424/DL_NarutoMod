@@ -27,6 +27,17 @@ public final class Limbs {
         return BASE_CAP * (1f + Math.max(0f, Math.min(1f, control)));
     }
 
+    /**
+     * Движение дешёвое: единица чакры в ногах стоит треть единицы запаса. Мощь прыжков и рывков от этого не меняется,
+     * но запас уходит в три раза медленнее.
+     */
+    public static final float LEG_COST = 1f / 3f;
+
+    /** Телесной энергии меньше половины — контроль падает: ×1 при половине … ×0,6 при пустой. */
+    public static float conditioned(float control, float bodyShare) {
+        return control * (bodyShare >= 0.5f ? 1f : 0.6f + 0.8f * Math.max(0f, bodyShare));
+    }
+
     /** Скорость впуска чакры (в тик) в конечность или технику: контроль ускоряет наполнение, ×1 при 0 … ×3 при 1. */
     public static final float FILL_RATE = 1.0f;
 

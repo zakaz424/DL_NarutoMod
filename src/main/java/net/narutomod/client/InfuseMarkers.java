@@ -46,7 +46,7 @@ public final class InfuseMarkers {
         g.flush();
     }
 
-    private static void quad(VertexConsumer vc, Matrix4f m, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
+    static void quad(VertexConsumer vc, Matrix4f m, float x0, float y0, float x1, float y1, float x2, float y2, float x3, float y3,
                              int c0, int c1, int c2, int c3) {
         vc.addVertex(m, x0, y0, 0).setColor(c0);
         vc.addVertex(m, x3, y3, 0).setColor(c3);

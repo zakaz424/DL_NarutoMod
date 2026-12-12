@@ -46,12 +46,14 @@ public final class Mobility {
     public static final int HORROR_TICKS = 60;
 
     public static void tick(ServerPlayer p, ChakraData chakra, CastState st, boolean moving) {
-        float eff = Limbs.effectiveControl(chakra.control(), st.concentration);
+        float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
         float cap = Limbs.capacity(chakra.control());
 
         if (st.charging && !st.infusing) {
             float pool = st.chargeArms ? st.arms : st.legs;
-            float got = chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.control()), cap - pool)));
+            // Ноги стоят втрое дешевле: движение не должно съедать запас за несколько прыжков.
+            float cost = st.chargeArms ? 1f : Limbs.LEG_COST;
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - pool)) * cost) / cost;
             if (st.chargeArms) st.arms += got; else st.legs += got;
             if (got > 0 && p.level().getGameTime() % 4 == 0) {
                 double y = st.chargeArms ? p.getY() + 1.1 : p.getY() + 0.15;
@@ -83,10 +85,11 @@ public final class Mobility {
         // Усиленный бег.
         AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
-            if (p.isSprinting() && st.legs > 1f) {
+            if (p.isSprinting() && st.legs > 1f && !Exhaustion.tooTired(chakra)) {
                 double amount = 0.3 + 0.7 * Math.min(1f, st.legs / Limbs.BASE_CAP);
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 st.legs -= 0.25f;
+                Exhaustion.tire(chakra, Exhaustion.RUN_TIRE);
             } else if (speed.hasModifier(SPRINT_ID)) {
                 speed.removeModifier(SPRINT_ID);
             }
@@ -119,7 +122,7 @@ public final class Mobility {
      */
     private static void tickHand(ServerPlayer p, ChakraData chakra, CastState st, float cap) {
         if (st.handCharging && !st.infusing && !st.charging) {
-            float rate = Limbs.fillRate(chakra.control()) * HAND_RANK_RATE[net.narutomod.chakra.Rank.forHandFocus(chakra.handFocus()).ordinal()];
+            float rate = Limbs.fillRate(chakra.controlNow()) * HAND_RANK_RATE[net.narutomod.chakra.Rank.forHandFocus(chakra.handFocus()).ordinal()];
             float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, cap - st.hand)));
             st.hand += got;
             chakra.addHandFocus(got);
@@ -160,6 +163,7 @@ public final class Mobility {
     /** Клиент сообщил позу рук (складывает печати / концентрация). */
     public static void onHandPose(ServerPlayer p, int mode, int seal) {
         CastState st = p.getData(ModAttachments.CAST);
+        if (st.faint) mode = HandPosePayload.NONE;
         st.handMode = mode;
         st.handSeal = seal;
         st.handCharging = mode == HandPosePayload.HAND_FOCUS;
@@ -222,6 +226,7 @@ public final class Mobility {
     public static void onBoost(ServerPlayer p, int kind, float used) {
         CastState st = p.getData(ModAttachments.CAST);
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        if (st.faint) return;
         if (kind == net.narutomod.network.MoveBoostPayload.MAGNET) {
             // Сошёл с края на бегу: тянет к земле, приземление мягче на несколько блоков.
             st.boostSoften = Math.max(st.boostSoften, 4f);
@@ -237,6 +242,7 @@ public final class Mobility {
         chakra.trainAgility(kind == net.narutomod.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
         float taken = Math.max(0f, Math.min(used, st.legs));
         st.legs -= taken;
+        Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);
         p.resetFallDistance();
         // Смягчить приземление на ту высоту, что прибавила чакра (+ запас), в течение 5 секунд.
         st.boostSoften = (float) Limbs.jumpExtra(taken) + 1.5f + (kind == net.narutomod.network.MoveBoostPayload.DASH_DOWN ? 4f : 0f);
@@ -287,9 +293,9 @@ public final class Mobility {
     /**
      * Рассеивание тренирует контроль (+0,001 × рассеянная/20, от 5 чакры). Рассеянная чакра уже была потрачена
      * из запаса, так что для истощения она обычная трата. Единственная защита от фарма — удар по телесной чакре:
-     * половина рассеянного; не хватает телесной — недостаток бьёт по здоровью, как при излишке.
+     * восьмая часть рассеянного; не хватает телесной — недостаток бьёт по здоровью, как при излишке.
      */
-    public static final float DISPEL_MIN = 5f, DISPEL_CONTROL = 0.001f, DISPEL_BODY_COST = 0.5f;
+    public static final float DISPEL_MIN = 5f, DISPEL_CONTROL = 0.001f, DISPEL_BODY_COST = 0.12f;
 
     private static void trainFromDispel(ServerPlayer p, CastState st, float amount) {
         if (amount < DISPEL_MIN) return;
@@ -321,7 +327,7 @@ public final class Mobility {
         CastState st = p.getData(ModAttachments.CAST);
         // Чакра в теле (ноги, руки) и уже влитая в технику рассеивается и в запас не возвращается.
         boolean hadLimbs = st.legs > 0.5f || st.arms > 0.5f || st.hand > 0.5f;
-        trainFromDispel(p, st, st.legs + st.arms + st.hand + st.infused);
+        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.arms + st.hand + st.infused);
         boolean hadInfused = st.infused > 0.5f;
         if (st.legs > 0.5f) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.2, p.getZ(), 6 + (int) st.legs / 3, 0.25, 0.1, 0.25, 0.02);
         if (st.arms > 0.5f || hadInfused) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.1, p.getZ(), 6 + (int) (st.arms + st.infused) / 3, 0.3, 0.15, 0.3, 0.02);

@@ -107,7 +107,8 @@ public final class ClientMovement {
     }
 
     private static boolean canSurf() {
-        return Limbs.canWalkOnSurfaces(ClientState.control, ClientState.concentration);
+        float share = ClientState.bodyMax > 0 ? ClientState.body / ClientState.bodyMax : 1f;
+        return Limbs.canWalkOnSurfaces(Limbs.conditioned(ClientState.control, share), ClientState.concentration);
     }
 
     @SubscribeEvent
@@ -117,6 +118,15 @@ public final class ClientMovement {
             water = wall = false;
             grabSide = -1;
             reachTarget = null;
+            if (wallSide >= 0) detach(p, p.getDeltaMovement());
+            sendState();
+            return;
+        }
+        if (ClientState.faint) {
+            // Обморок: руки и ноги не держат — падает с воды, стены и зацепа.
+            water = wall = false;
+            reachTarget = null;
+            if (grabSide >= 0) endGrab(p, p.getDeltaMovement());
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
             sendState();
             return;
@@ -732,7 +742,7 @@ public final class ClientMovement {
         var in = event.getInput();
         inShift = in.shiftKeyDown;
         if (grabSide >= 0) in.shiftKeyDown = false;
-        if (!ClientState.horror) {
+        if (!ClientState.horror && !ClientState.faint) {
             inForward = in.forwardImpulse;
             inStrafe = in.leftImpulse;
             if (wallSide >= 0 || grabSide >= 0) {

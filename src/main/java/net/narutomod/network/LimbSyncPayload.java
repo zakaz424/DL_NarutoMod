@@ -8,10 +8,12 @@ import net.narutomod.NarutoMod;
 
 /**
  * Сервер → клиент: чакра в ногах, руках и ведущей руке (индикатор конечностей, ходьба по воде/стенам, усиленные движения),
- * контроль чакры, ловкость, напряжение (виньетка), ужас и действующая техника.
+ * контроль чакры, ловкость, напряжение (виньетка), ужас, действующая техника и состояние (слабость, обморок).
  */
 public record LimbSyncPayload(float legs, float arms, float hand, float control, float agility, float tension, boolean horror,
-                              boolean sustaining) implements CustomPacketPayload {
+                              boolean sustaining, int condition) implements CustomPacketPayload {
+    /** Биты condition. */
+    public static final int WEAK = 1, FAINT = 2;
     public static final Type<LimbSyncPayload> TYPE = new Type<>(NarutoMod.id("limb_sync"));
     public static final StreamCodec<ByteBuf, LimbSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buf, p) -> {
@@ -23,9 +25,10 @@ public record LimbSyncPayload(float legs, float arms, float hand, float control,
                 buf.writeFloat(p.tension());
                 buf.writeBoolean(p.horror());
                 buf.writeBoolean(p.sustaining());
+                buf.writeByte(p.condition());
             },
             buf -> new LimbSyncPayload(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readBoolean(), buf.readBoolean()));
+                    buf.readFloat(), buf.readBoolean(), buf.readBoolean(), buf.readByte()));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

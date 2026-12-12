@@ -68,7 +68,7 @@ public final class FireBreath {
     private static final List<Breath> ACTIVE = new ArrayList<>();
 
     public static void start(ServerPlayer p, float t) {
-        float control = Limbs.effectiveControl(p.getData(ModAttachments.CHAKRA).control(), p.getData(ModAttachments.CAST).concentration);
+        float control = Limbs.effectiveControl(p.getData(ModAttachments.CHAKRA).controlNow(), p.getData(ModAttachments.CAST).concentration);
         float chaos = Mth.clamp((0.35f - control) / 0.35f, 0f, 1f);
         float scale = 0.75f + 0.5f * control;
         RandomSource rnd = p.getRandom();

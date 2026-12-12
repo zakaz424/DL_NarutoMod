@@ -15,6 +15,8 @@ public final class ClientState {
     /** Чакра в ногах и руках, контроль, напряжение от чужой чакры (0…1), ужас. */
     public static float legs, arms, control, tension;
     public static boolean horror;
+    /** Чакра иссякла — слабость; телесная энергия почти кончилась — обморок. */
+    public static boolean weak, faint;
     /** Чакра в ведущей руке (печать концентрации чакры в руке), ловкость 0…1, опыт печати руки (ранг в дневнике). */
     public static float hand, agility, handFocus;
     /** Игрок держит печать концентрации чакры в руке (ЛКМ в меню печатей). */

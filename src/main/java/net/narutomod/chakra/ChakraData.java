@@ -84,6 +84,11 @@ public class ChakraData {
 
     public float control() { return control; }
 
+    /** Контроль с учётом состояния тела: ранен, измотан (телесной меньше половины) — чакра слушается хуже. */
+    public float controlNow() { return Limbs.conditioned(control, bodyShare()); }
+
+    public float bodyShare() { return bodyMax <= 0f ? 0f : body / bodyMax; }
+
     /** Прирост контроля замедляется к максимуму. */
     /** Команды: задать опыт концентрации напрямую. */
     public void setMeditation(float v) {

@@ -43,6 +43,10 @@ public class CastState {
     public int grabSide;
     public int sentBodyState;
 
+    /** Синяя чакра кончилась — слабость (пока не восстановится часть запаса); телесной почти нет — обморок. */
+    public boolean weak, faint;
+    public int sentCondition = -1;
+
     // Усиленное движение: до какого тика смягчается падение и на сколько блоков.
     public long boostUntil;
     public float boostSoften;
