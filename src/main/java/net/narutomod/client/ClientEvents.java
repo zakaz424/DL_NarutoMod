@@ -167,7 +167,7 @@ public final class ClientEvents {
         ClientState.concentration = false;
         ClientState.handFocusing = false;
         ClientState.overflowing = false;
-        ClientState.weak = ClientState.faint = false;
+        ClientState.weak = ClientState.faint = ClientState.hudOff = false;
         ClientState.clearPoses();
         ClientMovement.reset();
         BodyPose.reset();

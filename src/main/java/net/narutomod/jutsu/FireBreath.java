@@ -127,7 +127,7 @@ public final class FireBreath {
         if (b.age % HIT_INTERVAL == 0) {
             int hits = Math.max(1, (b.duration + HIT_INTERVAL - 1) / HIT_INTERVAL);
             damage(level, p, b, mouth, dir, center, radius, exhaling ? distance : 0, b.totalDamage / hits);
-            ignite(level, rnd, center, radius);
+            if (net.narutomod.ModGameRules.griefing(level)) ignite(level, rnd, center, radius);
             WorldEffects.damageWalls(level, center, radius, b.totalDamage / hits);
         }
     }
@@ -188,7 +188,7 @@ public final class FireBreath {
             boolean inStream = along > 0 && along < distance && rel.subtract(dir.scale(along)).length() < 0.6 + along * 0.12;
             if (!inBall && !inStream) continue;
             float k = inBall ? (float) (1.0 - 0.4 * Math.min(1.0, toCenter / Math.max(0.1, radius))) : 0.5f;
-            e.hurt(level.damageSources().inFire(), amount * k);
+            e.hurt(level.damageSources().inFire(), amount * k * net.narutomod.ModGameRules.damage(level));
             e.igniteForSeconds(4f + 4f * b.power);
         }
     }

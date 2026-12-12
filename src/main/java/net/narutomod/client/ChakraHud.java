@@ -48,7 +48,7 @@ public final class ChakraHud {
 
     private static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.player == null || mc.player.isSpectator()) return;
+        if (ClientState.hudOff || mc.options.hideGui || mc.player == null || mc.player.isSpectator()) return;
         int w = g.guiWidth(), h = g.guiHeight();
 
         float spirit = ClientState.spiritMax > 0 ? ClientState.spirit / ClientState.spiritMax : 0f;

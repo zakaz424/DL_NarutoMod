@@ -18,6 +18,7 @@ public class NarutoMod {
         net.narutomod.effect.ModParticles.PARTICLES.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(ModGameRules::register));
     }
 
     public static ResourceLocation id(String path) {

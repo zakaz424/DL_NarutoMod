@@ -243,12 +243,13 @@ public final class JutsuServer {
         float room = Math.max(0f, st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - st.infused);
         // costFactor < 1 — техника дешевле (молния в грозу): из запаса уходит меньше, в технику идёт столько же.
         float k = st.prepared.costFactor(player);
-        float need = Math.min(net.narutomod.chakra.Limbs.fillRate(chakra.controlNow()) * st.prepared.fillMult(), room) * k;
+        float flow = Math.min(net.narutomod.chakra.Limbs.fillRate(chakra.controlNow()) * st.prepared.fillMult(), room);
+        float need = flow * k;
         float got = chakra.drainSpirit(need);
         if (got < need && need > 0) {
             got += overflow(player, chakra, st, need - got);
         }
-        st.infused += got / k;
+        st.infused += k > 0f ? got / k : flow; // сервер сделал техники бесплатными — вливается само
         if (!st.prepared.controlEnough(net.narutomod.chakra.Limbs.effectiveControl(chakra.controlNow(), st.concentration))
                 && st.infused >= st.prepared.minChakra * 0.5f) {
             // Контроля не хватает для этой техники: чакра не держит форму — техника срывается, влитое теряется.
@@ -386,7 +387,7 @@ public final class JutsuServer {
                 || Math.abs(c.control() - st.sentControl) >= 0.002f || Math.abs(c.agility() - st.sentAgility) >= 0.002f
                 || Math.abs(st.hand - st.sentHand) >= 0.25f || (st.hand == 0f) != (st.sentHand == 0f)
                 || Math.abs(st.tension - st.sentTension) >= 0.02f || horror != st.sentHorror
-                || FireBreath.isActive(player) != st.sentSustaining || Exhaustion.flags(st) != st.sentCondition;
+                || FireBreath.isActive(player) != st.sentSustaining || Exhaustion.flags(player, st) != st.sentCondition;
         if (limbs) {
             st.sentLegs = st.legs;
             st.sentArms = st.arms;
@@ -396,7 +397,7 @@ public final class JutsuServer {
             st.sentTension = st.tension;
             st.sentHorror = horror;
             st.sentSustaining = FireBreath.isActive(player);
-            st.sentCondition = Exhaustion.flags(st);
+            st.sentCondition = Exhaustion.flags(player, st);
             PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.arms, st.hand, c.control(), c.agility(), st.tension, horror, st.sentSustaining, st.sentCondition));
         }
     }

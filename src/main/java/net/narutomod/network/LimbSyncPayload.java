@@ -13,7 +13,9 @@ import net.narutomod.NarutoMod;
 public record LimbSyncPayload(float legs, float arms, float hand, float control, float agility, float tension, boolean horror,
                               boolean sustaining, int condition) implements CustomPacketPayload {
     /** Биты condition. */
-    public static final int WEAK = 1, FAINT = 2;
+    public static final int WEAK = 1, FAINT = 2,
+            /** Сервер выключил индикатор чакры (narutoHud). */
+            NO_HUD = 4;
     public static final Type<LimbSyncPayload> TYPE = new Type<>(NarutoMod.id("limb_sync"));
     public static final StreamCodec<ByteBuf, LimbSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buf, p) -> {

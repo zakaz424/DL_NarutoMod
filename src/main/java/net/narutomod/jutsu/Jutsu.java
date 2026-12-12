@@ -100,9 +100,10 @@ public enum Jutsu {
         return Math.max(1, Math.round(mastery * INTELLIGENCE_MULTIPLIER));
     }
 
-    /** Во сколько раз чакра «дешевле» сейчас (молния в грозу — 0.75). */
+    /** Во сколько раз чакра «дешевле» сейчас (молния в грозу — 0.75; множитель сервера narutoJutsuCost). */
     public float costFactor(ServerPlayer player) {
-        return this == LIGHTNING_STRIKE && player.level().isThundering() ? 0.75f : 1f;
+        float weather = this == LIGHTNING_STRIKE && player.level().isThundering() ? 0.75f : 1f;
+        return weather * net.narutomod.ModGameRules.cost(player.level());
     }
 
     public List<Set<HandSeal>> sequence() { return sequence; }

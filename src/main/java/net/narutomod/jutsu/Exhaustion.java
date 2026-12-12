@@ -90,8 +90,9 @@ public final class Exhaustion {
         return chakra.bodyShare() <= TIRED + 0.01f;
     }
 
-    static int flags(CastState st) {
-        return (st.weak ? LimbSyncPayload.WEAK : 0) | (st.faint ? LimbSyncPayload.FAINT : 0);
+    static int flags(ServerPlayer p, CastState st) {
+        return (st.weak ? LimbSyncPayload.WEAK : 0) | (st.faint ? LimbSyncPayload.FAINT : 0)
+                | (net.narutomod.ModGameRules.hud(p.level()) ? 0 : LimbSyncPayload.NO_HUD);
     }
 
     static boolean fainted(ServerPlayer p) {

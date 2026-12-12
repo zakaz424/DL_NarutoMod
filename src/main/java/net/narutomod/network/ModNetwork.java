@@ -67,6 +67,7 @@ public final class ModNetwork {
                 ClientState.horror = payload.horror();
                 ClientState.sustaining = payload.sustaining();
                 ClientState.weak = (payload.condition() & LimbSyncPayload.WEAK) != 0;
+                ClientState.hudOff = (payload.condition() & LimbSyncPayload.NO_HUD) != 0;
                 ClientState.faint = (payload.condition() & LimbSyncPayload.FAINT) != 0;
             });
         });

@@ -70,7 +70,7 @@ public final class HandStrike {
         }
         // Базовое усиление атаки.
         float k = net.narutomod.chakra.Limbs.controlPower(p.getData(ModAttachments.CHAKRA).controlNow());
-        event.setAmount(event.getAmount() + chakra * DAMAGE_PER_CHAKRA * k);
+        event.setAmount(event.getAmount() + chakra * DAMAGE_PER_CHAKRA * k * net.narutomod.ModGameRules.damage(p.level()));
         double dx = p.getX() - target.getX(), dz = p.getZ() - target.getZ();
         target.knockback((KNOCKBACK_BASE + chakra * KNOCKBACK_PER_CHAKRA) * k, dx, dz);
         ServerLevel level = p.serverLevel();
