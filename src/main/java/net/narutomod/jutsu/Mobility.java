@@ -366,7 +366,7 @@ public final class Mobility {
         }
     }
 
-    /** Кнопка рассеивания: свои клоны исчезают, туман рассеивается, сложенные печати распадаются. */
+    /** Кнопка рассеивания: свои клоны исчезают, туман рассеивается, своя земляная стена рядом осыпается, печати распадаются. */
     public static void dispel(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
         UUID id = p.getUUID();
@@ -375,6 +375,7 @@ public final class Mobility {
             clone.hurt(level.damageSources().generic(), 1f);
         }
         WorldEffects.removeMists(level, id);
+        WorldEffects.dispelWalls(p);
         FireBreath.stop(p);
         CastState st = p.getData(ModAttachments.CAST);
         // Чакра в теле (ноги, руки) и уже влитая в технику рассеивается и в запас не возвращается.

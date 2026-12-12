@@ -128,6 +128,7 @@ public final class FireBreath {
             int hits = Math.max(1, (b.duration + HIT_INTERVAL - 1) / HIT_INTERVAL);
             damage(level, p, b, mouth, dir, center, radius, exhaling ? distance : 0, b.totalDamage / hits);
             ignite(level, rnd, center, radius);
+            WorldEffects.damageWalls(level, center, radius, b.totalDamage / hits);
         }
     }
 

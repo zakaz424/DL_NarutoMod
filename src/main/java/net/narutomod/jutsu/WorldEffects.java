@@ -1,8 +1,12 @@
 package net.narutomod.jutsu;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import net.minecraft.core.BlockPos;
@@ -11,6 +15,8 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
@@ -21,6 +27,9 @@ import net.minecraft.world.phys.Vec3;
 import net.narutomod.NarutoMod;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.ExplosionEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
@@ -35,14 +44,32 @@ public final class WorldEffects {
         final BlockPos pos;
         final BlockState state;
         final long placeAt, removeAt;
+        final Wall wall;
+        long crumbleAt = Long.MAX_VALUE;
+        int crack; // номер «шахтёра» показанных трещин, 0 — их нет
         boolean placed;
 
-        TempBlock(ResourceKey<Level> dim, BlockPos pos, BlockState state, long placeAt, long removeAt) {
+        TempBlock(ResourceKey<Level> dim, BlockPos pos, BlockState state, long placeAt, long removeAt, Wall wall) {
+            this.wall = wall;
             this.dim = dim;
             this.pos = pos;
             this.state = state;
             this.placeAt = placeAt;
             this.removeAt = removeAt;
+        }
+    }
+
+    /** Земляная стена целиком: чья и сколько ещё выдержит. Прочность общая — трещины видны на всех блоках. */
+    public static final class Wall {
+        private static int next = 1;
+        final UUID owner;
+        final int id = next++;
+        final float maxStrength;
+        float strength;
+
+        public Wall(UUID owner, float strength) {
+            this.owner = owner;
+            this.maxStrength = this.strength = strength;
         }
     }
 
@@ -61,8 +88,127 @@ public final class WorldEffects {
     private static final List<TempBlock> BLOCKS = new ArrayList<>();
     private static final List<Mist> MISTS = new ArrayList<>();
 
-    public static void addTempBlock(ServerLevel level, BlockPos pos, BlockState state, long placeAt, long removeAt) {
-        BLOCKS.add(new TempBlock(level.dimension(), pos.immutable(), state, placeAt, removeAt));
+    public static void addTempBlock(ServerLevel level, BlockPos pos, BlockState state, long placeAt, long removeAt, Wall wall) {
+        BLOCKS.add(new TempBlock(level.dimension(), pos.immutable(), state, placeAt, removeAt, wall));
+    }
+
+    /** Ближе этого создатель может рассеять свою стену. */
+    public static final double DISPEL_RANGE = 10;
+
+    /** Кнопка рассеивания рядом со своей стеной: она осыпается сверху вниз. true — нашлась хоть одна. */
+    public static boolean dispelWalls(ServerPlayer p) {
+        Set<Wall> near = new HashSet<>();
+        for (TempBlock b : BLOCKS) {
+            if (b.dim.equals(p.level().dimension()) && b.wall.owner.equals(p.getUUID())
+                    && Vec3.atCenterOf(b.pos).distanceTo(p.position()) <= DISPEL_RANGE) near.add(b.wall);
+        }
+        for (Wall w : near) collapse(p.serverLevel(), w);
+        return !near.isEmpty();
+    }
+
+    private static void collapse(ServerLevel level, Wall wall) {
+        int top = Integer.MIN_VALUE;
+        Vec3 at = null;
+        for (TempBlock b : BLOCKS) {
+            if (b.wall != wall) continue;
+            top = Math.max(top, b.pos.getY());
+            at = Vec3.atCenterOf(b.pos);
+        }
+        if (at == null) return;
+        long now = level.getGameTime();
+        for (TempBlock b : BLOCKS) {
+            if (b.wall == wall) b.crumbleAt = Math.min(b.crumbleAt, now + (top - b.pos.getY()) * 2L + level.random.nextInt(2));
+        }
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.GRAVEL_BREAK, SoundSource.BLOCKS, 1.4f, 0.5f);
+        level.playSound(null, at.x, at.y, at.z, SoundEvents.ROOTED_DIRT_BREAK, SoundSource.BLOCKS, 1.2f, 0.6f);
+    }
+
+    /**
+     * Удар по стенам в шаре (center, radius): техника, взрыв, кулак. Прочность снимается раз за вызов с каждой задетой
+     * стены, по блокам ползут трещины; кончилась — стена рушится. true — хоть одну задело.
+     */
+    public static boolean damageWalls(ServerLevel level, Vec3 center, double radius, float amount) {
+        Set<Wall> hit = new HashSet<>();
+        for (TempBlock b : BLOCKS) {
+            if (!b.placed || !b.dim.equals(level.dimension())) continue;
+            if (new AABB(b.pos).distanceToSqr(center) <= radius * radius) hit.add(b.wall);
+        }
+        for (Wall w : hit) damageWall(level, w, amount);
+        return !hit.isEmpty();
+    }
+
+    private static void damageWall(ServerLevel level, Wall w, float amount) {
+        if (w.strength <= 0f || amount <= 0f) return;
+        w.strength -= amount;
+        if (w.strength <= 0f) {
+            collapse(level, w);
+            return;
+        }
+        showCracks(level, w);
+    }
+
+    /** Трещины — как при добыче блока, у каждого блока свой номер «шахтёра». */
+    private static void showCracks(ServerLevel level, Wall w) {
+        int stage = (int) (10 * (1f - w.strength / w.maxStrength)) - 1;
+        int i = 0;
+        for (TempBlock b : BLOCKS) {
+            if (b.wall != w) continue;
+            if (b.placed) {
+                b.crack = crackId(w, i);
+                level.destroyBlockProgress(b.crack, b.pos, stage);
+            }
+            i++;
+        }
+    }
+
+    private static int crackId(Wall w, int i) {
+        return -(w.id * 100 + i) - 1000;
+    }
+
+    private static TempBlock tempBlock(Level level, BlockPos pos) {
+        for (TempBlock b : BLOCKS) if (b.placed && b.pos.equals(pos) && b.dim.equals(level.dimension())) return b;
+        return null;
+    }
+
+    /** Удар рукой или оружием по стене: урон атаки, с чакрой в руке — намного сильнее (она тратится). */
+    @SubscribeEvent
+    public static void onPunch(PlayerInteractEvent.LeftClickBlock event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) return;
+        TempBlock b = tempBlock(p.level(), event.getPos());
+        if (b == null) return;
+        var st = p.getData(net.narutomod.chakra.ModAttachments.CAST);
+        float amount = (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * 0.5f;
+        if (st.hand >= HandStrike.MIN) {
+            amount += st.hand;
+            Vec3 at = Vec3.atCenterOf(event.getPos());
+            p.serverLevel().sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, 8 + (int) st.hand / 3, 0.5, 0.5, 0.5, 0.08);
+            p.serverLevel().playSound(null, at.x, at.y, at.z, SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.5f, 1.2f);
+            st.hand = 0f;
+        }
+        damageWall(p.serverLevel(), b.wall, amount);
+    }
+
+    /** Взрыв не выбивает блоки по одному, а бьёт по прочности стены. */
+    @SubscribeEvent
+    public static void onExplosion(ExplosionEvent.Detonate event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        Map<Wall, Integer> hit = new HashMap<>();
+        event.getAffectedBlocks().removeIf(pos -> {
+            TempBlock b = tempBlock(level, pos);
+            if (b == null) return false;
+            hit.merge(b.wall, 1, Integer::sum);
+            return true;
+        });
+        hit.forEach((w, n) -> damageWall(level, w, 8f * n));
+    }
+
+    /** Снаряд в стену: слабый, но урон. */
+    @SubscribeEvent
+    public static void onProjectile(ProjectileImpactEvent event) {
+        if (!(event.getProjectile().level() instanceof ServerLevel level)
+                || !(event.getRayTraceResult() instanceof net.minecraft.world.phys.BlockHitResult hit)) return;
+        TempBlock b = tempBlock(level, hit.getBlockPos());
+        if (b != null) damageWall(level, b.wall, 2f);
     }
 
     public static void addMist(ServerLevel level, Vec3 center, double radius, int ticks, UUID owner) {
@@ -104,6 +250,10 @@ public final class WorldEffects {
         while (it.hasNext()) {
             TempBlock b = it.next();
             if (!b.dim.equals(level.dimension())) continue;
+            if (!b.placed && b.crumbleAt != Long.MAX_VALUE) {
+                it.remove(); // стену сняли раньше, чем она доросла
+                continue;
+            }
             if (!b.placed && now >= b.placeAt) {
                 if (!level.getBlockState(b.pos).canBeReplaced()) {
                     it.remove();
@@ -116,7 +266,7 @@ public final class WorldEffects {
                 }
                 b.placed = true;
             }
-            if (b.placed && now >= b.removeAt) {
+            if (b.placed && now >= Math.min(b.removeAt, b.crumbleAt)) {
                 crumble(level, b);
                 it.remove();
             }
@@ -124,6 +274,7 @@ public final class WorldEffects {
     }
 
     private static void crumble(ServerLevel level, TempBlock b) {
+        if (b.crack != 0) level.destroyBlockProgress(b.crack, b.pos, -1);
         if (!level.getBlockState(b.pos).is(b.state.getBlock())) return;
         level.setBlockAndUpdate(b.pos, Blocks.AIR.defaultBlockState());
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, b.state),

@@ -184,6 +184,9 @@ public final class JutsuEffects {
             e.clearFire();
         }
 
+        // Порыв бьёт по земляным стенам перед собой.
+        WorldEffects.damageWalls(level, eye.add(look.scale(range * 0.5)), range * 0.4, (float) (range * 2.2));
+
         // Ветер гасит огонь в конусе.
         int r = Mth.ceil(range);
         BlockPos center = BlockPos.containing(eye);
@@ -246,11 +249,14 @@ public final class JutsuEffects {
             return;
         }
         long now = level.getGameTime();
+        // Прочность — от влитой чакры и контроля: 30…90.
+        WorldEffects.Wall made = new WorldEffects.Wall(p.getUUID(),
+                lerp(30f, 90f, t) * net.narutomod.chakra.Limbs.controlPower(p.getData(net.narutomod.chakra.ModAttachments.CHAKRA).controlNow()));
         for (BlockPos g : grounds) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, level.getBlockState(g)),
                     g.getX() + 0.5, g.getY() + 1.1, g.getZ() + 0.5, 12, 0.4, 0.1, 0.4, 0.1);
             for (int h = 1; h <= height; h++) {
-                WorldEffects.addTempBlock(level, g.above(h), wall, now + h * 3L, now + lifetime);
+                WorldEffects.addTempBlock(level, g.above(h), wall, now + h * 3L, now + lifetime, made);
             }
         }
         sound(p, SoundEvents.ROOTED_DIRT_PLACE, 1.5f, 0.6f);
@@ -289,6 +295,7 @@ public final class JutsuEffects {
             e.hurtMarked = true;
             if (e instanceof Mob mob) mob.getNavigation().stop();
         }
+        WorldEffects.damageWalls(level, target, 1.2, damage * 2.5f);
         Vec3 hand = eye.add(0, -0.4, 0);
         Vec3 path = target.subtract(hand);
         double len = path.length();
