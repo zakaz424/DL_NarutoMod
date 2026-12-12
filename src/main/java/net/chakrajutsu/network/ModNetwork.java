@@ -1,0 +1,103 @@
+package net.chakrajutsu.network;
+
+import net.minecraft.server.level.ServerPlayer;
+import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.client.ClientState;
+import net.chakrajutsu.jutsu.Jutsu;
+import net.chakrajutsu.jutsu.JutsuServer;
+import net.chakrajutsu.jutsu.Mobility;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+// Шина (MOD/GAME) определяется NeoForge автоматически по типу события.
+@EventBusSubscriber(modid = ChakraJutsuMod.MODID)
+public final class ModNetwork {
+    @SubscribeEvent
+    public static void register(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar("1");
+        registrar.playToServer(SealSequencePayload.TYPE, SealSequencePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals());
+            });
+        });
+        registrar.playToServer(ChakraInfusePayload.TYPE, ChakraInfusePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onInfuse(player, payload.pressed(), payload.forward(), payload.strafe());
+            });
+        });
+        registrar.playToServer(MovementStatePayload.TYPE, MovementStatePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onMovementState(player, payload.flags());
+            });
+        });
+        registrar.playToServer(MoveBoostPayload.TYPE, MoveBoostPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) Mobility.onBoost(player, payload.kind(), payload.used());
+            });
+        });
+        registrar.playToServer(DispelPayload.TYPE, DispelPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) Mobility.dispel(player);
+            });
+        });
+        registrar.playBidirectional(HandPosePayload.TYPE, HandPosePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) Mobility.onHandPose(player, payload.mode(), payload.seal());
+                else ClientState.setPose(payload.entityId(), payload.mode(), payload.seal());
+            });
+        });
+        registrar.playToClient(BodyStatePayload.TYPE, BodyStatePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> ClientState.setBody(payload.entityId(), payload.flags()));
+        });
+        registrar.playToServer(StopTechniquePayload.TYPE, StopTechniquePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.FireBreath.stop(player);
+            });
+        });
+        registrar.playToClient(LimbSyncPayload.TYPE, LimbSyncPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                ClientState.legs = payload.legs();
+                ClientState.arms = payload.arms();
+                ClientState.hand = payload.hand();
+                ClientState.control = payload.control();
+                ClientState.agility = payload.agility();
+                ClientState.tension = payload.tension();
+                ClientState.horror = payload.horror();
+                ClientState.sustaining = payload.sustaining();
+                ClientState.weak = (payload.condition() & LimbSyncPayload.WEAK) != 0;
+                ClientState.hudOff = (payload.condition() & LimbSyncPayload.NO_HUD) != 0;
+                ClientState.faint = (payload.condition() & LimbSyncPayload.FAINT) != 0;
+            });
+        });
+        registrar.playToClient(ChakraSyncPayload.TYPE, ChakraSyncPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                ClientState.spirit = payload.spirit();
+                ClientState.spiritMax = payload.spiritMax();
+                ClientState.body = payload.body();
+                ClientState.bodyMax = payload.bodyMax();
+                ClientState.prepared = Jutsu.byId(payload.prepared());
+                ClientState.infusing = payload.infusing();
+                ClientState.meditation = payload.meditation();
+                ClientState.handFocus = payload.handFocus();
+            });
+        });
+        registrar.playToClient(MistPayload.TYPE, MistPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.MistClient.set(payload.clouds()));
+        });
+        registrar.playToClient(InfuseMarkPayload.TYPE, InfuseMarkPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> ClientState.onInfuseMark(payload.kind()));
+        });
+        registrar.playToClient(SkillSyncPayload.TYPE, SkillSyncPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                ClientState.training = Jutsu.byId(payload.training());
+                ClientState.sealUses = payload.sealUses().stream().mapToInt(Integer::intValue).toArray();
+                ClientState.jutsuCounts = payload.jutsuCounts().stream().mapToInt(Integer::intValue).toArray();
+                ClientState.unlockedMask = payload.unlocked();
+            });
+        });
+    }
+
+    private ModNetwork() {}
+}

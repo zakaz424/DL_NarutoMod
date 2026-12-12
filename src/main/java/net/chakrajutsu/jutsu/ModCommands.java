@@ -1,0 +1,210 @@
+package net.chakrajutsu.jutsu;
+
+import com.mojang.brigadier.arguments.FloatArgumentType;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.chakra.CastState;
+import net.chakrajutsu.chakra.ChakraData;
+import net.chakrajutsu.chakra.JutsuSkill;
+import net.chakrajutsu.chakra.Rank;
+import net.chakrajutsu.chakra.ModAttachments;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+
+/**
+ * Команды из «Команды.md»:
+ * /chakra full | clear | set &lt;объём&gt; | add &lt;±запас&gt; и /dev — скрытые значения.
+ * /dev max | reset, /control [set &lt;0..1&gt;], /agility [set &lt;0..1&gt;].
+ * В игре чакра цифрами не показывается, поэтому обе команды — для отладки (уровень оператора 2).
+ */
+@EventBusSubscriber(modid = ChakraJutsuMod.MODID)
+public final class ModCommands {
+    @SubscribeEvent
+    public static void onRegisterCommands(RegisterCommandsEvent event) {
+        var d = event.getDispatcher();
+        d.register(Commands.literal("chakra").requires(s -> s.hasPermission(2))
+                .executes(ModCommands::show)
+                .then(Commands.literal("full").executes(ctx -> change(ctx, c -> c.setSpirit(c.spiritMax()))))
+                .then(Commands.literal("clear").executes(ctx -> change(ctx, c -> c.setSpirit(0f))))
+                .then(Commands.literal("set")
+                        .then(Commands.argument("max", FloatArgumentType.floatArg(1f, 10000f))
+                                .executes(ctx -> {
+                                    float v = FloatArgumentType.getFloat(ctx, "max");
+                                    return change(ctx, c -> c.setSpiritMax(v));
+                                })))
+                .then(Commands.literal("add")
+                        .then(Commands.argument("amount", FloatArgumentType.floatArg())
+                                .executes(ctx -> {
+                                    float v = FloatArgumentType.getFloat(ctx, "amount");
+                                    return change(ctx, c -> c.setSpirit(c.spirit() + v));
+                                }))));
+        d.register(Commands.literal("dev").requires(s -> s.hasPermission(2)).executes(ModCommands::dev)
+                .then(Commands.literal("max").executes(ModCommands::devMax))
+                .then(Commands.literal("reset").executes(ModCommands::devReset)));
+        d.register(Commands.literal("control").requires(s -> s.hasPermission(2))
+                .executes(ModCommands::showControl)
+                .then(Commands.literal("set")
+                        .then(Commands.argument("value", FloatArgumentType.floatArg(0f, 1f))
+                                .executes(ctx -> {
+                                    float v = FloatArgumentType.getFloat(ctx, "value");
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    p.getData(ModAttachments.CHAKRA).setControl(v);
+                                    resyncAll(p);
+                                    return showControl(ctx);
+                                }))));
+        d.register(agility());
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> agility() {
+        return Commands.literal("agility").requires(s -> s.hasPermission(2))
+                .executes(ModCommands::showAgility)
+                .then(Commands.literal("set")
+                        .then(Commands.argument("value", FloatArgumentType.floatArg(0f, 1f))
+                                .executes(ctx -> {
+                                    float v = FloatArgumentType.getFloat(ctx, "value");
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    p.getData(ModAttachments.CHAKRA).setAgility(v);
+                                    resyncAll(p);
+                                    return showAgility(ctx);
+                                })));
+    }
+
+    private static int showAgility(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        float a = p.getData(ModAttachments.CHAKRA).agility();
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format("Ловкость: %.3f ", a)).append(rank(Rank.forAgility(a)))
+                .withStyle(ChatFormatting.AQUA), false);
+        return 1;
+    }
+
+    /** После команд — сразу всё на клиент: HUD, вместимость конечностей, ранги в дневнике. */
+    private static void resyncAll(ServerPlayer p) {
+        CastState st = p.getData(ModAttachments.CAST);
+        st.sentLegs = Float.NaN;
+        p.getData(ModAttachments.CHAKRA).clearExhausted();
+        JutsuServer.resync(p);
+    }
+
+    private static int showControl(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        float c = p.getData(ModAttachments.CHAKRA).control();
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format("Контроль: %.3f ", c)).append(rank(Rank.forControl(c)))
+                .withStyle(ChatFormatting.AQUA), false);
+        return 1;
+    }
+
+    /** /dev max — всё на максимум: объём 800, контроль 1, печати и техники на Санина, концентрация Санин. */
+    private static int devMax(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        ChakraData c = p.getData(ModAttachments.CHAKRA);
+        c.setSpiritMax(ChakraData.SPIRIT_CAP);
+        c.setSpirit(c.spiritMax());
+        c.setBody(c.bodyMax());
+        c.setControl(1f);
+        c.setMeditation(15000f);
+        c.setHandFocus(15000f);
+        c.setAgility(1f);
+        JutsuSkill skill = p.getData(ModAttachments.SKILL);
+        for (HandSeal s : HandSeal.values()) skill.setSealUses(s, 200); // складывание 0,15 с — Санин
+        for (Jutsu j : Jutsu.values()) {
+            skill.unlock(j);
+            skill.setCount(j, j.requiredUses() * 3);
+        }
+        resyncAll(p);
+        ctx.getSource().sendSuccess(() -> Component.literal("Всё прокачано до максимума (Санин).").withStyle(ChatFormatting.GOLD), false);
+        return 1;
+    }
+
+    /** /dev reset — как новый игрок (дневник повторно не выдаётся). */
+    private static int devReset(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        p.setData(ModAttachments.CHAKRA, ChakraData.fresh());
+        JutsuSkill skill = new JutsuSkill();
+        skill.setJournalGiven();
+        p.setData(ModAttachments.SKILL, skill);
+        CastState st = p.getData(ModAttachments.CAST);
+        st.reset();
+        st.legs = st.arms = st.hand = 0f;
+        resyncAll(p);
+        ctx.getSource().sendSuccess(() -> Component.literal("Сброшено к стартовым значениям.").withStyle(ChatFormatting.GOLD), false);
+        return 1;
+    }
+
+    private static int change(CommandContext<CommandSourceStack> ctx, java.util.function.Consumer<ChakraData> op) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        op.accept(chakra);
+        chakra.clearExhausted(); // команды истощение не засчитывают
+        JutsuServer.resync(p);
+        return show(ctx);
+    }
+
+    private static int show(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        ChakraData c = p.getData(ModAttachments.CHAKRA);
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(
+                "精 духовная чакра: %.1f / %.1f", c.spirit(), c.spiritMax())).withStyle(ChatFormatting.AQUA), false);
+        return 1;
+    }
+
+    private static int dev(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        ChakraData c = p.getData(ModAttachments.CHAKRA);
+        CastState st = p.getData(ModAttachments.CAST);
+        JutsuSkill skill = p.getData(ModAttachments.SKILL);
+        CommandSourceStack src = ctx.getSource();
+
+        line(src, "— Скрытые значения —", ChatFormatting.GOLD);
+        line(src, String.format("精 духовная: %.1f / %.1f   身 телесная: %.1f / %.1f", c.spirit(), c.spiritMax(), c.body(), c.bodyMax()), ChatFormatting.AQUA);
+        src.sendSuccess(() -> Component.literal(String.format("Объём: %.0f ", c.spiritMax())).append(rank(Rank.forVolume(c.spiritMax())))
+                .append(String.format("   контроль: %.3f ", c.control())).append(rank(Rank.forControl(c.control())))
+                .append(String.format("   мощь (объём × контроль): %.2f", c.might())).withStyle(ChatFormatting.AQUA), false);
+        src.sendSuccess(() -> Component.literal(String.format("Печать концентрации: %.0f восстановлено ", c.meditation()))
+                .append(rank(Rank.forMeditation(c.meditation()))).withStyle(ChatFormatting.AQUA), false);
+        src.sendSuccess(() -> Component.literal(String.format("Печать чакры в руке: %.0f собрано ", c.handFocus()))
+                .append(rank(Rank.forHandFocus(c.handFocus())))
+                .append(String.format("   ловкость: %.3f ", c.agility())).append(rank(Rank.forAgility(c.agility())))
+                .withStyle(ChatFormatting.AQUA), false);
+        line(src, String.format("Ноги: %.1f   руки: %.1f   ладонь: %.1f   концентрация: %s   вода: %s   стена: %s",
+                st.legs, st.arms, st.hand, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
+        line(src, String.format("Напряжение: %.2f   ужас: %s", st.tension, yes(p.level().getGameTime() < st.horrorUntil)), ChatFormatting.AQUA);
+        line(src, String.format("Истощение: %s   слабость: %s   обморок: %s   контроль с учётом тела: %.3f", yes(c.exhausted()), yes(st.weak), yes(st.faint), c.controlNow()), ChatFormatting.AQUA);
+        line(src, "Геномы: не выбраны (система геномов ещё не реализована)", ChatFormatting.GRAY);
+
+        Jutsu training = skill.training();
+        line(src, "Техники (применений / N, осечка):", ChatFormatting.GOLD);
+        for (Jutsu j : Jutsu.values()) {
+            String mark = !skill.isUnlocked(j) ? " (свиток не прочитан)" : j == training ? " ← тренируется" : "";
+            Rank r = Rank.forJutsu(skill.count(j), j.requiredUses());
+            String text = String.format(": %d / %d, осечка %.0f%%%s ", skill.count(j), j.requiredUses(), skill.misfireChance(j) * 100f, mark);
+            src.sendSuccess(() -> Component.literal("  ").append(j.displayName()).append(text).append(rank(r)).withStyle(ChatFormatting.WHITE), false);
+        }
+        line(src, "Печати (применений → удержание, мс):", ChatFormatting.GOLD);
+        for (HandSeal s : HandSeal.values()) {
+            int uses = skill.sealUses(s);
+            src.sendSuccess(() -> Component.literal("  ").append(s.displayName())
+                    .append(String.format(": %d → %d ", uses, HandSeal.holdMs(uses))).append(rank(Rank.forSeal(uses))).withStyle(ChatFormatting.WHITE), false);
+        }
+        return 1;
+    }
+
+    /** Ранг словом в скобках, своим цветом. */
+    private static Component rank(Rank r) {
+        return Component.literal("[").append(r.text()).append("]").withStyle(r.color);
+    }
+
+    private static String yes(boolean b) { return b ? "да" : "нет"; }
+
+    private static void line(CommandSourceStack src, String text, ChatFormatting color) {
+        src.sendSuccess(() -> Component.literal(text).withStyle(color), false);
+    }
+
+    private ModCommands() {}
+}

@@ -1,0 +1,29 @@
+package net.chakrajutsu.network;
+
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.chakrajutsu.ChakraJutsuMod;
+
+/**
+ * Сервер → наблюдатели: положение тела другого игрока.
+ * flags: биты 0–2 — сторона стены, по которой он идёт (0 — нет, 1…4 — Direction.get2DDataValue() + 1),
+ * бит 3 — бежит на чакре в ногах (руки назад), биты 4–6 — сторона стены, за которую он зацепился в воздухе
+ * (0 — нет, 1…4 — Direction.get2DDataValue() + 1; тело вертикально).
+ */
+public record BodyStatePayload(int entityId, int flags) implements CustomPacketPayload {
+    public static final int SIDE_MASK = 7, RUN = 8, GRAB_SHIFT = 4,
+            /** Бит 7: сидит в позе лотоса. */
+            LOTUS = 128;
+    public static final Type<BodyStatePayload> TYPE = new Type<>(ChakraJutsuMod.id("body_state"));
+    public static final StreamCodec<ByteBuf, BodyStatePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, BodyStatePayload::entityId,
+            ByteBufCodecs.VAR_INT, BodyStatePayload::flags,
+            BodyStatePayload::new);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

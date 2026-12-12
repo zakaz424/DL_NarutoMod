@@ -1,0 +1,83 @@
+package net.chakrajutsu.chakra;
+
+import java.util.List;
+
+import net.chakrajutsu.jutsu.HandSeal;
+import net.chakrajutsu.jutsu.Jutsu;
+
+/** Временное (не сохраняемое) состояние: сложенная техника, влитая чакра, чакра в конечностях, что отослано клиенту. */
+public class CastState {
+    public Jutsu prepared;
+    /** Какими именно печатями сложена техника (для опыта печатей). */
+    public List<HandSeal> preparedSeals = List.of();
+    public long preparedAt;
+    public boolean infusing;
+    public float infused;
+    /** Влито из телесной энергии (излишек), уже предупредили игрока. */
+    public boolean overflowWarned;
+
+    // Чакра в конечностях (мобильность): накапливается кнопкой вливания, когда техника не сложена.
+    public float legs, arms;
+    /** Кнопка вливания зажата без сложенной техники; true — в руки (присед при нажатии), false — в ноги. */
+    public boolean charging, chargeArms;
+    /** Чакра в ведущей руке (печать концентрации чакры в руке) и складывается ли сейчас эта печать. */
+    public float hand;
+    public boolean handCharging;
+
+    // Маркеры наполнения: порог техники пройден (звук уже был), упёрся в максимум по контролю.
+    public boolean thresholdMarked, atMax;
+    /** Ввод движения в момент отпускания R (вперёд, влево) — направление Телесного мерцания. */
+    public float castForward, castStrafe;
+    public long maxSince;
+
+    // Что сообщает клиент о своём движении.
+    public boolean concentration, waterWalking, wallWalking;
+    /** Медитирует в позе лотоса (печать концентрации держится сама). */
+    public boolean lotus;
+
+    // Поза рук, которую сообщил клиент (складывает печати / концентрация), и что разослано другим.
+    public int handMode, handSeal = -1;
+    public int sentPose = 0;
+    /** Сторона стены (Direction.get2DDataValue() + 1, 0 — не на стене) и последнее разосланное состояние тела. */
+    public int wallSide;
+    public boolean wallRun;
+    /** Зацеп за стену в воздухе: сторона + 1, 0 — нет. */
+    public int grabSide;
+    public int sentBodyState;
+
+    /** Синяя чакра кончилась — слабость (пока не восстановится часть запаса); телесной почти нет — обморок. */
+    public boolean weak, faint;
+    public int sentCondition = -1;
+
+    // Усиленное движение: до какого тика смягчается падение и на сколько блоков.
+    public long boostUntil;
+    public float boostSoften;
+
+    /** Тик последней проверки «сбили ли каст» (удар и отбрасывание — одна проверка). */
+    public long interruptRoll = -1;
+
+    // Распознавание силы.
+    public float tension;
+    public long horrorUntil;
+
+    // Для медитации: положение в прошлом тике.
+    public double lastX = Double.NaN, lastZ = Double.NaN;
+    public int stillTicks;
+
+    // Последнее отправленное клиенту состояние (NaN — ещё не отправляли).
+    public float sentSpirit = Float.NaN, sentSpiritMax, sentBody, sentBodyMax;
+    public int sentPrepared = -2;
+    public boolean sentInfusing;
+    public float sentLegs = Float.NaN, sentArms, sentTension, sentControl, sentHand, sentAgility;
+    public boolean sentHorror, sentSustaining;
+    public boolean skillDirty = true;
+
+    public void reset() {
+        prepared = null;
+        preparedSeals = List.of();
+        infusing = false;
+        infused = 0f;
+        overflowWarned = false;
+        thresholdMarked = false;
+    }
+}

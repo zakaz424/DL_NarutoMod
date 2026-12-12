@@ -1,0 +1,404 @@
+package net.chakrajutsu.jutsu;
+
+import java.util.UUID;
+
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.chakra.CastState;
+import net.chakrajutsu.chakra.ChakraData;
+import net.chakrajutsu.chakra.Limbs;
+import net.chakrajutsu.chakra.ModAttachments;
+import net.chakrajutsu.entity.CloneEntity;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.chakrajutsu.network.BodyStatePayload;
+import net.chakrajutsu.network.HandPosePayload;
+
+/**
+ * Чакра в конечностях (серверная часть): накопление кнопкой вливания без сложенной техники,
+ * усиленный бег, щит, утечка при движении на низком контроле, расход при ходьбе по воде и стенам,
+ * распознавание силы (напряжение и ужас), рассеивание техник.
+ * Сами движения (прыжок, рывок, вода, стены) клиент применяет у себя — сервер ведёт чакру.
+ */
+@EventBusSubscriber(modid = ChakraJutsuMod.MODID)
+public final class Mobility {
+    private static final ResourceLocation SPRINT_ID = ChakraJutsuMod.id("chakra_sprint");
+    /** Радиус, в котором чувствуется чужая чакра. */
+    public static final double SENSE_RADIUS = 32;
+    /** Во сколько раз противник должен быть «мощнее», чтобы наблюдатель впал в ужас. */
+    public static final float HORROR_RATIO = 3f;
+    public static final int HORROR_TICKS = 60;
+
+    public static void tick(ServerPlayer p, ChakraData chakra, CastState st, boolean moving) {
+        float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
+        float cap = Limbs.capacity(chakra.control());
+
+        if (st.charging && !st.infusing) {
+            float pool = st.chargeArms ? st.arms : st.legs;
+            // Ноги стоят втрое дешевле: движение не должно съедать запас за несколько прыжков.
+            float cost = st.chargeArms ? 1f : Limbs.LEG_COST;
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - pool)) * cost) / cost;
+            if (st.chargeArms) st.arms += got; else st.legs += got;
+            if (got > 0 && p.level().getGameTime() % 4 == 0) {
+                double y = st.chargeArms ? p.getY() + 1.1 : p.getY() + 0.15;
+                p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), y, p.getZ(), 2, 0.25, 0.1, 0.25, 0.003);
+            }
+        } else {
+            if (st.waterWalking) {
+                st.legs -= 0.12f * (1.2f - eff);
+                chakra.trainControl(0.0001f);
+                if (moving) chakra.trainAgility(AGILITY_SURFACE);
+            }
+            if (st.wallWalking) {
+                st.legs -= 0.2f * (1.2f - eff);
+                chakra.trainControl(0.00005f);
+                if (moving) chakra.trainAgility(AGILITY_SURFACE);
+            }
+            // При низком контроле движения сбивают накопленную чакру (печать концентрации не даёт её терять).
+            if (moving && !st.concentration) {
+                float leak = (1f - eff) * 0.04f;
+                st.legs -= leak;
+                st.arms -= leak;
+            }
+            st.legs -= 0.01f;
+            st.arms -= 0.01f;
+        }
+
+        tickHand(p, chakra, st, cap);
+        // На стене и на зацепе не падают: высота спуска по стене не копится в урон.
+        if (st.wallWalking || st.grabSide > 0) p.resetFallDistance();
+
+        // Усиленный бег.
+        AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed != null) {
+            if (p.isSprinting() && st.legs > 1f && !Exhaustion.tooTired(chakra)) {
+                double amount = 0.3 + 0.7 * Math.min(1f, st.legs / Limbs.BASE_CAP);
+                speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+                st.legs -= 0.25f;
+                Exhaustion.tire(chakra, Exhaustion.RUN_TIRE);
+            } else if (speed.hasModifier(SPRINT_ID)) {
+                speed.removeModifier(SPRINT_ID);
+            }
+        }
+
+        // Щит: удержание шифта тратит чакру из рук. Шифт+прыжок с чакрой в ногах — прыжок, щит в полёте не держится.
+        boolean jumping = !p.onGround() && p.level().getGameTime() <= st.boostUntil;
+        if (p.isShiftKeyDown() && st.arms > 0 && !st.charging && !jumping && st.grabSide == 0) {
+            st.arms -= 0.1f;
+            if (p.level().getGameTime() % 5 == 0) {
+                p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 1, 0.35, 0.4, 0.35, 0.0);
+            }
+        }
+
+        st.legs = Math.max(0f, Math.min(cap, st.legs));
+        st.arms = Math.max(0f, Math.min(cap, st.arms));
+        broadcastPose(p, st);
+        broadcastBody(p, st);
+    }
+
+    /** Скорость печати руки по её рангу: Академия ×1 … Санин ×2,5 (поверх ускорения от контроля). */
+    private static final float[] HAND_RANK_RATE = {1f, 1.25f, 1.5f, 2f, 2.5f};
+    /** Рост ловкости: усиленный прыжок/рывок, зацеп за стену, отскок от стены, шаг по воде/стене (в тик). */
+    public static final float AGILITY_JUMP = 0.002f, AGILITY_GRAB = 0.003f, AGILITY_WALL_JUMP = 0.004f, AGILITY_SURFACE = 0.00003f;
+
+    /**
+     * Печать концентрации чакры в руке: пока сложена (ЛКМ в колесе, зажата), чакра из синей половины течёт
+     * в ведущую руку — быстрее с контролем и рангом печати, не больше вместимости руки. Отпустил — чакра остаётся
+     * в руке (медленно рассеивается), следующий удар её тратит (HandStrike). Рука светится.
+     */
+    private static void tickHand(ServerPlayer p, ChakraData chakra, CastState st, float cap) {
+        if (st.handCharging && !st.infusing && !st.charging) {
+            float rate = Limbs.fillRate(chakra.controlNow()) * HAND_RANK_RATE[net.chakrajutsu.chakra.Rank.forHandFocus(chakra.handFocus()).ordinal()];
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, cap - st.hand)));
+            st.hand += got;
+            chakra.addHandFocus(got);
+        } else {
+            st.hand -= 0.005f;
+        }
+        st.hand = Math.max(0f, Math.min(cap, st.hand));
+        long now = p.level().getGameTime();
+        if (st.hand > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
+            Vec3 at = handPos(p, st.handCharging);
+            int n = 1 + (int) (st.hand / 15f);
+            p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, 0.06, 0.06, 0.06, 0.004);
+        }
+    }
+
+    /** Где ведущая (правая) рука: поднята перед грудью при печати, иначе опущена сбоку. */
+    public static Vec3 handPos(ServerPlayer p, boolean raised) {
+        double yaw = Math.toRadians(p.yBodyRot);
+        Vec3 fwd = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
+        return raised ? p.position().add(fwd.scale(0.42)).add(right.scale(0.1)).add(0, 1.3, 0)
+                : p.position().add(right.scale(0.38)).add(fwd.scale(0.05)).add(0, 0.75, 0);
+    }
+
+    private static int bodyFlags(ServerPlayer p, CastState st) {
+        return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0)
+                | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT) | (st.lotus ? BodyStatePayload.LOTUS : 0);
+    }
+
+    /** Стена и бег ниндзя — наблюдателям. */
+    private static void broadcastBody(ServerPlayer p, CastState st) {
+        int flags = bodyFlags(p, st);
+        if (flags == st.sentBodyState) return;
+        st.sentBodyState = flags;
+        PacketDistributor.sendToPlayersTrackingEntity(p, new BodyStatePayload(p.getId(), flags));
+    }
+
+    /** Клиент сообщил позу рук (складывает печати / концентрация). */
+    public static void onHandPose(ServerPlayer p, int mode, int seal) {
+        CastState st = p.getData(ModAttachments.CAST);
+        if (st.faint && mode != HandPosePayload.CONCENTRATION) mode = HandPosePayload.NONE; // из обморока — только в лотос
+        if (mode == HandPosePayload.SEALING && st.handMode == HandPosePayload.NONE) dropBlock(p);
+        st.handMode = mode;
+        st.handSeal = seal;
+        st.handCharging = mode == HandPosePayload.HAND_FOCUS;
+    }
+
+    /** Блок в зубы не возьмёшь: начиная складывать печати, персонаж бросает его перед собой (можно подобрать). */
+    private static void dropBlock(ServerPlayer p) {
+        net.minecraft.world.item.ItemStack stack = p.getMainHandItem();
+        if (p.isCreative() || p.isSpectator() || !(stack.getItem() instanceof net.minecraft.world.item.BlockItem block)) return;
+        // Факел, семена, цветок — не блок, их можно зажать в зубах.
+        if (!block.getBlock().defaultBlockState().blocksMotion()) return;
+        net.minecraft.world.item.ItemStack thrown = stack.copy();
+        p.getInventory().setItem(p.getInventory().selected, net.minecraft.world.item.ItemStack.EMPTY);
+        p.drop(thrown, false, true);
+    }
+
+    private static int poseMode(CastState st) {
+        return st.infusing ? HandPosePayload.INFUSING : st.handMode;
+    }
+
+    private static int poseSeal(CastState st) {
+        if (st.infusing && !st.preparedSeals.isEmpty()) return st.preparedSeals.get(st.preparedSeals.size() - 1).ordinal();
+        return st.handSeal;
+    }
+
+    /** Рассылает позу рук игрокам, которые его видят (самому — не нужно, он рисует свою позу сам). */
+    private static void broadcastPose(ServerPlayer p, CastState st) {
+        int mode = poseMode(st), seal = poseSeal(st);
+        int packed = (mode << 8) | (seal + 1);
+        if (packed == st.sentPose) return;
+        st.sentPose = packed;
+        PacketDistributor.sendToPlayersTrackingEntity(p, new HandPosePayload(p.getId(), mode, seal));
+    }
+
+    /** Новый наблюдатель сразу видит, что игрок складывает печати. */
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getTarget() instanceof ServerPlayer target && event.getEntity() instanceof ServerPlayer viewer) {
+            CastState st = target.getData(ModAttachments.CAST);
+            int mode = poseMode(st);
+            if (mode != 0) PacketDistributor.sendToPlayer(viewer, new HandPosePayload(target.getId(), mode, poseSeal(st)));
+            int body = bodyFlags(target, st);
+            if (body != 0) PacketDistributor.sendToPlayer(viewer, new BodyStatePayload(target.getId(), body));
+        }
+    }
+
+    /** После усиленного прыжка/рывка приземление мягче на ту высоту, что дала чакра. */
+    @SubscribeEvent
+    public static void onFall(LivingFallEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        CastState st = p.getData(ModAttachments.CAST);
+        if (p.level().getGameTime() <= st.boostUntil) event.setDistance(Math.max(0f, event.getDistance() - st.boostSoften));
+        absorbFall(p, st, event);
+    }
+
+    /** Чакра ног на каждый блок падения сверх безопасной высоты: при нулевом контроле и при полном. */
+    public static final float FALL_COST = 2.4f, FALL_COST_MASTER = 1.2f;
+
+    /**
+     * Чакра в ногах гасит удар о землю: чем выше падал, тем больше её уходит. Сначала тратится та, что уже в ногах,
+     * недостающее ноги тянут из синего запаса (по той же цене, что и любое движение). Не хватило — остаток бьёт как обычно.
+     * Пустые ноги (меньше BOOST_MIN) не спасают: чакру надо успеть влить до приземления.
+     */
+    private static void absorbFall(ServerPlayer p, CastState st, LivingFallEvent event) {
+        float safe = (float) p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
+        float over = event.getDistance() - safe;
+        if (over <= 0f || st.legs < Limbs.BOOST_MIN || st.faint || p.getAbilities().mayfly) return;
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
+        float perBlock = Math.max(0.1f, FALL_COST + (FALL_COST_MASTER - FALL_COST) * eff);
+        float need = over * perBlock;
+        float got = Math.min(st.legs, need);
+        st.legs -= got;
+        if (got < need) got += chakra.drainSpirit((need - got) * Limbs.LEG_COST) / Limbs.LEG_COST;
+        event.setDistance(safe + Math.max(0f, over - got / perBlock));
+        if (got >= need - 0.01f) event.setDistance(0f);
+        chakra.trainAgility(AGILITY_JUMP);
+
+        ServerLevel level = p.serverLevel();
+        int n = 10 + (int) Math.min(40f, got);
+        level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), n, 0.5, 0.05, 0.5, 0.06);
+        net.minecraft.world.level.block.state.BlockState ground = level.getBlockState(p.getOnPos());
+        if (!ground.isAir()) {
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX(), p.getY() + 0.1, p.getZ(),
+                    n, 0.6, 0.05, 0.6, 0.1);
+        }
+        level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_LAND, SoundSource.PLAYERS, 0.5f + Math.min(0.6f, over / 30f), 0.8f);
+    }
+
+    /** Отпустил кнопку вливания без сложенной техники. Переборщил с чакрой на воде — отпрыгивает. */
+    public static void onChargeRelease(ServerPlayer p, CastState st) {
+        st.charging = false;
+        float cap = Limbs.capacity(p.getData(ModAttachments.CHAKRA).control());
+        if (st.waterWalking && st.legs > cap * Limbs.WATER_OVERFILL) {
+            Vec3 v = p.getDeltaMovement();
+            p.setDeltaMovement(v.x, 0.9, v.z);
+            p.hurtMarked = true;
+            st.legs = cap * 0.5f;
+            p.serverLevel().sendParticles(ParticleTypes.SPLASH, p.getX(), p.getY(), p.getZ(), 30, 0.4, 0.1, 0.4, 0.2);
+            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS, 0.6f, 1.4f);
+        }
+    }
+
+    /** Клиент сделал усиленный прыжок/рывок: списываем чакру из ног. */
+    public static void onBoost(ServerPlayer p, int kind, float used) {
+        CastState st = p.getData(ModAttachments.CAST);
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        if (st.faint) return;
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.MAGNET) {
+            // Сошёл с края на бегу: тянет к земле, приземление мягче на несколько блоков.
+            st.boostSoften = Math.max(st.boostSoften, 4f);
+            st.boostUntil = Math.max(st.boostUntil, p.level().getGameTime() + 60);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.WALL_GRAB) {
+            // Зацепился за стену в воздухе: падение прервано.
+            p.resetFallDistance();
+            chakra.trainAgility(AGILITY_GRAB);
+            return;
+        }
+        chakra.trainAgility(kind == net.chakrajutsu.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
+        float taken = Math.max(0f, Math.min(used, st.legs));
+        st.legs -= taken;
+        Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);
+        p.resetFallDistance();
+        // Смягчить приземление на ту высоту, что прибавила чакра (+ запас), в течение 5 секунд.
+        st.boostSoften = switch (kind) {
+            case net.chakrajutsu.network.MoveBoostPayload.JUMP -> (float) Limbs.jumpExtra(taken) + 1.5f;
+            case net.chakrajutsu.network.MoveBoostPayload.DASH_DOWN -> (float) Limbs.dashDistance(taken) + 3f;
+            default -> (float) Limbs.dashDistance(taken) * 0.7f + 2f; // рывок может унести вверх
+        };
+        st.boostUntil = p.level().getGameTime() + 100;
+        p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
+    }
+
+    /** Щит из чакры в руках поглощает урон. */
+    @SubscribeEvent
+    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || !p.isShiftKeyDown()) return;
+        CastState st = p.getData(ModAttachments.CAST);
+        if (st.arms <= 0 || st.charging) return;
+        float absorb = Math.min(event.getAmount() * 0.8f, st.arms / 2f);
+        event.setAmount(event.getAmount() - absorb);
+        st.arms -= absorb * 2f;
+        p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8, 0.4, 0.5, 0.4, 0.02);
+    }
+
+    /** Напряжение от чужой чакры поблизости и ужас перед намного более сильным. Раз в 4 тика. */
+    public static void sense(ServerPlayer observer, ChakraData own, CastState st) {
+        float tension = 0f;
+        boolean horror = false;
+        float ownMight = Math.max(0.1f, own.might());
+        for (ServerPlayer s : observer.serverLevel().players()) {
+            if (s == observer || s.isSpectator()) continue;
+            double dist = s.distanceTo(observer);
+            if (dist > SENSE_RADIUS) continue;
+            CastState ss = s.getData(ModAttachments.CAST);
+            float amount = ss.infusing ? ss.infused : ss.charging ? ss.legs + ss.arms : 0f;
+            if (amount <= 0f) continue;
+            // Чем больше объём и контроль противника относительно своих, тем сильнее давит его чакра.
+            float ratio = s.getData(ModAttachments.CHAKRA).might() / ownMight;
+            tension += amount / 60f * ratio * (float) (1.0 - dist / SENSE_RADIUS);
+            if (ratio >= HORROR_RATIO && amount >= 40f) horror = true;
+        }
+        st.tension = Math.min(1f, tension);
+        long now = observer.level().getGameTime();
+        if (horror && now >= st.horrorUntil) {
+            st.horrorUntil = now + HORROR_TICKS;
+            observer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, HORROR_TICKS, 6, false, false));
+            observer.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, HORROR_TICKS, 2, false, false));
+            observer.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, HORROR_TICKS, 2, false, false));
+            observer.displayClientMessage(Component.translatable("msg.chakrajutsu.horror"), true);
+        }
+    }
+
+    /**
+     * Рассеивание тренирует контроль (+0,001 × рассеянная/20, от 5 чакры). Рассеянная чакра уже была потрачена
+     * из запаса, так что для истощения она обычная трата. Единственная защита от фарма — удар по телесной чакре:
+     * восьмая часть рассеянного; не хватает телесной — недостаток бьёт по здоровью, как при излишке.
+     */
+    public static final float DISPEL_MIN = 5f, DISPEL_CONTROL = 0.001f, DISPEL_BODY_COST = 0.12f;
+
+    private static void trainFromDispel(ServerPlayer p, CastState st, float amount) {
+        if (amount < DISPEL_MIN) return;
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        chakra.trainControl(DISPEL_CONTROL * (amount / 20f));
+        float cost = amount * DISPEL_BODY_COST;
+        float deficit = cost - chakra.drainBody(cost);
+        if (deficit > 0f) {
+            float health = p.getHealth() - deficit * p.getMaxHealth() / Math.max(1f, chakra.bodyMax());
+            if (health <= 0f) {
+                p.invulnerableTime = 0;
+                p.hurt(p.damageSources().magic(), Float.MAX_VALUE);
+            } else {
+                p.setHealth(health);
+            }
+        }
+    }
+
+    /** Кнопка рассеивания: свои клоны исчезают, туман рассеивается, своя земляная стена рядом осыпается, печати распадаются. */
+    public static void dispel(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        UUID id = p.getUUID();
+        for (CloneEntity clone : level.getEntitiesOfClass(CloneEntity.class, p.getBoundingBox().inflate(64),
+                c -> c.ownerId().map(id::equals).orElse(false))) {
+            clone.hurt(level.damageSources().generic(), 1f);
+        }
+        WorldEffects.removeMists(level, id);
+        WorldEffects.dispelWalls(p);
+        FireBreath.stop(p);
+        CastState st = p.getData(ModAttachments.CAST);
+        // Чакра в теле (ноги, руки) и уже влитая в технику рассеивается и в запас не возвращается.
+        boolean hadLimbs = st.legs > 0.5f || st.arms > 0.5f || st.hand > 0.5f;
+        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.arms + st.hand + st.infused);
+        boolean hadInfused = st.infused > 0.5f;
+        // Видно, как рассеянная чакра улетает: из ног — снизу, из рук и техники — от груди.
+        if (st.legs > 0.5f) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) st.legs / 2, 0.25);
+        if (st.arms > 0.5f || hadInfused) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 1.1, p.getZ(), 10 + (int) (st.arms + st.infused) / 2, 0.35);
+        if (st.hand > 0.5f) {
+            Vec3 at = handPos(p, false);
+            net.chakrajutsu.effect.ModParticles.scatter(level, at.x, at.y, at.z, 8 + (int) st.hand / 2, 0.1);
+        }
+        st.legs = st.arms = st.hand = 0f;
+        st.charging = false;
+        if (st.prepared != null) {
+            st.reset();
+            p.displayClientMessage(Component.translatable("msg.chakrajutsu.seals_faded"), true);
+        }
+        if (hadLimbs || hadInfused) {
+            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.3f, 1.6f);
+        }
+    }
+
+    private Mobility() {}
+}

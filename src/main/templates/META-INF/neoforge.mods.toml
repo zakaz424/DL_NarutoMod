@@ -42,10 +42,11 @@ displayName="${mod_name}" #mandatory
 #credits="" #optional
 
 # The authors of the mod, displayed in the mod UI (optional)
-#authors=""
+authors="zakaz424"
 
 # The description text for the mod (multi line!) (#mandatory)
 description='''
+Weave hand seals, mold chakra and learn ninja techniques by practice. No XP bars, no skill trees.
 Ручные печати, ниндзюцу и контроль чакры.
 '''
 
