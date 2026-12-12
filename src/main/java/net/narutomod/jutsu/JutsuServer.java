@@ -36,6 +36,8 @@ public final class JutsuServer {
     public static final float[] CONCENTRATION_REGEN_MULT = {2f, 5f, 15f, 40f, 40f};
     /** Санин: базовые 100 чакры примерно за секунду. */
     public static final float SANNIN_REGEN = 5f;
+    /** Поза лотоса: синяя чакра возвращается во столько раз быстрее, чем под одной печатью; телесная — столько в тик. */
+    public static final float LOTUS_MULT = 2f, LOTUS_BODY = 0.12f;
 
     /** Частицы концентрации: с рангом гуще и спокойнее. */
     private static void concentrationAura(ServerPlayer player, ServerLevel level, Rank rank, long now) {
@@ -46,6 +48,19 @@ public final class JutsuServer {
         level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 0.9, player.getZ(),
                 1 + r * 2, spread, 0.5, spread, speed);
     }
+
+    /** Лотос: тело тоже восстанавливается, чакра стекается к телу кольцом. */
+    private static void lotusAura(ServerPlayer player, ChakraData chakra, ServerLevel level, long now) {
+        chakra.regenBody(LOTUS_BODY);
+        if (now % 3 != 0 || chakra.spirit() >= chakra.spiritMax() && chakra.body() >= chakra.bodyMax()) return;
+        double a = now * 0.21, r = 1.3;
+        for (int i = 0; i < 3; i++) {
+            double b = a + i * Math.PI * 2 / 3, cx = Math.cos(b), cz = Math.sin(b);
+            level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), player.getX() + cx * r, player.getY() + 0.15, player.getZ() + cz * r,
+                    0, -cx * 0.09 - cz * 0.04, 0.035, -cz * 0.09 + cx * 0.04, 1.0);
+        }
+    }
+
     /** Сколько тиков неподвижности в приседе нужно, чтобы началась медитация. */
     public static final int MEDITATION_DELAY = 30;
     /** Восстановление красной чакры в тик: сытый / не голодный. */
@@ -137,6 +152,9 @@ public final class JutsuServer {
         }
         st.wallRun = st.wallWalking && (flags & MovementStatePayload.WALL_RUN) != 0;
         st.grabSide = (flags >> MovementStatePayload.GRAB_SHIFT) & 7;
+        boolean lotus = (flags & MovementStatePayload.LOTUS) != 0 && player.onGround() && !st.infusing;
+        if (lotus && !st.lotus) st.charging = st.handCharging = false;
+        st.lotus = lotus;
     }
 
     private static void release(ServerPlayer player, CastState st) {
@@ -197,9 +215,11 @@ public final class JutsuServer {
                 if (st.concentration) {
                     Rank rank = Rank.forMeditation(chakra.meditation());
                     regen = rank == Rank.SANNIN ? Math.max(regen, SANNIN_REGEN) : regen * CONCENTRATION_REGEN_MULT[rank.ordinal()];
+                    if (st.lotus) regen *= LOTUS_MULT;
                     // Опыт концентрации — только реально восстановленная чакра (полный запас ничего не даёт).
                     chakra.addMeditation(chakra.regenSpirit(regen));
                     concentrationAura(player, level, rank, now);
+                    if (st.lotus) lotusAura(player, chakra, level, now);
                 } else {
                     chakra.regenSpirit(regen);
                 }

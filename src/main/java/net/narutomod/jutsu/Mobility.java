@@ -151,7 +151,7 @@ public final class Mobility {
 
     private static int bodyFlags(ServerPlayer p, CastState st) {
         return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0)
-                | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT);
+                | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT) | (st.lotus ? BodyStatePayload.LOTUS : 0);
     }
 
     /** Стена и бег ниндзя — наблюдателям. */
@@ -165,7 +165,7 @@ public final class Mobility {
     /** Клиент сообщил позу рук (складывает печати / концентрация). */
     public static void onHandPose(ServerPlayer p, int mode, int seal) {
         CastState st = p.getData(ModAttachments.CAST);
-        if (st.faint) mode = HandPosePayload.NONE;
+        if (st.faint && mode != HandPosePayload.CONCENTRATION) mode = HandPosePayload.NONE; // из обморока — только в лотос
         st.handMode = mode;
         st.handSeal = seal;
         st.handCharging = mode == HandPosePayload.HAND_FOCUS;

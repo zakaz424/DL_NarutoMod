@@ -83,6 +83,10 @@ public final class ClientMovement {
     /** Ввод движения, снятый до того, как его обнулили на стене (ваниль не должна двигать игрока по своему yaw). */
     private static float inForward, inStrafe;
 
+    static boolean onWater() {
+        return water;
+    }
+
     static int wallSide() {
         return wallSide;
     }
@@ -867,6 +871,7 @@ public final class ClientMovement {
                 | (water ? MovementStatePayload.WATER : 0) | (wall ? MovementStatePayload.WALL : 0)
                 | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0)
                 | (wall && wallRunning() ? MovementStatePayload.WALL_RUN : 0)
+                | (Lotus.active() ? MovementStatePayload.LOTUS : 0)
                 | (grabSide >= 0 ? (grabSide + 1) << MovementStatePayload.GRAB_SHIFT : 0);
         if (flags != sentFlags || !sentAny) {
             sentFlags = flags;
@@ -892,6 +897,11 @@ public final class ClientMovement {
     @SubscribeEvent
     public static void onInput(MovementInputUpdateEvent event) {
         var in = event.getInput();
+        if (Minecraft.getInstance().player != null && Lotus.input(Minecraft.getInstance().player, in)) {
+            inShift = false;
+            inForward = inStrafe = 0f;
+            return;
+        }
         inShift = in.shiftKeyDown;
         if (grabSide >= 0) in.shiftKeyDown = false;
         if (!ClientState.horror && !ClientState.faint) {

@@ -32,6 +32,8 @@ public class CastState {
 
     // Что сообщает клиент о своём движении.
     public boolean concentration, waterWalking, wallWalking;
+    /** Медитирует в позе лотоса (печать концентрации держится сама). */
+    public boolean lotus;
 
     // Поза рук, которую сообщил клиент (складывает печати / концентрация), и что разослано другим.
     public int handMode, handSeal = -1;

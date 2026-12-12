@@ -51,16 +51,18 @@ public final class ClientEvents {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             infusing = false;
+            Lotus.stop();
             ClientState.concentration = false;
             ClientState.handFocusing = false;
             SealWheel.cancel();
             return;
         }
 
+        Lotus.tick(mc);
         if (mc.player.getForcedPose() != (ClientState.faint ? net.minecraft.world.entity.Pose.SWIMMING : null)) {
             mc.player.setForcedPose(ClientState.faint ? net.minecraft.world.entity.Pose.SWIMMING : null);
         }
-        if (ClientState.faint) {
+        if (ClientState.faint && !Lotus.active()) {
             // Обморок: печати рассыпаются, руки не слушаются.
             SealWheel.cancel();
             ClientState.concentration = false;
@@ -75,7 +77,7 @@ public final class ClientEvents {
         }
 
         // Печать концентрации держится, пока зажата ПКМ.
-        if (ClientState.concentration && !ClientSetup.isHeld(mc.options.keyUse)) ClientState.concentration = false;
+        if (ClientState.concentration && !Lotus.active() && !ClientSetup.isHeld(mc.options.keyUse)) ClientState.concentration = false;
         // Печать чакры в руке — пока зажата ЛКМ (экран — снимается).
         if (ClientState.handFocusing && (mc.screen != null || !ClientSetup.isHeld(mc.options.keyAttack))) ClientState.handFocusing = false;
 
@@ -114,7 +116,7 @@ public final class ClientEvents {
     /** ЛКМ/ПКМ в колесе и ПКМ при печати концентрации не бьют и не используют предметы. */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onInteract(InputEvent.InteractionKeyMappingTriggered event) {
-        if (ClientState.faint) {
+        if (ClientState.faint || Lotus.active() && !SealWheel.active()) {
             event.setCanceled(true);
             event.setSwingHand(false);
             return;
@@ -151,6 +153,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        Lotus.stop();
         SealWheel.cancel();
         ClientState.concentration = false;
         ClientState.handFocusing = false;

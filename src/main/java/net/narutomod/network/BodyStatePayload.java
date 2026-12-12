@@ -13,7 +13,9 @@ import net.narutomod.NarutoMod;
  * (0 — нет, 1…4 — Direction.get2DDataValue() + 1; тело вертикально).
  */
 public record BodyStatePayload(int entityId, int flags) implements CustomPacketPayload {
-    public static final int SIDE_MASK = 7, RUN = 8, GRAB_SHIFT = 4;
+    public static final int SIDE_MASK = 7, RUN = 8, GRAB_SHIFT = 4,
+            /** Бит 7: сидит в позе лотоса. */
+            LOTUS = 128;
     public static final Type<BodyStatePayload> TYPE = new Type<>(NarutoMod.id("body_state"));
     public static final StreamCodec<ByteBuf, BodyStatePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, BodyStatePayload::entityId,

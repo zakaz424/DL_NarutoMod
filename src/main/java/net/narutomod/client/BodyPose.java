@@ -40,7 +40,9 @@ import org.joml.Vector3f;
  */
 @EventBusSubscriber(modid = NarutoMod.MODID, value = Dist.CLIENT)
 public final class BodyPose {
-    private static final float WALL_TIME = 0.25f, RUN_TIME = 0.15f;
+    private static final float WALL_TIME = 0.25f, RUN_TIME = 0.15f, SIT_TIME = 0.45f;
+    /** Лотос: насколько ниже таз (модель) и глаза (камера), в блоках. */
+    private static final float SIT_DROP = 0.59f;
     private static final float LEAN = (float) Math.toRadians(25);
 
     /**
@@ -49,7 +51,7 @@ public final class BodyPose {
      * сходит к нулю вместе с поворотом.
      */
     private static final class Blend {
-        float angle, run, total = 1f;
+        float angle, run, sit, total = 1f;
         int side = -1;
         Vector3f axis = new Vector3f(1, 0, 0);
         Vector3f shift = new Vector3f();
@@ -183,6 +185,7 @@ public final class BodyPose {
         float rate = PI / 2 / WALL_TIME * (b.total > PI * 0.6f ? 1.5f : 1f); // переворот на 180° — чуть быстрее
         b.angle = approach(b.angle, b.target(), dt * rate);
         b.run = approach(b.run, t[1], dt / RUN_TIME);
+        b.sit = approach(b.sit, Lotus.sitting(p) ? 1f : 0f, dt / SIT_TIME);
         return b;
     }
 
@@ -238,7 +241,9 @@ public final class BodyPose {
                                                          net.minecraft.world.phys.Vec3 vanilla) {
         if (!(e instanceof Player)) return null;
         int side = WallState.side(e);
-        net.minecraft.world.phys.Vec3 eye = side >= 0 ? WallState.eye(feet, side) : vanilla;
+        Blend sb = BLENDS.get(e.getId());
+        float sit = sb == null ? 0f : smooth(sb.sit);
+        net.minecraft.world.phys.Vec3 eye = side >= 0 ? WallState.eye(feet, side) : vanilla.add(0, -SIT_DROP * sit, 0);
         long now = Util.getMillis();
         if (eyeId != e.getId() || lastEye == null) {
             eyeId = e.getId();
@@ -255,7 +260,17 @@ public final class BodyPose {
         double left = Math.max(0, 1 - (now - eyeStart) / 1000.0 / eyeTime);
         if (left <= 0) eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
         lastEye = eye.add(eyeDelta.scale(left));
-        return side < 0 && left <= 0 ? null : lastEye;
+        return side < 0 && left <= 0 && sit <= 0f ? null : lastEye;
+    }
+
+    private static float smooth(float t) {
+        return t * t * (3f - 2f * t);
+    }
+
+    /** Насколько игрок сел в лотос (0…1) — для ног в HandAnimation. */
+    static float sit(Player p) {
+        Blend b = BLENDS.get(p.getId());
+        return b == null ? 0f : smooth(b.sit);
     }
 
     private static int eyeId, eyeSide = -1;
@@ -343,7 +358,7 @@ public final class BodyPose {
         if (event.isCanceled() || !(event.getEntity() instanceof AbstractClientPlayer p)) return;
         Blend b = update(p);
         boolean wall = b.side >= 0 || b.angle > 0f;
-        if (!wall && b.run <= 0f) return;
+        if (!wall && b.run <= 0f && b.sit <= 0f) return;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         SAVED.put(p.getId(), new float[]{p.yBodyRot, p.yBodyRotO, p.yHeadRot, p.yHeadRotO, p.getXRot(), p.xRotO});
@@ -361,6 +376,8 @@ public final class BodyPose {
             p.setXRot(pitch);
             p.xRotO = pitch;
             // На стене корпус не наклоняется: тело лежит ровно по оси хитбокса (поза бега — только руки).
+        } else if (b.sit > 0f) {
+            ps.translate(0f, -SIT_DROP * smooth(b.sit), 0f);
         } else {
             // Бег ниндзя: корпус наклонён вперёд по направлению тела.
             float bodyYaw = (float) Math.toRadians(p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * event.getPartialTick());

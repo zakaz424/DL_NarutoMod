@@ -232,8 +232,10 @@ public final class HandAnimation {
     @SubscribeEvent
     public static void onRenderPlayerPre(RenderPlayerEvent.Pre event) {
         if (!(event.getEntity() instanceof AbstractClientPlayer player)) return;
-        if (poseOf(player)[0] == 0 && BodyPose.run(player) <= 0.02f) return;
         PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
+        // Лотос: прямые ноги прячем, скрещённые рисует слой.
+        if (BodyPose.sit(player) > 0.5f) m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = false;
+        if (poseOf(player)[0] == 0 && BodyPose.run(player) <= 0.02f) return;
         // Ванильные руки не рисуем: их нарисует слой в позе печати.
         m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
         int grab = grabSide(player);
@@ -282,6 +284,10 @@ public final class HandAnimation {
             int[] pose = poseOf(player);
             if (player.isInvisible()) return;
             PlayerModel<AbstractClientPlayer> m = getParentModel();
+            if (BodyPose.sit(player) > 0.5f) {
+                SplitLegs.render(ps, buffers, player.getSkin().texture(), light, LivingEntityRenderer.getOverlayCoords(player, 0f),
+                        player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG));
+            }
             if (pose[0] == 0) {
                 float run = BodyPose.run(player);
                 if (run <= 0.02f) return;
