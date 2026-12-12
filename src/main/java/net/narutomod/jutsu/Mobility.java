@@ -81,6 +81,8 @@ public final class Mobility {
         }
 
         tickHand(p, chakra, st, cap);
+        // На стене и на зацепе не падают: высота спуска по стене не копится в урон.
+        if (st.wallWalking || st.grabSide > 0) p.resetFallDistance();
 
         // Усиленный бег.
         AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
@@ -204,8 +206,42 @@ public final class Mobility {
     public static void onFall(LivingFallEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
-        if (p.level().getGameTime() > st.boostUntil) return;
-        event.setDistance(Math.max(0f, event.getDistance() - st.boostSoften));
+        if (p.level().getGameTime() <= st.boostUntil) event.setDistance(Math.max(0f, event.getDistance() - st.boostSoften));
+        absorbFall(p, st, event);
+    }
+
+    /** Чакра ног на каждый блок падения сверх безопасной высоты: при нулевом контроле и при полном. */
+    public static final float FALL_COST = 2.4f, FALL_COST_MASTER = 1.2f;
+
+    /**
+     * Чакра в ногах гасит удар о землю: чем выше падал, тем больше её уходит. Сначала тратится та, что уже в ногах,
+     * недостающее ноги тянут из синего запаса (по той же цене, что и любое движение). Не хватило — остаток бьёт как обычно.
+     * Пустые ноги (меньше BOOST_MIN) не спасают: чакру надо успеть влить до приземления.
+     */
+    private static void absorbFall(ServerPlayer p, CastState st, LivingFallEvent event) {
+        float safe = (float) p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
+        float over = event.getDistance() - safe;
+        if (over <= 0f || st.legs < Limbs.BOOST_MIN || st.faint || p.getAbilities().mayfly) return;
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
+        float perBlock = Math.max(0.1f, FALL_COST + (FALL_COST_MASTER - FALL_COST) * eff);
+        float need = over * perBlock;
+        float got = Math.min(st.legs, need);
+        st.legs -= got;
+        if (got < need) got += chakra.drainSpirit((need - got) * Limbs.LEG_COST) / Limbs.LEG_COST;
+        event.setDistance(safe + Math.max(0f, over - got / perBlock));
+        if (got >= need - 0.01f) event.setDistance(0f);
+        chakra.trainAgility(AGILITY_JUMP);
+
+        ServerLevel level = p.serverLevel();
+        int n = 10 + (int) Math.min(40f, got);
+        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.1, p.getZ(), n, 0.5, 0.05, 0.5, 0.06);
+        net.minecraft.world.level.block.state.BlockState ground = level.getBlockState(p.getOnPos());
+        if (!ground.isAir()) {
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX(), p.getY() + 0.1, p.getZ(),
+                    n, 0.6, 0.05, 0.6, 0.1);
+        }
+        level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_LAND, SoundSource.PLAYERS, 0.5f + Math.min(0.6f, over / 30f), 0.8f);
     }
 
     /** Отпустил кнопку вливания без сложенной техники. Переборщил с чакрой на воде — отпрыгивает. */
