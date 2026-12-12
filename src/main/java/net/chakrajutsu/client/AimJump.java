@@ -172,6 +172,9 @@ final class AimJump {
         double x = inside(at.x - pos.getX(), s.min(Direction.Axis.X), s.max(Direction.Axis.X)) + pos.getX();
         double z = inside(at.z - pos.getZ(), s.min(Direction.Axis.Z), s.max(Direction.Axis.Z)) + pos.getZ();
         Vec3 to = new Vec3(x, top, z);
+        // От стены или потолка, которых коснулся, ЛКМ только отталкивает: наверх той же стены — Shift.
+        Vec3 off = kind == Kind.HOP ? Rhythm.surface(p) : null;
+        if (off != null && to.subtract(p.position()).dot(off) < (off.y < 0 ? -p.getBbHeight() : -0.3)) return null;
         return p.level().noCollision(p, body(p, to).move(0, 0.01, 0)) ? to : null;
     }
 

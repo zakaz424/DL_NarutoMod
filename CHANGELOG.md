@@ -17,7 +17,7 @@
 - Wall grab also works with Shift already held: fly past a block within reach and you catch it without looking at it.
 - Run-up stacks over chakra jumps and dashes alike: 100%, 120%, 130% and a little more after that; falling speeds up by the same amount.
 - An air dash aimed down gets faster with the chakra in the legs. Tempo now starts from speed, landing speed included: a chakra jump plus a dash down is enough.
-- In tempo, LMB also bounces off walls and ceilings without chakra.
+- In tempo, LMB also bounces off walls and ceilings without chakra. It always pushes away from the wall you touch; use Shift to climb it.
 - Wall grab reaches blocks above and below eye level and the underside of a block. Releasing Shift: look up to dash straight up, into the wall to push off up and away, down to go down. Ctrl on a grab with chakra in the legs switches to walking on the wall or ceiling.
 - While simply falling with chakra in the legs, Shift dashes to the block you look at within reach and grabs its side or underside, or lands on its top.
 - The tempo arcs now appear right after take-off and stand still while your speed is enough for a bounce; near the ground they close in. No arcs means you need another chakra jump.
@@ -41,7 +41,7 @@
 - Зацеп за стену срабатывает и с заранее зажатым Shift: пролетая мимо блока в пределах досягаемости, персонаж хватается за него, даже не глядя.
 - Разгон складывается и от прыжков, и от рывков на чакре: 100%, 120%, 130% и дальше понемногу; падение ускоряется во столько же раз.
 - Рывок в воздухе вниз тем быстрее, чем больше чакры в ногах. Темп включается от скорости, в том числе при приземлении: хватает прыжка на чакре и рывка вниз.
-- В темпе по ЛКМ можно отскочить без чакры и от стены, и от потолка.
+- В темпе по ЛКМ можно отскочить без чакры и от стены, и от потолка. От стены, которой коснулся, ЛКМ всегда отталкивает; залезть на неё — Shift.
 - Зацеп достаёт блоки выше и ниже глаз и низ блока. Отпустил Shift: смотришь вверх — рывок вертикально вверх, в стену — отталкиваешься вверх и от неё, вниз — вниз. Ctrl на зацепе с чакрой в ногах — ходьба по стене или потолку.
 - Когда просто падаешь с чакрой в ногах, Shift — рывок к блоку под прицелом в пределах досягаемости, с зацепом за бок или низ либо с приземлением на верх.
 - Дуги темпа видны сразу после взлёта и стоят неподвижно, если скорости хватит на отскок, а у земли сходятся. Дуг нет — нужен ещё прыжок на чакре.

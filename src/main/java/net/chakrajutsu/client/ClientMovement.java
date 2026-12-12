@@ -204,6 +204,24 @@ public final class ClientMovement {
 
     private static final double TOUCH_SPEED = 0.4;
 
+    /** Высокая стена вплотную, в которую смотрит персонаж (нормаль наружу), или null. Через низкую он перелетает сам. */
+    static Vec3 against(LocalPlayer p) {
+        Vec3 look = Vec3.directionFromRotation(0, p.getYRot());
+        Direction best = null;
+        double most = 0.35;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            double into = look.x * d.getStepX() + look.z * d.getStepZ();
+            if (into <= most) continue;
+            var box = p.getBoundingBox().deflate(0.01).move(d.getStepX() * AGAINST, 0.1, d.getStepZ() * AGAINST);
+            if (p.level().noCollision(p, box) || p.level().noCollision(p, box.move(0, LIFT_HEIGHT - 0.1, 0))) continue;
+            best = d;
+            most = into;
+        }
+        return best == null ? null : new Vec3(-best.getStepX(), 0, -best.getStepZ());
+    }
+
+    private static final double AGAINST = 0.6;
+
     /** Разгон ускоряет и падение: гравитация в полёте растёт во столько же раз. */
     private static void fallFaster(LocalPlayer p) {
         double more = Rhythm.pace() - 1;

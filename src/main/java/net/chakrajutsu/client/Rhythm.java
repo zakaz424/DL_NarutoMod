@@ -165,6 +165,11 @@ public final class Rhythm {
         jumpLatch = swallow = false;
     }
 
+    /** Стена или потолок, от которых оттолкнёт ЛКМ (нормаль): коснулся их в полёте или упирается в стену, стоя на земле. Иначе null. */
+    static Vec3 surface(LocalPlayer p) {
+        return surface != null ? surface : ClientMovement.against(p);
+    }
+
     /** Идёт темп: скорость набрана. */
     static boolean tempo() {
         return tempo;
@@ -219,7 +224,7 @@ public final class Rhythm {
             if (--focus == 0) {
                 if (sprinting) p.setSprinting(true);
                 hopAt = Util.getMillis();
-                ClientMovement.hop(p, distance * KEEP, ticks, distance, surface);
+                ClientMovement.hop(p, distance * KEEP, ticks, distance, surface(p));
             }
             return;
         }
