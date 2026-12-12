@@ -28,7 +28,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 public final class SealWheel {
     private static final int SEALS = HandSeal.values().length;
-    private static final int BOX_W = 60, BOX_H = 20;
+    /** Сектор печати: от внутреннего круга до внешнего края (в долях радиуса). Что нарисовано — то и нажимается. */
+    private static final float INNER = 0.30f, OUTER = 1.22f, LABEL = 0.80f;
+    /** Курсор у самой границы не дёргает выбор: печать отпускается, только когда он зашёл в соседнюю на столько радиан. */
+    private static final double STICKY = Math.toRadians(1);
     private static final long ERROR_FLASH_MS = 400;
     /** Насколько далеко за кольцо может уйти виртуальный курсор (в долях радиуса). */
     private static final double CURSOR_LIMIT = 1.15;
@@ -77,18 +80,19 @@ public final class SealWheel {
         sequence.clear();
     }
 
-    private static int radiusX(int width) {
-        return (int) (width / 2.0 * 0.75);
+    /** Колесо почти круглое: шире высоты не больше чем в 1,45 раза, на любом экране. */
+    private static int radiusX(int width, int height) {
+        return (int) Math.min(width / 2.0 * 0.75, radiusY(height) * 1.45);
     }
 
     private static int radiusY(int height) {
-        return (int) (height / 2.0 * 0.75);
+        return (int) (height / 2.0 * 0.79);
     }
 
     /** Двигает виртуальный курсор по накопленному смещению мыши. */
     private static void updateCursor(Minecraft mc, int width, int height) {
         double scale = mc.getWindow().getGuiScale();
-        double rx = radiusX(width), ry = radiusY(height);
+        double rx = radiusX(width, height), ry = radiusY(height);
         double nx = (mc.mouseHandler.xpos() - originX) / scale / rx;
         double ny = (mc.mouseHandler.ypos() - originY) / scale / ry;
         double r = Math.sqrt(nx * nx + ny * ny);
@@ -105,9 +109,15 @@ public final class SealWheel {
     }
 
     private static int sealAtCursor() {
-        if (vx * vx + vy * vy < 0.3 * 0.3) return -1; // мёртвая зона в центре
+        double r = Math.sqrt(vx * vx + vy * vy);
+        int current = ClientState.concentration ? inspected : hovered;
+        if (r < (current >= 0 ? INNER - 0.04 : INNER)) return -1; // круг в центре — ничего не выбрано
         double step = Math.PI * 2 / SEALS;
         double angle = Math.atan2(vy, vx) + Math.PI / 2 + step / 2; // 0 = верх
+        if (current >= 0) {
+            double off = Math.abs(Math.IEEEremainder(angle - step / 2 - current * step, Math.PI * 2));
+            if (off < step / 2 + STICKY) return current;
+        }
         angle = (angle % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
         return (int) (angle / step) % SEALS;
     }
@@ -161,49 +171,39 @@ public final class SealWheel {
         updateHover(mc);
 
         Font font = mc.font;
-        int cx = width / 2, cy = height / 2, rx = radiusX(width), ry = radiusY(height);
+        int cx = width / 2, cy = height / 2, rx = radiusX(width, height), ry = radiusY(height);
         long time = Util.getMillis();
         Set<HandSeal> expected = expected();
         float pulse = 0.5f + 0.5f * (float) Math.sin(time / 150.0);
 
-        speedLines.render(g, cx, cy, rx, ry, BOX_W / 2f, BOX_H / 2f, time);
+        // Манга-штрихи — по краю экрана, в колесе остаются только разделители.
+        TensionVignette.strokes(g, 0.4f * speedLines.appear(time), 0f);
 
         for (int i = 0; i < SEALS; i++) {
             HandSeal seal = HandSeal.values()[i];
             double angle = -Math.PI / 2 + i * Math.PI * 2 / SEALS;
-            int x = cx + (int) (Math.cos(angle) * rx) - BOX_W / 2;
-            int y = cy + (int) (Math.sin(angle) * ry) - BOX_H / 2;
             boolean isHover = i == hovered || i == inspected;
             boolean isHint = expected != null && expected.contains(seal);
             boolean isError = i == errorSeal && time - errorAt < ERROR_FLASH_MS;
 
-            int bg = isError ? 0xC0801010 : isHover ? 0xC0603010 : 0x90000000;
-            int outline = isError ? 0xFFFF4040 : isHover ? 0xFFFFA040 : 0x60FFFFFF;
-            if (isHint && !isHover && !isError) {
-                int a = 0x60 + (int) (0x9F * pulse);
-                outline = (a << 24) | 0x60FF80;
-                bg = 0x90103010;
-            }
-            g.fill(x, y, x + BOX_W, y + BOX_H, bg);
-            g.renderOutline(x, y, BOX_W, BOX_H, outline);
-            if (isHint) g.renderOutline(x - 1, y - 1, BOX_W + 2, BOX_H + 2, outline);
-            if (isHover && i != locked) {
+            int bg = isError ? 0xC0801010 : isHover ? 0xB0704010 : 0x78000000;
+            if (isHint && !isHover && !isError) bg = ((0x60 + (int) (0x50 * pulse)) << 24) | 0x1C6A30;
+            sector(g, cx, cy, rx, ry, angle, INNER, OUTER, bg);
+            if (isHover && i == hovered && i != locked) {
+                // Печать складывается: сектор наливается от центра к краю.
                 float p = Math.min(1f, (time - hoverStart) / (float) ClientState.holdMs(seal));
-                g.fill(x + 1, y + BOX_H - 3, x + 1 + (int) ((BOX_W - 2) * p), y + BOX_H - 1, 0xFFFFC060);
+                sector(g, cx, cy, rx, ry, angle, INNER, INNER + (OUTER - INNER) * p, 0x90FFB040);
             }
-            g.drawCenteredString(font, seal.displayName(), x + BOX_W / 2, y + 6, 0xFFFFFFFF);
+            if (isHint || isHover || isError) {
+                int rim = isError ? 0xFFFF4040 : isHover ? 0xFFFFA040 : 0xFF60FF80;
+                sector(g, cx, cy, rx, ry, angle, OUTER - 0.025f, OUTER, rim);
+            }
         }
-
-        // Медитация: ранг печати под курсором словом.
-        if (inspected >= 0) {
-            HandSeal s = HandSeal.values()[inspected];
-            int uses = inspected < ClientState.sealUses.length ? ClientState.sealUses[inspected] : 0;
-            net.chakrajutsu.chakra.Rank rank = net.chakrajutsu.chakra.Rank.forSeal(uses);
-            Component label = Component.empty().append(s.displayName()).append(" — ")
-                    .append(rank.text().withStyle(rank.color));
-            int lw = font.width(label) / 2 + 4;
-            g.fill(cx - lw, cy - 27, cx + lw, cy - 13, 0xC0001030);
-            g.drawCenteredString(font, label, cx, cy - 24, 0xFFFFFFFF);
+        speedLines.render(g, cx, cy, rx, ry, time);
+        for (int i = 0; i < SEALS; i++) {
+            double angle = -Math.PI / 2 + i * Math.PI * 2 / SEALS;
+            g.drawCenteredString(font, HandSeal.values()[i].displayName(), cx + (int) Math.round(Math.cos(angle) * rx * LABEL),
+                    cy + (int) Math.round(Math.sin(angle) * ry * LABEL) - 4, 0xFFFFFFFF);
         }
 
         // Виртуальный курсор.
@@ -211,22 +211,62 @@ public final class SealWheel {
         g.fill(mx - 3, my, mx + 4, my + 1, 0xC0FFFFFF);
         g.fill(mx, my - 3, mx + 1, my + 4, 0xC0FFFFFF);
 
-        if (ClientState.training != null) {
-            int tw = font.width(ClientState.training.displayName()) / 2 + 4;
-            g.fill(cx - tw, cy - 11, cx + tw, cy + 3, 0xB0000000);
-            g.drawCenteredString(font, ClientState.training.displayName(), cx, cy - 8, 0xFF9FE8A0);
+        // От первого лица подписи в центре колеса; от третьего в центре лицо персонажа — они уходят в левый верхний угол.
+        boolean first = mc.options.getCameraType().isFirstPerson();
+        if (inspected >= 0) {
+            // Медитация: ранг печати под курсором словом.
+            HandSeal s = HandSeal.values()[inspected];
+            int uses = inspected < ClientState.sealUses.length ? ClientState.sealUses[inspected] : 0;
+            net.chakrajutsu.chakra.Rank rank = net.chakrajutsu.chakra.Rank.forSeal(uses);
+            Component label = Component.empty().append(s.displayName()).append(" — ")
+                    .append(rank.text().withStyle(rank.color));
+            label(g, font, label, cx, cy - 27, first, 0, 0xC0001030, 0xFFFFFFFF);
         }
-
-        if (!sequence.isEmpty()) {
+        if (ClientState.training != null) {
+            label(g, font, ClientState.training.displayName(), cx, cy - 11, first, 1, 0xB0000000, 0xFF9FE8A0);
+        }
+        if (first && !sequence.isEmpty()) {
             MutableComponent line = Component.empty();
             for (int i = 0; i < sequence.size(); i++) {
                 if (i > 0) line.append(" · ");
                 line.append(sequence.get(i).displayName());
             }
-            int lw = font.width(line) / 2 + 4;
-            g.fill(cx - lw, cy + 5, cx + lw, cy + 19, 0xB0000000);
-            g.drawCenteredString(font, line, cx, cy + 8, 0xFFFFE0A0);
+            label(g, font, line, cx, cy + 5, true, 0, 0xB0000000, 0xFFFFE0A0);
+        } else {
+            // Столбиком: длинная цепочка не дотягивается до колеса.
+            for (int i = 0; i < sequence.size(); i++) label(g, font, sequence.get(i).displayName(), cx, 0, false, 2 + i, 0xB0000000, 0xFFFFE0A0);
         }
+    }
+
+    /** Подпись на тёмной плашке: по центру (cx, y) или строкой row в левом верхнем углу. */
+    private static void label(GuiGraphics g, Font font, Component text, int cx, int y, boolean centered, int row, int bg, int color) {
+        int tw = font.width(text);
+        int x0 = centered ? cx - tw / 2 - 4 : 6, y0 = centered ? y : 6 + row * 15;
+        g.fill(x0, y0, x0 + tw + 8, y0 + 14, bg);
+        g.drawString(font, text, x0 + 4, y0 + 3, color);
+    }
+    /** Закрасить сектор печати (углы — в тех же координатах эллипса, что и выбор курсором). */
+    private static void sector(GuiGraphics g, float cx, float cy, float rx, float ry, double angle, float f0, float f1, int color) {
+        if (f1 <= f0) return;
+        var vc = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
+        var m = g.pose().last().pose();
+        double half = Math.PI / SEALS;
+        int n = 8;
+        for (int k = 0; k < n; k++) {
+            band(vc, m, cx, cy, rx, ry, angle - half + 2 * half * k / n, angle - half + 2 * half * (k + 1) / n, f0, f1, color, color);
+        }
+        g.flush();
+    }
+
+    /** Кусок кольца эллипса между углами a0…a1 и долями радиуса f0…f1. */
+    static void band(com.mojang.blaze3d.vertex.VertexConsumer vc, org.joml.Matrix4f m, float cx, float cy, float rx, float ry,
+                     double a0, double a1, float f0, float f1, int inner, int outer) {
+        float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0), c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+        // Обход вершин — как у GuiGraphics.fill (иначе квад отсечётся).
+        vc.addVertex(m, cx + c0 * rx * f0, cy + s0 * ry * f0, 0).setColor(inner);
+        vc.addVertex(m, cx + c1 * rx * f0, cy + s1 * ry * f0, 0).setColor(inner);
+        vc.addVertex(m, cx + c1 * rx * f1, cy + s1 * ry * f1, 0).setColor(outer);
+        vc.addVertex(m, cx + c0 * rx * f1, cy + s0 * ry * f1, 0).setColor(outer);
     }
 
     private SealWheel() {}

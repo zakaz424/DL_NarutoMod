@@ -38,15 +38,17 @@ public final class TensionVignette {
         shown += (target - shown) * 0.08f;
         if (shown < 0.01f) return;
 
+        float t = Math.min(1f, shown);
+        strokes(g, t, ClientState.horror ? 0.04f * (float) Math.sin(Util.getMillis() / 90.0) : 0f);
+    }
+
+    /** Штрихи по краю экрана: t — сила 0…1 (густота, плотность, как далеко тянутся к центру). Их же берёт колесо печатей. */
+    static void strokes(GuiGraphics g, float t, float extraReach) {
         float w = g.guiWidth(), h = g.guiHeight();
         float cx = w / 2f, cy = h / 2f;
-        float t = Math.min(1f, shown);
         int visible = (int) (COUNT * (0.15f + 0.85f * t));
         float alpha = 0.2f + 0.7f * t;
-        float reach = 0.10f + 0.45f * t;
-        if (ClientState.horror) {
-            reach += 0.04f * (float) Math.sin(Util.getMillis() / 90.0);
-        }
+        float reach = 0.10f + 0.45f * t + extraReach;
         int black = SpeedLines.argb(alpha, 0x050505);
 
         Matrix4f m = g.pose().last().pose();
