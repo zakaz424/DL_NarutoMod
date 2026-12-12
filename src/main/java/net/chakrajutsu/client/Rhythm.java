@@ -205,7 +205,7 @@ public final class Rhythm {
             lapsed |= tempo;
             window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
         }
-        if (groundTicks > GAP) stop();
+        if (groundTicks > (aimed ? GAP + AimJump.REST : GAP)) stop(); // пауза после прыжка на цель разгон не сбивает
     }
 
     private static void open(LocalPlayer p) {

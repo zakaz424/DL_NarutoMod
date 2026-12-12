@@ -50,6 +50,10 @@ final class AimJump {
 
     private static Plan plan, shown;
     private static int step;
+    private static Kind flying = Kind.JUMP;
+    /** Приземлился на цель прыжком или рывком: столько тиков выбирает следующую (подсветка тусклее). Отскок в ритме — без паузы. */
+    static final int REST = 10;
+    private static int rest;
     private static boolean sprinting;
     private static Vec3 carry = Vec3.ZERO;
 
@@ -59,6 +63,12 @@ final class AimJump {
 
     static void stop() {
         plan = null;
+        rest = 0;
+    }
+
+    /** Пауза после приземления на цель. */
+    static boolean resting() {
+        return rest > 0;
     }
 
     static boolean skilled() {
@@ -75,6 +85,8 @@ final class AimJump {
         if (found == null) return -1f;
         plan = found;
         step = 0;
+        rest = 0;
+        flying = kind;
         sprinting = p.isSprinting();
         carry = carry(p, found);
         p.setDeltaMovement(found.path.get(1).subtract(p.position()));
@@ -103,6 +115,7 @@ final class AimJump {
             p.setDeltaMovement(carry.x, down ? 0 : -0.1, carry.z);
             if (down || step > last + 2) {
                 plan = null;
+                if (down && flying != Kind.HOP) rest = REST;
                 if (sprinting && ClientMovement.inputForward() > 0) p.setSprinting(true);
             }
             return;
@@ -241,6 +254,7 @@ final class AimJump {
 
     /** Цель подсвечена, пока зажат Shift или Ctrl на земле и чакры хватает, в окне ритма и в самом полёте. */
     static void preview(LocalPlayer p, boolean ready, Kind kind, float legs, double reach, double speed) {
+        if (rest > 0) rest--;
         if (plan != null) shown = plan;
         else if (!ready) shown = null;
         else if (p.tickCount % 2 == 0) shown = find(p, kind, legs, reach, speed);
@@ -254,13 +268,14 @@ final class AimJump {
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
+        float bright = rest > 0 ? 0.35f : 1f;
         var buffers = mc.renderBuffers().bufferSource();
         // Светящаяся кромка: полоска по верху блока, видна и сбоку, и снизу.
         AABB rim = shown.top.inflate(0.01, 0, 0.01).setMinY(shown.top.minY - 0.12).setMaxY(shown.top.maxY + 0.015);
         LevelRenderer.addChainedFilledBoxVertices(ps, buffers.getBuffer(RenderType.debugFilledBox()), rim.minX, rim.minY, rim.minZ,
-                rim.maxX, rim.maxY, rim.maxZ, 0.35f, 0.75f, 1f, 0.4f);
+                rim.maxX, rim.maxY, rim.maxZ, 0.35f, 0.75f, 1f, 0.4f * bright);
         buffers.endBatch(RenderType.debugFilledBox());
-        LevelRenderer.renderLineBox(ps, buffers.getBuffer(RenderType.lines()), rim, 0.8f, 0.95f, 1f, 0.9f);
+        LevelRenderer.renderLineBox(ps, buffers.getBuffer(RenderType.lines()), rim, 0.8f, 0.95f, 1f, 0.9f * bright);
         buffers.endBatch(RenderType.lines());
         ps.popPose();
     }

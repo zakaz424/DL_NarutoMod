@@ -571,7 +571,7 @@ public final class ClientMovement {
     private static boolean gripEdge(LocalPlayer p) {
         edgeHeld = false;
         Vec3 v = p.getDeltaMovement();
-        if (!Rhythm.tempo() || !sureFooted() || AimJump.active() || Rhythm.focusing() || dashLeft > 0 || water || p.isInWater()
+        if (!Rhythm.tempo() && !AimJump.resting() || !sureFooted() || AimJump.active() || Rhythm.focusing() || dashLeft > 0 || water || p.isInWater()
                 || wallSide >= 0 || grabSide >= 0 || reachTarget != null || v.y > 0) return false;
         if (p.onGround()) {
             if (!supported(p, Vec3.ZERO)) {
@@ -1286,6 +1286,9 @@ public final class ClientMovement {
             inStrafe = in.leftImpulse;
             // В окне ритма зажатый пробел не прыгает и не рвёт рывком, а во время паузы персонаж висит на месте.
             if (Rhythm.blocksJump()) in.jumping = false;
+            // Только что приземлился на цель: полсекунды на выбор следующей. Обычный прыжок не задерживается.
+            var keys = Minecraft.getInstance().options;
+            if (AimJump.resting() && (keys.keyShift.isDown() || keys.keySprint.isDown())) in.jumping = false;
             if (Rhythm.focusing() || AimJump.active() || edgeHeld) in.forwardImpulse = in.leftImpulse = 0;
             if (wallSide >= 0 || grabSide >= 0) {
                 if (grabSide >= 0) in.jumping = false; // на зацепе W/прыжок ничего не делают: рывок — отпусканием Shift
