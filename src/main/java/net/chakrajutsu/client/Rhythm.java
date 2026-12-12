@@ -10,45 +10,61 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.chakra.Limbs;
 import org.joml.Matrix4f;
 
 /**
- * Ритм. Разгон: рывки на чакре (Ctrl+прыжок) подряд, каждый следующий быстрее. Набрал скорость — включается темп:
- * ещё в полёте, до приземления, открывается окно, и ЛКМ в нём останавливает персонажа на треть секунды (ловит
+ * Ритм. Разгон: прыжки и рывки на чакре подряд (Shift+прыжок, Ctrl+прыжок, R в воздухе) складываются — второй на 120%
+ * скорости, третий на 130% и дальше понемногу; падает персонаж во столько же раз быстрее. Темп включает не счёт, а
+ * скорость при приземлении: разогнался рывками, бросился вниз рывком или просто быстро упал. В темпе перед приземлением
+ * (или когда коснулся стены или потолка) открывается окно, и ЛКМ в нём останавливает персонажа на треть секунды (ловит
  * концентрацию, игрок выбирает, куда дальше), после чего он отскакивает без чакры с 95% прошлой скорости.
  * Зажаты R, Ctrl, прыжок и движение — игрок хочет рывок на чакре: окна нет, разгон продолжается. Отпустил R — ловит
  * темп, и в окне прыжок с рывком не срабатывают. С одной R (без Ctrl+прыжка) отскок идёт на чакре, не слабее прошлого.
  */
 public final class Rhythm {
     static final double KEEP = 0.95;
+    /** Разгон: скорость каждого следующего прыжка или рывка на чакре подряд; дальше последнего не растёт. */
+    private static final double[] STACK = {1.0, 1.2, 1.3, 1.35, 1.38, 1.4};
+    /** Предел длины рывка (блоки) и скорости (блоков в тик). */
+    private static final double MAX_DISTANCE = 25, MAX_SPEED = 4.2;
+    /** С такой скоростью (блоков в тик) приземлился или летит рывок — темп. Отскок короче MIN_DISTANCE — разгон иссяк. */
+    static final double TEMPO_SPEED = 2.4;
+    private static final double MIN_DISTANCE = 4.5;
+    /** Набрал скорость падением или рывком вниз: за сколько тиков пролетит отскок, который из неё получится. */
+    private static final int IMPACT_TICKS = 5;
     /** Окно (тики): за сколько до приземления открывается и сколько держится после него. */
     private static final int BEFORE = 5, AFTER = 3;
-    /** Прилетел точно на цель (AimJump): окно открывается на ней и держится столько же целиком. */
-    private static final int AFTER_AIMED = BEFORE + AFTER;
+    /** До земли окно открыть не успели (цель, рывок вниз, стена) — на опоре оно держится столько же целиком. */
+    private static final int AFTER_LATE = BEFORE + AFTER;
+    /** До стены и потолка окно открывается только вплотную: отскакивают от опоры, а не от воздуха. */
+    private static final int BEFORE_WALL = 2;
     /** Ловкость от чуунина: сошёл с края блока — ЛКМ ещё ловится столько тиков, даже если окно на земле уже закрылось. */
     private static final int COYOTE = 3;
     /** Сколько тиков персонаж висит перед отскоком, выбирая направление. */
     private static final int FOCUS = 6;
-    /** Разгон: во сколько раз следующий рывок длиннее прошлого, предел длины (блоки) и скорости (блоков в тик). */
-    private static final double GROW = 1.2, MAX_DISTANCE = 18, MAX_SPEED = 3.2;
-    /** Темп включается со второго рывка подряд такой длины; отскок короче MIN_DISTANCE — разгон иссяк. */
-    private static final double TEMPO_DISTANCE = 8, MIN_DISTANCE = 4.5;
     /** Сколько тиков на земле разгон ещё не потерян. */
     private static final int GAP = 12;
     /** На сколько тиков вперёд считается приземление: дуги видны чуть раньше окна. */
     private static final int LEAD = 16;
 
-    /** Длина последнего рывка (0 — разгона нет), за сколько тиков он пролетает, который он подряд. */
+    /** Который по счёту прыжок или рывок подряд (0 — разгона нет); длина последнего рывка (0 — были только прыжки) и за сколько тиков. */
+    private static int combo;
     private static double distance;
-    private static int ticks, combo, groundTicks, focus;
-    private static boolean tempo, landed, window, sprinting, aimed, lapsed;
+    private static int ticks = IMPACT_TICKS;
+    private static int groundTicks, focus, cling;
+    private static boolean tempo, landed, window, sprinting, aimed, late, dive, lapsed;
     /** Сколько тиков назад сошёл с края (0 — не сходил). */
     private static int offEdge;
-    /** Сколько тиков до земли (прогноз), −1 — не скоро. */
+    /** Сколько тиков до опоры (прогноз), −1 — не скоро; её нормаль и скорость, с которой о неё ударится. */
     private static int landing = -1;
+    private static Vec3 landingNormal = UP();
+    private static double landingSpeed;
+    /** От чего отталкивается отскок: нормаль стены или потолка, null — земля. */
+    private static Vec3 surface;
     /** Пробел, зажатый в окне, не прыгает, пока его не отпустят (окно могло уже закрыться). */
     private static boolean jumpLatch;
     /** ЛКМ сделала отскок: пока её не отпустят, она не бьёт и не копает. */
@@ -56,23 +72,36 @@ public final class Rhythm {
     private static long hopAt;
     private static float shownVignette, shownLead;
 
-    /** Длина и длительность рывка Ctrl+прыжок с учётом разгона: подряд после приземления — быстрее прошлого. */
-    static double ramp(double natural) {
-        if (combo == 0 || distance <= 0 || !landed) {
-            stop();
-            combo = 1;
-            return natural;
-        }
+    private static Vec3 UP() {
+        return new Vec3(0, 1, 0);
+    }
+
+    /** Ещё один прыжок или рывок на чакре подряд. Возвращает, во сколько раз он быстрее обычного. */
+    static double chain() {
         combo++;
-        double d = Math.min(Math.max(natural, MAX_DISTANCE), Math.max(natural, distance * GROW));
-        tempo = d >= TEMPO_DISTANCE;
-        return d;
+        groundTicks = focus = cling = 0;
+        landed = window = aimed = late = dive = lapsed = false;
+        offEdge = 0;
+        landing = -1;
+        return pace();
+    }
+
+    /** Разгон сейчас: во столько раз быстрее прыжок, рывок и падение. */
+    static double pace() {
+        return combo == 0 ? 1.0 : STACK[Math.min(combo, STACK.length) - 1];
+    }
+
+    /** Длина рывка на чакре с учётом разгона: не короче прошлого, даже если чакры в ногах меньше. */
+    static double ramp(double natural) {
+        double last = distance, before = pace(), now = chain();
+        double d = last > 0 ? Math.max(natural * now, last * now / before) : natural * now;
+        return Math.min(Math.max(natural, MAX_DISTANCE), d);
     }
 
     /** За сколько тиков пролетает рывок длины d из ramp: скорость не ниже прошлой, но не выше предела. */
     static int rampTicks(double d, int natural) {
         int t = natural;
-        if (combo > 1) t = Math.min(t, (int) Math.floor(d / (distance / ticks * 1.1)));
+        if (combo > 1 && distance > 0) t = Math.min(t, (int) Math.floor(d / (distance / ticks) + 1.0E-6));
         return Math.max(Math.max(3, t), (int) Math.ceil(d / MAX_SPEED));
     }
 
@@ -85,16 +114,23 @@ public final class Rhythm {
         distance = dist;
         ticks = dashTicks;
         if (combo == 0) combo = 1;
-        groundTicks = focus = 0;
-        landed = window = aimed = lapsed = false;
+        if (dist / dashTicks >= TEMPO_SPEED) tempo = true;
+        groundTicks = focus = cling = 0;
+        landed = window = aimed = late = dive = lapsed = false;
         offEdge = 0;
         landing = -1;
+        surface = null;
     }
 
     /** То же для полёта точно на цель: скорость разгона сохраняется, путь задаёт AimJump. */
     static void startAimed(double dist, int dashTicks) {
         start(dist, dashTicks);
         aimed = true;
+    }
+
+    /** Рывок вниз: набранное раньше не теряется, а темп даст скорость удара о землю. Клавиши движения не нужны. */
+    static void startDive() {
+        dive = true;
     }
 
     /** Длина и скорость следующего бесплатного отскока — для подсветки цели. */
@@ -107,15 +143,16 @@ public final class Rhythm {
     }
 
     private static int after() {
-        return aimed ? AFTER_AIMED : AFTER;
+        return late ? AFTER_LATE : AFTER;
     }
 
     static void stop() {
         distance = 0;
-        combo = focus = 0;
-        tempo = landed = window = lapsed = false;
+        combo = focus = cling = 0;
+        tempo = landed = window = late = dive = lapsed = false;
         offEdge = 0;
         landing = -1;
+        surface = null;
     }
 
     static void reset() {
@@ -131,6 +168,11 @@ public final class Rhythm {
     /** Висит перед отскоком. */
     static boolean focusing() {
         return focus > 0;
+    }
+
+    /** Коснулся в темпе стены или потолка и держится на них, пока открыто окно. */
+    static boolean clinging() {
+        return cling > 0;
     }
 
     /** Окно открыто или персонаж ловит концентрацию. */
@@ -153,15 +195,12 @@ public final class Rhythm {
         return holding() || jumpLatch;
     }
 
-    static void tick(LocalPlayer p, boolean grounded, boolean held, boolean dashing) {
+    /** speed — с какой скоростью летел перед этим тиком; touch — нормаль стены или потолка, которых коснулся, или null. */
+    static void tick(LocalPlayer p, boolean grounded, boolean held, boolean dashing, double speed, Vec3 touch) {
         var options = Minecraft.getInstance().options;
         if (!options.keyAttack.isDown()) swallow = false;
         if (!holding() && !options.keyJump.isDown()) jumpLatch = false;
-        if (distance <= 0) return;
-        // Только что сошёл с края: задел его боком — темп ещё жив.
-        boolean slipped = landed && !grounded && offEdge < COYOTE && ClientMovement.sureFooted();
-        boolean hit = focus == 0 && !slipped && p.horizontalCollision && !p.minorHorizontalCollision && !grounded;
-        if (held || hit || p.isInWater() || p.isInLava() || p.isFallFlying() || ClientState.horror) {
+        if (held || p.isInWater() || p.isInLava() || p.isFallFlying() || ClientState.horror) {
             stop();
             return;
         }
@@ -169,43 +208,90 @@ public final class Rhythm {
             if (--focus == 0) {
                 if (sprinting) p.setSprinting(true);
                 hopAt = Util.getMillis();
-                ClientMovement.hop(p, distance * KEEP, ticks, distance);
+                ClientMovement.hop(p, distance * KEEP, ticks, distance, surface);
             }
+            return;
+        }
+        if (grounded) cling = 0;
+        if (cling > 0) {
+            if (--cling == 0) stop(); // не оттолкнулся — падает
+            return;
+        }
+        if (!grounded && touch != null && tempo && (dashing || !landed)) {
+            open(p);
+            if (window) {
+                surface = touch;
+                cling = AFTER_LATE;
+                return;
+            }
+        }
+        // Только что сошёл с края: задел его боком — темп ещё жив.
+        boolean slipped = landed && !grounded && offEdge < COYOTE && ClientMovement.sureFooted();
+        if (combo > 0 && !slipped && !grounded && p.horizontalCollision && !p.minorHorizontalCollision) {
+            stop();
             return;
         }
         if (dashing) return;
         boolean dash = wantsDash();
         if (dash) window = jumpLatch = false;
         if (!grounded) {
-            if (landed && ClientMovement.sureFooted() && p.getDeltaMovement().y <= 0) {
-                if (++offEdge == 1 && lapsed && !dash) {
-                    tempo = true;
-                    open(p);
-                } else if (offEdge > COYOTE && lapsed) {
-                    window = tempo = lapsed = false;
+            if (landed) {
+                offEdge++;
+                if (ClientMovement.sureFooted() && p.getDeltaMovement().y <= 0) {
+                    if (offEdge == 1 && lapsed && !dash) {
+                        tempo = true;
+                        open(p);
+                    } else if (offEdge > COYOTE && lapsed) {
+                        window = tempo = lapsed = false;
+                    }
                 }
+                if (offEdge > COYOTE) landed = late = false; // летит дальше: приземление будет новым
             }
-            landing = p.getDeltaMovement().y < 0.15 ? predict(p) : -1;
-            if (tempo && !dash && landing > 0 && landing <= BEFORE) open(p);
+            landing = p.getDeltaMovement().lengthSqr() > 0.01 && (p.getDeltaMovement().y < 0.15 || tempo) ? predict(p) : -1;
+            if (landing > 0 && landing <= BEFORE && landingNormal.y > 0.5 && landingSpeed >= TEMPO_SPEED && (moving() || dive)) gain(landingSpeed);
+            boolean ground = landingNormal.y > 0.5;
+            if (tempo && !dash && landing > 0 && landing <= (ground ? BEFORE : BEFORE_WALL)) {
+                open(p);
+                if (window) surface = ground ? null : landingNormal;
+            }
             return;
         }
         landing = -1;
         if (!landed) {
             landed = true;
-            groundTicks = 0;
-            if (!moving()) {
+            groundTicks = offEdge = 0;
+            surface = null;
+            if (speed >= TEMPO_SPEED && (moving() || dive)) gain(speed);
+            if (combo == 0) return;
+            if (!moving() && !dive) {
                 stop(); // остановился
+                landed = true;
                 return;
             }
+            late = !window;
             if (tempo && !dash) open(p);
         }
+        if (combo == 0) return;
         offEdge = 0;
         groundTicks++;
         if (groundTicks > after() + (ClientMovement.edgeHeld() ? COYOTE : 0)) {
             lapsed |= tempo;
             window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
         }
-        if (groundTicks > (aimed ? GAP + AimJump.REST : GAP)) stop(); // пауза после прыжка на цель разгон не сбивает
+        if (groundTicks > (aimed ? GAP + AimJump.REST : GAP)) { // пауза после прыжка на цель разгон не сбивает
+            stop();
+            landed = true;
+        }
+    }
+
+    /** Скорости при приземлении хватает для темпа, как бы её ни набрали. */
+    private static void gain(double speed) {
+        if (combo == 0) combo = 1;
+        tempo = true;
+        if (speed * IMPACT_TICKS > distance && (distance <= 0 || speed > distance / ticks)) {
+            ticks = IMPACT_TICKS;
+            distance = Math.min(MAX_DISTANCE, Math.min(MAX_SPEED, speed) * IMPACT_TICKS);
+        }
     }
 
     private static void open(LocalPlayer p) {
@@ -222,24 +308,27 @@ public final class Rhythm {
         return ClientMovement.inputForward() != 0 || ClientMovement.inputStrafe() != 0;
     }
 
-    /** Прогноз: через сколько тиков ступни коснутся земли (или воды, по которой можно идти). */
+    /** Прогноз: через сколько тиков персонаж коснётся опоры (земли, воды, по которой можно идти, стены или потолка). */
     private static int predict(LocalPlayer p) {
         Vec3 pos = p.position(), v = p.getDeltaMovement();
         for (int i = 1; i <= LEAD; i++) {
             Vec3 next = pos.add(v);
-            HitResult hit = p.level().clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER,
+            BlockHitResult hit = p.level().clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER,
                     p.isInWater() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY, p));
-            if (hit.getType() != HitResult.Type.MISS) return i;
+            if (hit.getType() != HitResult.Type.MISS) {
+                landingNormal = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
+                landingSpeed = v.length();
+                return i;
+            }
             pos = next;
-            v = new Vec3(v.x, (v.y - p.getGravity() * 0.6) * Limbs.DRAG, v.z);
+            v = new Vec3(v.x, (v.y - p.getGravity() * 0.6 * pace()) * Limbs.DRAG, v.z);
         }
         return -1;
     }
-
     /** Окно открыто и ЛКМ сейчас — отскок, а не удар. */
     static boolean ready() {
         Minecraft mc = Minecraft.getInstance();
-        return window && focus == 0 && moving() && mc.screen == null && !SealWheel.active() && !ClientState.handFocusing
+        return window && focus == 0 && (moving() || dive || cling > 0) && mc.screen == null && !SealWheel.active() && !ClientState.handFocusing
                 && !ClientState.sustaining && !ClientState.faint && !Lotus.active();
     }
 
@@ -252,6 +341,7 @@ public final class Rhythm {
         swallow = attack.isDown();
         window = false;
         focus = FOCUS;
+        cling = 0;
         sprinting = mc.player.isSprinting() || ClientMovement.edgeHeld() && ClientMovement.inputForward() > 0;
         ClientMovement.hover(mc.player);
         mc.player.playSound(SoundEvents.BREEZE_INHALE, 0.25f, 1.6f);
@@ -268,8 +358,8 @@ public final class Rhythm {
         boolean open = ready(), hang = focus > 0;
         float part = delta.getGameTimeDeltaPartialTick(false);
         // Окно: виньетка вспыхивает сразу и сжимается к краю, пока время уходит. Концентрация: густеет до вылета.
-        float ahead = landed ? 0f : Math.max(0f, Math.min(BEFORE, landing < 0 ? BEFORE : landing - part));
-        float left = open ? Math.max(0f, (ahead + after() - (landed ? groundTicks + part : 0f)) / (BEFORE + AFTER)) : 0f;
+        float ahead = landed || cling > 0 ? 0f : Math.max(0f, Math.min(BEFORE, landing < 0 ? BEFORE : landing - part));
+        float left = open ? cling > 0 ? (cling - part) / AFTER_LATE : Math.max(0f, (ahead + after() - (landed ? groundTicks + part : 0f)) / (BEFORE + AFTER)) : 0f;
         float want = hang ? 0.6f + 0.4f * (1f - (focus - part) / FOCUS) : open ? 0.3f + 0.6f * left : 0f;
         shownVignette += (want - shownVignette) * (want > shownVignette ? 0.5f : 0.25f);
         int w = g.guiWidth(), h = g.guiHeight();

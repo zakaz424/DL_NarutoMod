@@ -242,7 +242,7 @@ public final class HandAnimation {
         // Ванильные руки не рисуем: их нарисует слой в позе печати.
         m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
         int grab = grabSide(player);
-        if (grab >= 0 && BodyPose.run(player) <= 0.02f) {
+        if (grab >= 0 && grab != net.chakrajutsu.chakra.WallState.CEILING && BodyPose.run(player) <= 0.02f) {
             m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = false;
             float yaw = net.minecraft.core.Direction.from2DDataValue(grab).toYRot();
             savedBody = player.yBodyRot;
@@ -305,6 +305,13 @@ public final class HandAnimation {
             if (pose[0] == HandPosePayload.GRAB) {
                 // Зацеп: руки вцепились в стену над головой, ноги согнуты и упёрты в стену.
                 // Взбирается на уступ: руки опираются о край и выжимают тело наверх.
+                if (grabSide(player) == net.chakrajutsu.chakra.WallState.CEILING) {
+                    // Висит под блоком: руки прямо вверх, ноги свободно свисают (их рисует модель).
+                    set(m.rightArm, -3.1f, 0f, 0.08f);
+                    set(m.leftArm, -3.1f, 0f, -0.08f);
+                    renderArms(ps, buffers, light, player, m);
+                    return;
+                }
                 float c = player == Minecraft.getInstance().player ? Math.max(0f, ClientMovement.climb()) : 0f;
                 float armX = lerp(-2.75f, -0.5f, c);
                 set(m.rightArm, armX, -0.12f, 0.12f);
