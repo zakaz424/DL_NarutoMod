@@ -569,11 +569,18 @@ public final class ClientMovement {
      * Возвращает true, если персонаж сейчас подтянулся (стоит на блоке).
      */
     private static boolean gripEdge(LocalPlayer p) {
+        boolean stuck = edgeHeld;
         edgeHeld = false;
         Vec3 v = p.getDeltaMovement();
         if (!Rhythm.tempo() && !AimJump.resting() || !sureFooted() || AimJump.active() || Rhythm.focusing() || dashLeft > 0 || water || p.isInWater()
                 || wallSide >= 0 || grabSide >= 0 || reachTarget != null || v.y > 0) return false;
         if (p.onGround()) {
+            if (stuck && supported(p, Vec3.ZERO)) {
+                // Уже держится за край — стоит, пока окно открыто.
+                p.setDeltaMovement(0, v.y, 0);
+                edgeHeld = true;
+                return false;
+            }
             if (!supported(p, Vec3.ZERO)) {
                 // Коснулся блока и за тот же тик пролетел дальше: назад по пройденному пути.
                 Vec3 back = new Vec3(p.xo - p.getX(), 0, p.zo - p.getZ());
@@ -876,8 +883,10 @@ public final class ClientMovement {
                     boolean xAxis = out.getAxis() == Direction.Axis.X;
                     double face = out == Direction.EAST ? box.maxX : out == Direction.WEST ? box.minX : out == Direction.SOUTH ? box.maxZ : box.minZ;
                     if (((xAxis ? p.getX() : p.getZ()) - face) * (xAxis ? out.getStepX() : out.getStepZ()) < 0.29) continue;
-                    Vec3 feet = xAxis ? new Vec3(face + out.getStepX() * 0.3001, p.getY(), Mth.clamp(p.getZ(), box.minZ + 0.01, box.maxZ - 0.01))
-                            : new Vec3(Mth.clamp(p.getX(), box.minX + 0.01, box.maxX - 0.01), p.getY(), face + out.getStepZ() * 0.3001);
+                    Vec3 feet = xAxis ? new Vec3(face + out.getStepX() * 0.3001, p.getY(), beside(p.getZ(), box.minZ, box.maxZ))
+                            : new Vec3(beside(p.getX(), box.minX, box.maxX), p.getY(), face + out.getStepZ() * 0.3001);
+                    // Только та сторона, мимо которой пролетает, а не торец за углом.
+                    if (Math.abs(xAxis ? feet.z - p.getZ() : feet.x - p.getX()) > Math.max(0.6, v.length() * 0.6)) continue;
                     Vec3 to = feet.subtract(p.position());
                     double dist = to.length();
                     if (dist >= best) continue;
@@ -893,6 +902,11 @@ public final class ClientMovement {
             }
         }
         if (target != null && !(best <= 1.0 && grabToward(p, side))) pullTo(p, target, side.get2DDataValue());
+    }
+
+    /** Напротив блока, не за его углом. */
+    private static double beside(double v, double min, double max) {
+        return max - min < 0.6 ? (min + max) / 2 : Mth.clamp(v, min + 0.3, max - 0.3);
     }
 
     private static void pullTo(LocalPlayer p, Vec3 target, int side) {
@@ -937,6 +951,8 @@ public final class ClientMovement {
             p.level().addParticle(reachFast ? net.chakrajutsu.effect.ModParticles.CHAKRA.get() : ParticleTypes.END_ROD, at.x, at.y, at.z, 0, 0, 0);
         }
         if (dist < 0.4 || p.horizontalCollision) {
+            // Последний шаг — ровно в точку зацепа: руки напротив блока, а не рядом с ним.
+            if (dist < 0.4 && p.level().noCollision(p, p.getBoundingBox().move(to).deflate(0.01))) p.setPos(reachTarget);
             reachTarget = null;
             if (inShift && !grabToward(p, d)) {
                 p.setDeltaMovement(p.getDeltaMovement().scale(0.3));
