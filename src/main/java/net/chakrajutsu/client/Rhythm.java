@@ -463,11 +463,18 @@ public final class Rhythm {
             for (int i = 0; i < others.length; i++) {
                 boolean same = apart(others[i], main) < 0.5;
                 for (int k = 0; k < i; k++) same |= apart(others[i], others[k]) < 0.5;
-                if (!same) arrow(g, m, cx, cy, r, others[i], 0.8f, a * ARROW_OTHER, 0xFFFFFF);
+                if (!same) arrow(g, m, cx, cy, r, others[i], 0.8f, a * ARROW_OTHER, back(others[i]) ? ARROW_BACK : 0xFFFFFF);
             }
         }
-        arrow(g, m, cx, cy, r, main, 1f, a, can ? 0xFFFFFF : 0x9FD8FF);
+        arrow(g, m, cx, cy, r, main, 1f, a, back(main) ? ARROW_BACK : can ? 0xFFFFFF : 0x9FD8FF);
     }
+
+    /** Отскок назад, против взгляда: стрелка красная. */
+    private static boolean back(double angle) {
+        return Math.cos(angle) < -0.5;
+    }
+
+    private static final int ARROW_BACK = 0xFF5040;
 
     /** Направление отскока на экране: 0 — вперёд (вверх), по часовой стрелке. */
     private static double angle(LocalPlayer p, float forward, float strafe, Vec3 from) {
