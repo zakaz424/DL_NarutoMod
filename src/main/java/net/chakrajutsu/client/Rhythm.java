@@ -65,12 +65,18 @@ public final class Rhythm {
     private static double landingSpeed;
     /** От чего отталкивается отскок: нормаль стены или потолка, null — земля. */
     private static Vec3 surface;
+    /** Пролетает в темпе мимо стены: столько тиков (0,7 с) от неё ещё можно оттолкнуться; не нажал — летит дальше как летел. */
+    private static final int PASS_TICKS = 14;
+    private static int pass, passAway;
+    private static Vec3 passNormal = UP();
+    /** От этой стены уже оттолкнулся или её пропустил: окно откроется снова, когда она останется позади. */
+    private static boolean passed;
     /** Пробел, зажатый в окне, не прыгает, пока его не отпустят (окно могло уже закрыться). */
     private static boolean jumpLatch;
     /** ЛКМ сделала отскок: пока её не отпустят, она не бьёт и не копает. */
     private static boolean swallow;
     private static long hopAt;
-    private static float shownVignette, shownLead;
+    private static float shownVignette, shownLead, shownSide;
     /** В воздухе, и скорости хватит на отскок при приземлении: дуги стоят разведёнными с самого взлёта. */
     private static boolean enough;
     /** Просвет неподвижных дуг; ближе чем за ~8 тиков до опоры они начинают сходиться. */
@@ -85,7 +91,8 @@ public final class Rhythm {
     /** Ещё один прыжок или рывок на чакре подряд. Возвращает, во сколько раз он быстрее обычного. */
     static double chain() {
         combo++;
-        groundTicks = focus = cling = 0;
+        groundTicks = focus = cling = pass = 0;
+        passed = false;
         landed = window = aimed = late = dive = lapsed = false;
         offEdge = 0;
         landing = -1;
@@ -121,7 +128,8 @@ public final class Rhythm {
         ticks = dashTicks;
         if (combo == 0) combo = 1;
         if (dist / dashTicks >= TEMPO_SPEED) tempo = true;
-        groundTicks = focus = cling = 0;
+        passed = surface != null;
+        groundTicks = focus = cling = pass = passAway = 0;
         landed = window = aimed = late = dive = lapsed = false;
         offEdge = 0;
         landing = -1;
@@ -154,7 +162,7 @@ public final class Rhythm {
 
     static void stop() {
         distance = 0;
-        combo = focus = cling = 0;
+        combo = focus = cling = pass = 0;
         tempo = landed = window = late = dive = lapsed = false;
         offEdge = 0;
         landing = -1;
@@ -210,8 +218,33 @@ public final class Rhythm {
     /** speed — с какой скоростью летел перед этим тиком; touch — нормаль стены или потолка, которых коснулся, или null. */
     static void tick(LocalPlayer p, boolean grounded, boolean held, boolean dashing, double speed, Vec3 touch) {
         step(p, grounded, held, dashing, speed, touch);
+        passBy(p, grounded, held);
         enough = !grounded && !held && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && focus == 0
                 && (tempo ? distance * KEEP >= MIN_DISTANCE : (!dashing || dive) && ClientMovement.fallsFast(p, TEMPO_IMPACT));
+    }
+
+    /** Окно отскока от стены, мимо которой пролетает: ничего не тормозит и само проходит. */
+    private static void passBy(LocalPlayer p, boolean grounded, boolean held) {
+        if (grounded || held || !tempo || window || focus > 0 || cling > 0 || distance * KEEP < MIN_DISTANCE) {
+            pass = 0;
+            if (grounded || held) passed = false;
+            return;
+        }
+        Vec3 wall = ClientMovement.passing(p);
+        if (pass > 0) {
+            pass--;
+            return;
+        }
+        if (wall == null) {
+            if (++passAway > 2) passed = false;
+            return;
+        }
+        passAway = 0;
+        if (passed) return;
+        passed = true;
+        pass = PASS_TICKS;
+        passNormal = wall;
+        p.playSound(SoundEvents.NOTE_BLOCK_HAT.value(), 0.25f, 1.2f);
     }
 
     private static void step(LocalPlayer p, boolean grounded, boolean held, boolean dashing, double speed, Vec3 touch) {
@@ -342,7 +375,7 @@ public final class Rhythm {
     /** Окно открыто и ЛКМ сейчас — отскок, а не удар. */
     static boolean ready() {
         Minecraft mc = Minecraft.getInstance();
-        return window && focus == 0 && (moving() || dive || cling > 0) && mc.screen == null && !SealWheel.active() && !ClientState.handFocusing
+        return (window && (moving() || dive || cling > 0) || pass > 0) && focus == 0 && mc.screen == null && !SealWheel.active() && !ClientState.handFocusing
                 && !ClientState.sustaining && !ClientState.faint && !Lotus.active();
     }
 
@@ -353,7 +386,9 @@ public final class Rhythm {
         if (!attack.consumeClick()) return;
         while (attack.consumeClick()) { }
         swallow = attack.isDown();
+        if (!window) surface = passNormal; // окна у земли нет — отталкивается от стены, мимо которой летит
         window = false;
+        pass = 0;
         focus = FOCUS;
         cling = 0;
         sprinting = mc.player.isSprinting() || ClientMovement.edgeHeld() && ClientMovement.inputForward() > 0;
@@ -369,7 +404,7 @@ public final class Rhythm {
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
-        boolean open = ready(), hang = focus > 0;
+        boolean can = ready(), open = can && window, side = can && !window, hang = focus > 0;
         float part = delta.getGameTimeDeltaPartialTick(false);
         // Окно: виньетка вспыхивает сразу и сжимается к краю, пока время уходит. Концентрация: густеет до вылета.
         float ahead = landed || cling > 0 ? 0f : Math.max(0f, Math.min(BEFORE, landing < 0 ? BEFORE : landing - part));
@@ -388,6 +423,17 @@ public final class Rhythm {
             InfuseMarkers.quad(vc, m, w - band, 0, w, 0, w, h, w - band, h, clear, edge, edge, clear);
             g.flush();
         }
+        // Пролетает мимо стены: светится только край экрана с её стороны и белеет одна дуга, пока ещё можно оттолкнуться.
+        double yaw = Math.toRadians(mc.player.getYRot());
+        boolean right = passNormal.x * Math.cos(yaw) + passNormal.z * Math.sin(yaw) > 0;
+        shownSide += ((side ? 0.35f + 0.5f * (pass - part) / PASS_TICKS : 0f) - shownSide) * (side ? 0.5f : 0.3f);
+        if (shownSide > 0.02f) {
+            int band = (int) (w * (0.06f + 0.12f * shownSide)), edge = SpeedLines.argb(0.15f + 0.45f * shownSide, 0x58B4FF), clear = SpeedLines.argb(0f, 0x58B4FF);
+            VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
+            if (right) InfuseMarkers.quad(vc, m, w - band, 0, w, 0, w, h, w - band, h, clear, edge, edge, clear);
+            else InfuseMarkers.quad(vc, m, 0, 0, band, 0, band, h, 0, h, edge, clear, clear, edge);
+            g.flush();
+        }
         // Дуги: голубые неподвижные — скорости хватит на отскок, у земли сходятся; белые — можно жать; сомкнулись у прицела — земля.
         boolean lead = enough && !open && !hang && mc.screen == null && !SealWheel.active();
         float hop = (Util.getMillis() - hopAt) / 220f;
@@ -398,8 +444,14 @@ public final class Rhythm {
                     : 7f + 22f * Math.min(1f, hop);
             float a = hop < 1f && !open && !lead && !hang ? (1f - hop) * ARC_WINDOW : shownLead;
             int color = SpeedLines.argb(a, open || hang ? 0xFFFFFF : 0x9FD8FF), shade = SpeedLines.argb(a * 0.6f, 0x0A1830);
-            arc(g, m, w / 2f, h / 2f, gap, 3.2f, shade);
-            arc(g, m, w / 2f, h / 2f, gap + 0.8f, 1.6f, color);
+            int skip = side ? right ? 0 : 1 : -1;
+            arc(g, m, w / 2f, h / 2f, gap, 3.2f, shade, skip);
+            arc(g, m, w / 2f, h / 2f, gap + 0.8f, 1.6f, color, skip);
+        }
+        if (side) {
+            float gap = 14f + 20f * (pass - part) / PASS_TICKS;
+            arc(g, m, w / 2f, h / 2f, gap, 3.2f, SpeedLines.argb(ARC_WINDOW * 0.6f, 0x0A1830), right ? 1 : 0);
+            arc(g, m, w / 2f, h / 2f, gap + 0.8f, 1.6f, SpeedLines.argb(ARC_WINDOW, 0xFFFFFF), right ? 1 : 0);
         }
     }
 
@@ -409,11 +461,12 @@ public final class Rhythm {
         return 7f + (gap - 7f) * Math.min(1f, hop);
     }
 
-    /** Две дуги слева и справа от прицела. */
-    private static void arc(GuiGraphics g, Matrix4f m, float cx, float cy, float r, float thick, int color) {
+    /** Две дуги справа (0) и слева (1) от прицела; skip — которую не рисовать, −1 — обе. */
+    private static void arc(GuiGraphics g, Matrix4f m, float cx, float cy, float r, float thick, int color, int skip) {
         VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
         int n = 8;
         for (int side = 0; side < 2; side++) {
+            if (side == skip) continue;
             for (int i = 0; i < n; i++) {
                 double a0 = side * Math.PI - 0.6 + 1.2 * i / n, a1 = side * Math.PI - 0.6 + 1.2 * (i + 1) / n;
                 SealWheel.band(vc, m, cx, cy, r, r, a0, a1, 1f, 1f + thick / r, color, color);

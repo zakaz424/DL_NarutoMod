@@ -222,6 +222,26 @@ public final class ClientMovement {
 
     private static final double AGAINST = 0.6;
 
+    /** Стена сбоку не дальше блока, вдоль которой персонаж пролетает (нормаль наружу), или null. Впереди и позади не считаются. */
+    static Vec3 passing(LocalPlayer p) {
+        Vec3 v = new Vec3(planned.x, 0, planned.z);
+        if (v.length() < TOUCH_SPEED || AimJump.active()) return null;
+        v = v.normalize();
+        var body = p.getBoundingBox().deflate(0.01);
+        body = body.setMinY(body.minY + 0.7); // ступеньки и кочки под ногами — не стена
+        Direction best = null;
+        double nearest = 2;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            if (Math.abs(v.x * d.getStepX() + v.z * d.getStepZ()) > 0.6) continue;
+            for (double far = 0.25; far <= 1.0 && far < nearest; far += 0.25) {
+                if (p.level().noCollision(p, body.move(d.getStepX() * far, 0, d.getStepZ() * far))) continue;
+                best = d;
+                nearest = far;
+            }
+        }
+        return best == null ? null : new Vec3(-best.getStepX(), 0, -best.getStepZ());
+    }
+
     /** Разгон ускоряет и падение: гравитация в полёте растёт во столько же раз. */
     private static void fallFaster(LocalPlayer p) {
         double more = Rhythm.pace() - 1;
