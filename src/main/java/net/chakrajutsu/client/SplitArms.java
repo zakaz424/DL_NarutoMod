@@ -1,20 +1,20 @@
 package net.chakrajutsu.client;
 
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 
 /**
- * Рука с отдельной кистью (Дизайн: «кисть как отдельная кость, куб 3 пикселя в длину»).
- * Предплечье — верхние 9 пикселей руки скина, кисть — нижние 3, крепится к концу предплечья в запястье
+ * Рука с отдельной кистью. Разрез — на 8-м пикселе от плеча:
+ * предплечье — верхние 8 пикселей руки скина, кисть — нижние 4, крепится к концу предплечья в запястье
  * и вращается независимо: так печати показываются точнее. Текстура — та же развёртка руки скина игрока
  * широкая и тонкая (slim) модели. Второй слой скина (рукав) — только на предплечье: на повёрнутой кисти он выглядел сломанным.
  */
@@ -46,6 +46,10 @@ final class SplitArms {
         }
     }
 
+    /** Длина верхней части руки и кисти, пиксели скина (вместе 12). */
+    private static final int FOREARM = 8, HAND = 4;
+    private static final Set<Direction> SIDES = EnumSet.of(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST);
+
     private static final Arm[] ARMS = new Arm[4];
 
     static Arm get(boolean right, boolean slim) {
@@ -55,27 +59,30 @@ final class SplitArms {
     }
 
     private static Arm build(boolean right, boolean slim) {
-        MeshDefinition mesh = new MeshDefinition();
-        PartDefinition root = mesh.getRoot();
-        int w = slim ? 3 : 4;
+        float w = slim ? 3 : 4;
         float x0 = right ? (slim ? -2f : -3f) : -1f;
         float cx = x0 + w / 2f;
         // Развёртка скина 64×64: правая рука (40,16), рукав (40,32); левая рука (32,48), рукав (48,48).
         int u = right ? 40 : 32, v = right ? 16 : 48, su = right ? 40 : 48, sv = right ? 32 : 48;
-        part(root, "arm", "hand", u, v, x0, cx, w, CubeDeformation.NONE);
-        part(root, "sleeve", null, su, sv, x0, cx, w, new CubeDeformation(0.25f));
-        ModelPart baked = LayerDefinition.create(mesh, 64, 64).bakeRoot();
-        ModelPart arm = baked.getChild("arm"), sleeve = baked.getChild("sleeve");
-        return new Arm(arm, arm.getChild("hand"), sleeve);
+        // Кисть: бока — нижние 4 пикселя руки; торец пальцев и срез запястья — «ладонь» (низ руки на развёртке), не рукав.
+        ModelPart hand = new ModelPart(List.of(
+                cube(u, v + FOREARM, x0 - cx, 0f, w, HAND, 0f, 0f, SIDES),
+                cube(u, v, x0 - cx, 0f, w, HAND, 0f, 0f, EnumSet.of(Direction.UP)),
+                cube(u + (int) w, v, x0 - cx, 0f, w, HAND, 0f, 0f, EnumSet.of(Direction.DOWN))), Map.of());
+        hand.setPos(cx, FOREARM - 2f, 0f);
+        ModelPart arm = new ModelPart(List.of(cube(u, v, x0, -2f, w, FOREARM, 0f, 0f, EnumSet.allOf(Direction.class))), Map.of("hand", hand));
+        // Рукав шире руки на 0,25, но снизу кончается на срезе: на кисть не заходит. Манжета закрыта тканью её же нижних
+        // рядов (иначе сбоку видны щель и тонкая полоса) и чуть утоплена, чтобы не мерцать со срезом руки.
+        EnumSet<Direction> cuff = EnumSet.copyOf(SIDES);
+        cuff.add(Direction.DOWN);
+        ModelPart sleeve = new ModelPart(List.of(
+                cube(su, sv, x0, -2.135f, w, FOREARM, 0.25f, 0.115f, cuff),
+                cube(su - (int) w, sv + FOREARM, x0, -2.135f, w, FOREARM, 0.25f, 0.115f, EnumSet.of(Direction.UP))), Map.of());
+        return new Arm(arm, hand, sleeve);
     }
 
-    /** Предплечье 9 пикселей (y −2…7) и кисть 3 пикселя (y 7…10) с шарниром в центре запястья. */
-    private static void part(PartDefinition root, String name, String handName, int u, int v, float x0, float cx, int w, CubeDeformation d) {
-        PartDefinition arm = root.addOrReplaceChild(name, CubeListBuilder.create().texOffs(u, v).addBox(x0, -2f, -2f, w, 9f, 4f, d), PartPose.ZERO);
-        if (handName == null) return;
-        arm.addOrReplaceChild(handName, CubeListBuilder.create().texOffs(u, v + 9).addBox(x0 - cx, 0f, -2f, w, 3f, 4f, d),
-                PartPose.offset(cx, 7f, 0f));
+    private static ModelPart.Cube cube(int u, int v, float x, float y, float w, int h, float grow, float growY, Set<Direction> faces) {
+        return new ModelPart.Cube(u, v, x, y, -2f, w, h, 4f, grow, growY, grow, false, 64f, 64f, faces);
     }
-
     private SplitArms() {}
 }
