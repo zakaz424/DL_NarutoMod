@@ -75,6 +75,8 @@ public final class Rhythm {
     private static boolean enough;
     /** Просвет неподвижных дуг; ближе чем за ~8 тиков до опоры они начинают сходиться. */
     private static final float STILL_GAP = 48f;
+    /** Непрозрачность дуг: неподвижных, сходящихся у земли и белых, когда можно жать. */
+    private static final float ARC_STILL = 0.28f, ARC_CLOSING = 0.4f, ARC_WINDOW = 0.6f;
 
     private static Vec3 UP() {
         return new Vec3(0, 1, 0);
@@ -389,12 +391,12 @@ public final class Rhythm {
         // Дуги: голубые неподвижные — скорости хватит на отскок, у земли сходятся; белые — можно жать; сомкнулись у прицела — земля.
         boolean lead = enough && !open && !hang && mc.screen == null && !SealWheel.active();
         float hop = (Util.getMillis() - hopAt) / 220f;
-        float target = open || hang ? 1f : lead ? 0.6f : 0f;
+        float target = open || hang ? ARC_WINDOW : lead ? landing > 0 && still(part, 1f) < STILL_GAP ? ARC_CLOSING : ARC_STILL : 0f;
         shownLead += (target - shownLead) * 0.35f;
         if (shownLead > 0.03f || hop < 1f) {
             float gap = hang ? 7f : open ? 9f + 24f * ahead / BEFORE : lead ? still(part, hop)
                     : 7f + 22f * Math.min(1f, hop);
-            float a = hop < 1f && !open && !lead && !hang ? 1f - hop : shownLead;
+            float a = hop < 1f && !open && !lead && !hang ? (1f - hop) * ARC_WINDOW : shownLead;
             int color = SpeedLines.argb(a, open || hang ? 0xFFFFFF : 0x9FD8FF), shade = SpeedLines.argb(a * 0.6f, 0x0A1830);
             arc(g, m, w / 2f, h / 2f, gap, 3.2f, shade);
             arc(g, m, w / 2f, h / 2f, gap + 0.8f, 1.6f, color);
