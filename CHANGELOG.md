@@ -12,6 +12,8 @@
 - Rhythm bounce: chain chakra dashes (each one faster) until the tempo starts, then press LMB in the window just before landing: a short pause to aim, then a chakra-free bounce keeping 95% of the speed. Arcs and a blue vignette show the timing. Release R after take-off to catch the tempo; keep R, Ctrl, Space and a direction held to dash on chakra instead.
 - Aimed jumps: from Chunin agility and control, look at a ledge, fence, slab or branch within reach and a chakra jump or dash lands exactly on top; the target glows while Shift or Ctrl is held. Looking at a wall is enough to land on top of it.
 - Rhythm bounces aim the same way: look at a wall, ledge or bar in the window and the bounce lands on top with its speed and tempo kept.
+- Rhythm bounces follow the camera in any direction, straight up included, at the same speed.
+- From Chunin agility, landing on the edge of a block in tempo no longer slips off, and LMB still works for a moment after stepping off.
 - Low obstacles no longer stop you at speed: the flight path rises over them, one-block steps are taken on the move.
 - Chakra in hand (LMB in wheel) for a strong punch.
 - Sensing: tension strokes and fear paralysis from much stronger players.
@@ -27,6 +29,8 @@
 - Отскок в ритме: разгонись рывками на чакре подряд (каждый быстрее), и включится темп: ЛКМ в окне перед самым приземлением — короткая пауза, чтобы выбрать направление, и отскок без чакры с 95% скорости. Момент показывают дуги и синяя виньетка. Чтобы ловить темп, отпусти R после взлёта; если держать R, Ctrl, пробел и движение, будет рывок на чакре.
 - Прыжок на цель: от чуунина в ловкости и контроле смотришь на уступ, забор, плиту или ветку в пределах досягаемости, и усиленный прыжок или рывок приземляет точно сверху; цель светится, пока зажат Shift или Ctrl. Чтобы запрыгнуть на стену, достаточно смотреть на неё.
 - Отскоки в ритме наводятся так же: смотришь в окне на стену, уступ или перекладину, и отскок приземляет сверху, сохраняя скорость и темп.
+- Отскок в ритме летит, куда смотрит камера, в том числе прямо вверх, с той же скоростью.
+- С ловкостью от чуунина персонаж в темпе не соскальзывает с края блока, а сойдя с него, ещё мгновение может отскочить по ЛКМ.
 - Невысокие препятствия на скорости больше не останавливают: полёт поднимается над ними, блок в один переступается на ходу.
 - Чакра в руке (ЛКМ в колесе) для сильного удара.
 - Чувство силы: штрихи напряжения и паралич страхом от намного более сильных игроков.

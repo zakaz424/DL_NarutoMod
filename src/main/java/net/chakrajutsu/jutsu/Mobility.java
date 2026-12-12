@@ -220,7 +220,12 @@ public final class Mobility {
     public static void onFall(LivingFallEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
-        if (p.level().getGameTime() <= st.boostUntil) event.setDistance(Math.max(0f, event.getDistance() - st.boostSoften));
+        if (p.level().getGameTime() <= st.boostUntil) {
+            float fall = event.getDistance();
+            // Отскок вверх: высота, набранная им самим, не ранит — считается только падение ниже места отскока.
+            if (!Double.isNaN(st.hopY)) fall = (float) Math.min(fall, Math.max(0, st.hopY - p.getY()));
+            event.setDistance(Math.max(0f, fall - st.boostSoften));
+        }
         absorbFall(p, st, event);
     }
 
@@ -292,6 +297,7 @@ public final class Mobility {
         chakra.trainAgility(kind == net.chakrajutsu.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
         // Отскок в ритме бесплатный: пока летит, и бег чакру не тратит.
         st.hopUntil = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.level().getGameTime() + 45 : 0;
+        st.hopY = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.getY() : Double.NaN;
         float taken = Math.max(0f, Math.min(used, st.legs));
         st.legs -= taken;
         Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);

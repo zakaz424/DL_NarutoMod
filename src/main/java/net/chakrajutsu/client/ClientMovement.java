@@ -157,11 +157,13 @@ public final class ClientMovement {
         tickDash(p);
         // До ритма: приземлился на цель — окно отскока открывается в тот же тик, раньше зажатого прыжка.
         if (aimed) AimJump.tick(p);
-        Rhythm.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || reachTarget != null, dashLeft > 0 || AimJump.active());
+        boolean grip = gripEdge(p);
+        Rhythm.tick(p, p.onGround() || water || grip, wallSide >= 0 || grabSide >= 0 || reachTarget != null, dashLeft > 0 || AimJump.active());
         if (!aimed) agilityAir(p);
         if (Rhythm.focusing()) p.setDeltaMovement(Vec3.ZERO);
         else if (!aimed && !AimJump.active()) clearPath(p);
         previewAim(p);
+        planned = p.getDeltaMovement();
         wasJump = jump;
         sendState();
     }
@@ -451,6 +453,10 @@ public final class ClientMovement {
         Vec3 d = dir.normalize();
         // Вверх рывок слабее: это не полёт.
         if (d.y > 0) d = new Vec3(d.x, d.y * 0.65, d.z);
+        fly(p, d, distance, ticks, sameTick);
+    }
+
+    private static void fly(LocalPlayer p, Vec3 d, double distance, int ticks, boolean sameTick) {
         dashVelocity = d.scale(distance / ticks);
         dashLeft = ticks;
         dashFresh = sameTick;
@@ -463,9 +469,13 @@ public final class ClientMovement {
         if (!sameTick) clearPath(p);
     }
 
+    /** Самая пологая дуга отскока, градусы. */
+    private static final double HOP_MIN_ANGLE = 13;
+
     /**
      * Отскок в ритме (после ЛКМ в окне и паузы): без чакры, 95% прошлой скорости. Зажата R и чакры в ногах хватает —
-     * отскок на чакре, не слабее прошлого. Направление — взгляд с поправкой на WASD; круто вверх нельзя: это бег, не полёт.
+     * отскок на чакре, не слабее прошлого. Направление — куда смотрит камера, хоть прямо вверх, с поправкой на WASD; скорость
+     * от него не зависит. Ниже пологой дуги не летит: под ногами земля. Следующий отскок — только с опоры и на 5% слабее.
      */
     static void hop(LocalPlayer p, double free, int ticks, double last) {
         double yaw = Math.toRadians(p.getYRot());
@@ -473,8 +483,8 @@ public final class ClientMovement {
         Vec3 flat = fwd.scale(inForward).add(left.scale(inStrafe));
         if (flat.lengthSqr() < 1.0E-4) flat = fwd;
         flat = flat.normalize();
-        double up = Mth.clamp(p.getLookAngle().y + 0.2, 0.3, 0.45);
-        Vec3 dir = new Vec3(flat.x, up, flat.z);
+        double rise = Math.toRadians(Math.max(HOP_MIN_ANGLE, -p.getXRot()));
+        Vec3 dir = new Vec3(flat.x * Math.cos(rise), Math.sin(rise), flat.z * Math.cos(rise));
         float legs = legs();
         jumped = true;
         water = false;
@@ -490,7 +500,7 @@ public final class ClientMovement {
                 boost(p, MoveBoostPayload.DASH, need);
                 return;
             }
-            launch(p, dir, Math.max(last, strong), strong > last ? Limbs.dashTicks(eff) : ticks, false);
+            fly(p, dir, far, time, false);
             boost(p, MoveBoostPayload.DASH, legs);
             return;
         }
@@ -499,7 +509,7 @@ public final class ClientMovement {
             Rhythm.startAimed(free, ticks);
             airDashDelay = AFTER_DASH;
         } else {
-            launch(p, dir, free, ticks, false);
+            fly(p, dir, free, ticks, false);
         }
         PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.HOP, 0f));
         p.playSound(SoundEvents.BREEZE_JUMP, 0.35f, 1.5f);
@@ -529,6 +539,80 @@ public final class ClientMovement {
 
     private static double dashReach(LocalPlayer p, float legs) {
         return Limbs.dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * (p.isSprinting() ? 1.3 : 1.0);
+    }
+
+    /** Скорость, с которой персонаж должен был пролететь следующий тик: удар о край её обнуляет. */
+    private static Vec3 planned = Vec3.ZERO;
+    private static boolean edgeHeld;
+    /** Сход ниже этого — край, а не ступенька; на сколько ниже верха блока ещё можно подтянуться. */
+    private static final double EDGE_DROP = 1.05, EDGE_PULL = 1.25;
+
+    /** Ловкость от чуунина: приземлился в темпе на край блока — удержится. */
+    static boolean sureFooted() {
+        return net.chakrajutsu.chakra.Rank.forAgility(ClientState.agility).ordinal() >= net.chakrajutsu.chakra.Rank.CHUNIN.ordinal();
+    }
+
+    static boolean edgeHeld() {
+        return edgeHeld;
+    }
+
+    /**
+     * Край блока в темпе: приземлился и проскочил его — встаёт на самом краю и не сходит, пока открыто окно отскока;
+     * чуть не долетел и ударился о ребро — подтягивается наверх. Скорость отскока хранит Rhythm, она не меняется.
+     * Возвращает true, если персонаж сейчас подтянулся (стоит на блоке).
+     */
+    private static boolean gripEdge(LocalPlayer p) {
+        edgeHeld = false;
+        Vec3 v = p.getDeltaMovement();
+        if (!Rhythm.tempo() || !sureFooted() || AimJump.active() || Rhythm.focusing() || dashLeft > 0 || water || p.isInWater()
+                || wallSide >= 0 || grabSide >= 0 || reachTarget != null || v.y > 0) return false;
+        if (p.onGround()) {
+            if (!supported(p, Vec3.ZERO)) {
+                // Коснулся блока и за тот же тик пролетел дальше: назад по пройденному пути.
+                Vec3 back = new Vec3(p.xo - p.getX(), 0, p.zo - p.getZ());
+                for (double f = 0.1; f <= 1.001; f += 0.1) {
+                    Vec3 at = back.scale(f);
+                    if (!supported(p, at) || !p.level().noCollision(p, p.getBoundingBox().move(at.x, 0.01, at.z))) continue;
+                    p.setPos(p.getX() + at.x, p.getY(), p.getZ() + at.z);
+                    break;
+                }
+                if (!supported(p, Vec3.ZERO)) return false;
+            }
+            // Запас на шаг от зажатых клавиш, который добавится в следующем тике.
+            Vec3 flat = new Vec3(v.x, 0, v.z);
+            Vec3 step = flat.lengthSqr() < 1.0E-4 ? flat : flat.add(flat.normalize().scale(0.15));
+            if (supported(p, step)) return false;
+            double f = 0.75;
+            while (f > 0.05 && !supported(p, flat.scale(f))) f /= 2;
+            p.setDeltaMovement(f > 0.05 ? flat.scale(f).add(0, v.y, 0) : new Vec3(0, v.y, 0));
+            edgeHeld = true;
+            return false;
+        }
+        if (!p.horizontalCollision || planned.horizontalDistance() < 0.1) return false;
+        Vec3 way = new Vec3(planned.x, 0, planned.z).normalize();
+        for (Vec3 dir : new Vec3[]{way, new Vec3(Math.signum(way.x), 0, 0), new Vec3(0, 0, Math.signum(way.z))}) {
+            if (dir.lengthSqr() < 0.5) continue;
+            Vec3 in = dir.scale(0.35);
+            for (double r = 0.0625; r <= EDGE_PULL; r += 0.0625) {
+                var up = p.getBoundingBox().move(0, r, 0);
+                if (!p.level().noCollision(p, up) || !clear(p, up, in)) continue;
+                var on = up.move(in);
+                if (p.level().noCollision(p, on.move(0, -0.07, 0))) break; // наверху не на что встать
+                p.setPos(p.getX() + in.x, p.getY() + r, p.getZ() + in.z);
+                p.setDeltaMovement(0, -0.08, 0);
+                p.setOnGround(true);
+                p.resetFallDistance();
+                edgeHeld = true;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Под ступнями, сдвинутыми на move, есть опора не ниже ступеньки. */
+    private static boolean supported(LocalPlayer p, Vec3 move) {
+        var b = p.getBoundingBox().move(move.x, 0, move.z);
+        return !p.level().noCollision(p, new net.minecraft.world.phys.AABB(b.minX, b.minY - EDGE_DROP, b.minZ, b.maxX, b.minY - 0.001, b.maxZ));
     }
 
     /** Перед отскоком персонаж замирает в воздухе: игрок выбирает направление. */
@@ -1139,7 +1223,7 @@ public final class ClientMovement {
             inStrafe = in.leftImpulse;
             // В окне ритма зажатый пробел не прыгает и не рвёт рывком, а во время паузы персонаж висит на месте.
             if (Rhythm.blocksJump()) in.jumping = false;
-            if (Rhythm.focusing() || AimJump.active()) in.forwardImpulse = in.leftImpulse = 0;
+            if (Rhythm.focusing() || AimJump.active() || edgeHeld) in.forwardImpulse = in.leftImpulse = 0;
             if (wallSide >= 0 || grabSide >= 0) {
                 if (grabSide >= 0) in.jumping = false; // на зацепе W/прыжок ничего не делают: рывок — отпусканием Shift
                 in.forwardImpulse = 0;

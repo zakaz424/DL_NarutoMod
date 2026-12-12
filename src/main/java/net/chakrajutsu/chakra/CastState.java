@@ -60,6 +60,8 @@ public class CastState {
     public float tension;
     /** Отскок в ритме: до этого игрового времени бег не тратит чакру ног. */
     public long hopUntil;
+    /** Высота, с которой начался последний отскок в ритме (NaN — последним был не он). */
+    public double hopY = Double.NaN;
     public long horrorUntil;
 
     // Для медитации: положение в прошлом тике.

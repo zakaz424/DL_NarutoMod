@@ -28,6 +28,8 @@ public final class Rhythm {
     private static final int BEFORE = 5, AFTER = 3;
     /** Прилетел точно на цель (AimJump): окно открывается на ней и держится столько же целиком. */
     private static final int AFTER_AIMED = BEFORE + AFTER;
+    /** Ловкость от чуунина: сошёл с края блока — ЛКМ ещё ловится столько тиков, даже если окно на земле уже закрылось. */
+    private static final int COYOTE = 3;
     /** Сколько тиков персонаж висит перед отскоком, выбирая направление. */
     private static final int FOCUS = 6;
     /** Разгон: во сколько раз следующий рывок длиннее прошлого, предел длины (блоки) и скорости (блоков в тик). */
@@ -42,7 +44,9 @@ public final class Rhythm {
     /** Длина последнего рывка (0 — разгона нет), за сколько тиков он пролетает, который он подряд. */
     private static double distance;
     private static int ticks, combo, groundTicks, focus;
-    private static boolean tempo, landed, window, sprinting, aimed;
+    private static boolean tempo, landed, window, sprinting, aimed, lapsed;
+    /** Сколько тиков назад сошёл с края (0 — не сходил). */
+    private static int offEdge;
     /** Сколько тиков до земли (прогноз), −1 — не скоро. */
     private static int landing = -1;
     /** Пробел, зажатый в окне, не прыгает, пока его не отпустят (окно могло уже закрыться). */
@@ -82,7 +86,8 @@ public final class Rhythm {
         ticks = dashTicks;
         if (combo == 0) combo = 1;
         groundTicks = focus = 0;
-        landed = window = aimed = false;
+        landed = window = aimed = lapsed = false;
+        offEdge = 0;
         landing = -1;
     }
 
@@ -108,7 +113,8 @@ public final class Rhythm {
     static void stop() {
         distance = 0;
         combo = focus = 0;
-        tempo = landed = window = false;
+        tempo = landed = window = lapsed = false;
+        offEdge = 0;
         landing = -1;
     }
 
@@ -152,7 +158,9 @@ public final class Rhythm {
         if (!options.keyAttack.isDown()) swallow = false;
         if (!holding() && !options.keyJump.isDown()) jumpLatch = false;
         if (distance <= 0) return;
-        boolean hit = focus == 0 && p.horizontalCollision && !p.minorHorizontalCollision && !grounded;
+        // Только что сошёл с края: задел его боком — темп ещё жив.
+        boolean slipped = landed && !grounded && offEdge < COYOTE && ClientMovement.sureFooted();
+        boolean hit = focus == 0 && !slipped && p.horizontalCollision && !p.minorHorizontalCollision && !grounded;
         if (held || hit || p.isInWater() || p.isInLava() || p.isFallFlying() || ClientState.horror) {
             stop();
             return;
@@ -169,6 +177,14 @@ public final class Rhythm {
         boolean dash = wantsDash();
         if (dash) window = jumpLatch = false;
         if (!grounded) {
+            if (landed && ClientMovement.sureFooted() && p.getDeltaMovement().y <= 0) {
+                if (++offEdge == 1 && lapsed && !dash) {
+                    tempo = true;
+                    open(p);
+                } else if (offEdge > COYOTE && lapsed) {
+                    window = tempo = lapsed = false;
+                }
+            }
             landing = p.getDeltaMovement().y < 0.15 ? predict(p) : -1;
             if (tempo && !dash && landing > 0 && landing <= BEFORE) open(p);
             return;
@@ -183,8 +199,12 @@ public final class Rhythm {
             }
             if (tempo && !dash) open(p);
         }
+        offEdge = 0;
         groundTicks++;
-        if (groundTicks > after()) window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
+        if (groundTicks > after() + (ClientMovement.edgeHeld() ? COYOTE : 0)) {
+            lapsed |= tempo;
+            window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
+        }
         if (groundTicks > GAP) stop();
     }
 
@@ -232,7 +252,7 @@ public final class Rhythm {
         swallow = attack.isDown();
         window = false;
         focus = FOCUS;
-        sprinting = mc.player.isSprinting();
+        sprinting = mc.player.isSprinting() || ClientMovement.edgeHeld() && ClientMovement.inputForward() > 0;
         ClientMovement.hover(mc.player);
         mc.player.playSound(SoundEvents.BREEZE_INHALE, 0.25f, 1.6f);
     }
