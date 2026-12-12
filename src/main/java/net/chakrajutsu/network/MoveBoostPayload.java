@@ -13,7 +13,9 @@ import net.chakrajutsu.ChakraJutsuMod;
 public record MoveBoostPayload(int kind, float used) implements CustomPacketPayload {
     public static final int JUMP = 0, DASH = 1, WALL_JUMP = 2, WALL_GRAB = 3,
             /** Рывок вниз (сильнее смягчить приземление) и «магнит к земле» на бегу (только смягчение). */
-            DASH_DOWN = 4, MAGNET = 5;
+            DASH_DOWN = 4, MAGNET = 5,
+            /** Отскок в ритме: без чакры. */
+            HOP = 6;
     public static final Type<MoveBoostPayload> TYPE = new Type<>(ChakraJutsuMod.id("move_boost"));
     public static final StreamCodec<ByteBuf, MoveBoostPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MoveBoostPayload::kind,

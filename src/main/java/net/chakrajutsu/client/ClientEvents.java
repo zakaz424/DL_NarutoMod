@@ -31,6 +31,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onClientTickPre(ClientTickEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
+        Rhythm.onClientTickPre(mc);
         if (mc.player == null || !SealWheel.active()) return;
         // Цифры 1…= в колесе — печати, а не слоты хотбара.
         for (KeyMapping k : mc.options.keyHotbarSlots) {
@@ -126,6 +127,12 @@ public final class ClientEvents {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onInteract(InputEvent.InteractionKeyMappingTriggered event) {
         if (ClientState.faint || Lotus.active() && !SealWheel.active()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (event.isAttack() && Rhythm.swallowing()) {
+            // ЛКМ только что сделала отскок в ритме — пока её не отпустят, она не бьёт и не копает.
             event.setCanceled(true);
             event.setSwingHand(false);
             return;

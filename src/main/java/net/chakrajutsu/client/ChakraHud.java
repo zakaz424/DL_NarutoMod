@@ -41,6 +41,7 @@ public final class ChakraHud {
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("tension"), TensionVignette::render);
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("infuse_flash"), InfuseMarkers::renderVignette);
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("condition"), ConditionOverlay::render);
+        event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("rhythm"), Rhythm::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ChakraJutsuMod.id("chakra"), ChakraHud::render);
         event.registerAboveAll(ChakraJutsuMod.id("lotus"), Lotus::render);
         event.registerAboveAll(ChakraJutsuMod.id("seal_wheel"), SealWheel::render);

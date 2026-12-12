@@ -90,8 +90,10 @@ public final class Mobility {
             if (p.isSprinting() && st.legs > 1f && !Exhaustion.tooTired(chakra)) {
                 double amount = 0.3 + 0.7 * Math.min(1f, st.legs / Limbs.BASE_CAP);
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-                st.legs -= 0.25f;
-                Exhaustion.tire(chakra, Exhaustion.RUN_TIRE);
+                if (p.level().getGameTime() > st.hopUntil) {
+                    st.legs -= 0.25f;
+                    Exhaustion.tire(chakra, Exhaustion.RUN_TIRE);
+                }
             } else if (speed.hasModifier(SPRINT_ID)) {
                 speed.removeModifier(SPRINT_ID);
             }
@@ -288,6 +290,8 @@ public final class Mobility {
             return;
         }
         chakra.trainAgility(kind == net.chakrajutsu.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
+        // Отскок в ритме бесплатный: пока летит, и бег чакру не тратит.
+        st.hopUntil = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.level().getGameTime() + 25 : 0;
         float taken = Math.max(0f, Math.min(used, st.legs));
         st.legs -= taken;
         Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);

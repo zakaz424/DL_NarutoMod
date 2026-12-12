@@ -58,6 +58,8 @@ public class CastState {
 
     // Распознавание силы.
     public float tension;
+    /** Отскок в ритме: до этого игрового времени бег не тратит чакру ног. */
+    public long hopUntil;
     public long horrorUntil;
 
     // Для медитации: положение в прошлом тике.

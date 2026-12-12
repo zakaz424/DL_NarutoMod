@@ -111,6 +111,11 @@ public final class Limbs {
         return 3 + (int) Math.min(3, Math.round(2 * dashFill(legs)));
     }
 
+    /** Длительность отскока по его длине — та же скорость, что у рывка такой длины. */
+    public static int dashTicksFor(double distance) {
+        return 3 + (int) Math.max(0, Math.min(3, Math.round(2 * (distance - 4) / 5)));
+    }
+
     /** Длина рывка в блоках: от 4; ~9 при полных ногах новичка; до ~15 у мастера. */
     public static double dashDistance(float legs) {
         return 4 + 5 * dashFill(legs);

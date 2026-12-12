@@ -122,6 +122,7 @@ public final class ClientMovement {
             water = wall = false;
             grabSide = -1;
             reachTarget = null;
+            Rhythm.stop();
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
             sendState();
             return;
@@ -134,6 +135,7 @@ public final class ClientMovement {
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
             dashLeft = 0;
             glide = false;
+            Rhythm.stop();
             sendState();
             return;
         }
@@ -143,6 +145,7 @@ public final class ClientMovement {
         tickWall(p, jump);
         tickRun(p);
         tickDash(p);
+        Rhythm.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || reachTarget != null, dashLeft > 0);
         agilityAir(p);
         wasJump = jump;
         sendState();
@@ -422,15 +425,55 @@ public final class ClientMovement {
      */
     private static void startDash(LocalPlayer p, Vec3 dir, float legs, double power, boolean sameTick) {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
-        int ticks = Limbs.dashTicks(eff);
+        launch(p, dir, Limbs.dashDistance(eff) * power, Limbs.dashTicks(eff), sameTick);
+    }
+
+    /** Сам полёт рывка: длина в блоках, за сколько тиков. Отсюда же считается следующий отскок в ритме. */
+    private static void launch(LocalPlayer p, Vec3 dir, double distance, int ticks, boolean sameTick) {
         Vec3 d = dir.normalize();
         // Вверх рывок слабее: это не полёт.
         if (d.y > 0) d = new Vec3(d.x, d.y * 0.65, d.z);
-        dashVelocity = d.scale(Limbs.dashDistance(eff) * power / ticks);
+        dashVelocity = d.scale(distance / ticks);
         dashLeft = ticks;
         dashFresh = sameTick;
         glide = false;
         p.setDeltaMovement(dashVelocity);
+        Rhythm.start(distance, ticks);
+    }
+
+    /**
+     * Отскок в ритме (ЛКМ сразу после приземления): без чакры, 95% прошлой скорости. Зажата R и чакры в ногах хватает —
+     * отскок на чакре, не слабее прошлого. Направление — взгляд с поправкой на WASD; круто вверх нельзя: это бег, не полёт.
+     */
+    static void hop(LocalPlayer p, double free, int ticks, double last) {
+        double yaw = Math.toRadians(p.getYRot());
+        Vec3 fwd = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), left = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
+        Vec3 flat = fwd.scale(inForward).add(left.scale(inStrafe));
+        if (flat.lengthSqr() < 1.0E-4) flat = fwd;
+        flat = flat.normalize();
+        double up = Mth.clamp(p.getLookAngle().y + 0.2, 0.3, 0.45);
+        Vec3 dir = new Vec3(flat.x, up, flat.z);
+        float legs = legs();
+        jumped = true;
+        water = false;
+        if (ClientEvents.charging() && legs >= Limbs.BOOST_MIN) {
+            float eff = Limbs.dashLegs(legs, p.getArmorValue());
+            double strong = Limbs.dashDistance(eff) * 1.3;
+            launch(p, dir, Math.max(last, strong), strong > last ? Limbs.dashTicks(eff) : ticks, false);
+            boost(p, MoveBoostPayload.DASH, legs);
+            return;
+        }
+        launch(p, dir, free, ticks, false);
+        PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.HOP, 0f));
+        p.playSound(SoundEvents.BREEZE_JUMP, 0.35f, 1.5f);
+        BlockPos under = BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ());
+        BlockState ground = p.level().getBlockState(under);
+        if (!ground.isAir()) {
+            for (int i = 0; i < 10; i++) {
+                p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.5,
+                        p.getY() + 0.1, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.5, -flat.x * 0.15, 0.1, -flat.z * 0.15);
+            }
+        }
     }
 
     private static void tickDash(LocalPlayer p) {
@@ -456,6 +499,7 @@ public final class ClientMovement {
             if (blocked || inForward == 0 && inStrafe == 0) {
                 // Клавиши отпущены — встал как вкопанный (вниз всё же падает дальше).
                 p.setDeltaMovement(dashVelocity.x * 0.06, Math.min(0, dashVelocity.y * 0.5), dashVelocity.z * 0.06);
+                if (p.horizontalCollision || inForward == 0 && inStrafe == 0) Rhythm.stop();
             } else {
                 // Зажаты — остаток инерции несёт по пологой дуге.
                 double h = dashVelocity.horizontalDistance();
@@ -821,10 +865,13 @@ public final class ClientMovement {
         jumped = true;
         var options = Minecraft.getInstance().options;
         boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
-        if (!up && !dash) return;
         float legs = legs();
-        if (legs < Limbs.BOOST_MIN) return;
+        if (!up && !dash || legs < Limbs.BOOST_MIN) {
+            if (!up) Rhythm.onPlainJump(p);
+            return;
+        }
         if (up) {
+            Rhythm.stop();
             double v0 = Limbs.boostedJumpVelocity(legs);
             Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x, v0, v.z);
@@ -886,6 +933,7 @@ public final class ClientMovement {
         grabSide = -1;
         climbTicks = -1;
         jumped = magnet = false;
+        Rhythm.stop();
         reachTarget = null;
         dashLeft = 0;
         glide = false;
