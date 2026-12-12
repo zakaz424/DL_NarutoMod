@@ -39,6 +39,11 @@ public final class ClientMovement {
     /** Сторона стены, на которой стоит игрок (Direction 2D), −1 — не на стене. */
     private static int wallSide = -1;
     private static int wallCooldown;
+    /** Shift зажат ещё с прыжка — первые тики полёта не цепляется (нажатый в воздухе цепляет сразу). */
+    private static int grabDelay;
+    private static final int GRAB_AFTER_JUMP = 7, GRAB_AFTER_HOP = 3;
+    /** Тише этой скорости (блоков в тик) полёт — прыжок на месте, а не пролёт мимо стены. */
+    private static final double PASS_SPEED = 0.15;
     /** Сколько тиков подряд игрок шагом упирается в стену (на стену встают не от случайного касания). */
     private static int pushTicks;
     /** Зацеп за стену в воздухе: сторона стены (Direction 2D), −1 — нет; сколько тиков висит. Тело вертикально. */
@@ -260,6 +265,7 @@ public final class ClientMovement {
     private static void tickWall(LocalPlayer p, boolean jump) {
         float legs = legs();
         if (wallCooldown > 0) wallCooldown--;
+        grabDelay = inShift ? Math.max(0, grabDelay - 1) : 0;
         if (wallSide < 0) {
             wall = false;
             // На стену встают только шагом: подбежал спринтом — просто упёрся. На стене бежать можно.
@@ -274,13 +280,13 @@ public final class ClientMovement {
                     p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
                 }
             }
-            // Зацеп в воздухе (отдельно от хождения по стене): летишь возле стены, смотришь на неё и жмёшь Shift.
+            // Зацеп в воздухе (отдельно от хождения по стене): летишь возле стены с зажатым Shift — нажатым сейчас или заранее.
             if (grabSide >= 0) {
                 tickGrab(p);
             } else if (reachTarget != null) {
                 tickReach(p);
-            } else if (!p.onGround() && inShift && !water && wallCooldown == 0 && !p.isInWater()) {
-                if (!startCeiling(p) && !startGrab(p)) startReach(p);
+            } else if (!p.onGround() && inShift && !water && wallCooldown == 0 && grabDelay == 0 && !p.isInWater()) {
+                if (!startCeiling(p) && !startGrab(p) && !startReach(p)) startPassing(p);
             }
             if (wallSide < 0) return;
         }
@@ -488,6 +494,7 @@ public final class ClientMovement {
         float legs = legs();
         jumped = true;
         water = false;
+        grabDelay = GRAB_AFTER_HOP;
         if (ClientEvents.charging() && legs >= Limbs.BOOST_MIN) {
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
             double strong = Limbs.dashDistance(eff) * 1.3;
@@ -832,14 +839,66 @@ public final class ClientMovement {
      * рывок к стене до 6…8 блоков (чакра из ног пропорционально расстоянию), без неё — тянется до 3 блоков (мягко,
      * гравитация слабее). Долетел — зацеп; отпустил Shift — обычное падение.
      */
-    private static void startReach(LocalPlayer p) {
+    private static boolean startReach(LocalPlayer p) {
+        Vec3 target = reachPoint(p, reachRange());
+        if (target == null) return false;
+        pullTo(p, target, reachDir);
+        return true;
+    }
+
+    /** Откуда притягивает: 6…8 блоков с чакрой в ногах, 3 без неё. */
+    private static double reachRange() {
+        float legs = legs();
+        if (legs < Limbs.WALL_MIN) return REACH_PLAIN;
+        double fill = Math.min(1.0, (legs - Limbs.WALL_MIN) / Math.max(1.0, Limbs.capacity(ClientState.control) - Limbs.WALL_MIN));
+        return REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * fill;
+    }
+
+    /**
+     * Shift зажат, и персонаж пролетает мимо блока: смотреть на него не нужно. Цепляется за ближайший, когда поравнялся
+     * с ним (дальше он только удаляется) или оказался вплотную. Стены позади и прыжок на месте не считаются.
+     */
+    private static void startPassing(LocalPlayer p) {
+        Vec3 v = new Vec3(p.getDeltaMovement().x, 0, p.getDeltaMovement().z);
+        if (v.length() < PASS_SPEED) return;
+        Vec3 dir = v.normalize(), hands = p.position().add(0, 1.1, 0);
+        double range = reachRange(), best = range;
+        Vec3 target = null;
+        Direction side = null;
+        int y = Mth.floor(hands.y), r = (int) Math.ceil(range) + 1;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int x = Mth.floor(p.getX()) - r; x <= Mth.floor(p.getX()) + r; x++) {
+            for (int z = Mth.floor(p.getZ()) - r; z <= Mth.floor(p.getZ()) + r; z++) {
+                var shape = p.level().getBlockState(at.set(x, y, z)).getCollisionShape(p.level(), at);
+                if (shape.isEmpty()) continue;
+                var box = shape.bounds().move(x, y, z);
+                for (Direction out : Direction.Plane.HORIZONTAL) {
+                    boolean xAxis = out.getAxis() == Direction.Axis.X;
+                    double face = out == Direction.EAST ? box.maxX : out == Direction.WEST ? box.minX : out == Direction.SOUTH ? box.maxZ : box.minZ;
+                    if (((xAxis ? p.getX() : p.getZ()) - face) * (xAxis ? out.getStepX() : out.getStepZ()) < 0.29) continue;
+                    Vec3 feet = xAxis ? new Vec3(face + out.getStepX() * 0.3001, p.getY(), Mth.clamp(p.getZ(), box.minZ + 0.01, box.maxZ - 0.01))
+                            : new Vec3(Mth.clamp(p.getX(), box.minX + 0.01, box.maxX - 0.01), p.getY(), face + out.getStepZ() * 0.3001);
+                    Vec3 to = feet.subtract(p.position());
+                    double dist = to.length();
+                    if (dist >= best) continue;
+                    double ahead = dist < 1.0E-3 ? 0 : to.dot(dir) / dist;
+                    if (ahead < -0.4 || ahead > 0.3 && dist > 1.0) continue;
+                    if (!p.level().noCollision(p, p.getDimensions(p.getPose()).makeBoundingBox(feet).deflate(0.01))) continue;
+                    if (p.level().clip(new net.minecraft.world.level.ClipContext(hands, feet.add(0, 1.1, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                            net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() != net.minecraft.world.phys.HitResult.Type.MISS) continue;
+                    best = dist;
+                    target = feet;
+                    side = out.getOpposite();
+                }
+            }
+        }
+        if (target != null && !(best <= 1.0 && grabToward(p, side))) pullTo(p, target, side.get2DDataValue());
+    }
+
+    private static void pullTo(LocalPlayer p, Vec3 target, int side) {
         float legs = legs();
         boolean chakra = legs >= Limbs.WALL_MIN;
-        double fill = Math.min(1.0, (legs - Limbs.WALL_MIN) / Math.max(1.0, Limbs.capacity(ClientState.control) - Limbs.WALL_MIN));
-        double range = chakra ? REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * Math.max(0.0, fill) : REACH_PLAIN;
-        Vec3 target = reachPoint(p, range);
-        if (target == null) return;
-        reachSide = reachDir;
+        reachSide = side;
         reachTarget = target;
         reachTicks = 0;
         reachFast = chakra;
@@ -879,7 +938,10 @@ public final class ClientMovement {
         }
         if (dist < 0.4 || p.horizontalCollision) {
             reachTarget = null;
-            if (inShift && !grabToward(p, d)) p.setDeltaMovement(p.getDeltaMovement().scale(0.3));
+            if (inShift && !grabToward(p, d)) {
+                p.setDeltaMovement(p.getDeltaMovement().scale(0.3));
+                wallCooldown = 8; // ухватиться не за что — не тянет снова и снова
+            }
             return;
         }
         if (!inShift || p.onGround() || p.isInWater() || reachTicks > 40) {
@@ -1107,6 +1169,7 @@ public final class ClientMovement {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player || wallSide >= 0) return;
         jumped = true;
         airDashDelay = AFTER_JUMP;
+        grabDelay = GRAB_AFTER_JUMP;
         var options = Minecraft.getInstance().options;
         boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
         float legs = legs();

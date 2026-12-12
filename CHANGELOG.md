@@ -14,6 +14,7 @@
 - Rhythm bounces aim the same way: look at a wall, ledge or bar in the window and the bounce lands on top with its speed and tempo kept.
 - Rhythm bounces follow the camera in any direction, straight up included, at the same speed.
 - From Chunin agility, landing on the edge of a block in tempo no longer slips off, and LMB still works for a moment after stepping off.
+- Wall grab also works with Shift already held: fly past a block within reach and you catch it without looking at it.
 - Low obstacles no longer stop you at speed: the flight path rises over them, one-block steps are taken on the move.
 - Chakra in hand (LMB in wheel) for a strong punch.
 - Sensing: tension strokes and fear paralysis from much stronger players.
@@ -31,6 +32,7 @@
 - Отскоки в ритме наводятся так же: смотришь в окне на стену, уступ или перекладину, и отскок приземляет сверху, сохраняя скорость и темп.
 - Отскок в ритме летит, куда смотрит камера, в том числе прямо вверх, с той же скоростью.
 - С ловкостью от чуунина персонаж в темпе не соскальзывает с края блока, а сойдя с него, ещё мгновение может отскочить по ЛКМ.
+- Зацеп за стену срабатывает и с заранее зажатым Shift: пролетая мимо блока в пределах досягаемости, персонаж хватается за него, даже не глядя.
 - Невысокие препятствия на скорости больше не останавливают: полёт поднимается над ними, блок в один переступается на ходу.
 - Чакра в руке (ЛКМ в колесе) для сильного удара.
 - Чувство силы: штрихи напряжения и паралич страхом от намного более сильных игроков.
