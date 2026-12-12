@@ -104,5 +104,26 @@ public final class Limbs {
         return velocityFor(apex(VANILLA_JUMP) + jumpExtra(legs));
     }
 
+    // ---- Рывок: сродни телепорту — сразу полная скорость, она не падает до конца, и резкая остановка.
+
+    /** Сколько длится рывок (тиков): слабый … с полными ногами и контролем. */
+    public static int dashTicks(float legs) {
+        return 3 + (int) Math.min(3, Math.round(2 * dashFill(legs)));
+    }
+
+    /** Длина рывка в блоках: от 4; ~9 при полных ногах новичка; до ~15 у мастера. */
+    public static double dashDistance(float legs) {
+        return 4 + 5 * dashFill(legs);
+    }
+
+    private static double dashFill(float legs) {
+        return Math.max(0, (legs - BOOST_MIN) / (BASE_CAP - BOOST_MIN));
+    }
+
+    /** Обычная броня тяжёлая: на рывок уходит больше чакры, и из той же чакры он короче (алмазная — в 2,2 раза). */
+    public static float dashLegs(float legs, int armor) {
+        return Math.max(BOOST_MIN, legs / (1f + 0.06f * Math.max(0, armor)));
+    }
+
     private Limbs() {}
 }

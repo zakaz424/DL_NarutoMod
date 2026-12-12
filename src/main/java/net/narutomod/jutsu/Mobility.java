@@ -281,7 +281,11 @@ public final class Mobility {
         Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);
         p.resetFallDistance();
         // Смягчить приземление на ту высоту, что прибавила чакра (+ запас), в течение 5 секунд.
-        st.boostSoften = (float) Limbs.jumpExtra(taken) + 1.5f + (kind == net.narutomod.network.MoveBoostPayload.DASH_DOWN ? 4f : 0f);
+        st.boostSoften = switch (kind) {
+            case net.narutomod.network.MoveBoostPayload.JUMP -> (float) Limbs.jumpExtra(taken) + 1.5f;
+            case net.narutomod.network.MoveBoostPayload.DASH_DOWN -> (float) Limbs.dashDistance(taken) + 3f;
+            default -> (float) Limbs.dashDistance(taken) * 0.7f + 2f; // рывок может унести вверх
+        };
         st.boostUntil = p.level().getGameTime() + 100;
         p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
     }

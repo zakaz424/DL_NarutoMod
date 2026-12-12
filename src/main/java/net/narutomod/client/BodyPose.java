@@ -12,6 +12,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.narutomod.NarutoMod;
+import net.narutomod.chakra.WallState;
 import net.narutomod.network.BodyStatePayload;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -28,6 +29,7 @@ import org.joml.Vector3f;
  *   <li>Стена: персонаж разворачивается горизонтально, ногами на стену. Модель поворачивается на 90° вокруг
  *       оси вдоль стены (ступни касаются стены), камера — вместе с ним: стена становится «полом», мышь водит
  *       взгляд относительно новой ориентации. Переход ~0,25 с. Хитбокс остаётся вертикальным.</li>
+ *   <li>Потолок: то же, но поворот на 180° — полная инверсия, пол становится небом.</li>
  *   <li>Бег ниндзя: при спринте с чакрой в ногах корпус наклонён вперёд, руки отведены назад (руки рисует
  *       HandAnimation). Переход ~0,15 с. Печати и стена главнее бега.</li>
  * </ul>
@@ -41,12 +43,33 @@ public final class BodyPose {
     private static final float WALL_TIME = 0.25f, RUN_TIME = 0.15f;
     private static final float LEAN = (float) Math.toRadians(25);
 
-    /** Плавные состояния по игрокам: {стена 0…1, бег 0…1, сторона стены (2D), время последнего кадра}. */
+    /**
+     * Плавные состояния по игрокам. Ориентация — поворот на angle вокруг горизонтальной оси axis: 0 — стоя,
+     * 90° — на стене (ось up × n), 180° — на потолке. shift — откуда «приехала» опора модели (в блоках от новой),
+     * сходит к нулю вместе с поворотом.
+     */
     private static final class Blend {
-        float wall, run;
+        float angle, run, total = 1f;
         int side = -1;
+        Vector3f axis = new Vector3f(1, 0, 0);
+        Vector3f shift = new Vector3f();
         long last;
+
+        float target() {
+            return side < 0 ? 0f : side == WallState.CEILING ? PI : PI / 2;
+        }
+
+        Quaternionf frame() {
+            return new Quaternionf().rotationAxis(angle, axis);
+        }
+
+        /** Сколько перехода осталось: 1 — только начался, 0 — закончился. */
+        float left() {
+            return total < 1.0E-4f ? 0f : Math.min(1f, Math.abs(target() - angle) / total);
+        }
     }
+
+    private static final float PI = (float) Math.PI;
 
     private static final Map<Integer, Blend> BLENDS = new HashMap<>();
 
@@ -58,16 +81,20 @@ public final class BodyPose {
     // ------------------------------------------------------------------ математика
 
     /** Нормаль стены наружу (от стены к игроку). */
-    static Vector3f outward(int side2d) {
-        Direction d = Direction.from2DDataValue(side2d);
-        return new Vector3f(-d.getStepX(), 0, -d.getStepZ());
+    static Vector3f outward(int side) {
+        Direction d = WallState.into(side);
+        return new Vector3f(-d.getStepX(), -d.getStepY(), -d.getStepZ());
     }
 
-    /** Поворот тела/камеры на стене, t = 0…1. */
-    static Quaternionf frame(int side2d, float t) {
-        Vector3f n = outward(side2d);
-        Vector3f axis = new Vector3f(0, 1, 0).cross(n).normalize();
-        return new Quaternionf().rotationAxis((float) (Math.PI / 2) * t, axis);
+    /** Ось поворота стены: up × n. */
+    private static Vector3f wallAxis(int side2d) {
+        return new Vector3f(0, 1, 0).cross(outward(side2d)).normalize();
+    }
+
+    /** Полный поворот тела на стене (90°) или потолке (180°; вокруг какой горизонтальной оси — для движения всё равно). */
+    static Quaternionf frame(int side) {
+        return side == WallState.CEILING ? new Quaternionf().rotationAxis(PI, new Vector3f(1, 0, 0))
+                : new Quaternionf().rotationAxis(PI / 2, wallAxis(side));
     }
 
     /** Направление взгляда Minecraft по углам (градусы). */
@@ -108,7 +135,7 @@ public final class BodyPose {
      * Возвращает мировой вектор длиной до 1 (в плоскости стены).
      */
     static net.minecraft.world.phys.Vec3 wallMove(int side2d, float worldYaw, float worldPitch, float forward, float strafe) {
-        Quaternionf f = frame(side2d, 1f);
+        Quaternionf f = frame(side2d);
         Vector3f local = new Quaternionf(f).conjugate().transform(dir(worldYaw, worldPitch));
         double yaw = Math.toRadians(yawOf(local));
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -124,7 +151,7 @@ public final class BodyPose {
         Player p = event.getEntity();
         if (!p.level().isClientSide()) return;
         Blend b = BLENDS.get(p.getId());
-        if (b == null || b.side < 0 || b.wall < 0.5f) return;
+        if (b == null || b.side < 0 || b.left() > 0.5f) return;
         double dx = p.getX() - p.xo, dy = p.getY() - p.yo, dz = p.getZ() - p.zo;
         float dist = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         p.walkAnimation.update(Math.min(dist * 4f, 1f), 0.4f);
@@ -152,11 +179,51 @@ public final class BodyPose {
         float dt = b.last == 0 ? 1f : Math.min(0.1f, (now - b.last) / 1000f);
         b.last = now;
         int[] t = target(p);
-        if (t[0] >= 0) b.side = t[0];
-        b.wall = approach(b.wall, t[0] >= 0 ? 1f : 0f, dt / WALL_TIME);
+        if (t[0] != b.side) change(p, b, t[0]);
+        float rate = PI / 2 / WALL_TIME * (b.total > PI * 0.6f ? 1.5f : 1f); // переворот на 180° — чуть быстрее
+        b.angle = approach(b.angle, b.target(), dt * rate);
         b.run = approach(b.run, t[1], dt / RUN_TIME);
-        if (b.wall <= 0f && t[0] < 0) b.side = -1;
         return b;
+    }
+
+    /** Смена опоры (пол ↔ стена ↔ потолок): выбирает ось, вокруг которой тело повернётся, взгляд в мире не прыгает. */
+    private static void change(Player p, Blend b, int to) {
+        int from = b.side;
+        Vector3f axis = b.axis;
+        if (to == WallState.CEILING) {
+            // Со стены — дальше вокруг той же оси; с пола — кувырок через бок: вперёд остаётся впереди.
+            if (b.angle < 0.05f) axis = heading(p, b.axis);
+        } else if (to >= 0) {
+            axis = wallAxis(to);
+        } else if (from == WallState.CEILING) {
+            axis = heading(p, b.axis);
+        }
+        boolean self = p == Minecraft.getInstance().player && camActive;
+        Vector3f look = self ? b.frame().transform(dir(localYaw, localPitch)) : null;
+        b.axis = axis;
+        b.side = to;
+        b.total = Math.abs(b.target() - b.angle);
+        if (self) {
+            Vector3f local = b.frame().conjugate().transform(look);
+            localYaw = yawOf(local);
+            localPitch = pitchOf(local);
+        }
+        if (to == WallState.CEILING) {
+            b.shift = from < 0 ? new Vector3f(0, -1.8f, 0) : outward(from).mul(-0.31f).add(0, -0.3f, 0);
+        } else if (from == WallState.CEILING) {
+            b.shift = to < 0 ? new Vector3f(0, 1.8f, 0) : outward(to).mul(0.3f).add(0, 0.31f, 0);
+        } else if (to >= 0) {
+            b.shift = outward(to).mul(0.3f).add(0, -0.9f, 0);
+        } else {
+            b.shift = outward(from).mul(-0.3f).add(0, 0.3f, 0);
+        }
+    }
+
+    /** Горизонтальное направление взгляда в мире. */
+    private static Vector3f heading(Player p, Vector3f fallback) {
+        Vector3f d = dir(p.getYRot(), p.getXRot());
+        d.y = 0;
+        return d.length() < 0.05f ? fallback : d.normalize();
     }
 
     private static float approach(float v, float target, float step) {
@@ -169,20 +236,32 @@ public final class BodyPose {
      */
     public static net.minecraft.world.phys.Vec3 cameraEye(net.minecraft.world.entity.Entity e, net.minecraft.world.phys.Vec3 feet,
                                                          net.minecraft.world.phys.Vec3 vanilla) {
-        Blend b = BLENDS.get(e.getId());
-        if (b == null || b.side < 0 || b.wall <= 0f) return null;
-        net.minecraft.world.phys.Vec3 n = net.narutomod.chakra.WallState.out(b.side);
-        double eye = net.narutomod.chakra.WallState.EYE, half = net.narutomod.chakra.WallState.HALF;
-        net.minecraft.world.phys.Vec3 wallEye, other;
-        if (net.narutomod.chakra.WallState.side(e) >= 0) {
-            wallEye = feet.add(n.scale(eye));
-            other = feet.add(n.scale(half)).add(0, eye - net.narutomod.chakra.WallState.RAISE, 0); // где были глаза стоя
-        } else {
-            other = vanilla;
-            wallEye = feet.add(n.scale(eye - half)).add(0, 0.3, 0); // ступни на стене были выше и ближе к ней
+        if (!(e instanceof Player)) return null;
+        int side = WallState.side(e);
+        net.minecraft.world.phys.Vec3 eye = side >= 0 ? WallState.eye(feet, side) : vanilla;
+        long now = Util.getMillis();
+        if (eyeId != e.getId() || lastEye == null) {
+            eyeId = e.getId();
+            eyeSide = side;
+            eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
+        } else if (side != eyeSide) {
+            // Опора сменилась: глаза плавно переезжают из прежней точки в новую.
+            eyeTime = WALL_TIME * (side + eyeSide == WallState.CEILING - 1 ? 1.33f : 1f);
+            eyeSide = side;
+            eyeDelta = lastEye.subtract(eye);
+            if (eyeDelta.lengthSqr() > 16) eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
+            eyeStart = now;
         }
-        return other.lerp(wallEye, b.wall);
+        double left = Math.max(0, 1 - (now - eyeStart) / 1000.0 / eyeTime);
+        if (left <= 0) eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
+        lastEye = eye.add(eyeDelta.scale(left));
+        return side < 0 && left <= 0 ? null : lastEye;
     }
+
+    private static int eyeId, eyeSide = -1;
+    private static float eyeTime = WALL_TIME;
+    private static long eyeStart;
+    private static net.minecraft.world.phys.Vec3 lastEye, eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
 
     /** Насколько игрок в позе бега ниндзя (0…1) — для рук в HandAnimation. */
     static float run(Player p) {
@@ -203,7 +282,7 @@ public final class BodyPose {
         LocalPlayer p = mc.player;
         if (p == null) return;
         Blend b = update(p);
-        if (b.side < 0 || b.wall <= 0f) {
+        if (b.side < 0 && b.angle <= 0f) {
             camActive = false;
             lastMouseX = Double.NaN;
             return;
@@ -215,7 +294,7 @@ public final class BodyPose {
             localPitch = p.getXRot();
         }
         turnByMouse(mc);
-        Quaternionf f = frame(b.side, b.wall);
+        Quaternionf f = b.frame();
         Vector3f look = f.transform(dir(localYaw, localPitch));
         float yaw = yawOf(look), pitch = pitchOf(look);
         p.setYRot(yaw);
@@ -263,22 +342,16 @@ public final class BodyPose {
     public static void onRenderPre(RenderPlayerEvent.Pre event) {
         if (event.isCanceled() || !(event.getEntity() instanceof AbstractClientPlayer p)) return;
         Blend b = update(p);
-        boolean wall = b.side >= 0 && b.wall > 0f;
+        boolean wall = b.side >= 0 || b.angle > 0f;
         if (!wall && b.run <= 0f) return;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         SAVED.put(p.getId(), new float[]{p.yBodyRot, p.yBodyRotO, p.yHeadRot, p.yHeadRotO, p.getXRot(), p.xRotO});
         if (wall) {
-            Quaternionf f = frame(b.side, b.wall);
-            Vector3f n = outward(b.side);
-            // Опора — ступни на стене. Пока игрок на стене, его позиция уже там; в переходе опора плавно
-            // смещается от прежних ступней (стоя у стены) к ступням на стене.
-            float k = 1f - b.wall;
-            if (net.narutomod.chakra.WallState.side(p) >= 0) {
-                ps.translate(n.x * 0.3f * k, -0.9f * k, n.z * 0.3f * k);
-            } else {
-                ps.translate(-n.x * 0.3f * b.wall, 0.3f * b.wall, -n.z * 0.3f * b.wall);
-            }
+            Quaternionf f = b.frame();
+            // Позиция игрока уже на новой опоре; в переходе модель плавно съезжает к ней от прежних ступней.
+            float k = b.left();
+            ps.translate(b.shift.x * k, b.shift.y * k, b.shift.z * k);
             ps.mulPose(f);
             // Тело смотрит по локальному взгляду.
             Vector3f local = new Quaternionf(f).conjugate().transform(dir(p.getYRot(), p.getXRot()));
@@ -315,6 +388,7 @@ public final class BodyPose {
         SAVED.clear();
         camActive = false;
         lastMouseX = Double.NaN;
+        lastEye = null;
     }
 
     private BodyPose() {}

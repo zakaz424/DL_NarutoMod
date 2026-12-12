@@ -26,8 +26,8 @@ public abstract class HitboxDebugWallMixin {
         }
         Vec3 n = WallState.out(side);
         double e = WallState.EYE, h = WallState.HALF;
-        double cx = n.x * e, cz = n.z * e;
-        double ex = n.x != 0 ? 0.01 : h, ez = n.z != 0 ? 0.01 : h;
-        LevelRenderer.renderLineBox(ps, buf, cx - ex, -h, cz - ez, cx + ex, h, cz + ez, r, g, b, a);
+        double cx = n.x * e, cy = n.y * e, cz = n.z * e;
+        double ex = n.x != 0 ? 0.01 : h, ey = n.y != 0 ? 0.01 : h, ez = n.z != 0 ? 0.01 : h;
+        LevelRenderer.renderLineBox(ps, buf, cx - ex, cy - ey, cz - ez, cx + ex, cy + ey, cz + ez, r, g, b, a);
     }
 }

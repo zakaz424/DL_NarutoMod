@@ -15,8 +15,10 @@ import net.minecraft.world.phys.Vec3;
  * хитбокс повёрнут — 1,8 блока от стены наружу, 0,6 × 0,6 поперёк; глаза — в 1,62 от стены.
  * Сторона стены на сервере — в CastState (с клиента приходит в MovementStatePayload), на клиенте —
  * в CLIENT (свой игрок — из ClientMovement, другие — из BodyStatePayload).
+ * Сторона 4 (CEILING) — потолок: полная инверсия, ступни на потолке, голова вниз.
  */
 public final class WallState {
+    public static final int CEILING = 4;
     public static final double EYE = 1.62, LENGTH = 1.8, HALF = 0.3;
     /**
      * Встал на стену с земли: ступни выше прежних на столько — тело ложится горизонтально на уровне прежних глаз,
@@ -35,13 +37,19 @@ public final class WallState {
         return p.getData(ModAttachments.CAST).wallSide - 1;
     }
 
-    /** Нормаль стены наружу. */
+    /** Направление «вниз» для стоящего на поверхности: в стену или вверх, в потолок. */
+    public static Direction into(int side) {
+        return side == CEILING ? Direction.UP : Direction.from2DDataValue(side);
+    }
+
+    /** Нормаль стены (потолка) наружу. */
     public static Vec3 out(int side) {
-        Direction d = Direction.from2DDataValue(side);
-        return new Vec3(-d.getStepX(), 0, -d.getStepZ());
+        Direction d = into(side);
+        return new Vec3(-d.getStepX(), -d.getStepY(), -d.getStepZ());
     }
 
     public static AABB box(Vec3 feet, int side) {
+        if (side == CEILING) return new AABB(feet.x - HALF, feet.y - LENGTH, feet.z - HALF, feet.x + HALF, feet.y, feet.z + HALF);
         Vec3 n = out(side);
         double x0 = feet.x, x1 = feet.x + n.x * LENGTH, z0 = feet.z, z1 = feet.z + n.z * LENGTH;
         if (n.x == 0) { x0 = feet.x - HALF; x1 = feet.x + HALF; }
@@ -77,6 +85,29 @@ public final class WallState {
     /** Сошёл со стены: обратно в обычную стойку у стены (чуть ниже, чтобы не задеть потолок). */
     public static Vec3 offWall(Vec3 pos, int side) {
         return pos.add(out(side).scale(HALF)).add(0, -0.3, 0);
+    }
+
+    /**
+     * Перенос ступней при смене опоры (−1 — обычная стойка). Клиент и сервер вызывают его с одной и той же позицией,
+     * поэтому приходят в одну точку и сервер не «отдёргивает» игрока.
+     */
+    public static Vec3 transition(Entity e, Vec3 pos, int from, int to) {
+        if (from == to) return pos;
+        if (to == CEILING) {
+            Vec3 base = from >= 0 ? pos.add(out(from).scale(HALF + 0.01)) : pos;
+            double fallback = from >= 0 ? pos.y + HALF : pos.y + LENGTH;
+            Vec3 start = from >= 0 ? base : base.add(0, 1.0, 0);
+            var hit = e.level().clip(new net.minecraft.world.level.ClipContext(start, start.add(0, 3, 0),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
+            double y = hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? hit.getLocation().y : fallback;
+            return new Vec3(base.x, y - 0.001, base.z);
+        }
+        if (from == CEILING) {
+            // Вниз головой → стоя: тело занимает то же место; на стену — ступни на её поверхность, под самый потолок.
+            return to < 0 ? pos.add(0, -LENGTH, 0) : pos.add(out(to).scale(-HALF)).add(0, -HALF - 0.01, 0);
+        }
+        Vec3 upright = from >= 0 ? offWall(pos, from) : pos;
+        return to >= 0 ? onWall(upright, to) : upright;
     }
 
     private WallState() {}
