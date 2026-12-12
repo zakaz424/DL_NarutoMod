@@ -49,6 +49,7 @@
   "msg.narutomod.overflow": "Spirit chakra is gone - the technique draws on your body",
   "msg.narutomod.weak": "Your chakra is gone: your legs give way",
   "msg.narutomod.faint": "Your body gives out",
+  "msg.narutomod.interrupted": "Your seals are broken",
   "msg.narutomod.horror": "Their chakra is so heavy your body won't obey",
   "msg.narutomod.need_concentration": "Not enough control: hold the concentration seal",
   "key.narutomod.dispel": "Dispel technique (clones, mist, seals)",

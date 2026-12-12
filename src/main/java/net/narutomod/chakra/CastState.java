@@ -53,6 +53,9 @@ public class CastState {
     public long boostUntil;
     public float boostSoften;
 
+    /** Тик последней проверки «сбили ли каст» (удар и отбрасывание — одна проверка). */
+    public long interruptRoll = -1;
+
     // Распознавание силы.
     public float tension;
     public long horrorUntil;

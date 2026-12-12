@@ -31,6 +31,7 @@ public final class ClientState {
             case net.narutomod.network.InfuseMarkPayload.THRESHOLD -> thresholdAt = net.minecraft.Util.getMillis();
             case net.narutomod.network.InfuseMarkPayload.MAX_ON -> overflowing = true;
             case net.narutomod.network.InfuseMarkPayload.MAX_OFF -> overflowing = false;
+            case net.narutomod.network.InfuseMarkPayload.INTERRUPT -> ClientEvents.onInterrupted();
             default -> { }
         }
     }

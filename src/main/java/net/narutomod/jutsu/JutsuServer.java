@@ -234,6 +234,7 @@ public final class JutsuServer {
 
         Mobility.tick(player, chakra, st, moving);
         markMax(player, chakra, st, level, now);
+        if (now % 20 == 0) Interruption.tick(player, chakra, st);
         if (now % 4 == 0) Mobility.sense(player, chakra, st);
         sync(player, chakra, st, now % 40 == 0);
     }

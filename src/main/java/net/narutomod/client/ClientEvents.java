@@ -99,6 +99,15 @@ public final class ClientEvents {
         }
     }
 
+    /** Удар сбил каст: руки разведены, колесо закрыто без отправки печатей. */
+    static void onInterrupted() {
+        SealWheel.cancel();
+        Lotus.stop();
+        ClientState.concentration = false;
+        ClientState.handFocusing = false;
+        sentPose = -1;
+    }
+
     /** R зажата и техника не сложена — чакра копится в конечностях. */
     static boolean charging() {
         return infusing && ClientState.prepared == null;

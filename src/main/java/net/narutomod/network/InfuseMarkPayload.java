@@ -12,7 +12,9 @@ import net.narutomod.NarutoMod;
  * (чакра «вытекает» из индикатора) и перестал.
  */
 public record InfuseMarkPayload(int kind) implements CustomPacketPayload {
-    public static final int THRESHOLD = 1, MAX_ON = 2, MAX_OFF = 3;
+    public static final int THRESHOLD = 1, MAX_ON = 2, MAX_OFF = 3,
+            /** Каст сбит ударом: колесо закрывается, печати рассыпаются. */
+            INTERRUPT = 4;
     public static final Type<InfuseMarkPayload> TYPE = new Type<>(NarutoMod.id("infuse_mark"));
     public static final StreamCodec<ByteBuf, InfuseMarkPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, InfuseMarkPayload::kind,
