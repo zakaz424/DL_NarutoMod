@@ -291,7 +291,7 @@ public final class Mobility {
         }
         chakra.trainAgility(kind == net.chakrajutsu.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
         // Отскок в ритме бесплатный: пока летит, и бег чакру не тратит.
-        st.hopUntil = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.level().getGameTime() + 25 : 0;
+        st.hopUntil = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.level().getGameTime() + 45 : 0;
         float taken = Math.max(0f, Math.min(used, st.legs));
         st.legs -= taken;
         Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);

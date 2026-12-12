@@ -16,84 +16,151 @@ import net.chakrajutsu.chakra.Limbs;
 import org.joml.Matrix4f;
 
 /**
- * Ритм: разогнался рывком или прыжком с быстрого бега — сразу после приземления ЛКМ отскакивает дальше без чакры,
- * сохраняя 95% скорости. С зажатой R отскок идёт на чакре ног и не слабее прошлого. Остановился, врезался
- * или опоздал — ритм сбит. Окно видно: перед землёй к прицелу сходятся две дуги, в окно по краям экрана — виньетка.
+ * Ритм. Разгон: рывки на чакре (Ctrl+прыжок) подряд, каждый следующий быстрее. Набрал скорость — включается темп:
+ * ещё в полёте, до приземления, открывается окно, и ЛКМ в нём останавливает персонажа на полсекунды (ловит
+ * концентрацию, игрок выбирает, куда дальше), после чего он отскакивает без чакры с 95% прошлой скорости.
+ * С зажатой R отскок идёт на чакре ног и не слабее прошлого. Пока окно открыто, прыжок и рывок не срабатывают.
  */
 public final class Rhythm {
     static final double KEEP = 0.95;
-    /** Окно после приземления (тики) и с какого разгона (блоков за прыжок) ритма уже нет. */
-    private static final int WINDOW = 8;
-    private static final double MIN_DISTANCE = 3.5;
-    /** Быстрее обычного спринта (0,28 блока/тик) — с такого бега прыжок начинает ритм. */
-    private static final double RUN_SPEED = 0.34;
-    /** За сколько тиков до земли показывать сходящиеся дуги. */
-    private static final int LEAD = 12;
+    /** Окно (тики): за сколько до приземления открывается и сколько держится после него. */
+    private static final int BEFORE = 5, AFTER = 3;
+    /** Сколько тиков персонаж висит перед отскоком, выбирая направление. */
+    private static final int FOCUS = 10;
+    /** Разгон: во сколько раз следующий рывок длиннее прошлого, предел длины (блоки) и скорости (блоков в тик). */
+    private static final double GROW = 1.2, MAX_DISTANCE = 18, MAX_SPEED = 3.2;
+    /** Темп включается со второго рывка подряд такой длины; отскок короче MIN_DISTANCE — разгон иссяк. */
+    private static final double TEMPO_DISTANCE = 8, MIN_DISTANCE = 4.5;
+    /** Сколько тиков на земле разгон ещё не потерян. */
+    private static final int GAP = 12;
+    /** На сколько тиков вперёд считается приземление: дуги видны чуть раньше окна. */
+    private static final int LEAD = 16;
 
+    /** Длина последнего рывка (0 — разгона нет), за сколько тиков он пролетает, который он подряд. */
     private static double distance;
-    private static int ticks, airTicks, groundTicks, window;
+    private static int ticks, combo, groundTicks, focus;
+    private static boolean tempo, landed, window, sprinting;
     /** Сколько тиков до земли (прогноз), −1 — не скоро. */
     private static int landing = -1;
+    /** Пробел, зажатый в окне, не прыгает, пока его не отпустят (окно могло уже закрыться). */
+    private static boolean jumpLatch;
     /** ЛКМ сделала отскок: пока её не отпустят, она не бьёт и не копает. */
     private static boolean swallow;
     private static long hopAt;
     private static float shownVignette, shownLead;
 
-    /** Рывок или отскок: с этой длины и длительности считается следующий. */
+    /** Длина и длительность рывка Ctrl+прыжок с учётом разгона: подряд после приземления — быстрее прошлого. */
+    static double ramp(double natural) {
+        if (combo == 0 || distance <= 0 || !landed) {
+            stop();
+            combo = 1;
+            return natural;
+        }
+        combo++;
+        double d = Math.min(Math.max(natural, MAX_DISTANCE), Math.max(natural, distance * GROW));
+        tempo = d >= TEMPO_DISTANCE;
+        return d;
+    }
+
+    /** За сколько тиков пролетает рывок длины d из ramp: скорость не ниже прошлой, но не выше предела. */
+    static int rampTicks(double d, int natural) {
+        int t = natural;
+        if (combo > 1) t = Math.min(t, (int) Math.floor(d / (distance / ticks * 1.1)));
+        return Math.max(Math.max(3, t), (int) Math.ceil(d / MAX_SPEED));
+    }
+
+    static boolean chained() {
+        return combo > 1;
+    }
+
+    /** Рывок или отскок начался: с этой длины и длительности считается следующий. */
     static void start(double dist, int dashTicks) {
         distance = dist;
         ticks = dashTicks;
-        airTicks = groundTicks = window = 0;
+        if (combo == 0) combo = 1;
+        groundTicks = focus = 0;
+        landed = window = false;
         landing = -1;
     }
 
     static void stop() {
         distance = 0;
-        window = 0;
+        combo = focus = 0;
+        tempo = landed = window = false;
         landing = -1;
     }
 
-    /** Обычный прыжок с быстрого бега тоже задаёт ритм: прыжок примерно на 11 тиков полёта. */
-    static void onPlainJump(LocalPlayer p) {
-        double v = p.getDeltaMovement().horizontalDistance();
-        if (!p.isSprinting() || v < RUN_SPEED) {
-            stop();
-            return;
-        }
-        double dist = Math.min(9, v * 11);
-        start(dist, Limbs.dashTicksFor(dist));
+    static void reset() {
+        stop();
+        jumpLatch = swallow = false;
+    }
+
+    /** Идёт темп: скорость набрана. */
+    static boolean tempo() {
+        return tempo;
+    }
+
+    /** Висит перед отскоком. */
+    static boolean focusing() {
+        return focus > 0;
+    }
+
+    /** Окно открыто или персонаж ловит концентрацию: рывок по отпусканию R не срабатывает. */
+    static boolean holding() {
+        return window || focus > 0;
+    }
+
+    static boolean blocksJump() {
+        return holding() || jumpLatch;
     }
 
     static void tick(LocalPlayer p, boolean grounded, boolean held, boolean dashing) {
-        if (!Minecraft.getInstance().options.keyAttack.isDown()) swallow = false;
+        var options = Minecraft.getInstance().options;
+        if (!options.keyAttack.isDown()) swallow = false;
+        if (!holding() && !options.keyJump.isDown()) jumpLatch = false;
         if (distance <= 0) return;
-        boolean hit = p.horizontalCollision && !p.minorHorizontalCollision && !grounded;
+        boolean hit = focus == 0 && p.horizontalCollision && !p.minorHorizontalCollision && !grounded;
         if (held || hit || p.isInWater() || p.isInLava() || p.isFallFlying() || ClientState.horror) {
             stop();
             return;
         }
+        if (focus > 0) {
+            if (--focus == 0) {
+                if (sprinting) p.setSprinting(true);
+                hopAt = Util.getMillis();
+                ClientMovement.hop(p, distance * KEEP, ticks, distance);
+            }
+            return;
+        }
+        if (dashing) return;
         if (!grounded) {
-            airTicks++;
-            groundTicks = window = 0;
-            landing = p.getDeltaMovement().y < 0.15 && !dashing ? predict(p) : -1;
+            landing = p.getDeltaMovement().y < 0.15 ? predict(p) : -1;
+            if (tempo && landing > 0 && landing <= BEFORE) open(p);
             return;
         }
         landing = -1;
-        if (dashing) return;
-        groundTicks++;
-        if (airTicks >= 2) {
-            airTicks = 0;
-            if (distance * KEEP < MIN_DISTANCE || !moving()) {
-                stop(); // разгон иссяк или игрок остановился
+        if (!landed) {
+            landed = true;
+            groundTicks = 0;
+            if (!moving()) {
+                stop(); // остановился
                 return;
             }
-            window = WINDOW;
-            p.playSound(SoundEvents.NOTE_BLOCK_HAT.value(), 0.35f, 1.5f);
-        } else if (window > 0) {
-            if (--window == 0) stop();
-        } else if (groundTicks > 4) {
-            stop();
+            if (tempo) open(p);
         }
+        groundTicks++;
+        if (window && groundTicks > AFTER) window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
+        if (groundTicks > GAP) stop();
+    }
+
+    private static void open(LocalPlayer p) {
+        if (window) return;
+        if (distance * KEEP < MIN_DISTANCE) {
+            tempo = false; // разгон иссяк
+            return;
+        }
+        window = jumpLatch = true;
+        p.playSound(SoundEvents.NOTE_BLOCK_HAT.value(), 0.35f, 1.5f);
     }
 
     private static boolean moving() {
@@ -109,7 +176,7 @@ public final class Rhythm {
                     p.isInWater() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY, p));
             if (hit.getType() != HitResult.Type.MISS) return i;
             pos = next;
-            v = new Vec3(v.x, (v.y - p.getGravity() * 0.8) * Limbs.DRAG, v.z);
+            v = new Vec3(v.x, (v.y - p.getGravity() * 0.6) * Limbs.DRAG, v.z);
         }
         return -1;
     }
@@ -117,7 +184,7 @@ public final class Rhythm {
     /** Окно открыто и ЛКМ сейчас — отскок, а не удар. */
     static boolean ready() {
         Minecraft mc = Minecraft.getInstance();
-        return window > 0 && moving() && mc.screen == null && !SealWheel.active() && !ClientState.handFocusing
+        return window && focus == 0 && moving() && mc.screen == null && !SealWheel.active() && !ClientState.handFocusing
                 && !ClientState.sustaining && !ClientState.faint && !Lotus.active();
     }
 
@@ -128,30 +195,33 @@ public final class Rhythm {
         if (!attack.consumeClick()) return;
         while (attack.consumeClick()) { }
         swallow = attack.isDown();
-        window = 0;
-        hopAt = Util.getMillis();
-        ClientMovement.hop(mc.player, distance * KEEP, ticks, distance);
+        window = false;
+        focus = FOCUS;
+        sprinting = mc.player.isSprinting();
+        ClientMovement.hover(mc.player);
+        mc.player.playSound(SoundEvents.BREEZE_INHALE, 0.25f, 1.6f);
     }
 
     static boolean swallowing() {
         return swallow;
     }
 
-    /** Виньетка в окно нажатия и сходящиеся к прицелу дуги перед приземлением. */
+    /** Виньетка, пока можно нажать и пока персонаж висит; дуги сходятся к прицелу к моменту приземления. */
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
-        boolean open = ready();
+        boolean open = ready(), hang = focus > 0;
         float part = delta.getGameTimeDeltaPartialTick(false);
-        // Окно: виньетка вспыхивает сразу и сжимается к краю, пока время уходит.
-        float left = open ? Math.max(0f, (window - part) / WINDOW) : 0f;
-        float want = open ? 0.35f + 0.65f * left : 0f;
-        shownVignette = want > shownVignette ? want : shownVignette + (want - shownVignette) * 0.25f;
+        // Окно: виньетка вспыхивает сразу и сжимается к краю, пока время уходит. Концентрация: густеет до вылета.
+        float ahead = landed ? 0f : Math.max(0f, Math.min(BEFORE, landing < 0 ? BEFORE : landing - part));
+        float left = open ? Math.max(0f, (ahead + AFTER - (landed ? groundTicks + part : 0f)) / (BEFORE + AFTER)) : 0f;
+        float want = hang ? 0.6f + 0.4f * (1f - (focus - part) / FOCUS) : open ? 0.3f + 0.6f * left : 0f;
+        shownVignette += (want - shownVignette) * (want > shownVignette ? 0.5f : 0.25f);
         int w = g.guiWidth(), h = g.guiHeight();
         Matrix4f m = g.pose().last().pose();
         if (shownVignette > 0.02f) {
             int band = (int) (Math.min(w, h) * (0.10f + 0.20f * shownVignette));
-            int edge = SpeedLines.argb(0.30f + 0.45f * shownVignette, 0x58B4FF), clear = SpeedLines.argb(0f, 0x58B4FF);
+            int edge = SpeedLines.argb(0.20f + 0.45f * shownVignette, 0x58B4FF), clear = SpeedLines.argb(0f, 0x58B4FF);
             VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
             InfuseMarkers.quad(vc, m, 0, 0, w, 0, w, band, 0, band, edge, edge, clear, clear);
             InfuseMarkers.quad(vc, m, 0, h - band, w, h - band, w, h, 0, h, clear, clear, edge, edge);
@@ -159,15 +229,16 @@ public final class Rhythm {
             InfuseMarkers.quad(vc, m, w - band, 0, w, 0, w, h, w - band, h, clear, edge, edge, clear);
             g.flush();
         }
-        // Дуги: чем ближе земля, тем ближе к прицелу; сомкнулись — жми.
-        boolean lead = landing > 0 && distance * KEEP >= MIN_DISTANCE && moving() && !SealWheel.active();
+        // Дуги: голубые — приготовься, белые — можно жать; сомкнулись у прицела — земля.
+        boolean lead = tempo && !open && !hang && landing > 0 && moving() && !SealWheel.active();
         float hop = (Util.getMillis() - hopAt) / 220f;
-        float target = open ? 1f : lead ? 0.75f : 0f;
+        float target = open || hang ? 1f : lead ? 0.6f : 0f;
         shownLead += (target - shownLead) * 0.35f;
         if (shownLead > 0.03f || hop < 1f) {
-            float gap = open ? 9f : lead ? 9f + 34f * Math.max(0f, landing - part) / LEAD : 9f + 20f * Math.min(1f, hop);
-            float a = hop < 1f && !open && !lead ? 1f - hop : shownLead;
-            int color = SpeedLines.argb(a, open ? 0xFFFFFF : 0x9FD8FF), shade = SpeedLines.argb(a * 0.6f, 0x0A1830);
+            float gap = hang ? 7f : open ? 9f + 24f * ahead / BEFORE : lead ? 9f + 24f * Math.max(0f, landing - part) / BEFORE
+                    : 7f + 22f * Math.min(1f, hop);
+            float a = hop < 1f && !open && !lead && !hang ? 1f - hop : shownLead;
+            int color = SpeedLines.argb(a, open || hang ? 0xFFFFFF : 0x9FD8FF), shade = SpeedLines.argb(a * 0.6f, 0x0A1830);
             arc(g, m, w / 2f, h / 2f, gap, 3.2f, shade);
             arc(g, m, w / 2f, h / 2f, gap + 0.8f, 1.6f, color);
         }
