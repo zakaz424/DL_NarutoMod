@@ -15,6 +15,10 @@
 - Rhythm bounces follow the camera in any direction, straight up included, at the same speed.
 - From Chunin agility, landing on the edge of a block in tempo no longer slips off, and LMB still works for a moment after stepping off.
 - Wall grab also works with Shift already held: fly past a block within reach and you catch it without looking at it.
+- Run-up stacks over chakra jumps and dashes alike: 100%, 120%, 130% and a little more after that; falling speeds up by the same amount.
+- An air dash aimed down gets faster with the chakra in the legs. Tempo now starts from speed, landing speed included: a chakra jump plus a dash down is enough.
+- In tempo, LMB also bounces off walls and ceilings without chakra.
+- Wall grab reaches blocks above and below eye level and the underside of a block. Releasing Shift: look up to dash straight up, into the wall to push off up and away, down to go down. Ctrl on a grab with chakra in the legs switches to walking on the wall or ceiling.
 - Low obstacles no longer stop you at speed: the flight path rises over them, one-block steps are taken on the move.
 - Chakra in hand (LMB in wheel) for a strong punch.
 - Sensing: tension strokes and fear paralysis from much stronger players.
@@ -33,6 +37,10 @@
 - Отскок в ритме летит, куда смотрит камера, в том числе прямо вверх, с той же скоростью.
 - С ловкостью от чуунина персонаж в темпе не соскальзывает с края блока, а сойдя с него, ещё мгновение может отскочить по ЛКМ.
 - Зацеп за стену срабатывает и с заранее зажатым Shift: пролетая мимо блока в пределах досягаемости, персонаж хватается за него, даже не глядя.
+- Разгон складывается и от прыжков, и от рывков на чакре: 100%, 120%, 130% и дальше понемногу; падение ускоряется во столько же раз.
+- Рывок в воздухе вниз тем быстрее, чем больше чакры в ногах. Темп включается от скорости, в том числе при приземлении: хватает прыжка на чакре и рывка вниз.
+- В темпе по ЛКМ можно отскочить без чакры и от стены, и от потолка.
+- Зацеп достаёт блоки выше и ниже глаз и низ блока. Отпустил Shift: смотришь вверх — рывок вертикально вверх, в стену — отталкиваешься вверх и от неё, вниз — вниз. Ctrl на зацепе с чакрой в ногах — ходьба по стене или потолку.
 - Невысокие препятствия на скорости больше не останавливают: полёт поднимается над ними, блок в один переступается на ходу.
 - Чакра в руке (ЛКМ в колесе) для сильного удара.
 - Чувство силы: штрихи напряжения и паралич страхом от намного более сильных игроков.

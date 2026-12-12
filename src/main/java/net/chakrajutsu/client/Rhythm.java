@@ -31,8 +31,8 @@ public final class Rhythm {
     private static final double[] STACK = {1.0, 1.2, 1.3, 1.35, 1.38, 1.4};
     /** Предел длины рывка (блоки) и скорости (блоков в тик). */
     private static final double MAX_DISTANCE = 25, MAX_SPEED = 4.2;
-    /** С такой скоростью (блоков в тик) приземлился или летит рывок — темп. Отскок короче MIN_DISTANCE — разгон иссяк. */
-    static final double TEMPO_SPEED = 2.4;
+    /** Темп: с такой скоростью (блоков в тик) летит рывок или ударился о землю. Отскок короче MIN_DISTANCE — разгон иссяк. */
+    private static final double TEMPO_SPEED = 2.4, TEMPO_IMPACT = 2.0;
     private static final double MIN_DISTANCE = 4.5;
     /** Набрал скорость падением или рывком вниз: за сколько тиков пролетит отскок, который из неё получится. */
     private static final int IMPACT_TICKS = 5;
@@ -248,7 +248,7 @@ public final class Rhythm {
                 if (offEdge > COYOTE) landed = late = false; // летит дальше: приземление будет новым
             }
             landing = p.getDeltaMovement().lengthSqr() > 0.01 && (p.getDeltaMovement().y < 0.15 || tempo) ? predict(p) : -1;
-            if (landing > 0 && landing <= BEFORE && landingNormal.y > 0.5 && landingSpeed >= TEMPO_SPEED && (moving() || dive)) gain(landingSpeed);
+            if (landing > 0 && landing <= BEFORE && landingNormal.y > 0.5 && landingSpeed >= TEMPO_IMPACT && (moving() || dive)) gain(landingSpeed);
             boolean ground = landingNormal.y > 0.5;
             if (tempo && !dash && landing > 0 && landing <= (ground ? BEFORE : BEFORE_WALL)) {
                 open(p);
@@ -261,13 +261,9 @@ public final class Rhythm {
             landed = true;
             groundTicks = offEdge = 0;
             surface = null;
-            if (speed >= TEMPO_SPEED && (moving() || dive)) gain(speed);
+            if (speed >= TEMPO_IMPACT && (moving() || dive)) gain(speed);
             if (combo == 0) return;
-            if (!moving() && !dive) {
-                stop(); // остановился
-                landed = true;
-                return;
-            }
+            if (!moving() && !dive) tempo = window = false; // остановился: темпа нет, но прыжки на месте ещё складываются
             late = !window;
             if (tempo && !dash) open(p);
         }
