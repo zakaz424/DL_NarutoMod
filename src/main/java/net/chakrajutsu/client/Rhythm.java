@@ -71,6 +71,10 @@ public final class Rhythm {
     private static boolean swallow;
     private static long hopAt;
     private static float shownVignette, shownLead;
+    /** В воздухе, и скорости хватит на отскок при приземлении: дуги стоят разведёнными с самого взлёта. */
+    private static boolean enough;
+    /** Просвет неподвижных дуг; ближе чем за ~8 тиков до опоры они начинают сходиться. */
+    private static final float STILL_GAP = 48f;
 
     private static Vec3 UP() {
         return new Vec3(0, 1, 0);
@@ -157,6 +161,7 @@ public final class Rhythm {
 
     static void reset() {
         stop();
+        enough = false;
         jumpLatch = swallow = false;
     }
 
@@ -197,6 +202,12 @@ public final class Rhythm {
 
     /** speed — с какой скоростью летел перед этим тиком; touch — нормаль стены или потолка, которых коснулся, или null. */
     static void tick(LocalPlayer p, boolean grounded, boolean held, boolean dashing, double speed, Vec3 touch) {
+        step(p, grounded, held, dashing, speed, touch);
+        enough = !grounded && !held && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && focus == 0
+                && (tempo ? distance * KEEP >= MIN_DISTANCE : (!dashing || dive) && ClientMovement.fallsFast(p, TEMPO_IMPACT));
+    }
+
+    private static void step(LocalPlayer p, boolean grounded, boolean held, boolean dashing, double speed, Vec3 touch) {
         var options = Minecraft.getInstance().options;
         if (!options.keyAttack.isDown()) swallow = false;
         if (!holding() && !options.keyJump.isDown()) jumpLatch = false;
@@ -370,19 +381,25 @@ public final class Rhythm {
             InfuseMarkers.quad(vc, m, w - band, 0, w, 0, w, h, w - band, h, clear, edge, edge, clear);
             g.flush();
         }
-        // Дуги: голубые — приготовься, белые — можно жать; сомкнулись у прицела — земля.
-        boolean lead = tempo && !open && !hang && landing > 0 && moving() && !SealWheel.active();
+        // Дуги: голубые неподвижные — скорости хватит на отскок, у земли сходятся; белые — можно жать; сомкнулись у прицела — земля.
+        boolean lead = enough && !open && !hang && mc.screen == null && !SealWheel.active();
         float hop = (Util.getMillis() - hopAt) / 220f;
         float target = open || hang ? 1f : lead ? 0.6f : 0f;
         shownLead += (target - shownLead) * 0.35f;
         if (shownLead > 0.03f || hop < 1f) {
-            float gap = hang ? 7f : open ? 9f + 24f * ahead / BEFORE : lead ? 9f + 24f * Math.max(0f, landing - part) / BEFORE
+            float gap = hang ? 7f : open ? 9f + 24f * ahead / BEFORE : lead ? still(part, hop)
                     : 7f + 22f * Math.min(1f, hop);
             float a = hop < 1f && !open && !lead && !hang ? 1f - hop : shownLead;
             int color = SpeedLines.argb(a, open || hang ? 0xFFFFFF : 0x9FD8FF), shade = SpeedLines.argb(a * 0.6f, 0x0A1830);
             arc(g, m, w / 2f, h / 2f, gap, 3.2f, shade);
             arc(g, m, w / 2f, h / 2f, gap + 0.8f, 1.6f, color);
         }
+    }
+
+    /** Просвет дуг до окна: после отскока расходятся от прицела, стоят и у самой опоры идут обратно. */
+    private static float still(float part, float hop) {
+        float gap = landing > 0 ? Math.min(STILL_GAP, 9f + 24f * Math.max(0f, landing - part) / BEFORE) : STILL_GAP;
+        return 7f + (gap - 7f) * Math.min(1f, hop);
     }
 
     /** Две дуги слева и справа от прицела. */

@@ -213,6 +213,23 @@ public final class ClientMovement {
         p.setDeltaMovement(v.x, Math.max(-3.9, v.y - p.getGravity() * more * Limbs.DRAG * (glide ? 0.55 : 1)), v.z);
     }
 
+    /** Скорость, с которой упадёт с такой высоты, хватит для темпа? Считает полёт до земли с разгоном и ловкостью. */
+    static boolean fallsFast(LocalPlayer p, double enough) {
+        Vec3 pos = p.position(), v = p.getDeltaMovement();
+        double g = p.getGravity(), a = ClientState.agility;
+        for (int i = 0; i < 100; i++) {
+            Vec3 next = pos.add(v);
+            if (p.level().clip(new net.minecraft.world.level.ClipContext(pos, next, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.ANY, p)).getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+                return v.length() >= enough;
+            }
+            pos = next;
+            double relief = magnet || glide ? 0 : Math.abs(v.y) < 0.15 ? 0.5 * a : v.y < 0 ? 0.2 * a : 0;
+            v = new Vec3(v.x * 0.91, Math.max(-3.9, (v.y - g * (Rhythm.pace() - relief)) * Limbs.DRAG), v.z * 0.91);
+        }
+        return false;
+    }
+
     /** Подсказка без цифр: чакры хватает, но контроля мало — нужна печать концентрации. */
     private static void hintConcentration(LocalPlayer p) {
         if (p.tickCount - lastHintTick < 60) return;
@@ -616,7 +633,6 @@ public final class ClientMovement {
                 && legs >= Limbs.BOOST_MIN && !SealWheel.active();
         double reach = dashReach(p, legs);
         AimJump.preview(p, ready, up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
-        if (!ready) markReach(p, legs);
     }
 
     private static double dashReach(LocalPlayer p, float legs) {
@@ -956,7 +972,7 @@ public final class ClientMovement {
     private static final int AIR_PRESS = 6;
     private static int airPress;
     private static boolean airShift;
-    /** Падает, а не в верхней точке прыжка: только тогда светится цель и рвётся вниз на верх блока. */
+    /** Падает, а не в верхней точке прыжка: только тогда рвётся вниз на верх блока. */
     private static final double FALLING = -0.3;
     /** Вместо стороны зацепа: летит на верх блока и встаёт на него. */
     private static final int STAND = 6;
@@ -1000,23 +1016,6 @@ public final class ClientMovement {
     }
 
     private static BlockPos reachBlock = BlockPos.ZERO;
-
-    /** Падает с чакрой в ногах: блок, к которому унесёт Shift, светится. */
-    private static void markReach(LocalPlayer p, float legs) {
-        boolean flying = reachTarget != null && reachFast;
-        if (!flying) {
-            if (p.onGround() || water || p.isInWater() || p.isFallFlying() || wallSide >= 0 || grabSide >= 0 || reachTarget != null || dashLeft > 0
-                    || wallCooldown > 0 || grabDelay > 0 || legs < Limbs.WALL_MIN || p.getDeltaMovement().y > FALLING
-                    || AimJump.active() || SealWheel.active()) return;
-            reachDir = STAND;
-            if (reachPoint(p, reachRange(), true) == null && standPoint(p, reachRange()) == null) return;
-        }
-        var shape = p.level().getBlockState(reachBlock).getCollisionShape(p.level(), reachBlock);
-        if (shape.isEmpty()) return;
-        var box = shape.bounds().move(reachBlock);
-        double y = (flying ? reachSide : reachDir) == WallState.CEILING ? box.minY + 0.1 : box.maxY;
-        AimJump.mark(new net.minecraft.world.phys.AABB(box.minX, y, box.minZ, box.maxX, y, box.maxZ));
-    }
 
     /** Откуда притягивает: 6…8 блоков с чакрой в ногах, 3 без неё. */
     private static double reachRange() {
@@ -1062,7 +1061,6 @@ public final class ClientMovement {
                     if (p.level().clip(new net.minecraft.world.level.ClipContext(hands, feet.add(0, 1.1, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER,
                             net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() != net.minecraft.world.phys.HitResult.Type.MISS) continue;
                     best = dist;
-                    reachBlock = new BlockPos(x, y, z);
                     target = feet;
                     side = out.getOpposite();
                 }

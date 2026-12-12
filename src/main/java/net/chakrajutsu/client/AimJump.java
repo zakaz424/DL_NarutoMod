@@ -260,11 +260,6 @@ final class AimJump {
         else if (p.tickCount % 2 == 0) shown = find(p, kind, legs, reach, speed);
     }
 
-    /** Подсветить блок, к которому унесёт Shift в падении. Вызывается после preview. */
-    static void mark(AABB top) {
-        if (plan == null) shown = new Plan(top, List.of(), 0f);
-    }
-
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
