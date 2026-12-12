@@ -19,6 +19,7 @@
 - An air dash aimed down gets faster with the chakra in the legs. Tempo now starts from speed, landing speed included: a chakra jump plus a dash down is enough.
 - In tempo, LMB also bounces off walls and ceilings without chakra.
 - Wall grab reaches blocks above and below eye level and the underside of a block. Releasing Shift: look up to dash straight up, into the wall to push off up and away, down to go down. Ctrl on a grab with chakra in the legs switches to walking on the wall or ceiling.
+- While simply falling with chakra in the legs, the block you look at glows within reach; Shift dashes to it and grabs its side or underside, or lands on its top.
 - Low obstacles no longer stop you at speed: the flight path rises over them, one-block steps are taken on the move.
 - Chakra in hand (LMB in wheel) for a strong punch.
 - Sensing: tension strokes and fear paralysis from much stronger players.
@@ -41,6 +42,7 @@
 - Рывок в воздухе вниз тем быстрее, чем больше чакры в ногах. Темп включается от скорости, в том числе при приземлении: хватает прыжка на чакре и рывка вниз.
 - В темпе по ЛКМ можно отскочить без чакры и от стены, и от потолка.
 - Зацеп достаёт блоки выше и ниже глаз и низ блока. Отпустил Shift: смотришь вверх — рывок вертикально вверх, в стену — отталкиваешься вверх и от неё, вниз — вниз. Ctrl на зацепе с чакрой в ногах — ходьба по стене или потолку.
+- Когда просто падаешь с чакрой в ногах, блок под прицелом в пределах досягаемости светится: Shift — рывок к нему, с зацепом за бок или низ либо с приземлением на верх.
 - Невысокие препятствия на скорости больше не останавливают: полёт поднимается над ними, блок в один переступается на ходу.
 - Чакра в руке (ЛКМ в колесе) для сильного удара.
 - Чувство силы: штрихи напряжения и паралич страхом от намного более сильных игроков.
