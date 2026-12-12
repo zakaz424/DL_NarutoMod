@@ -30,6 +30,8 @@ public final class SealWheel {
     private static final int SEALS = HandSeal.values().length;
     /** Сектор печати: от внутреннего круга до внешнего края (в долях радиуса). Что нарисовано — то и нажимается. */
     private static final float INNER = 0.30f, OUTER = 1.22f, LABEL = 0.80f;
+    /** Фон сектора плавно сходит на нет за краем колеса, чтобы не было резкого обода. */
+    private static final float FADE = 1.45f;
     /** Курсор у самой границы не дёргает выбор: печать отпускается, только когда он зашёл в соседнюю на столько радиан. */
     private static final double STICKY = Math.toRadians(1);
     private static final long ERROR_FLASH_MS = 400;
@@ -186,16 +188,17 @@ public final class SealWheel {
             boolean isHint = expected != null && expected.contains(seal);
             boolean isError = i == errorSeal && time - errorAt < ERROR_FLASH_MS;
 
-            int bg = isError ? 0xC0801010 : isHover ? 0xB0704010 : 0x78000000;
-            if (isHint && !isHover && !isError) bg = ((0x60 + (int) (0x50 * pulse)) << 24) | 0x1C6A30;
-            sector(g, cx, cy, rx, ry, angle, INNER, OUTER, bg);
+            // Плотность — у внешнего края; к центру фон тает, взгляд собирается в середине.
+            int bg = isError ? 0x90A01818 : isHover ? 0x58C87828 : 0x48000000;
+            if (isHint && !isHover && !isError) bg = ((0x40 + (int) (0x38 * pulse)) << 24) | 0x1C6A30;
+            focusSector(g, cx, cy, rx, ry, angle, OUTER, bg, true);
             if (isHover && i == hovered && i != locked) {
                 // Печать складывается: сектор наливается от центра к краю.
                 float p = Math.min(1f, (time - hoverStart) / (float) ClientState.holdMs(seal));
-                sector(g, cx, cy, rx, ry, angle, INNER, INNER + (OUTER - INNER) * p, 0x90FFB040);
+                focusSector(g, cx, cy, rx, ry, angle, INNER + (OUTER - INNER) * p, 0x70FFB040, false);
             }
             if (isHint || isHover || isError) {
-                int rim = isError ? 0xFFFF4040 : isHover ? 0xFFFFA040 : 0xFF60FF80;
+                int rim = isError ? 0xFFFF4040 : isHover ? 0xA0FFA040 : 0xC060FF80;
                 sector(g, cx, cy, rx, ry, angle, OUTER - 0.025f, OUTER, rim);
             }
         }
@@ -245,6 +248,29 @@ public final class SealWheel {
         g.fill(x0, y0, x0 + tw + 8, y0 + 14, bg);
         g.drawString(font, text, x0 + 4, y0 + 3, color);
     }
+
+    /** Фон сектора до доли радиуса end: у центра прозрачный, к внешнему краю плотнее; fade — мягко погасить за краем. */
+    private static void focusSector(GuiGraphics g, float cx, float cy, float rx, float ry, double angle, float end, int color, boolean fade) {
+        var vc = g.bufferSource().getBuffer(net.minecraft.client.renderer.RenderType.gui());
+        var m = g.pose().last().pose();
+        double half = Math.PI / SEALS;
+        int n = 8, rings = 6;
+        for (int k = 0; k < n; k++) {
+            double a0 = angle - half + 2 * half * k / n, a1 = angle - half + 2 * half * (k + 1) / n;
+            for (int r = 0; r < rings; r++) {
+                float f0 = INNER + (end - INNER) * r / rings, f1 = INNER + (end - INNER) * (r + 1) / rings;
+                band(vc, m, cx, cy, rx, ry, a0, a1, f0, f1, focusColor(color, f0), focusColor(color, f1));
+            }
+            if (fade) band(vc, m, cx, cy, rx, ry, a0, a1, end, FADE, color, color & 0xFFFFFF);
+        }
+        g.flush();
+    }
+
+    private static int focusColor(int color, float f) {
+        float t = Math.max(0f, Math.min(1f, (f - INNER) / (OUTER - INNER)));
+        return (int) ((color >>> 24) * Math.pow(t, 1.5)) << 24 | color & 0xFFFFFF;
+    }
+
     /** Закрасить сектор печати (углы — в тех же координатах эллипса, что и выбор курсором). */
     private static void sector(GuiGraphics g, float cx, float cy, float rx, float ry, double angle, float f0, float f1, int color) {
         if (f1 <= f0) return;
