@@ -16,11 +16,11 @@ import net.minecraft.resources.ResourceLocation;
  * Рука с отдельной кистью (Дизайн: «кисть как отдельная кость, куб 3 пикселя в длину»).
  * Предплечье — верхние 9 пикселей руки скина, кисть — нижние 3, крепится к концу предплечья в запястье
  * и вращается независимо: так печати показываются точнее. Текстура — та же развёртка руки скина игрока
- * (и рукав второго слоя), широкая и тонкая (slim) модели.
+ * широкая и тонкая (slim) модели. Второй слой скина (рукав) — только на предплечье: на повёрнутой кисти он выглядел сломанным.
  */
 final class SplitArms {
-    /** Предплечье с кистью и рукав с кистью рукава. */
-    record Arm(ModelPart forearm, ModelPart hand, ModelPart sleeve, ModelPart sleeveHand) {
+    /** Предплечье с кистью и рукав предплечья. */
+    record Arm(ModelPart forearm, ModelPart hand, ModelPart sleeve) {
         /** Плечо и поворот руки — как у части модели игрока (её ставит анимация). */
         void pose(ModelPart from) {
             forearm.copyFrom(from);
@@ -38,7 +38,6 @@ final class SplitArms {
         /** Поворот кисти в запястье (радианы). */
         void wrist(float x, float y, float z) {
             hand.setRotation(x, y, z);
-            sleeveHand.setRotation(x, y, z);
         }
 
         void render(PoseStack ps, MultiBufferSource buffers, ResourceLocation skin, int light, int overlay, boolean sleeves) {
@@ -64,15 +63,16 @@ final class SplitArms {
         // Развёртка скина 64×64: правая рука (40,16), рукав (40,32); левая рука (32,48), рукав (48,48).
         int u = right ? 40 : 32, v = right ? 16 : 48, su = right ? 40 : 48, sv = right ? 32 : 48;
         part(root, "arm", "hand", u, v, x0, cx, w, CubeDeformation.NONE);
-        part(root, "sleeve", "sleeve_hand", su, sv, x0, cx, w, new CubeDeformation(0.25f));
+        part(root, "sleeve", null, su, sv, x0, cx, w, new CubeDeformation(0.25f));
         ModelPart baked = LayerDefinition.create(mesh, 64, 64).bakeRoot();
         ModelPart arm = baked.getChild("arm"), sleeve = baked.getChild("sleeve");
-        return new Arm(arm, arm.getChild("hand"), sleeve, sleeve.getChild("sleeve_hand"));
+        return new Arm(arm, arm.getChild("hand"), sleeve);
     }
 
     /** Предплечье 9 пикселей (y −2…7) и кисть 3 пикселя (y 7…10) с шарниром в центре запястья. */
     private static void part(PartDefinition root, String name, String handName, int u, int v, float x0, float cx, int w, CubeDeformation d) {
         PartDefinition arm = root.addOrReplaceChild(name, CubeListBuilder.create().texOffs(u, v).addBox(x0, -2f, -2f, w, 9f, 4f, d), PartPose.ZERO);
+        if (handName == null) return;
         arm.addOrReplaceChild(handName, CubeListBuilder.create().texOffs(u, v + 9).addBox(x0 - cx, 0f, -2f, w, 3f, 4f, d),
                 PartPose.offset(cx, 7f, 0f));
     }
