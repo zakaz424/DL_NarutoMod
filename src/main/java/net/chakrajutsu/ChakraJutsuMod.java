@@ -11,14 +11,27 @@ import net.minecraft.resources.ResourceLocation;
 @Mod(ChakraJutsuMod.MODID)
 public class ChakraJutsuMod {
     public static final String MODID = "chakrajutsu";
+    /** Прежний id мода (до 0.6.0-alpha): миры с ним открываются без потерь. */
+    private static final String OLD_MODID = "narutomod";
 
     public ChakraJutsuMod(IEventBus modBus, ModContainer container) {
+        keepOldWorlds(ModAttachments.ATTACHMENTS);
+        keepOldWorlds(ModEntities.ENTITIES);
+        keepOldWorlds(ModItems.ITEMS);
         ModAttachments.ATTACHMENTS.register(modBus);
         ModEntities.ENTITIES.register(modBus);
         net.chakrajutsu.effect.ModParticles.PARTICLES.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(ModGameRules::register));
+    }
+
+    /** Старые имена narutomod:… ведут на нынешние: прогресс игрока, предметы и существа из старых миров. */
+    private static void keepOldWorlds(net.neoforged.neoforge.registries.DeferredRegister<?> register) {
+        for (var entry : register.getEntries()) {
+            String path = entry.getId().getPath();
+            register.addAlias(ResourceLocation.fromNamespaceAndPath(OLD_MODID, path), id(path));
+        }
     }
 
     public static ResourceLocation id(String path) {
