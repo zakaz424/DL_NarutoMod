@@ -367,9 +367,12 @@ public final class ClientMovement {
             } else if (!p.onGround() && inShift && !water && wallCooldown == 0 && grabDelay == 0 && !p.isInWater()) {
                 // Смотришь вверх — сперва за низ блока над головой, иначе — за стену.
                 boolean up = p.getXRot() < -35f, fresh = airPress > 0 && legs >= Limbs.WALL_MIN;
-                if (!(fresh && startDashTo(p)) && !(up && startHang(p)) && !startGrab(p) && !startReach(p)) startPassing(p);
-                if (fresh && grabSide < 0 && reachTarget == null) startStand(p);
-                if (airPress > 0) airPress--;
+                // Копит чакру: дальний рывок к блоку ждёт, пока отпустит R (onChargeRelease), вплотную хватается сразу.
+                boolean charging = ClientEvents.charging() && ClientState.prepared == null;
+                if (!(fresh && !charging && startDashTo(p, reachRange())) && !(up && startHang(p)) && !startGrab(p)
+                        && !(charging ? aimsAtBlock(p) : startReach(p))) startPassing(p);
+                if (fresh && !charging && grabSide < 0 && reachTarget == null && p.getDeltaMovement().y <= FALLING) startStand(p, reachRange());
+                if (airPress > 0 && !charging) airPress--;
             }
             if (wallSide < 0) return;
         }
@@ -997,8 +1000,7 @@ public final class ClientMovement {
     private static final int STAND = 6;
 
     /** Нажал Shift в падении, глядя на бок или низ блока дальше шага, — рывок к нему под любым углом. Вплотную — обычный зацеп. */
-    private static boolean startDashTo(LocalPlayer p) {
-        double range = reachRange();
+    private static boolean startDashTo(LocalPlayer p, double range) {
         for (Vec3 look : aims(p)) {
             var hit = sight(p, range, look);
             if (hit == null) continue;
@@ -1026,17 +1028,29 @@ public final class ClientMovement {
     }
 
     /** Хвататься не за что, а смотрит на верх блока — рывок прямо на него. */
-    private static void startStand(LocalPlayer p) {
-        Vec3 target = standPoint(p, reachRange());
+    private static boolean startStand(LocalPlayer p, double range) {
+        Vec3 target = standPoint(p, range);
         if (target != null) pullTo(p, target, STAND);
+        return target != null;
+    }
+
+    /** Докуда достанет рывок к блоку, если отпустить R с зажатым Shift: не ближе притягивания и не дальше самого рывка. */
+    private static double releaseRange(LocalPlayer p) {
+        float legs = legs();
+        return legs < Limbs.WALL_MIN ? 0 : Math.max(reachRange(), Limbs.dashDistance(Limbs.dashLegs(legs, p.getArmorValue())));
+    }
+
+    /** Пока копит чакру, смотрит на блок, к которому унесёт отпущенная R: за то, что сбоку, не хватается. */
+    private static boolean aimsAtBlock(LocalPlayer p) {
+        return sight(p, releaseRange(p), p.getLookAngle()) != null;
     }
 
     /** Точка на верхе блока под прицелом, где можно встать, или null. */
     private static Vec3 standPoint(LocalPlayer p, double range) {
-        if (p.getDeltaMovement().y > FALLING) return null;
         for (Vec3 look : aims(p)) {
             var hit = sight(p, range, look);
-            if (hit == null || hit.getDirection() != Direction.UP) continue;
+            if (hit == null) continue;
+            if (hit.getDirection() != Direction.UP) return null;
             Vec3 at = hit.getLocation();
             BlockPos on = hit.getBlockPos();
             for (Vec3 feet : new Vec3[]{at, new Vec3(on.getX() + 0.5, at.y, on.getZ() + 0.5)}) {
@@ -1535,6 +1549,17 @@ public final class ClientMovement {
     }
     /** Отпустил R без сложенной техники в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
+        // Копил чакру с зажатым Shift — рывок к блоку, на который смотрит; не достать — обычный.
+        if (reachTarget != null) return;
+        if (inShift && grabDelay == 0 && wallSide < 0 && grabSide < 0 && !p.onGround() && !water && !p.isInWater() && !AimJump.active()
+                && !Rhythm.holding() && ClientState.prepared == null && legs() >= Limbs.WALL_MIN) {
+            double range = releaseRange(p);
+            if (startDashTo(p, range) || startStand(p, range)) {
+                dashLeft = 0;
+                glide = diving = false;
+                return;
+            }
+        }
         // На бегу, сойдя с края без прыжка, рывка нет (магнит к земле): только после прыжка или если уже не бежит.
         // Сразу после взлёта R можно спокойно отпустить (чтобы ловить темп): рывок сработает только после отката.
         if (airDashDelay > 0 || AimJump.active() || Rhythm.catching() || ClientState.prepared != null || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
