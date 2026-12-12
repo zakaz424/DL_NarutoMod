@@ -123,7 +123,7 @@ public final class ClientMovement {
             grabSide = -1;
             reachTarget = null;
             AimJump.stop();
-            AimJump.preview(p, false, false, 0f, 0);
+            AimJump.preview(p, false, AimJump.Kind.JUMP, 0f, 0, 0);
             Rhythm.reset();
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
             sendState();
@@ -138,7 +138,7 @@ public final class ClientMovement {
             dashLeft = 0;
             glide = false;
             AimJump.stop();
-            AimJump.preview(p, false, false, 0f, 0);
+            AimJump.preview(p, false, AimJump.Kind.JUMP, 0f, 0, 0);
             Rhythm.reset();
             sendState();
             return;
@@ -155,11 +155,12 @@ public final class ClientMovement {
         }
         tickRun(p);
         tickDash(p);
-        Rhythm.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || reachTarget != null, dashLeft > 0 || AimJump.left() > 5);
+        // До ритма: приземлился на цель — окно отскока открывается в тот же тик, раньше зажатого прыжка.
+        if (aimed) AimJump.tick(p);
+        Rhythm.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || reachTarget != null, dashLeft > 0 || AimJump.active());
         if (!aimed) agilityAir(p);
         if (Rhythm.focusing()) p.setDeltaMovement(Vec3.ZERO);
-        else if (AimJump.active()) AimJump.tick(p);
-        else clearPath(p);
+        else if (!aimed && !AimJump.active()) clearPath(p);
         previewAim(p);
         wasJump = jump;
         sendState();
@@ -480,11 +481,26 @@ public final class ClientMovement {
         if (ClientEvents.charging() && legs >= Limbs.BOOST_MIN) {
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
             double strong = Limbs.dashDistance(eff) * 1.3;
+            double far = Math.max(last, strong);
+            int time = strong > last ? Limbs.dashTicks(eff) : ticks;
+            float need = AimJump.start(p, AimJump.Kind.HOP, legs, far, far / time);
+            if (need >= 0) {
+                Rhythm.startAimed(far, time);
+                airDashDelay = AFTER_DASH;
+                boost(p, MoveBoostPayload.DASH, need);
+                return;
+            }
             launch(p, dir, Math.max(last, strong), strong > last ? Limbs.dashTicks(eff) : ticks, false);
             boost(p, MoveBoostPayload.DASH, legs);
             return;
         }
-        launch(p, dir, free, ticks, false);
+        if (AimJump.start(p, AimJump.Kind.HOP, legs, free, free / ticks) >= 0) {
+            // Смотрит на стену, уступ или перекладину — летит точно на верх; скорость и темп те же.
+            Rhythm.startAimed(free, ticks);
+            airDashDelay = AFTER_DASH;
+        } else {
+            launch(p, dir, free, ticks, false);
+        }
         PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.HOP, 0f));
         p.playSound(SoundEvents.BREEZE_JUMP, 0.35f, 1.5f);
         BlockPos under = BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ());
@@ -501,9 +517,14 @@ public final class ClientMovement {
     private static void previewAim(LocalPlayer p) {
         var o = Minecraft.getInstance().options;
         float legs = legs();
+        if (Rhythm.holding()) {
+            AimJump.preview(p, !SealWheel.active(), AimJump.Kind.HOP, legs, Rhythm.nextDistance(), Rhythm.nextSpeed());
+            return;
+        }
         boolean up = o.keyShift.isDown(), ready = (up || o.keySprint.isDown()) && (p.onGround() || water) && wallSide < 0
                 && legs >= Limbs.BOOST_MIN && !SealWheel.active();
-        AimJump.preview(p, ready, !up, legs, dashReach(p, legs));
+        double reach = dashReach(p, legs);
+        AimJump.preview(p, ready, up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
     }
 
     private static double dashReach(LocalPlayer p, float legs) {
@@ -1011,7 +1032,7 @@ public final class ClientMovement {
         }
         if (up) {
             Rhythm.stop();
-            float aimed = AimJump.start(p, false, legs, 0);
+            float aimed = AimJump.start(p, AimJump.Kind.JUMP, legs, 0, 0);
             if (aimed >= 0) {
                 water = false;
                 boost(p, MoveBoostPayload.JUMP, aimed);
@@ -1028,10 +1049,10 @@ public final class ClientMovement {
             // Рывки подряд после приземления разгоняют: каждый следующий быстрее.
             double distance = Rhythm.ramp(Limbs.dashDistance(eff) * (run ? 1.3 : 1.0));
             int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
-            float aimed = AimJump.start(p, true, legs, Math.max(distance, dashReach(p, legs)));
+            float aimed = AimJump.start(p, AimJump.Kind.DASH, legs, distance, distance / ticks);
             if (aimed >= 0) {
                 // Скорость разгона не теряется: следующий рывок или отскок считается от полной длины.
-                Rhythm.start(distance, ticks);
+                Rhythm.startAimed(distance, ticks);
                 water = false;
                 airDashDelay = AFTER_DASH;
                 boost(p, MoveBoostPayload.DASH, aimed);

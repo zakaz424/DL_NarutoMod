@@ -28,16 +28,20 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Прыжок на цель: с ловкостью и контролем от чуунина персонаж сам рассчитывает прыжок или рывок на уступ или перекладину,
- * на которую смотрит, и приземляется точно сверху, тратя столько чакры, сколько нужно. Путь просчитывается заранее
+ * Прыжок на цель: с ловкостью и контролем от чуунина персонаж сам рассчитывает прыжок, рывок или отскок в ритме на уступ,
+ * стену (достаточно смотреть на неё — запрыгнет на верх) или перекладину, на которую смотрит, и приземляется точно сверху, тратя столько чакры, сколько нужно. Путь просчитывается заранее
  * по тикам и проверяется на столкновения; не долететь или не пройти — прыжок обычный.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 final class AimJump {
     /** Ниже ног: на перекладину можно и спрыгнуть. Выше ног: с какой высоты блок считается уступом (прыжок, рывок). */
     private static final double DROP = 6, LEDGE_JUMP = 0.9, LEDGE_DASH = 1.4;
-    /** Сколько блоков по горизонтали пролетает усиленный прыжок за тик, скорость рывка не выше. */
-    private static final double JUMP_SPEED = 0.45, DASH_SPEED = 2.2;
+    /** Сколько блоков по горизонтали пролетает усиленный прыжок за тик; с какой скоростью бежит дальше, приземлившись на широкий уступ. */
+    private static final double JUMP_SPEED = 0.45, CARRY = 0.6;
+
+    /** Усиленный прыжок (Shift), рывок (Ctrl), отскок в ритме (ЛКМ). */
+    enum Kind { JUMP, DASH, HOP }
+
     /** Насколько мимо цели может смотреть прицел (градусы): тонкую перекладину трудно поймать точно. */
     private static final double[] AIM = {0, 1.5, 3};
 
@@ -46,14 +50,11 @@ final class AimJump {
 
     private static Plan plan, shown;
     private static int step;
+    private static boolean sprinting;
+    private static Vec3 carry = Vec3.ZERO;
 
     static boolean active() {
         return plan != null;
-    }
-
-    /** Сколько тиков до приземления (0 — не летит). */
-    static int left() {
-        return plan == null ? 0 : Math.max(0, plan.path.size() - 1 - step);
     }
 
     static void stop() {
@@ -66,16 +67,29 @@ final class AimJump {
     }
 
     /**
-     * Прыжок (dash = false) или рывок длиной reach на цель под прицелом. Возвращает потраченную чакру
-     * или −1, если цели нет или до неё не долететь.
+     * Прыжок, рывок или отскок длиной reach со скоростью speed (блоков в тик) на цель под прицелом. Возвращает нужную
+     * чакру или −1, если цели нет или до неё не долететь.
      */
-    static float start(LocalPlayer p, boolean dash, float legs, double reach) {
-        Plan found = find(p, dash, legs, reach);
+    static float start(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
+        Plan found = find(p, kind, legs, reach, speed);
         if (found == null) return -1f;
         plan = found;
         step = 0;
+        sprinting = p.isSprinting();
+        carry = carry(p, found);
         p.setDeltaMovement(found.path.get(1).subtract(p.position()));
         return found.chakra;
+    }
+
+    /** Уступ широкий и клавиша движения зажата — с него бегут дальше, не теряя хода; на перекладине и у края останавливаются. */
+    private static Vec3 carry(LocalPlayer p, Plan found) {
+        Vec3 to = found.path.get(found.path.size() - 1), way = to.subtract(p.position()).multiply(1, 0, 1);
+        if (way.lengthSqr() < 0.01 || ClientMovement.inputForward() <= 0) return Vec3.ZERO;
+        way = way.normalize();
+        for (double d = 1; d <= 2; d++) {
+            if (shape(p, BlockPos.containing(to.x + way.x * d, to.y - 0.1, to.z + way.z * d)).isEmpty()) return Vec3.ZERO;
+        }
+        return way.scale(CARRY);
     }
 
     /** Ведёт по пути: скорость следующего тика — ровно до следующей точки. Вызывается после движения. */
@@ -85,8 +99,12 @@ final class AimJump {
         p.resetFallDistance();
         int last = plan.path.size() - 1;
         if (step >= last) {
-            p.setDeltaMovement(0, -0.1, 0);
-            if (p.onGround() || step > last + 2) plan = null;
+            boolean down = step > last && p.onGround();
+            p.setDeltaMovement(carry.x, down ? 0 : -0.1, carry.z);
+            if (down || step > last + 2) {
+                plan = null;
+                if (sprinting && ClientMovement.inputForward() > 0) p.setSprinting(true);
+            }
             return;
         }
         // Сбили с пути (удар, поршень) — дальше обычный полёт.
@@ -97,9 +115,9 @@ final class AimJump {
         p.setDeltaMovement(plan.path.get(step + 1).subtract(p.position()));
     }
 
-    private static Plan find(LocalPlayer p, boolean dash, float legs, double reach) {
-        if (!skilled() || legs < Limbs.BOOST_MIN) return null;
-        double high = dash ? reach * 0.65 : Limbs.apex(Limbs.boostedJumpVelocity(legs));
+    private static Plan find(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
+        if (!skilled() || kind != Kind.HOP && legs < Limbs.BOOST_MIN) return null;
+        double high = kind != Kind.JUMP ? reach * 0.65 : Limbs.apex(Limbs.boostedJumpVelocity(legs));
         Vec3 eye = p.getEyePosition();
         List<BlockPos> tried = new ArrayList<>();
         for (double off : AIM) {
@@ -108,9 +126,9 @@ final class AimJump {
                 Vec3 look = Vec3.directionFromRotation((float) (p.getXRot() + off * Math.sin(a)), (float) (p.getYRot() + off * Math.cos(a)));
                 BlockHitResult hit = p.level().clip(new ClipContext(eye, eye.add(look.scale(24)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
                 if (hit.getType() != HitResult.Type.BLOCK) continue;
-                Vec3 to = landing(p, hit, look, dash, tried);
+                Vec3 to = landing(p, hit, look, kind, high, tried);
                 if (to == null) continue;
-                Plan path = route(p, to, dash, legs, reach, high);
+                Plan path = route(p, to, kind, legs, reach, high, speed);
                 if (path != null) return path;
             }
         }
@@ -118,17 +136,24 @@ final class AimJump {
     }
 
     /** Где встать на блоке под прицелом: на его верх, если это уступ или перекладина и сверху есть место. Иначе null. */
-    private static Vec3 landing(LocalPlayer p, BlockHitResult hit, Vec3 look, boolean dash, List<BlockPos> tried) {
+    private static Vec3 landing(LocalPlayer p, BlockHitResult hit, Vec3 look, Kind kind, double high, List<BlockPos> tried) {
         BlockPos pos = hit.getBlockPos();
-        // Прицел чуть ниже края: верх может быть у блока выше.
-        BlockPos above = pos.above();
-        if (hit.getDirection() != Direction.UP && !shape(p, above).isEmpty() && shape(p, above).max(Direction.Axis.Y) + above.getY() - hit.getLocation().y <= 1.25) pos = above;
+        Direction face = hit.getDirection();
+        // Смотришь на стену — цель её верх, если он не выше, чем можно допрыгнуть.
+        if (face.getAxis().isHorizontal()) {
+            while (pos.getY() - p.getY() <= high && !shape(p, pos.above()).isEmpty()) pos = pos.above();
+        }
         if (tried.contains(pos)) return null;
         tried.add(pos);
         VoxelShape s = shape(p, pos);
         if (s.isEmpty()) return null;
         double top = pos.getY() + s.max(Direction.Axis.Y), dy = top - p.getY();
-        boolean raised = dy >= (dash ? LEDGE_DASH : LEDGE_JUMP);
+        boolean raised = dy >= (kind == Kind.JUMP ? LEDGE_JUMP : LEDGE_DASH);
+        // Отскок начинается в воздухе, и уступ бывает вровень с ногами: важно, что перед ним обрыв хотя бы в два блока.
+        if (kind == Kind.HOP && face.getAxis().isHorizontal() && dy >= -3) {
+            BlockPos front = pos.relative(face);
+            raised |= shape(p, front).isEmpty() && shape(p, front.below()).isEmpty();
+        }
         if (!raised && (dy < -DROP || !bar(p, pos))) return null;
         Vec3 at = hit.getLocation().add(look.x * 0.3, 0, look.z * 0.3);
         double x = inside(at.x - pos.getX(), s.min(Direction.Axis.X), s.max(Direction.Axis.X)) + pos.getX();
@@ -156,16 +181,29 @@ final class AimJump {
     }
 
     /** Самая низкая дуга, которая проходит без столкновений: прямо, с набором высоты вначале или сперва вверх, потом на край. */
-    private static Plan route(LocalPlayer p, Vec3 to, boolean dash, float legs, double reach, double high) {
+    private static Plan route(LocalPlayer p, Vec3 to, Kind kind, float legs, double reach, double high, double speed) {
+        boolean dash = kind != Kind.JUMP;
         Vec3 from = p.position();
         double dy = to.y - from.y, h = to.subtract(from).horizontalDistance();
         double far = Math.sqrt(h * h + Math.pow(Math.max(0, dy) / 0.65, 2));
         if (dy + 0.2 > high || dash && far > reach * 1.15) return null;
-        double g = dash ? 0.2 : Limbs.GRAVITY;
+        // Рывок и отскок летят по дуге со своей полной скоростью; не проходит (слишком резкий поворот) — чуть медленнее.
+        for (double slow : dash ? new double[]{1, 1.4, 2} : new double[]{1}) {
+            Plan path = arc(p, from, to, dash, legs, reach, high, speed / slow);
+            if (path != null) return path;
+        }
+        return null;
+    }
+
+    private static Plan arc(LocalPlayer p, Vec3 from, Vec3 to, boolean dash, float legs, double reach, double high, double speed) {
+        double dy = to.y - from.y, h = to.subtract(from).horizontalDistance(), g = Limbs.GRAVITY;
+        double far = Math.sqrt(h * h + Math.pow(Math.max(0, dy) / 0.65, 2));
         for (double apex = Math.max(dy, 0) + 0.2; apex <= high + 0.01; apex += 0.3) {
             double up = Math.sqrt(2 * apex / g), time = up + Math.sqrt(2 * (apex - dy) / g);
             if (!dash && h > time * JUMP_SPEED) continue; // с такой высоты не долететь — выше
-            int n = (int) Math.ceil(Math.max(time, dash ? h / DASH_SPEED : 0));
+            // Длина дуги — почти ломаная через верхнюю точку.
+            double length = Math.hypot(h * up / time, apex) + Math.hypot(h * (1 - up / time), apex - dy);
+            int n = (int) Math.ceil(dash ? Math.max(3, length / speed) : time);
             // Когда ступни выше цели: раньше над краем оказаться нельзя.
             double over = dy <= 0 ? 0 : (up - Math.sqrt(2 * (apex - dy) / g)) / time;
             for (int kind = 0; kind < 3; kind++) {
@@ -186,7 +224,7 @@ final class AimJump {
                 // Подсветка — по видимому верху (у забора он на полблока ниже того, на чём стоят).
                 VoxelShape seen = p.level().getBlockState(at).getShape(p.level(), at);
                 AABB box = seen.isEmpty() ? new AABB(to, to).inflate(0.3, 0, 0.3) : seen.bounds().move(at);
-                return new Plan(new AABB(box.minX, box.maxY, box.minZ, box.maxX, box.maxY, box.maxZ), path, Mth.clamp(need, Limbs.BOOST_MIN, legs));
+                return new Plan(new AABB(box.minX, box.maxY, box.minZ, box.maxX, box.maxY, box.maxZ), path, Math.max(Limbs.BOOST_MIN, Math.min(need, legs)));
             }
         }
         return null;
@@ -201,11 +239,11 @@ final class AimJump {
         return true;
     }
 
-    /** Цель подсвечена, пока зажат Shift или Ctrl на земле и чакры хватает, и в самом полёте. */
-    static void preview(LocalPlayer p, boolean ready, boolean dash, float legs, double reach) {
+    /** Цель подсвечена, пока зажат Shift или Ctrl на земле и чакры хватает, в окне ритма и в самом полёте. */
+    static void preview(LocalPlayer p, boolean ready, Kind kind, float legs, double reach, double speed) {
         if (plan != null) shown = plan;
         else if (!ready) shown = null;
-        else if (p.tickCount % 2 == 0) shown = find(p, dash, legs, reach);
+        else if (p.tickCount % 2 == 0) shown = find(p, kind, legs, reach, speed);
     }
 
     @SubscribeEvent

@@ -10,7 +10,8 @@
 - Scroll training with misfires; 7 techniques: Body Flicker, Clone, Hidden Mist, Fireball, Great Breakthrough, Earth Wall, Lightning Strike.
 - Mobility: chakra jumps and dashes, water walking, wall and ceiling walking (gravity shift), wall grab and ledge climb, ninja run, fall damping, chakra shield.
 - Rhythm bounce: chain chakra dashes (each one faster) until the tempo starts, then press LMB in the window just before landing: a short pause to aim, then a chakra-free bounce keeping 95% of the speed. Arcs and a blue vignette show the timing. Release R after take-off to catch the tempo; keep R, Ctrl, Space and a direction held to dash on chakra instead.
-- Aimed jumps: from Chunin agility and control, look at a ledge, fence, slab or branch within reach and a chakra jump or dash lands exactly on top; the target glows while Shift or Ctrl is held.
+- Aimed jumps: from Chunin agility and control, look at a ledge, fence, slab or branch within reach and a chakra jump or dash lands exactly on top; the target glows while Shift or Ctrl is held. Looking at a wall is enough to land on top of it.
+- Rhythm bounces aim the same way: look at a wall, ledge or bar in the window and the bounce lands on top with its speed and tempo kept.
 - Low obstacles no longer stop you at speed: the flight path rises over them, one-block steps are taken on the move.
 - Chakra in hand (LMB in wheel) for a strong punch.
 - Sensing: tension strokes and fear paralysis from much stronger players.
@@ -24,7 +25,8 @@
 - Обучение по свиткам с осечками; 7 техник: Шуншин, Клонирование, Туман, Огненный шар, Порыв ветра, Земляная стена, Удар молнии.
 - Мобильность: прыжки и рывки на чакре, ходьба по воде, стенам и потолку (смена гравитации), зацеп и подъём на уступ, бег ниндзя, смягчение падения, щит.
 - Отскок в ритме: разгонись рывками на чакре подряд (каждый быстрее), и включится темп: ЛКМ в окне перед самым приземлением — короткая пауза, чтобы выбрать направление, и отскок без чакры с 95% скорости. Момент показывают дуги и синяя виньетка. Чтобы ловить темп, отпусти R после взлёта; если держать R, Ctrl, пробел и движение, будет рывок на чакре.
-- Прыжок на цель: от чуунина в ловкости и контроле смотришь на уступ, забор, плиту или ветку в пределах досягаемости, и усиленный прыжок или рывок приземляет точно сверху; цель светится, пока зажат Shift или Ctrl.
+- Прыжок на цель: от чуунина в ловкости и контроле смотришь на уступ, забор, плиту или ветку в пределах досягаемости, и усиленный прыжок или рывок приземляет точно сверху; цель светится, пока зажат Shift или Ctrl. Чтобы запрыгнуть на стену, достаточно смотреть на неё.
+- Отскоки в ритме наводятся так же: смотришь в окне на стену, уступ или перекладину, и отскок приземляет сверху, сохраняя скорость и темп.
 - Невысокие препятствия на скорости больше не останавливают: полёт поднимается над ними, блок в один переступается на ходу.
 - Чакра в руке (ЛКМ в колесе) для сильного удара.
 - Чувство силы: штрихи напряжения и паралич страхом от намного более сильных игроков.

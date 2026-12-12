@@ -26,6 +26,8 @@ public final class Rhythm {
     static final double KEEP = 0.95;
     /** Окно (тики): за сколько до приземления открывается и сколько держится после него. */
     private static final int BEFORE = 5, AFTER = 3;
+    /** Прилетел точно на цель (AimJump): окно открывается на ней и держится столько же целиком. */
+    private static final int AFTER_AIMED = BEFORE + AFTER;
     /** Сколько тиков персонаж висит перед отскоком, выбирая направление. */
     private static final int FOCUS = 6;
     /** Разгон: во сколько раз следующий рывок длиннее прошлого, предел длины (блоки) и скорости (блоков в тик). */
@@ -40,7 +42,7 @@ public final class Rhythm {
     /** Длина последнего рывка (0 — разгона нет), за сколько тиков он пролетает, который он подряд. */
     private static double distance;
     private static int ticks, combo, groundTicks, focus;
-    private static boolean tempo, landed, window, sprinting;
+    private static boolean tempo, landed, window, sprinting, aimed;
     /** Сколько тиков до земли (прогноз), −1 — не скоро. */
     private static int landing = -1;
     /** Пробел, зажатый в окне, не прыгает, пока его не отпустят (окно могло уже закрыться). */
@@ -80,8 +82,27 @@ public final class Rhythm {
         ticks = dashTicks;
         if (combo == 0) combo = 1;
         groundTicks = focus = 0;
-        landed = window = false;
+        landed = window = aimed = false;
         landing = -1;
+    }
+
+    /** То же для полёта точно на цель: скорость разгона сохраняется, путь задаёт AimJump. */
+    static void startAimed(double dist, int dashTicks) {
+        start(dist, dashTicks);
+        aimed = true;
+    }
+
+    /** Длина и скорость следующего бесплатного отскока — для подсветки цели. */
+    static double nextDistance() {
+        return distance * KEEP;
+    }
+
+    static double nextSpeed() {
+        return ticks > 0 ? distance * KEEP / ticks : 0;
+    }
+
+    private static int after() {
+        return aimed ? AFTER_AIMED : AFTER;
     }
 
     static void stop() {
@@ -163,7 +184,7 @@ public final class Rhythm {
             if (tempo && !dash) open(p);
         }
         groundTicks++;
-        if (groundTicks > AFTER) window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
+        if (groundTicks > after()) window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
         if (groundTicks > GAP) stop();
     }
 
@@ -228,7 +249,7 @@ public final class Rhythm {
         float part = delta.getGameTimeDeltaPartialTick(false);
         // Окно: виньетка вспыхивает сразу и сжимается к краю, пока время уходит. Концентрация: густеет до вылета.
         float ahead = landed ? 0f : Math.max(0f, Math.min(BEFORE, landing < 0 ? BEFORE : landing - part));
-        float left = open ? Math.max(0f, (ahead + AFTER - (landed ? groundTicks + part : 0f)) / (BEFORE + AFTER)) : 0f;
+        float left = open ? Math.max(0f, (ahead + after() - (landed ? groundTicks + part : 0f)) / (BEFORE + AFTER)) : 0f;
         float want = hang ? 0.6f + 0.4f * (1f - (focus - part) / FOCUS) : open ? 0.3f + 0.6f * left : 0f;
         shownVignette += (want - shownVignette) * (want > shownVignette ? 0.5f : 0.25f);
         int w = g.guiWidth(), h = g.guiHeight();
