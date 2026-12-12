@@ -602,15 +602,11 @@ public final class ClientMovement {
     /** Самая пологая дуга отскока, градусы. */
     private static final double HOP_MIN_ANGLE = 13;
 
-    /**
-     * Отскок в ритме (после ЛКМ в окне и паузы): без чакры, 95% прошлой скорости. Зажата R и чакры в ногах хватает —
-     * отскок на чакре, не слабее прошлого. Направление — куда смотрит камера, хоть прямо вверх, с поправкой на WASD; скорость
-     * от него не зависит. Ниже пологой дуги не летит: под ногами земля. Следующий отскок — только с опоры и на 5% слабее.
-     */
-    static void hop(LocalPlayer p, double free, int ticks, double last, Vec3 surface) {
+    /** Куда полетит отскок, если нажать сейчас: взгляд с поправкой на клавиши, от стены и потолка — наружу. */
+    static Vec3 hopDir(LocalPlayer p, float forward, float strafe, Vec3 surface) {
         double yaw = Math.toRadians(p.getYRot());
         Vec3 fwd = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw)), left = new Vec3(Math.cos(yaw), 0, Math.sin(yaw));
-        Vec3 flat = fwd.scale(inForward).add(left.scale(inStrafe));
+        Vec3 flat = fwd.scale(forward).add(left.scale(strafe));
         if (flat.lengthSqr() < 1.0E-4) flat = fwd;
         flat = flat.normalize();
         double rise = Math.toRadians(surface == null ? Math.max(HOP_MIN_ANGLE, -p.getXRot()) : -p.getXRot());
@@ -623,6 +619,21 @@ public final class ClientMovement {
             if (away < 0.2) dir = dir.add(surface.scale(0.2 - away));
             dir = dir.normalize();
         }
+        return dir;
+    }
+
+    /** Наводиться на уступ можно только вперёд: клавиша вбок или назад — отскок туда. */
+    static boolean hopAims() {
+        return inForward > 0 || inForward == 0 && inStrafe == 0;
+    }
+
+    /**
+     * Отскок в ритме (после ЛКМ в окне и паузы): без чакры, 95% прошлой скорости. Зажата R и чакры в ногах хватает —
+     * отскок на чакре, не слабее прошлого. Направление — куда смотрит камера, хоть прямо вверх, с поправкой на WASD; скорость
+     * от него не зависит. Ниже пологой дуги не летит: под ногами земля. Следующий отскок — только с опоры и на 5% слабее.
+     */
+    static void hop(LocalPlayer p, double free, int ticks, double last, Vec3 surface) {
+        Vec3 dir = hopDir(p, inForward, inStrafe, surface), flat = new Vec3(dir.x, 0, dir.z);
         float legs = legs();
         jumped = true;
         water = false;
@@ -632,7 +643,7 @@ public final class ClientMovement {
             double strong = Limbs.dashDistance(eff) * 1.3;
             double far = Math.max(last, strong);
             int time = strong > last ? Limbs.dashTicks(eff) : ticks;
-            float need = AimJump.start(p, AimJump.Kind.HOP, legs, far, far / time);
+            float need = hopAims() ? AimJump.start(p, AimJump.Kind.HOP, legs, far, far / time) : -1f;
             if (need >= 0) {
                 Rhythm.startAimed(far, time);
                 airDashDelay = AFTER_DASH;
@@ -643,7 +654,7 @@ public final class ClientMovement {
             boost(p, MoveBoostPayload.DASH, legs);
             return;
         }
-        if (AimJump.start(p, AimJump.Kind.HOP, legs, free, free / ticks) >= 0) {
+        if (hopAims() && AimJump.start(p, AimJump.Kind.HOP, legs, free, free / ticks) >= 0) {
             // Смотрит на стену, уступ или перекладину — летит точно на верх; скорость и темп те же.
             Rhythm.startAimed(free, ticks);
             airDashDelay = AFTER_DASH;
@@ -667,7 +678,7 @@ public final class ClientMovement {
         var o = Minecraft.getInstance().options;
         float legs = legs();
         if (Rhythm.holding()) {
-            AimJump.preview(p, !SealWheel.active(), AimJump.Kind.HOP, legs, Rhythm.nextDistance(), Rhythm.nextSpeed());
+            AimJump.preview(p, !SealWheel.active() && hopAims(), AimJump.Kind.HOP, legs, Rhythm.nextDistance(), Rhythm.nextSpeed());
             return;
         }
         boolean up = o.keyShift.isDown(), ready = (up || o.keySprint.isDown()) && (p.onGround() || water) && wallSide < 0

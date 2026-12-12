@@ -48,7 +48,7 @@ public final class Rhythm {
     private static final int FOCUS = 6;
     /** Сколько тиков на земле разгон ещё не потерян. */
     private static final int GAP = 12;
-    /** На сколько тиков вперёд считается приземление: дуги видны чуть раньше окна. */
+    /** На сколько тиков вперёд считается приземление: стрелка сходится чуть раньше окна. */
     private static final int LEAD = 16;
 
     /** Который по счёту прыжок или рывок подряд (0 — разгона нет); длина последнего рывка (0 — были только прыжки) и за сколько тиков. */
@@ -77,12 +77,14 @@ public final class Rhythm {
     private static boolean swallow;
     private static long hopAt;
     private static float shownVignette, shownLead, shownSide;
-    /** В воздухе, и скорости хватит на отскок при приземлении: дуги стоят разведёнными с самого взлёта. */
+    /** В воздухе, и скорости хватит на отскок при приземлении: стрелка стоит на месте с самого взлёта. */
     private static boolean enough;
-    /** Просвет неподвижных дуг; ближе чем за ~8 тиков до опоры они начинают сходиться. */
+    /** Как далеко от прицела неподвижная стрелка; ближе чем за ~8 тиков до опоры она идёт к прицелу. */
     private static final float STILL_GAP = 48f;
-    /** Непрозрачность дуг: неподвижных, сходящихся у земли и белых, когда можно жать. */
-    private static final float ARC_STILL = 0.28f, ARC_CLOSING = 0.4f, ARC_WINDOW = 0.6f;
+    /** Непрозрачность стрелки: неподвижной, сходящейся у земли и белой, когда можно жать. */
+    private static final float ARROW_STILL = 0.28f, ARROW_CLOSING = 0.4f, ARROW_WINDOW = 0.6f;
+    /** Во сколько раз бледнее стрелки направлений, которые не выбраны. */
+    private static final float ARROW_OTHER = 0.4f;
 
     private static Vec3 UP() {
         return new Vec3(0, 1, 0);
@@ -400,7 +402,7 @@ public final class Rhythm {
         return swallow;
     }
 
-    /** Виньетка, пока можно нажать и пока персонаж висит; дуги сходятся к прицелу к моменту приземления. */
+    /** Виньетка, пока можно нажать и пока персонаж висит; стрелка подходит к прицелу к моменту приземления. */
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
@@ -423,7 +425,7 @@ public final class Rhythm {
             InfuseMarkers.quad(vc, m, w - band, 0, w, 0, w, h, w - band, h, clear, edge, edge, clear);
             g.flush();
         }
-        // Пролетает мимо стены: светится только край экрана с её стороны и белеет одна дуга, пока ещё можно оттолкнуться.
+        // Пролетает мимо стены: светится только край экрана с её стороны, пока ещё можно оттолкнуться.
         double yaw = Math.toRadians(mc.player.getYRot());
         boolean right = passNormal.x * Math.cos(yaw) + passNormal.z * Math.sin(yaw) > 0;
         shownSide += ((side ? 0.35f + 0.5f * (pass - part) / PASS_TICKS : 0f) - shownSide) * (side ? 0.5f : 0.3f);
@@ -434,45 +436,80 @@ public final class Rhythm {
             else InfuseMarkers.quad(vc, m, 0, 0, band, 0, band, h, 0, h, edge, clear, clear, edge);
             g.flush();
         }
-        // Дуги: голубые неподвижные — скорости хватит на отскок, у земли сходятся; белые — можно жать; сомкнулись у прицела — земля.
+        // Стрелка: голубая неподвижная — скорости хватит на отскок, у земли подходит к прицелу; белая — можно жать.
         boolean lead = enough && !open && !hang && mc.screen == null && !SealWheel.active();
         float hop = (Util.getMillis() - hopAt) / 220f;
-        float target = open || hang ? ARC_WINDOW : lead ? landing > 0 && still(part, 1f) < STILL_GAP ? ARC_CLOSING : ARC_STILL : 0f;
+        float target = open || hang || side ? ARROW_WINDOW : lead ? landing > 0 && still(part, 1f) < STILL_GAP ? ARROW_CLOSING : ARROW_STILL : 0f;
         shownLead += (target - shownLead) * 0.35f;
         if (shownLead > 0.03f || hop < 1f) {
             float gap = hang ? 7f : open ? 9f + 24f * ahead / BEFORE : lead ? still(part, hop)
                     : 7f + 22f * Math.min(1f, hop);
-            float a = hop < 1f && !open && !lead && !hang ? (1f - hop) * ARC_WINDOW : shownLead;
-            int color = SpeedLines.argb(a, open || hang ? 0xFFFFFF : 0x9FD8FF), shade = SpeedLines.argb(a * 0.6f, 0x0A1830);
-            int skip = side ? right ? 0 : 1 : -1;
-            arc(g, m, w / 2f, h / 2f, gap, 3.2f, shade, skip);
-            arc(g, m, w / 2f, h / 2f, gap + 0.8f, 1.6f, color, skip);
-        }
-        if (side) {
-            float gap = 14f + 20f * (pass - part) / PASS_TICKS;
-            arc(g, m, w / 2f, h / 2f, gap, 3.2f, SpeedLines.argb(ARC_WINDOW * 0.6f, 0x0A1830), right ? 1 : 0);
-            arc(g, m, w / 2f, h / 2f, gap + 0.8f, 1.6f, SpeedLines.argb(ARC_WINDOW, 0xFFFFFF), right ? 1 : 0);
+            float a = hop < 1f && !open && !lead && !hang ? (1f - hop) * ARROW_WINDOW : shownLead;
+            arrows(g, m, mc.player, w / 2f, h / 2f, side ? 14f + 20f * (pass - part) / PASS_TICKS : gap, a, open || hang || side, side);
         }
     }
 
-    /** Просвет дуг до окна: после отскока расходятся от прицела, стоят и у самой опоры идут обратно. */
-    private static float still(float part, float hop) {
-        float gap = landing > 0 ? Math.min(STILL_GAP, 9f + 24f * Math.max(0f, landing - part) / BEFORE) : STILL_GAP;
-        return 7f + (gap - 7f) * Math.min(1f, hop);
+    /**
+     * Стрелки вокруг прицела (вверх — вперёд по взгляду, вниз — назад): яркая — куда сейчас полетит отскок, с учётом
+     * стены и зажатых клавиш. Пока можно жать, рядом тусклые — куда ещё можно отскочить, нажав W, A, S или D.
+     */
+    private static void arrows(GuiGraphics g, Matrix4f m, LocalPlayer p, float cx, float cy, float gap, float a, boolean can, boolean side) {
+        Vec3 from = side ? passNormal : surface == null && !landed && landing > 0 && landingNormal.y < 0.5 ? landingNormal : surface(p);
+        float forward = ClientMovement.inputForward(), strafe = ClientMovement.inputStrafe();
+        float r = 10f + (gap - 7f) * 0.5f;
+        double main = angle(p, forward, strafe, from);
+        if (can) {
+            double[] others = {angle(p, 1, 0, from), angle(p, 0, 1, from), angle(p, 0, -1, from), angle(p, -1, 0, from)};
+            for (int i = 0; i < others.length; i++) {
+                boolean same = apart(others[i], main) < 0.5;
+                for (int k = 0; k < i; k++) same |= apart(others[i], others[k]) < 0.5;
+                if (!same) arrow(g, m, cx, cy, r, others[i], 0.8f, a * ARROW_OTHER, 0xFFFFFF);
+            }
+        }
+        arrow(g, m, cx, cy, r, main, 1f, a, can ? 0xFFFFFF : 0x9FD8FF);
     }
 
-    /** Две дуги справа (0) и слева (1) от прицела; skip — которую не рисовать, −1 — обе. */
-    private static void arc(GuiGraphics g, Matrix4f m, float cx, float cy, float r, float thick, int color, int skip) {
+    /** Направление отскока на экране: 0 — вперёд (вверх), по часовой стрелке. */
+    private static double angle(LocalPlayer p, float forward, float strafe, Vec3 from) {
+        Vec3 d = ClientMovement.hopDir(p, forward, strafe, from);
+        if (d.horizontalDistance() < 0.05) return 0;
+        double yaw = Math.toRadians(p.getYRot());
+        double ahead = -d.x * Math.sin(yaw) + d.z * Math.cos(yaw), right = -d.x * Math.cos(yaw) - d.z * Math.sin(yaw);
+        return Math.atan2(right, ahead);
+    }
+
+    private static double apart(double a, double b) {
+        double d = Math.abs(a - b) % (2 * Math.PI);
+        return Math.min(d, 2 * Math.PI - d);
+    }
+
+    /** Одна стрелка-уголок остриём наружу, с тенью. */
+    private static void arrow(GuiGraphics g, Matrix4f m, float cx, float cy, float r, double angle, float size, float a, int color) {
         VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
-        int n = 8;
-        for (int side = 0; side < 2; side++) {
-            if (side == skip) continue;
-            for (int i = 0; i < n; i++) {
-                double a0 = side * Math.PI - 0.6 + 1.2 * i / n, a1 = side * Math.PI - 0.6 + 1.2 * (i + 1) / n;
-                SealWheel.band(vc, m, cx, cy, r, r, a0, a1, 1f, 1f + thick / r, color, color);
+        float sin = (float) Math.sin(angle), cos = (float) Math.cos(angle);
+        for (int pass = 0; pass < 2; pass++) {
+            float grow = pass == 0 ? 0.8f : 0f;
+            int c = pass == 0 ? SpeedLines.argb(a * 0.6f, 0x0A1830) : SpeedLines.argb(a, color);
+            float wide = 7f * size, tall = 6f * size, thick = 2.6f * size;
+            for (int half = -1; half <= 1; half += 2) {
+                // x — вбок, y — наружу от прицела: остриё, крыло, низ крыла, низ острия.
+                float[] x = {0, half * (wide + grow), half * (wide + grow), 0};
+                float[] y = {r + tall + grow, r + grow, r - thick - grow, r + tall - thick - grow};
+                float[] sx = new float[4], sy = new float[4];
+                for (int i = 0; i < 4; i++) {
+                    int k = half > 0 ? i : 3 - i;
+                    sx[i] = cx + x[k] * cos + y[k] * sin;
+                    sy[i] = cy + x[k] * sin - y[k] * cos;
+                }
+                InfuseMarkers.quad(vc, m, sx[0], sy[0], sx[1], sy[1], sx[2], sy[2], sx[3], sy[3], c, c, c, c);
             }
         }
         g.flush();
+    }
+    /** Где стрелка до окна: после отскока отходит от прицела, стоит и у самой опоры идёт обратно. */
+    private static float still(float part, float hop) {
+        float gap = landing > 0 ? Math.min(STILL_GAP, 9f + 24f * Math.max(0f, landing - part) / BEFORE) : STILL_GAP;
+        return 7f + (gap - 7f) * Math.min(1f, hop);
     }
 
     private Rhythm() {}
