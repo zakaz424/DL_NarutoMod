@@ -159,7 +159,7 @@ public final class HandAnimation {
                 Vec3 eye = player.getEyePosition(event.getPartialTick());
                 Vec3 look = player.getViewVector(event.getPartialTick());
                 Vec3 at = eye.add(look.scale(0.6)).add(0, -0.3, 0);
-                player.level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, at.x + (player.getRandom().nextDouble() - 0.5) * 0.2,
+                player.level().addParticle(net.narutomod.effect.ModParticles.CHAKRA.get(), at.x + (player.getRandom().nextDouble() - 0.5) * 0.2,
                         at.y, at.z + (player.getRandom().nextDouble() - 0.5) * 0.2, 0, 0.01, 0);
             }
         }
@@ -173,7 +173,7 @@ public final class HandAnimation {
                 Vec3 look = player.getViewVector(event.getPartialTick());
                 Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
                 Vec3 at = eye.add(look.scale(0.55)).add(right.scale(0.08)).add(0, -0.18, 0);
-                player.level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, at.x + (player.getRandom().nextDouble() - 0.5) * 0.1,
+                player.level().addParticle(net.narutomod.effect.ModParticles.CHAKRA.get(), at.x + (player.getRandom().nextDouble() - 0.5) * 0.1,
                         at.y + (player.getRandom().nextDouble() - 0.5) * 0.1, at.z + (player.getRandom().nextDouble() - 0.5) * 0.1, 0, 0.015, 0);
             }
         }

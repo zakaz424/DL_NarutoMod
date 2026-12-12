@@ -63,12 +63,25 @@ public final class ChakraHud {
         int x = Math.max(2, hotbarLeft / 2 - groupW / 2);
         int y = h - SIZE - 3;
 
+        float heat = OrbFire.update();
+        float ocx = x + SIZE / 2f + OrbFire.shake(0), ocy = y + SIZE / 2f + OrbFire.shake(1);
+        OrbFire.flames(g, ocx, ocy, SIZE / 2f);
+        g.pose().pushPose();
+        g.pose().translate(OrbFire.shake(0), OrbFire.shake(1), 0f);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         draw(g, BACK, x, y, 1f);
         draw(g, SPIRIT, x, y, MIN_ALPHA + (1f - MIN_ALPHA) * shownSpirit);
         draw(g, BODY, x, y, MIN_ALPHA + (1f - MIN_ALPHA) * shownBody);
+        if (heat > 0f) {
+            // Горит — половина чакры светится ярче (сложение цветов).
+            RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
+            draw(g, SPIRIT, x, y, heat * (0.55f + 0.25f * (float) Math.sin(net.minecraft.Util.getMillis() / 70.0)));
+            RenderSystem.defaultBlendFunc();
+        }
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        g.pose().popPose();
+        OrbFire.boil(g, ocx, ocy, SIZE / 2f);
         InfuseMarkers.renderOverflow(g, x + SIZE / 2f, y + SIZE / 2f, SIZE / 2f);
         RenderSystem.disableBlend();
 

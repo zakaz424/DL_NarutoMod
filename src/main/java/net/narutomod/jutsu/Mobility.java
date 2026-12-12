@@ -57,7 +57,7 @@ public final class Mobility {
             if (st.chargeArms) st.arms += got; else st.legs += got;
             if (got > 0 && p.level().getGameTime() % 4 == 0) {
                 double y = st.chargeArms ? p.getY() + 1.1 : p.getY() + 0.15;
-                p.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), y, p.getZ(), 2, 0.25, 0.1, 0.25, 0.003);
+                p.serverLevel().sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), p.getX(), y, p.getZ(), 2, 0.25, 0.1, 0.25, 0.003);
             }
         } else {
             if (st.waterWalking) {
@@ -102,7 +102,7 @@ public final class Mobility {
         if (p.isShiftKeyDown() && st.arms > 0 && !st.charging && !jumping && st.grabSide == 0) {
             st.arms -= 0.1f;
             if (p.level().getGameTime() % 5 == 0) {
-                p.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.0, p.getZ(), 1, 0.35, 0.4, 0.35, 0.0);
+                p.serverLevel().sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 1, 0.35, 0.4, 0.35, 0.0);
             }
         }
 
@@ -136,7 +136,7 @@ public final class Mobility {
         if (st.hand > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
             Vec3 at = handPos(p, st.handCharging);
             int n = 1 + (int) (st.hand / 15f);
-            p.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, at.x, at.y, at.z, n, 0.06, 0.06, 0.06, 0.004);
+            p.serverLevel().sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, 0.06, 0.06, 0.06, 0.004);
         }
     }
 
@@ -235,7 +235,7 @@ public final class Mobility {
 
         ServerLevel level = p.serverLevel();
         int n = 10 + (int) Math.min(40f, got);
-        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.1, p.getZ(), n, 0.5, 0.05, 0.5, 0.06);
+        level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), n, 0.5, 0.05, 0.5, 0.06);
         net.minecraft.world.level.block.state.BlockState ground = level.getBlockState(p.getOnPos());
         if (!ground.isAir()) {
             level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX(), p.getY() + 0.1, p.getZ(),
@@ -299,7 +299,7 @@ public final class Mobility {
         float absorb = Math.min(event.getAmount() * 0.8f, st.arms / 2f);
         event.setAmount(event.getAmount() - absorb);
         st.arms -= absorb * 2f;
-        p.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.0, p.getZ(), 8, 0.4, 0.5, 0.4, 0.02);
+        p.serverLevel().sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8, 0.4, 0.5, 0.4, 0.02);
     }
 
     /** Напряжение от чужой чакры поблизости и ужас перед намного более сильным. Раз в 4 тика. */
@@ -369,11 +369,12 @@ public final class Mobility {
         boolean hadLimbs = st.legs > 0.5f || st.arms > 0.5f || st.hand > 0.5f;
         trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.arms + st.hand + st.infused);
         boolean hadInfused = st.infused > 0.5f;
-        if (st.legs > 0.5f) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.2, p.getZ(), 6 + (int) st.legs / 3, 0.25, 0.1, 0.25, 0.02);
-        if (st.arms > 0.5f || hadInfused) level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1.1, p.getZ(), 6 + (int) (st.arms + st.infused) / 3, 0.3, 0.15, 0.3, 0.02);
+        // Видно, как рассеянная чакра улетает: из ног — снизу, из рук и техники — от груди.
+        if (st.legs > 0.5f) net.narutomod.effect.ModParticles.scatter(level, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) st.legs / 2, 0.25);
+        if (st.arms > 0.5f || hadInfused) net.narutomod.effect.ModParticles.scatter(level, p.getX(), p.getY() + 1.1, p.getZ(), 10 + (int) (st.arms + st.infused) / 2, 0.35);
         if (st.hand > 0.5f) {
             Vec3 at = handPos(p, false);
-            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, at.x, at.y, at.z, 6 + (int) st.hand / 3, 0.15, 0.15, 0.15, 0.02);
+            net.narutomod.effect.ModParticles.scatter(level, at.x, at.y, at.z, 8 + (int) st.hand / 2, 0.1);
         }
         st.legs = st.arms = st.hand = 0f;
         st.charging = false;

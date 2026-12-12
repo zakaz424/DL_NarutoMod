@@ -141,10 +141,21 @@ public final class FireBreath {
             Vec3 at = mouth.add(dir.scale(f));
             double sx = (rnd.nextDouble() - 0.5) * spread, sy = (rnd.nextDouble() - 0.5) * spread, sz = (rnd.nextDouble() - 0.5) * spread;
             // count = 0: скорость задаётся направлением.
-            level.sendParticles(ParticleTypes.FLAME, at.x + sx, at.y + sy, at.z + sz, 0, dir.x, dir.y, dir.z, 0.25 + rnd.nextDouble() * 0.2);
+            level.sendParticles(net.narutomod.effect.ModParticles.KATON.get(), at.x + sx, at.y + sy, at.z + sz, 0, dir.x, dir.y, dir.z, 0.25 + rnd.nextDouble() * 0.2);
         }
-        // Сам шар: облако огня. Ровный при хорошем контроле, рваный при слабом.
-        int ball = (int) (18 + 30 * b.power * b.scale);
+        // Сам шар: кипящая огненная сфера — раскалённая сердцевина и оболочка, языки которой закручены вокруг оси потока.
+        // Ровный при хорошем контроле, рваный при слабом.
+        Vec3 axis = new Vec3(0, 1, 0).add(dir.scale(0.4)).normalize();
+        int shell = (int) (14 + 22 * b.power * b.scale);
+        for (int i = 0; i < shell; i++) {
+            double h = rnd.nextDouble() * 2 - 1, a = rnd.nextDouble() * Math.PI * 2, s = Math.sqrt(1 - h * h);
+            Vec3 n = new Vec3(Math.cos(a) * s, h, Math.sin(a) * s);
+            Vec3 swirl = axis.cross(n).scale(0.14 + 0.05 * radius);
+            double r = radius * (0.88 + (rnd.nextDouble() - 0.5) * (0.12 + 1.1 * b.chaos));
+            level.sendParticles(net.narutomod.effect.ModParticles.KATON.get(), center.x + n.x * r, center.y + n.y * r, center.z + n.z * r, 0,
+                    swirl.x + n.x * 0.03, swirl.y + 0.04, swirl.z + n.z * 0.03, 1.0);
+        }
+        int ball = (int) (8 + 14 * b.power * b.scale);
         for (int i = 0; i < ball; i++) {
             double dx, dy, dz;
             do {
@@ -152,9 +163,9 @@ public final class FireBreath {
                 dy = rnd.nextDouble() * 2 - 1;
                 dz = rnd.nextDouble() * 2 - 1;
             } while (dx * dx + dy * dy + dz * dz > 1);
-            double r = radius * (1.0 + (rnd.nextDouble() - 0.4) * 1.2 * b.chaos);
+            double r = 0.75 * radius * (1.0 + (rnd.nextDouble() - 0.4) * 1.2 * b.chaos);
             double out = 0.02 + 0.1 * b.chaos * rnd.nextDouble();
-            level.sendParticles(i % 3 == 0 ? ParticleTypes.SMALL_FLAME : ParticleTypes.FLAME,
+            level.sendParticles(i % 4 == 0 ? ParticleTypes.FLAME : net.narutomod.effect.ModParticles.KATON.get(),
                     center.x + dx * r, center.y + dy * r, center.z + dz * r, 0, dx, dy, dz, out);
         }
         level.sendParticles(ParticleTypes.LARGE_SMOKE, center.x, center.y + radius * 0.6, center.z, 2, radius * 0.4, 0.2, radius * 0.4, 0.01);
@@ -225,7 +236,7 @@ public final class FireBreath {
         Vec3 c = b.lastCenter;
         double r = b.lastRadius;
         level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 12, r * 0.5, r * 0.5, r * 0.5, 0.03);
-        level.sendParticles(ParticleTypes.FLAME, c.x, c.y, c.z, 20, r * 0.6, r * 0.6, r * 0.6, 0.08);
+        level.sendParticles(net.narutomod.effect.ModParticles.KATON.get(), c.x, c.y, c.z, 26, r * 0.6, r * 0.6, r * 0.6, 0.08);
         level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8f, 0.8f);
     }
 

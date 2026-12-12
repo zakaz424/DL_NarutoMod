@@ -75,7 +75,7 @@ public final class HandStrike {
         target.knockback((KNOCKBACK_BASE + chakra * KNOCKBACK_PER_CHAKRA) * k, dx, dz);
         ServerLevel level = p.serverLevel();
         double y = target.getY() + target.getBbHeight() * 0.6;
-        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, target.getX(), y, target.getZ(), 8 + (int) (chakra / 3), 0.25, 0.25, 0.25, 0.08);
+        level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), target.getX(), y, target.getZ(), 8 + (int) (chakra / 3), 0.25, 0.25, 0.25, 0.08);
         level.sendParticles(ParticleTypes.CRIT, target.getX(), y, target.getZ(), 6, 0.2, 0.2, 0.2, 0.3);
         level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1.0f, 0.8f);
         level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.5f, 1.4f);

@@ -584,7 +584,7 @@ public final class ClientMovement {
         // Индикатор без цифр: свечение на точке зацепа (синее — с чакрой, белое — без).
         if (p.tickCount % 2 == 0) {
             Vec3 at = reachTarget.add(d.getStepX() * 0.3, 1.1, d.getStepZ() * 0.3);
-            p.level().addParticle(reachFast ? ParticleTypes.DOLPHIN : ParticleTypes.END_ROD, at.x, at.y, at.z, 0, 0, 0);
+            p.level().addParticle(reachFast ? net.narutomod.effect.ModParticles.CHAKRA.get() : ParticleTypes.END_ROD, at.x, at.y, at.z, 0, 0, 0);
         }
         if (dist < 0.4 || p.horizontalCollision) {
             reachTarget = null;
@@ -790,7 +790,7 @@ public final class ClientMovement {
         }
         if (p.getRandom().nextDouble() < 0.6) {
             double a = p.getRandom().nextDouble() * Math.PI * 2;
-            p.level().addParticle(ParticleTypes.DOLPHIN, p.getX() + ox + Math.cos(a) * 0.3 * (1 - Math.abs(facing.getStepX())),
+            p.level().addParticle(net.narutomod.effect.ModParticles.CHAKRA.get(), p.getX() + ox + Math.cos(a) * 0.3 * (1 - Math.abs(facing.getStepX())),
                     p.getY() + (facing == Direction.UP ? -0.08 : Math.sin(a) * 0.3), p.getZ() + oz + (facing == Direction.UP ? Math.sin(a) : Math.cos(a)) * 0.3 * (1 - Math.abs(facing.getStepZ())), 0, 0, 0);
         }
         if (p.tickCount % 8 == 0 && moving) {
@@ -801,7 +801,7 @@ public final class ClientMovement {
     private static void chakraFeet(Player p, double chance) {
         if (p.getRandom().nextDouble() > chance * 2) return;
         double a = p.getRandom().nextDouble() * Math.PI * 2;
-        p.level().addParticle(ParticleTypes.DOLPHIN, p.getX() + Math.cos(a) * 0.35, p.getY() + 0.05,
+        p.level().addParticle(net.narutomod.effect.ModParticles.CHAKRA.get(), p.getX() + Math.cos(a) * 0.35, p.getY() + 0.05,
                 p.getZ() + Math.sin(a) * 0.35, 0, 0.01, 0);
     }
 

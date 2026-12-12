@@ -15,6 +15,7 @@ public class NarutoMod {
     public NarutoMod(IEventBus modBus, ModContainer container) {
         ModAttachments.ATTACHMENTS.register(modBus);
         ModEntities.ENTITIES.register(modBus);
+        net.narutomod.effect.ModParticles.PARTICLES.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
     }

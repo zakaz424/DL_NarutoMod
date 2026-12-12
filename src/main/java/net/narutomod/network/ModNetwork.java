@@ -82,6 +82,9 @@ public final class ModNetwork {
                 ClientState.handFocus = payload.handFocus();
             });
         });
+        registrar.playToClient(MistPayload.TYPE, MistPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.narutomod.client.MistClient.set(payload.clouds()));
+        });
         registrar.playToClient(InfuseMarkPayload.TYPE, InfuseMarkPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.onInfuseMark(payload.kind()));
         });

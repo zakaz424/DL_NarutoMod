@@ -11,8 +11,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.Level;
@@ -48,7 +46,17 @@ public final class WorldEffects {
         }
     }
 
-    private record Mist(ResourceKey<Level> dim, Vec3 center, double radius, long until, UUID owner) {}
+    private record Mist(ResourceKey<Level> dim, Vec3 center, double radius, long from, long until, UUID owner) {
+        /** Облако расползается от создателя первые секунды. */
+        double radiusAt(long now) {
+            return radius * mistGrowth(now - from);
+        }
+    }
+
+    /** Доля полного радиуса тумана через age тиков (общая для клиента и сервера). */
+    public static double mistGrowth(double age) {
+        return Math.min(1.0, 0.25 + age / 50.0);
+    }
 
     private static final List<TempBlock> BLOCKS = new ArrayList<>();
     private static final List<Mist> MISTS = new ArrayList<>();
@@ -58,12 +66,29 @@ public final class WorldEffects {
     }
 
     public static void addMist(ServerLevel level, Vec3 center, double radius, int ticks, UUID owner) {
-        MISTS.add(new Mist(level.dimension(), center, radius, level.getGameTime() + ticks, owner));
+        MISTS.add(new Mist(level.dimension(), center, radius, level.getGameTime(), level.getGameTime() + ticks, owner));
+        syncMists(level);
     }
 
     /** Рассеивает весь туман, выпущенный игроком. */
     public static void removeMists(ServerLevel level, UUID owner) {
-        MISTS.removeIf(m -> m.owner.equals(owner) && m.dim.equals(level.dimension()));
+        if (MISTS.removeIf(m -> m.owner.equals(owner) && m.dim.equals(level.dimension()))) syncMists(level);
+    }
+
+    /** Туман рисует клиент (густая пелена внутри, клубы снаружи) — рассылаем облака измерения. */
+    private static void syncMists(ServerLevel level) {
+        for (ServerPlayer p : level.players()) sendMists(p);
+    }
+
+    public static void sendMists(ServerPlayer p) {
+        long now = p.level().getGameTime();
+        List<net.narutomod.network.MistPayload.Cloud> list = new ArrayList<>();
+        for (Mist m : MISTS) {
+            if (!m.dim.equals(p.level().dimension())) continue;
+            list.add(new net.narutomod.network.MistPayload.Cloud(m.center.x, m.center.y, m.center.z, (float) m.radius, (int) (now - m.from),
+                    m.owner.equals(p.getUUID())));
+        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new net.narutomod.network.MistPayload(list));
     }
 
     @SubscribeEvent
@@ -106,21 +131,18 @@ public final class WorldEffects {
     }
 
     private static void tickMists(ServerLevel level, long now) {
+        boolean expired = false;
         Iterator<Mist> it = MISTS.iterator();
         while (it.hasNext()) {
             Mist m = it.next();
             if (!m.dim.equals(level.dimension())) continue;
             if (now > m.until) {
                 it.remove();
+                expired = true;
                 continue;
             }
             Vec3 c = m.center;
-            double r = m.radius;
-            if (now % 2 == 0) {
-                int count = (int) (r * 5);
-                level.sendParticles(ParticleTypes.CLOUD, c.x, c.y + 1.2, c.z, count, r * 0.55, 0.9, r * 0.55, 0.005);
-                level.sendParticles(ParticleTypes.WHITE_SMOKE, c.x, c.y + 0.6, c.z, count / 2, r * 0.6, 0.6, r * 0.6, 0.005);
-            }
+            double r = m.radiusAt(now);
             AABB area = new AABB(c, c).inflate(r, 3, r);
             // Мобы теряют цель, если цель в тумане или если они сами в нём.
             for (Mob mob : level.getEntitiesOfClass(Mob.class, area.inflate(16))) {
@@ -128,15 +150,9 @@ public final class WorldEffects {
                 if (target == null) continue;
                 if (inside(target, c, r) || inside(mob, c, r)) mob.setTarget(null);
             }
-            // Другие игроки в тумане ничего не видят.
-            if (now % 20 == 0) {
-                for (ServerPlayer pl : level.getEntitiesOfClass(ServerPlayer.class, area)) {
-                    if (!pl.getUUID().equals(m.owner) && inside(pl, c, r)) {
-                        pl.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 40, 0, false, false));
-                    }
-                }
-            }
+            // Игроков туман слепит на их стороне: MistClient сжимает видимость до нескольких блоков.
         }
+        if (expired) syncMists(level);
     }
 
     private static boolean inside(LivingEntity e, Vec3 c, double r) {

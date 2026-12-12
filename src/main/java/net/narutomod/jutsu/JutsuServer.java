@@ -43,7 +43,7 @@ public final class JutsuServer {
         int r = rank.ordinal();
         double speed = 0.02 / (1 + r);
         double spread = 0.6 - r * 0.06;
-        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 0.9, player.getZ(),
+        level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 0.9, player.getZ(),
                 1 + r * 2, spread, 0.5, spread, speed);
     }
     /** Сколько тиков неподвижности в приседе нужно, чтобы началась медитация. */
@@ -209,7 +209,7 @@ public final class JutsuServer {
         if (chakra.tryCycleGrowth(now)) {
             // Объём вырос после истощения: тихий глубокий вдох, без чисел.
             player.playNotifySound(SoundEvents.BREEZE_INHALE, SoundSource.PLAYERS, 0.5f, 0.6f);
-            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 1.0, player.getZ(), 12, 0.35, 0.5, 0.35, 0.01);
+            level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 1.0, player.getZ(), 12, 0.35, 0.5, 0.35, 0.01);
         }
 
         Mobility.tick(player, chakra, st, moving);
@@ -234,7 +234,7 @@ public final class JutsuServer {
             boolean training = player.getData(ModAttachments.SKILL).training() == st.prepared;
             st.reset();
             player.displayClientMessage(Component.translatable(training ? "msg.narutomod.unstable_training" : "msg.narutomod.unstable"), true);
-            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getEyeY() - 0.5, player.getZ(), 24, 0.4, 0.3, 0.4, 0.12);
+            level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), player.getX(), player.getEyeY() - 0.5, player.getZ(), 24, 0.4, 0.3, 0.4, 0.12);
             level.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.5, player.getZ(), 12, 0.3, 0.2, 0.3, 0.05);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.8f);
@@ -250,7 +250,7 @@ public final class JutsuServer {
         // Вместо шкалы — ощущение: чем больше влито, тем плотнее свечение у рук.
         if (level.getGameTime() % 3 == 0) {
             int count = 1 + (int) (st.infused / 10f);
-            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getEyeY() - 0.6, player.getZ(),
+            level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), player.getX(), player.getEyeY() - 0.6, player.getZ(),
                     count, 0.25, 0.2, 0.25, 0.005);
         }
     }
@@ -308,8 +308,8 @@ public final class JutsuServer {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.9f, 0.7f);
         }
         if (now % 2 == 0) {
-            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 0.9, player.getZ(), 3, 0.45, 0.6, 0.45, 0.04);
-            level.sendParticles(ParticleTypes.DOLPHIN, player.getX(), player.getY() + 1.0, player.getZ(), 4, 0.5, 0.7, 0.5, 0.0);
+            level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 0.9, player.getZ(), 3, 0.45, 0.6, 0.45, 0.04);
+            level.sendParticles(net.narutomod.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 1.0, player.getZ(), 4, 0.5, 0.7, 0.5, 0.0);
         }
     }
 
@@ -418,6 +418,7 @@ public final class JutsuServer {
     public static void resync(ServerPlayer p) {
         CastState st = p.getData(ModAttachments.CAST);
         st.skillDirty = true;
+        WorldEffects.sendMists(p);
         sync(p, p.getData(ModAttachments.CHAKRA), st, true);
     }
 
