@@ -980,7 +980,8 @@ public final class ClientMovement {
      * гравитация слабее). Долетел — зацеп; отпустил Shift — обычное падение.
      */
     private static boolean startReach(LocalPlayer p) {
-        Vec3 target = reachPoint(p, reachRange(), false);
+        var hit = sight(p, reachRange(), p.getLookAngle());
+        Vec3 target = hit == null ? null : reachPoint(p, p.getLookAngle(), hit, false);
         if (target == null) return false;
         pullTo(p, target, reachDir);
         return true;
@@ -997,10 +998,31 @@ public final class ClientMovement {
 
     /** Нажал Shift в падении, глядя на бок или низ блока дальше шага, — рывок к нему под любым углом. Вплотную — обычный зацеп. */
     private static boolean startDashTo(LocalPlayer p) {
-        Vec3 target = reachPoint(p, reachRange(), true);
-        if (target == null || target.subtract(p.position()).horizontalDistance() <= 1.0) return false;
-        pullTo(p, target, reachDir);
-        return true;
+        double range = reachRange();
+        for (Vec3 look : aims(p)) {
+            var hit = sight(p, range, look);
+            if (hit == null) continue;
+            if (hit.getDirection() == Direction.UP) return false; // смотрит на верх — см. startStand
+            Vec3 target = reachPoint(p, look, hit, true);
+            if (target == null) continue;
+            if (target.subtract(p.position()).horizontalDistance() <= 1.0) return false;
+            pullTo(p, target, reachDir);
+            return true;
+        }
+        return false;
+    }
+
+    /** Взгляд и немного вокруг него: на лету в блок трудно попасть прицелом точно. */
+    private static java.util.List<Vec3> aims(LocalPlayer p) {
+        java.util.List<Vec3> out = new java.util.ArrayList<>();
+        out.add(p.getLookAngle());
+        for (double off : new double[]{3, 6}) {
+            for (int k = 0; k < 8; k++) {
+                double a = k * Math.PI / 4;
+                out.add(Vec3.directionFromRotation(Mth.clamp((float) (p.getXRot() + off * Math.sin(a)), -90f, 90f), (float) (p.getYRot() + off * Math.cos(a))));
+            }
+        }
+        return out;
     }
 
     /** Хвататься не за что, а смотрит на верх блока — рывок прямо на него. */
@@ -1012,19 +1034,21 @@ public final class ClientMovement {
     /** Точка на верхе блока под прицелом, где можно встать, или null. */
     private static Vec3 standPoint(LocalPlayer p, double range) {
         if (p.getDeltaMovement().y > FALLING) return null;
-        var hit = sight(p, range);
-        if (hit == null || hit.getDirection() != Direction.UP) return null;
-        Vec3 at = hit.getLocation();
-        reachBlock = hit.getBlockPos();
-        for (Vec3 feet : new Vec3[]{at, new Vec3(reachBlock.getX() + 0.5, at.y, reachBlock.getZ() + 0.5)}) {
-            if (free(p, feet)) return feet;
+        for (Vec3 look : aims(p)) {
+            var hit = sight(p, range, look);
+            if (hit == null || hit.getDirection() != Direction.UP) continue;
+            Vec3 at = hit.getLocation();
+            BlockPos on = hit.getBlockPos();
+            for (Vec3 feet : new Vec3[]{at, new Vec3(on.getX() + 0.5, at.y, on.getZ() + 0.5)}) {
+                if (free(p, feet)) return feet.add(0, 0.02, 0);
+            }
         }
         return null;
     }
 
-    private static net.minecraft.world.phys.BlockHitResult sight(LocalPlayer p, double range) {
+    private static net.minecraft.world.phys.BlockHitResult sight(LocalPlayer p, double range, Vec3 look) {
         Vec3 eye = p.getEyePosition();
-        var hit = p.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(p.getLookAngle().scale(range)),
+        var hit = p.level().clip(new net.minecraft.world.level.ClipContext(eye, eye.add(look.scale(range)),
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? hit : null;
     }
@@ -1032,8 +1056,6 @@ public final class ClientMovement {
     private static boolean free(LocalPlayer p, Vec3 feet) {
         return p.level().noCollision(p, p.getDimensions(p.getPose()).makeBoundingBox(feet).deflate(0.01));
     }
-
-    private static BlockPos reachBlock = BlockPos.ZERO;
 
     /** Откуда притягивает: 6…8 блоков с чакрой в ногах, 3 без неё. */
     private static double reachRange() {
@@ -1110,12 +1132,9 @@ public final class ClientMovement {
 
     private static int reachDir;
 
-    /** Точка зацепа (ступни) по лучу взгляда на стену в пределах range или null. any — под любым углом и у любого края блока. */
-    private static Vec3 reachPoint(LocalPlayer p, double range, boolean any) {
-        Vec3 look = p.getLookAngle();
-        var hit = sight(p, range);
-        if (hit == null) return null;
-        reachBlock = hit.getBlockPos();
+    /** Точка зацепа (ступни) на стене или под блоком, куда попал луч взгляда, или null. any — под любым углом и у любого края блока. */
+    private static Vec3 reachPoint(LocalPlayer p, Vec3 look, net.minecraft.world.phys.BlockHitResult hit, boolean any) {
+        BlockPos on = hit.getBlockPos();
         Direction face = hit.getDirection();
         if (face == Direction.DOWN) {
             Vec3 under = hit.getLocation().add(0, -HANG, 0);
@@ -1129,7 +1148,7 @@ public final class ClientMovement {
         if (any) {
             // Руки ложатся на блок на той высоте и в том месте, где телу хватает места.
             boolean xAxis = face.getAxis() == Direction.Axis.X;
-            for (double side : new double[]{xAxis ? at.z : at.x, (xAxis ? reachBlock.getZ() : reachBlock.getX()) + 0.5}) {
+            for (double side : new double[]{xAxis ? at.z : at.x, (xAxis ? on.getZ() : on.getX()) + 0.5}) {
                 for (double h : HANDS) {
                     Vec3 feet = xAxis ? new Vec3(at.x + face.getStepX() * 0.3001, at.y - h, side) : new Vec3(side, at.y - h, at.z + face.getStepZ() * 0.3001);
                     if (!free(p, feet)) continue;
@@ -1146,6 +1165,7 @@ public final class ClientMovement {
     }
 
     private static double reachLeft;
+    private static final double STAND_ABOVE = 1.7;
 
     private static void tickReach(LocalPlayer p) {
         reachTicks++;
@@ -1161,9 +1181,8 @@ public final class ClientMovement {
             Vec3 at = reachTarget.add(d.getStepX() * 0.3, d == Direction.UP ? HANG : stand ? 0.1 : 1.1, d.getStepZ() * 0.3);
             p.level().addParticle(reachFast ? net.chakrajutsu.effect.ModParticles.CHAKRA.get() : ParticleTypes.END_ROD, at.x, at.y, at.z, 0, 0, 0);
         }
-        if (stand && (dist < 0.4 || p.onGround())) {
-            // Встал на блок: рывок гаснет на нём.
-            if (dist < 0.4 && free(p, reachTarget)) p.setPos(reachTarget);
+        if (stand && (dist < 0.1 || p.onGround())) {
+            // Встал на блок: рывок гаснет на нём. Последний шаг — обычным движением, чтобы сервер не возвращал назад.
             p.setDeltaMovement(0, -0.08, 0);
             p.resetFallDistance();
             reachTarget = null;
@@ -1183,6 +1202,11 @@ public final class ClientMovement {
         if (!inShift || p.onGround() || p.isInWater() || reachTicks > 40) {
             reachTarget = null; // отпустил Shift или не долетел — обычное падение
             return;
+        }
+        if (stand && to.horizontalDistance() > 0.01 && to.y < -STAND_ABOVE) {
+            // Сперва над местом посадки, потом прямо вниз: у самой земли присевшего (Shift) сервер вбок не пускает.
+            to = to.add(0, STAND_ABOVE, 0);
+            dist = to.length();
         }
         double speed = reachFast ? Math.min(2.0, dist) : Math.min(0.35, dist);
         Vec3 v = to.scale(speed / dist);
