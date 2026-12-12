@@ -140,6 +140,7 @@ public final class ClientMovement {
             return;
         }
         boolean jump = p.input.jumping;
+        if (airDashDelay > 0) airDashDelay--;
         shiftTicks = p.input.shiftKeyDown ? shiftTicks + 1 : 0;
         tickWater(p);
         tickWall(p, jump);
@@ -419,6 +420,9 @@ public final class ClientMovement {
     private static int dashLeft, glideTicks;
     private static Vec3 dashVelocity = Vec3.ZERO;
     private static boolean glide, dashFresh;
+    /** Откат рывка в воздухе по отпусканию R (тики): после рывка или отскока и после прыжка. */
+    private static final int AFTER_DASH = 8, AFTER_JUMP = 6;
+    private static int airDashDelay;
 
     /**
      * Рывок сродни телепорту: с первого тика полная скорость, без разгона и торможения; в конце — резкая остановка,
@@ -442,6 +446,7 @@ public final class ClientMovement {
         p.setDeltaMovement(dashVelocity);
         Rhythm.start(distance, ticks);
         liftLeft = LIFT_BUDGET;
+        airDashDelay = AFTER_DASH;
         // Рывок от прыжка летит уже в этом тике — препятствие вплотную обходится сразу.
         if (!sameTick) clearPath(p);
     }
@@ -971,6 +976,7 @@ public final class ClientMovement {
     public static void onJump(LivingEvent.LivingJumpEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player || wallSide >= 0) return;
         jumped = true;
+        airDashDelay = AFTER_JUMP;
         var options = Minecraft.getInstance().options;
         boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
         float legs = legs();
@@ -1000,7 +1006,8 @@ public final class ClientMovement {
     /** Отпустил R без сложенной техники в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
         // На бегу, сойдя с края без прыжка, рывка нет (магнит к земле): только после прыжка или если уже не бежит.
-        if (Rhythm.holding() || ClientState.prepared != null || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
+        // Сразу после взлёта R можно спокойно отпустить (чтобы ловить темп): рывок сработает только после отката.
+        if (airDashDelay > 0 || Rhythm.catching() || ClientState.prepared != null || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
         float legs = legs();
         if (legs < Limbs.BOOST_MIN) return;
         startDash(p, p.getLookAngle(), legs, 1.0, false);

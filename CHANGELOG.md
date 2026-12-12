@@ -9,7 +9,7 @@
 - Hidden chakra control and agility, word-only ranks Academy → Sannin, Shinobi Journal, meditation in lotus pose.
 - Scroll training with misfires; 7 techniques: Body Flicker, Clone, Hidden Mist, Fireball, Great Breakthrough, Earth Wall, Lightning Strike.
 - Mobility: chakra jumps and dashes, water walking, wall and ceiling walking (gravity shift), wall grab and ledge climb, ninja run, fall damping, chakra shield.
-- Rhythm bounce: chain chakra dashes (each one faster) until the tempo starts, then press LMB in the window just before landing: a half-second pause to aim, then a chakra-free bounce keeping 95% of the speed. Arcs and a blue vignette show the timing.
+- Rhythm bounce: chain chakra dashes (each one faster) until the tempo starts, then press LMB in the window just before landing: a short pause to aim, then a chakra-free bounce keeping 95% of the speed. Arcs and a blue vignette show the timing. Release R after take-off to catch the tempo; keep R, Ctrl, Space and a direction held to dash on chakra instead.
 - Low obstacles no longer stop you at speed: the flight path rises over them, one-block steps are taken on the move.
 - Chakra in hand (LMB in wheel) for a strong punch.
 - Sensing: tension strokes and fear paralysis from much stronger players.
@@ -22,7 +22,7 @@
 - Скрытые контроль чакры и ловкость, ранги словами Академия → Санин, «Дневник шиноби», медитация в позе лотоса.
 - Обучение по свиткам с осечками; 7 техник: Шуншин, Клонирование, Туман, Огненный шар, Порыв ветра, Земляная стена, Удар молнии.
 - Мобильность: прыжки и рывки на чакре, ходьба по воде, стенам и потолку (смена гравитации), зацеп и подъём на уступ, бег ниндзя, смягчение падения, щит.
-- Отскок в ритме: разгонись рывками на чакре подряд (каждый быстрее), и включится темп: ЛКМ в окне перед самым приземлением — пауза в полсекунды, чтобы выбрать направление, и отскок без чакры с 95% скорости. Момент показывают дуги и синяя виньетка.
+- Отскок в ритме: разгонись рывками на чакре подряд (каждый быстрее), и включится темп: ЛКМ в окне перед самым приземлением — короткая пауза, чтобы выбрать направление, и отскок без чакры с 95% скорости. Момент показывают дуги и синяя виньетка. Чтобы ловить темп, отпусти R после взлёта; если держать R, Ctrl, пробел и движение, будет рывок на чакре.
 - Невысокие препятствия на скорости больше не останавливают: полёт поднимается над ними, блок в один переступается на ходу.
 - Чакра в руке (ЛКМ в колесе) для сильного удара.
 - Чувство силы: штрихи напряжения и паралич страхом от намного более сильных игроков.

@@ -17,16 +17,17 @@ import org.joml.Matrix4f;
 
 /**
  * Ритм. Разгон: рывки на чакре (Ctrl+прыжок) подряд, каждый следующий быстрее. Набрал скорость — включается темп:
- * ещё в полёте, до приземления, открывается окно, и ЛКМ в нём останавливает персонажа на полсекунды (ловит
+ * ещё в полёте, до приземления, открывается окно, и ЛКМ в нём останавливает персонажа на треть секунды (ловит
  * концентрацию, игрок выбирает, куда дальше), после чего он отскакивает без чакры с 95% прошлой скорости.
- * С зажатой R отскок идёт на чакре ног и не слабее прошлого. Пока окно открыто, прыжок и рывок не срабатывают.
+ * Зажаты R, Ctrl, прыжок и движение — игрок хочет рывок на чакре: окна нет, разгон продолжается. Отпустил R — ловит
+ * темп, и в окне прыжок с рывком не срабатывают. С одной R (без Ctrl+прыжка) отскок идёт на чакре, не слабее прошлого.
  */
 public final class Rhythm {
     static final double KEEP = 0.95;
     /** Окно (тики): за сколько до приземления открывается и сколько держится после него. */
     private static final int BEFORE = 5, AFTER = 3;
     /** Сколько тиков персонаж висит перед отскоком, выбирая направление. */
-    private static final int FOCUS = 10;
+    private static final int FOCUS = 6;
     /** Разгон: во сколько раз следующий рывок длиннее прошлого, предел длины (блоки) и скорости (блоков в тик). */
     private static final double GROW = 1.2, MAX_DISTANCE = 18, MAX_SPEED = 3.2;
     /** Темп включается со второго рывка подряд такой длины; отскок короче MIN_DISTANCE — разгон иссяк. */
@@ -105,9 +106,20 @@ public final class Rhythm {
         return focus > 0;
     }
 
-    /** Окно открыто или персонаж ловит концентрацию: рывок по отпусканию R не срабатывает. */
+    /** Окно открыто или персонаж ловит концентрацию. */
     static boolean holding() {
         return window || focus > 0;
+    }
+
+    /** Сейчас ловят темп: отпущенная R не должна сбить скорость рывком в воздухе. */
+    static boolean catching() {
+        return holding() || tempo && landing > 0 && landing <= BEFORE;
+    }
+
+    /** Зажато всё для рывка на чакре (R, Ctrl, прыжок, движение), и чакры в ногах хватает — он важнее темпа. */
+    private static boolean wantsDash() {
+        var o = Minecraft.getInstance().options;
+        return o.keyJump.isDown() && o.keySprint.isDown() && ClientEvents.charging() && moving() && ClientMovement.legs() >= Limbs.BOOST_MIN;
     }
 
     static boolean blocksJump() {
@@ -133,9 +145,11 @@ public final class Rhythm {
             return;
         }
         if (dashing) return;
+        boolean dash = wantsDash();
+        if (dash) window = jumpLatch = false;
         if (!grounded) {
             landing = p.getDeltaMovement().y < 0.15 ? predict(p) : -1;
-            if (tempo && landing > 0 && landing <= BEFORE) open(p);
+            if (tempo && !dash && landing > 0 && landing <= BEFORE) open(p);
             return;
         }
         landing = -1;
@@ -146,10 +160,10 @@ public final class Rhythm {
                 stop(); // остановился
                 return;
             }
-            if (tempo) open(p);
+            if (tempo && !dash) open(p);
         }
         groundTicks++;
-        if (window && groundTicks > AFTER) window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
+        if (groundTicks > AFTER) window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
         if (groundTicks > GAP) stop();
     }
 
