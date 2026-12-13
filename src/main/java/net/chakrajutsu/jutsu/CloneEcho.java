@@ -1,0 +1,35 @@
+package net.chakrajutsu.jutsu;
+
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.entity.CloneEntity;
+
+/**
+ * Двойник — только картинка хозяина, поэтому всё, чем чакра хозяина видна со стороны, в тот же тик повторяется и у двойников:
+ * искры заряда, свечение ладони и печатей, поток техники. Чакры, урона и давления за этим нет: чутьё и страх (Mobility.sense)
+ * считают только игроков. Ауру щита двойнику рисует клиент (ShieldAura).
+ */
+final class CloneEcho {
+    /** Частицы у игрока и такие же, на том же месте относительно тела, у каждого его двойника. Параметры — как у sendParticles. */
+    static void particles(ServerPlayer p, ParticleOptions type, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
+        ServerLevel level = p.serverLevel();
+        level.sendParticles(type, x, y, z, count, dx, dy, dz, speed);
+        for (CloneEntity clone : CloneEntity.of(p)) {
+            // Двойник смотрит в свою сторону: место поворачивается вместе с ним.
+            float turn = (float) Math.toRadians(p.yBodyRot - clone.yBodyRot);
+            Vec3 at = new Vec3(x - p.getX(), y - p.getY(), z - p.getZ()).yRot(turn).add(clone.position());
+            // count = 0: dx, dy, dz — не разброс, а направление полёта.
+            Vec3 d = count == 0 ? new Vec3(dx, dy, dz).yRot(turn) : new Vec3(dx, dy, dz);
+            level.sendParticles(type, at.x, at.y, at.z, count, d.x, d.y, d.z, speed);
+        }
+    }
+
+    /** Откуда и куда двойник «применяет» технику: рот на той же высоте, что у хозяина, взгляд — свой. */
+    static Vec3 look(CloneEntity clone) {
+        return clone.getViewVector(1f);
+    }
+
+    private CloneEcho() {}
+}

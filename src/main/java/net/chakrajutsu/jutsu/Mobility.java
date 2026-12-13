@@ -70,7 +70,7 @@ public final class Mobility {
             if (torso) st.torso += got; else st.legs += got;
             if (got > 0 && p.level().getGameTime() % 4 == 0) {
                 double y = torso ? p.getY() + 1.1 : p.getY() + 0.15;
-                p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), y, p.getZ(), 2, 0.25, 0.1, 0.25, 0.003);
+                CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), y, p.getZ(), 2, 0.25, 0.1, 0.25, 0.003);
             }
         } else {
             if (st.waterWalking) {
@@ -135,7 +135,7 @@ public final class Mobility {
         float want = Math.max(0f, Math.min(Limbs.legFillRate(chakra.controlNow()), st.quickLegs - st.legs));
         float got = chakra.drainSpirit(want * Limbs.LEG_COST) / Limbs.LEG_COST;
         st.legs += got;
-        if (got > 0f) p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.15, p.getZ(), 4, 0.25, 0.1, 0.25, 0.01);
+        if (got > 0f) CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.15, p.getZ(), 4, 0.25, 0.1, 0.25, 0.01);
         if (st.legs >= st.quickLegs - 0.01f || got < want - 0.01f) st.quickLegs = 0f;
     }
 
@@ -168,7 +168,7 @@ public final class Mobility {
         if (st.hand > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
             Vec3 at = handPos(p, st.handCharging);
             int n = 1 + (int) (st.hand / 15f);
-            p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, 0.06, 0.06, 0.06, 0.004);
+            CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, 0.06, 0.06, 0.06, 0.004);
         }
     }
 

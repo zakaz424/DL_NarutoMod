@@ -1,5 +1,9 @@
 package net.chakrajutsu.entity;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -8,6 +12,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
@@ -25,12 +30,15 @@ import net.minecraft.world.level.Level;
 
 /**
  * Двойник из Бушин но Дзюцу: выглядит как хозяин (скин и имя), отвлекает противника (DistractGoal), складывает печати
- * вместе с хозяином — только видом (CloneRenderer): чакры в нём нет, сенсорика его не чувствует. Исчезает в облаке дыма
+ * вместе с хозяином и повторяет вид его чакры (CloneRenderer, CloneEcho): самой чакры в нём нет, сенсорика его не чувствует. Исчезает в облаке дыма
  * от любого удара или по истечении времени.
  */
 public class CloneEntity extends PathfinderMob {
     private static final EntityDataAccessor<Optional<UUID>> OWNER =
             SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+
+    /** Живые двойники по хозяевам, только на сервере: чтобы каждый тик не искать их по миру. */
+    private static final Map<UUID, List<CloneEntity>> BY_OWNER = new HashMap<>();
 
     private int lifetime = 400;
 
@@ -57,6 +65,20 @@ public class CloneEntity extends PathfinderMob {
         setItemSlot(EquipmentSlot.OFFHAND, owner.getOffhandItem().copy());
         for (EquipmentSlot slot : EquipmentSlot.values()) setDropChance(slot, 0f);
         this.lifetime = lifetime;
+        BY_OWNER.values().removeIf(list -> {
+            list.removeIf(c -> c.isRemoved() || c.getServer() != getServer());
+            return list.isEmpty();
+        });
+        BY_OWNER.computeIfAbsent(owner.getUUID(), id -> new ArrayList<>()).add(this);
+    }
+
+    /** Двойники игрока в его мире. */
+    public static List<CloneEntity> of(ServerPlayer owner) {
+        List<CloneEntity> all = BY_OWNER.get(owner.getUUID());
+        if (all == null) return List.of();
+        List<CloneEntity> here = new ArrayList<>(all.size());
+        for (CloneEntity c : all) if (!c.isRemoved() && c.level() == owner.level()) here.add(c);
+        return here;
     }
 
     public Optional<UUID> ownerId() {

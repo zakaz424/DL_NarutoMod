@@ -2,6 +2,7 @@ package net.chakrajutsu.client;
 
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.function.Function;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -23,6 +24,7 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.resources.PlayerSkin;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.Limbs;
 import net.chakrajutsu.network.BodyStatePayload;
@@ -36,7 +38,8 @@ import org.joml.Vector3f;
 /**
  * Щит виден: пока туловище заряжено, от тела поднимаются языки чакры, как у Райкаге, и изредка проскакивают искры-разряды.
  * Чем больше чакры в туловище, тем языки гуще и выше. Это не частицы, а несколько десятков полосок прямо в модели: они
- * держатся тела в любой позе, а на рывке стелются назад. От первого лица — только слабый отсвет по краям экрана.
+ * держатся тела в любой позе, а на рывке стелются назад. Двойники показывают такую же ауру, как у хозяина (CloneRenderer).
+ * От первого лица — только слабый отсвет по краям экрана.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 final class ShieldAura {
@@ -63,7 +66,7 @@ final class ShieldAura {
     @SubscribeEvent
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
         for (PlayerSkin.Model skin : event.getSkins()) {
-            if (event.getSkin(skin) instanceof PlayerRenderer renderer) renderer.addLayer(new Layer(renderer));
+            if (event.getSkin(skin) instanceof PlayerRenderer renderer) renderer.addLayer(new Layer<>(renderer, p -> p));
         }
     }
 
@@ -105,24 +108,28 @@ final class ShieldAura {
 
     // ------------------------------------------------------------------ вокруг тела
 
-    private static final class Layer extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+    /** На игроке — его аура, на двойнике — хозяина: owner говорит, чью показывать (null — ничью). */
+    static final class Layer<T extends LivingEntity, M extends PlayerModel<T>> extends RenderLayer<T, M> {
+        private final Function<T, AbstractClientPlayer> owner;
         private final Matrix4f[] parts = new Matrix4f[BOX.length];
         private final Vector3f at = new Vector3f(), normal = new Vector3f(), base = new Vector3f(), mid = new Vector3f(), tip = new Vector3f(),
                 side = new Vector3f(), drag = new Vector3f();
 
-        Layer(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent) {
+        Layer(RenderLayerParent<T, M> parent, Function<T, AbstractClientPlayer> owner) {
             super(parent);
+            this.owner = owner;
             for (int i = 0; i < parts.length; i++) parts[i] = new Matrix4f();
         }
 
         @Override
-        public void render(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, float limbSwing, float limbSwingAmount,
+        public void render(PoseStack ps, MultiBufferSource buffers, int light, T p, float limbSwing, float limbSwingAmount,
                            float partialTick, float age, float headYaw, float headPitch) {
             // В инвентаре (плоская проекция) ауры нет: вершины считаются в мире, от камеры.
             if (p.isInvisible() || RenderSystem.getProjectionMatrix().m33() != 0f) return;
-            float s = strength(p);
+            AbstractClientPlayer whose = owner.apply(p);
+            float s = whose == null ? 0f : strength(whose);
             if (s <= 0f) return;
-            PlayerModel<AbstractClientPlayer> m = getParentModel();
+            M m = getParentModel();
             ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
             for (int i = 0; i < model.length; i++) {
                 ps.pushPose();

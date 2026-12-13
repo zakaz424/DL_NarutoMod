@@ -23,7 +23,8 @@ import net.chakrajutsu.network.HandPosePayload;
 
 /**
  * Двойник рисуется моделью игрока со скином хозяина и его именем над головой. Хозяин складывает печати или вливает
- * чакру — руки двойника делают то же в тот же миг. Это только вид: чакры нет, искр и свечения тоже.
+ * чакру — руки двойника делают то же в тот же миг, заряжен щитом — вокруг двойника такая же аура (искры шлёт сервер, CloneEcho).
+ * Это только вид: чакры в нём нет.
  */
 public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel<CloneEntity>> {
     private static final int[] FREE = {HandPosePayload.NONE, -1};
@@ -51,11 +52,18 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
                 HandAnimation.SealArmsLayer.renderSeal(ps, buffers, light, skin(clone), true, getOverlayCoords(clone, 0f), getParentModel(), pose, age);
             }
         });
+        addLayer(new ShieldAura.Layer<>(this, CloneRenderer::owner));
+    }
+
+    /** Хозяин, если он рядом и виден клиенту. */
+    private static AbstractClientPlayer owner(CloneEntity clone) {
+        return clone.ownerId().map(clone.level()::getPlayerByUUID).orElse(null) instanceof AbstractClientPlayer p ? p : null;
     }
 
     /** Чем заняты руки хозяина; зацеп за стену двойник не повторяет. */
     private static int[] pose(CloneEntity clone) {
-        if (clone.ownerId().map(clone.level()::getPlayerByUUID).orElse(null) instanceof AbstractClientPlayer owner) {
+        AbstractClientPlayer owner = owner(clone);
+        if (owner != null) {
             int[] pose = HandAnimation.poseOf(owner);
             if (pose[0] != HandPosePayload.GRAB) return pose;
         }

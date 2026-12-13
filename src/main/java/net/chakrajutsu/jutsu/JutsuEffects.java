@@ -260,13 +260,19 @@ public final class JutsuEffects {
             }
         }
 
+        gust(level, eye, look, range);
+        // Двойники «дуют» вместе с хозяином: ветра нет, только вид.
+        for (CloneEntity clone : CloneEntity.of(p)) gust(level, clone.getEyePosition(), CloneEcho.look(clone), range);
+        sound(p, SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 1.2f, 0.7f);
+    }
+
+    private static void gust(ServerLevel level, Vec3 eye, Vec3 look, double range) {
         for (double d = 1; d <= range; d += 1) {
             Vec3 at = eye.add(look.scale(d));
             double spread = d * 0.3;
             level.sendParticles(ParticleTypes.CLOUD, at.x, at.y, at.z, 4, spread, spread, spread, 0.15);
             if (d % 3 == 0) level.sendParticles(ParticleTypes.GUST, at.x, at.y, at.z, 1, spread * 0.5, spread * 0.5, spread * 0.5, 0);
         }
-        sound(p, SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 1.2f, 0.7f);
     }
 
     // ---------------------------------------------------------------- Дотон: Дорюхеки
@@ -356,14 +362,22 @@ public final class JutsuEffects {
             if (e instanceof Mob mob) mob.getNavigation().stop();
         }
         WorldEffects.damageWalls(level, target, 1.2, damage * 2.5f);
-        Vec3 hand = eye.add(0, -0.4, 0);
+        arc(level, eye.add(0, -0.4, 0), target);
+        // Разряд тянется и от рук двойников, к тому же месту: откуда ударило на самом деле, не видно.
+        for (CloneEntity clone : CloneEntity.of(p)) {
+            Vec3 hand = clone.getEyePosition().add(0, -0.4, 0);
+            if (hand.distanceTo(target) <= range * 1.5) arc(level, hand, target);
+        }
+        sound(p, SoundEvents.TRIDENT_THUNDER.value(), 0.6f, 1.6f);
+    }
+
+    private static void arc(ServerLevel level, Vec3 hand, Vec3 target) {
         Vec3 path = target.subtract(hand);
         double len = path.length();
         for (double d = 0; d < len; d += 0.6) {
             Vec3 at = hand.add(path.scale(d / len));
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 2, 0.08, 0.08, 0.08, 0.02);
         }
-        sound(p, SoundEvents.TRIDENT_THUNDER.value(), 0.6f, 1.6f);
     }
 
     private JutsuEffects() {}

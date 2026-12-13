@@ -52,7 +52,7 @@ public final class FireBreath {
         final float totalDamage;
         int age;
         Vec3 lastCenter;
-        double lastRadius;
+        double lastRadius, lastDistance;
         double jitterX, jitterY, jitterZ;
 
         Breath(UUID owner, int duration, float power, float scale, float chaos) {
@@ -108,7 +108,7 @@ public final class FireBreath {
         b.jitterY = b.jitterY * 0.85 + (rnd.nextDouble() - 0.5) * 0.12 * b.chaos;
         b.jitterZ = b.jitterZ * 0.85 + (rnd.nextDouble() - 0.5) * 0.12 * b.chaos;
         Vec3 dir = p.getLookAngle().add(b.jitterX, b.jitterY, b.jitterZ).normalize();
-        Vec3 mouth = p.getEyePosition().add(0, -0.15, 0).add(dir.scale(0.4));
+        Vec3 mouth = mouth(p, dir);
 
         // Шар разрастается перед игроком: радиус и дальность растут с выдохом и чакрой.
         double maxRadius = (1.2 + 1.8 * b.power) * b.scale;
@@ -119,7 +119,13 @@ public final class FireBreath {
 
         b.lastCenter = center;
         b.lastRadius = radius;
+        b.lastDistance = distance;
         spawnParticles(level, rnd, b, mouth, dir, center, radius, distance, exhaling);
+        // Двойники «выдыхают» такой же шар туда, куда смотрят сами: он не жжёт и ничего не поджигает.
+        for (net.chakrajutsu.entity.CloneEntity clone : net.chakrajutsu.entity.CloneEntity.of(p)) {
+            Vec3 way = CloneEcho.look(clone).add(b.jitterX, b.jitterY, b.jitterZ).normalize(), lips = mouth(clone, way);
+            spawnParticles(level, rnd, b, lips, way, lips.add(way.scale(distance)), radius, distance, exhaling);
+        }
 
         if (b.age % 6 == 0) {
             level.playSound(null, center.x, center.y, center.z, SoundEvents.FIRE_AMBIENT, SoundSource.PLAYERS, 1.2f, 0.6f + rnd.nextFloat() * 0.3f);
@@ -130,6 +136,10 @@ public final class FireBreath {
             if (net.chakrajutsu.ModGameRules.griefing(level)) ignite(level, rnd, center, radius);
             WorldEffects.damageWalls(level, center, radius, b.totalDamage / hits);
         }
+    }
+
+    private static Vec3 mouth(LivingEntity e, Vec3 dir) {
+        return e.getEyePosition().add(0, -0.15, 0).add(dir.scale(0.4));
     }
 
     private static void spawnParticles(ServerLevel level, RandomSource rnd, Breath b, Vec3 mouth, Vec3 dir, Vec3 center,
@@ -235,10 +245,18 @@ public final class FireBreath {
     private static void fizzle(ServerLevel level, Breath b, ServerPlayer p) {
         if (b.lastCenter == null) return;
         Vec3 c = b.lastCenter;
-        double r = b.lastRadius;
+        smoke(level, c, b.lastRadius);
+        for (net.chakrajutsu.entity.CloneEntity clone : net.chakrajutsu.entity.CloneEntity.of(p)) {
+            if (clone.level() != level) continue;
+            Vec3 way = CloneEcho.look(clone);
+            smoke(level, mouth(clone, way).add(way.scale(b.lastDistance)), b.lastRadius);
+        }
+        level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8f, 0.8f);
+    }
+
+    private static void smoke(ServerLevel level, Vec3 c, double r) {
         level.sendParticles(ParticleTypes.LARGE_SMOKE, c.x, c.y, c.z, 12, r * 0.5, r * 0.5, r * 0.5, 0.03);
         level.sendParticles(net.chakrajutsu.effect.ModParticles.KATON.get(), c.x, c.y, c.z, 26, r * 0.6, r * 0.6, r * 0.6, 0.08);
-        level.playSound(null, c.x, c.y, c.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8f, 0.8f);
     }
 
     @SubscribeEvent
