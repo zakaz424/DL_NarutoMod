@@ -40,6 +40,8 @@ public class ChakraData {
     private float agility;
     /** Опыт печати концентрации чакры в руке: сколько чакры собрано в руке. */
     private float handFocus;
+    /** Доля здоровья 0…1: больше этой доли объёма тело не держит. Не сохраняется; меньше нуля — ещё не известна. */
+    private float healthShare = -1f;
 
     /** Порог истощения и восстановления (доли максимума), рост объёма за цикл, перерыв между циклами (тиков). */
     public static final float EXHAUST_BELOW = 0.10f, RECOVERED_AT = 0.90f, CYCLE_GROWTH = 0.04f;
@@ -89,6 +91,23 @@ public class ChakraData {
 
     public float bodyShare() { return bodyMax <= 0f ? 0f : body / bodyMax; }
 
+    /** Сколько телесной энергии тело держит сейчас: половина здоровья — половина объёма. */
+    public float bodyCap() { return healthShare < 0f ? bodyMax : bodyMax * healthShare; }
+
+    /** Сколько осталось от доступного сейчас: раненый не падает в обморок от одной раны, только истратив то, что есть. */
+    public float bodyLeft() { return bodyCap() <= 0f ? 0f : body / bodyCap(); }
+
+    /** Здоровье изменилось: упало — лишняя энергия пропадает, выросло — возвращается вместе с ним. */
+    public void setHealthShare(float share) {
+        float before = healthShare;
+        healthShare = Math.max(0f, Math.min(1f, share));
+        float healed = before < 0f ? 0f : Math.max(0f, healthShare - before);
+        setBody(body + bodyMax * healed);
+    }
+
+    /** Новая жизнь: здоровье полное, но энергия от этого не прибавляется. */
+    public void resetHealthShare() { healthShare = 1f; }
+
     /** Прирост контроля замедляется к максимуму. */
     /** Команды: задать опыт концентрации напрямую. */
     public void setMeditation(float v) {
@@ -127,7 +146,7 @@ public class ChakraData {
     public float bodyMax() { return bodyMax; }
 
     public void setSpirit(float v) { spirit = clamp(v, spiritMax); }
-    public void setBody(float v) { body = clamp(v, bodyMax); }
+    public void setBody(float v) { body = clamp(v, bodyCap()); }
     /** Восстанавливает синюю чакру, возвращает сколько реально прибавилось (не больше максимума). */
     public float regenSpirit(float amount) {
         float before = spirit;

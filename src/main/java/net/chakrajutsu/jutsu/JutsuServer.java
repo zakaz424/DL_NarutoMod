@@ -61,7 +61,7 @@ public final class JutsuServer {
     /** Лотос: тело тоже восстанавливается, чакра стекается к телу кольцом. */
     private static void lotusAura(ServerPlayer player, ChakraData chakra, ServerLevel level, long now) {
         chakra.regenBody(LOTUS_BODY);
-        if (now % 3 != 0 || chakra.spirit() >= chakra.spiritMax() && chakra.body() >= chakra.bodyMax()) return;
+        if (now % 3 != 0 || chakra.spirit() >= chakra.spiritMax() && chakra.body() >= chakra.bodyCap()) return;
         double a = now * 0.21, r = 1.3;
         for (int i = 0; i < 3; i++) {
             double b = a + i * Math.PI * 2 / 3, cx = Math.cos(b), cz = Math.sin(b);
@@ -244,6 +244,7 @@ public final class JutsuServer {
         ServerLevel level = player.serverLevel();
         long now = level.getGameTime();
 
+        if (player.isAlive()) chakra.setHealthShare(player.getHealth() / player.getMaxHealth());
         tickBody(player, chakra);
         Exhaustion.tick(player, chakra, st);
         boolean moving = trackMovement(player, st);
@@ -482,6 +483,7 @@ public final class JutsuServer {
             Exhaustion.wake(p, st);
             // Умер от излишка — встаёт хотя бы с небольшим запасом телесной энергии.
             ChakraData c = p.getData(ModAttachments.CHAKRA);
+            c.resetHealthShare();
             if (c.body() < c.bodyMax() * 0.25f) c.setBody(c.bodyMax() * 0.25f);
             resync(p);
         }

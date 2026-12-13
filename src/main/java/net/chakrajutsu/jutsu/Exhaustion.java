@@ -27,7 +27,7 @@ import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class Exhaustion {
-    /** Доли запаса: до какой держится слабость, с какой телесной энергии обморок и на какой он проходит. */
+    /** Доли запаса (телесной — того, что тело держит при нынешнем здоровье): до какой держится слабость, с какой телесной энергии обморок и на какой он проходит. */
     public static final float WEAK_UNTIL = 0.10f, FAINT_AT = 0.10f, FAINT_UNTIL = 0.20f;
     /** Телесная энергия в обмороке восстанавливается сама (в тик). */
     public static final float FAINT_REGEN = 0.1f;
@@ -55,11 +55,11 @@ public final class Exhaustion {
             if (st.faint) wake(p, st);
             return;
         }
-        if (!st.faint && chakra.bodyShare() <= FAINT_AT) {
+        if (!st.faint && chakra.bodyLeft() <= FAINT_AT) {
             fall(p, st);
         } else if (st.faint) {
             chakra.regenBody(FAINT_REGEN);
-            if (chakra.bodyShare() >= FAINT_UNTIL) wake(p, st);
+            if (chakra.bodyLeft() >= FAINT_UNTIL) wake(p, st);
         }
     }
 
@@ -82,12 +82,12 @@ public final class Exhaustion {
 
     /** Усталость от движения на чакре: с ловкостью почти не чувствуется. */
     static void tire(ChakraData chakra, float amount) {
-        float spare = chakra.body() - chakra.bodyMax() * TIRED;
+        float spare = chakra.body() - chakra.bodyCap() * TIRED;
         if (spare > 0f) chakra.drainBody(Math.min(spare, amount * (1f - 0.85f * chakra.agility())));
     }
 
     static boolean tooTired(ChakraData chakra) {
-        return chakra.bodyShare() <= TIRED + 0.01f;
+        return chakra.bodyLeft() <= TIRED + 0.01f;
     }
 
     static int flags(ServerPlayer p, CastState st) {
