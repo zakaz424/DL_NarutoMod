@@ -3,7 +3,7 @@
 ## 0.7.0-alpha
 
 **EN**
-- Two chakra keys: R charges the body (legs), Mouse 4 feeds the sealed technique. Both can be rebound; the same key for both works too.
+- Two chakra keys: R charges the body (legs), Mouse 5 feeds the sealed technique. Both can be rebound; the same key for both works too.
 - Defence: hold Shift while charging and chakra fills the torso instead of the arms. A charged torso absorbs up to 80% of each hit until it runs out; the body diagram shows it.
 - An enemy within dash range is outlined when your legs hold chakra: LMB dashes to them and strikes. In rhythm the flying strike is still free, grows with speed and bounces you off.
 - Chakra dashes put you right in front of the enemy you aim at, or behind them while S is held.
@@ -20,7 +20,7 @@
 - Both the server and all players need this version. Worlds from 0.6.0 open as before.
 
 **RU**
-- Две клавиши чакры: R копит её в теле (ноги), кнопка мыши 4 вливает в сложенную технику. Обе меняются в настройках, можно поставить и одну на всё.
+- Две клавиши чакры: R копит её в теле (ноги), кнопка мыши 5 вливает в сложенную технику. Обе меняются в настройках, можно поставить и одну на всё.
 - Защита: с зажатым Shift чакра заполняет туловище, а не руки. Заряженное туловище гасит до 80% каждого удара, пока чакра не кончится; видно на схеме тела.
 - Если в ногах есть чакра и враг в дальности рывка, он подсвечен контуром: ЛКМ — рывок к нему с ударом. В темпе удар с налёта по-прежнему бесплатный, растёт со скоростью и отбрасывает тебя от врага.
 - Рывок на чакре ставит прямо перед врагом под прицелом, с зажатой S — у него за спиной.

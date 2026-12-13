@@ -31,7 +31,7 @@ public final class ClientSetup {
      * движения: тогда чакра идёт в технику, если она сложена, иначе в тело.
      */
     public static final KeyMapping CHAKRA_TECHNIQUE = new KeyMapping("key.chakrajutsu.chakra_technique",
-            InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_4, CATEGORY);
+            InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_5, CATEGORY);
     /** Рассеять свои техники: клоны, туман, сложенные печати. */
     public static final KeyMapping DISPEL = new KeyMapping("key.chakrajutsu.dispel",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
