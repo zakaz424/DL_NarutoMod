@@ -10,6 +10,9 @@
 - Scroll training with misfires; 7 techniques: Body Flicker, Clone, Hidden Mist, Fireball, Great Breakthrough, Earth Wall, Lightning Strike.
 - Mobility: chakra jumps and dashes, momentum that builds from chained jumps and dashes, downward dash, jump/dash to a target you look at, water walking, wall and ceiling walking (gravity shift, Ctrl on a wall), rhythmic wall kicks, wall grab from above and below (Shift) and ledge climb, ninja run, fall damping, chakra shield.
 - Rhythm back-flip (LMB): hit the timing to keep 95% of your speed; arrow hints show the window.
+- Close combat at speed: dash to the enemy you aim at and end up in front of them (hold S: behind them); LMB in rhythm is a flying strike that scales with speed and bounces you off.
+- Body Flicker without seals from Jonin rank: double-tap W/A/S/D.
+- Third-person body animations for chakra movement, visible to other players.
 - Chakra in hand (LMB in wheel) for a strong punch.
 - Sensing: tension strokes and fear paralysis from much stronger players.
 - Server game rules and operator commands.
@@ -22,6 +25,9 @@
 - Обучение по свиткам с осечками; 7 техник: Шуншин, Клонирование, Туман, Огненный шар, Порыв ветра, Земляная стена, Удар молнии.
 - Мобильность: прыжки и рывки на чакре, разгон от цепочки прыжков и рывков, рывок вниз, прыжок и рывок к цели по взгляду, ходьба по воде, стенам и потолку (смена гравитации, Ctrl на стене), отскоки от стен в ритме, зацеп Shift сверху и снизу, подъём на уступ, бег ниндзя, смягчение падения, щит.
 - Отскок в ритме (ЛКМ): попал в темп — сохраняешь 95% скорости, стрелки подсказывают момент.
+- Ближний бой на скорости: рывок к врагу под прицелом ставит прямо перед ним (с зажатой S — за спину), а ЛКМ в темпе — удар с налёта: урон растёт со скоростью, от врага отскакиваешь.
+- Шуншин без печатей с ранга Джонина: двойное нажатие W/A/S/D.
+- Анимации тела от третьего лица для движений на чакре, видны и другим игрокам.
 - Чакра в руке (ЛКМ в колесе) для сильного удара.
 - Чувство силы: штрихи напряжения и паралич страхом от намного более сильных игроков.
 - Правила игры для серверов и команды оператора.
