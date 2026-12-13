@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0-alpha
+
+**EN**
+- Kunai: LMB is a quick stab, tapping RMB deflects incoming kunai, arrows and snowballs, holding and releasing RMB throws it.
+- A thrown kunai flies straight through enemies and sticks in the first block. Right-click it with an empty hand to take it back.
+
+**RU**
+- Кунай: ЛКМ — быстрый удар, короткое ПКМ отбивает летящие кунаи, стрелы и снежки, подержать и отпустить ПКМ — бросок.
+- Брошенный кунай пролетает врагов насквозь и втыкается в первый блок. Забрать его — ПКМ пустой рукой.
+
 ## 0.7.0-alpha
 
 **EN**

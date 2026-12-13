@@ -59,6 +59,9 @@ public class CastState {
     public long boostUntil;
     public float boostSoften;
 
+    /** До этого игрового времени кунай в руке отбивает снаряды спереди. */
+    public long parryUntil;
+
     /** Тик последней проверки «сбили ли каст» (удар и отбрасывание — одна проверка). */
     public long interruptRoll = -1;
 
