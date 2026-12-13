@@ -342,7 +342,18 @@ public final class Mobility {
             default -> (float) Limbs.dashDistance(taken) * 0.7f + 2f; // рывок может унести вверх
         };
         st.boostUntil = p.level().getGameTime() + 100;
-        p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.AIR_DASH || kind == net.chakrajutsu.network.MoveBoostPayload.DASH_DOWN && st.grabSide == 0) puff(p);
+        else p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
+    }
+
+    /** Облачко, от которого оттолкнулся в воздухе, — для остальных: свой клиент уже нарисовал его сам (AirDash.puff). */
+    private static void puff(ServerPlayer p) {
+        Vec3 at = p.position().add(0, 0.35, 0).subtract(p.getLookAngle().scale(0.6));
+        for (ServerPlayer other : p.serverLevel().players()) {
+            if (other == p) continue;
+            p.serverLevel().sendParticles(other, ParticleTypes.POOF, false, at.x, at.y, at.z, 10, 0.15, 0.12, 0.15, 0.05);
+            p.serverLevel().sendParticles(other, ParticleTypes.CLOUD, false, at.x, at.y, at.z, 5, 0.12, 0.1, 0.12, 0.04);
+        }
     }
 
     /** Защита: какую долю урона гасит заряженное туловище и сколько чакры уходит на единицу урона. */

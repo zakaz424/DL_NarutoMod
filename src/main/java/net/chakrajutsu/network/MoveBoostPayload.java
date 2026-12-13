@@ -15,7 +15,9 @@ public record MoveBoostPayload(int kind, float used) implements CustomPacketPayl
             /** Рывок вниз (сильнее смягчить приземление) и «магнит к земле» на бегу (только смягчение). */
             DASH_DOWN = 4, MAGNET = 5,
             /** Отскок в ритме: без чакры. */
-            HOP = 6;
+            HOP = 6,
+            /** Рывок отпусканием клавиши чакры в воздухе: отталкивается от облачка дыма. */
+            AIR_DASH = 7;
     public static final Type<MoveBoostPayload> TYPE = new Type<>(ChakraJutsuMod.id("move_boost"));
     public static final StreamCodec<ByteBuf, MoveBoostPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MoveBoostPayload::kind,

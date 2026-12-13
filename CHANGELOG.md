@@ -9,6 +9,8 @@
 - Chakra dashes put you right in front of the enemy you aim at, or behind them while S is held.
 - Body Flicker without seals from Jonin rank: double-tap W/A/S/D, or Space to go up. It uses chakra stored in the legs. Below Jonin a double tap quickly charges the legs for a dash.
 - The concentration seal and lotus meditation heal you, faster with practice.
+- Dashes by releasing R in the air are limited until you land: none for a beginner, more with agility, up to five; faint dots under the crosshair show what is left. You push off a small puff of smoke, with its own animation.
+- Legs keep running in rhythm hops and dashes, each leap starts from the other foot.
 - Growth is smooth: regeneration, healing, technique power and charging speed rise with every bit of practice. Ranks are only marks on the scale.
 - Rank texts in meditation moved to the right edge of the screen.
 - Body energy is capped by health: half health means half body energy.
@@ -26,6 +28,8 @@
 - Рывок на чакре ставит прямо перед врагом под прицелом, с зажатой S — у него за спиной.
 - Шуншин без печатей с ранга Джонина: двойное нажатие W/A/S/D, двойной пробел — вверх. Тратит чакру, собранную в ногах. До Джонина двойное нажатие быстро заряжает ноги для рывка.
 - Печать концентрации и медитация в лотосе лечат, с опытом быстрее.
+- Рывки отпусканием R в воздухе ограничены до приземления: у новичка ни одного, с ловкостью больше, до пяти; остаток — бледные точки под прицелом. Отталкиваешься от облачка дыма, у рывка своя анимация.
+- Ноги в отскоках и рывках в темпе бегут, каждый прыжок — с другой ноги.
 - Рост плавный: восстановление, лечение, предел техник и скорость заряда растут от каждой крупицы практики, а ранги — только метки на шкале.
 - Надписи в медитации — у правого края экрана, а не по центру.
 - Телесная энергия зависит от здоровья: половина здоровья — половина энергии.

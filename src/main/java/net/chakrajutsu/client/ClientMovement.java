@@ -134,6 +134,7 @@ public final class ClientMovement {
     public static void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger()) {
+            AirDash.restore();
             water = wall = false;
             grabSide = -1;
             reachTarget = null;
@@ -816,7 +817,7 @@ public final class ClientMovement {
         boolean up = o.keyShift.isDown(), ready = (up || o.keySprint.isDown()) && (p.onGround() || water) && wallSide < 0
                 && legs >= Limbs.BOOST_MIN && !SealWheel.active();
         double reach = dashReach(p, legs);
-        boolean rush = ready && !up || ClientEvents.charging() && !p.onGround() && !held() && legs >= Limbs.BOOST_MIN;
+        boolean rush = ready && !up || ClientEvents.charging() && !p.onGround() && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
         // Рывок придётся к противнику: место, где встанет, искрит; уступ при этом не светится.
         boolean enemy = rush && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
         if (enemy && p.tickCount % 2 == 0) TargetDash.mark(p);
@@ -1556,6 +1557,7 @@ public final class ClientMovement {
         if (p.onGround() || water || wallSide >= 0 || grabSide >= 0 || p.isInWater()) {
             jumped = false;
             magnet = false;
+            AirDash.restore();
             if (dashLeft <= 0 && !glide) chakraAir = false;
         }
         if (!Rhythm.running()) chakraChain = false;
@@ -1745,15 +1747,19 @@ public final class ClientMovement {
         // Сразу после взлёта R можно спокойно отпустить (чтобы ловить темп): рывок сработает только после отката.
         if (airDashDelay > 0 || AimJump.active() || Rhythm.catching() || ClientEvents.claimed() || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
         float legs = legs();
-        if (legs < Limbs.BOOST_MIN) return;
+        if (legs < Limbs.BOOST_MIN || AirDash.left() <= 0) return; // рывков в воздухе столько, сколько даёт ловкость
+        AirDash.spend();
+        Vec3 look = p.getLookAngle();
+        AirDash.puff(p, look);
         // Смотришь вниз круче 45° — рывок вниз, чтобы быстрее приземлиться (приземление смягчается сильнее). Но внизу противник — к нему.
         boolean down = p.getXRot() > 45f;
         float enemy = down ? dashToEnemy(p, legs, 1.0) : -1f;
         if (enemy >= 0) boost(p, MoveBoostPayload.DASH_DOWN, enemy);
         else if (down) {
-            startDive(p, p.getLookAngle(), legs, false);
+            startDive(p, look, legs, false);
             boost(p, MoveBoostPayload.DASH_DOWN, legs);
-        } else boost(p, MoveBoostPayload.DASH, startDash(p, p.getLookAngle(), legs, 1.0, false));
+        } else boost(p, MoveBoostPayload.AIR_DASH, startDash(p, look, legs, 1.0, false));
+        MoveAnim.instead(MoveAnim.PUSH);
     }
 
     private static void boost(Player p, int kind, float used) {
@@ -1800,6 +1806,7 @@ public final class ClientMovement {
         Rhythm.reset();
         AimJump.stop();
         TargetDash.reset();
+        AirDash.restore();
         reachTarget = null;
         dashLeft = 0;
         glide = false;

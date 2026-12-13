@@ -26,7 +26,9 @@ import org.joml.Vector3f;
  * {@link #turn} перед отрисовкой. Печати, стена, лотос и бег ниндзя главнее или рисуются поверх.
  */
 public final class MoveAnim {
-    static final int NONE = 0, JUMP = 1, DASH = 2, HOP = 3, FLIP = 4, KICK = 5, DIVE = 6, LAND = 7, STRIKE = 8, HIT = 9;
+    static final int NONE = 0, JUMP = 1, DASH = 2, HOP = 3, FLIP = 4, KICK = 5, DIVE = 6, LAND = 7, STRIKE = 8, HIT = 9, PUSH = 10;
+    /** Бег в полёте: шагов-циклов в секунду. Толчок от облачка: сколько секунд поджат и до какого времени ноги вытянуты. */
+    private static final float STRIDE = 1.6f, TUCK_TIME = 0.1f, STRETCH_TIME = 0.38f;
 
     /** Быстрее этого (блоков в тик) коснулся земли — приседает, гася удар. Сколько тиков длится присед и удар. */
     private static final double LAND_SPEED = 0.9;
@@ -54,6 +56,12 @@ public final class MoveAnim {
         move = id;
         seq ^= 1;
         age = 0;
+    }
+
+    /** Уточняет позу движения, начатого в этом же тике: анимация запускается один раз. */
+    static void instead(int id) {
+        if (age == 0 && move != NONE) move = id;
+        else play(id);
     }
 
     /** Отскок: назад — сальто, от стены — толчок ногами, иначе широкий шаг. */
@@ -125,6 +133,8 @@ public final class MoveAnim {
         final float[] shown = new float[PARTS];
         Vec3 dir = Vec3.ZERO;
         boolean swings;
+        /** Другая нога впереди: меняется с каждым новым прыжком, рывком и отскоком. */
+        boolean other;
     }
 
     private static final Map<Integer, State> STATES = new HashMap<>();
@@ -148,6 +158,7 @@ public final class MoveAnim {
         if (key != s.key) {
             s.key = key;
             if ((key & 15) != NONE) s.start = now;
+            if (leaps(key & 15)) s.other = !s.other;
         }
         int id = p.isSleeping() || p.isPassenger() || p.isFallFlying() || p.isSwimming() ? NONE : key & 15;
         Vec3 v = new Vec3(p.getX() - p.xo, p.getY() - p.yo, p.getZ() - p.zo);
@@ -162,6 +173,7 @@ public final class MoveAnim {
         float[] to = new float[PARTS];
         float[] body = new float[3]; // наклон по ходу (радианы), поворот сальто, опускание
         if (id != NONE) target(id, t, v, s.dir, p.yBodyRot, to, body);
+        if (s.other && (leaps(id) || id == LAND)) mirror(to);
         s.weight = Mth.clamp(s.weight + (id != NONE ? ENTER : -LEAVE) * dt, 0f, 1f);
         float k = 1f - (float) Math.exp(-SMOOTH * dt);
         if (id != NONE) {
@@ -176,6 +188,30 @@ public final class MoveAnim {
         return s;
     }
 
+    /** Движения, в которых отталкивается ногой: каждое следующее — с другой ноги. */
+    private static boolean leaps(int id) {
+        return id == JUMP || id == DASH || id == HOP || id == KICK || id == PUSH;
+    }
+
+    /** Та же поза, но правая сторона меняется с левой. */
+    private static void mirror(float[] o) {
+        for (int i = 0; i < 3; i++) {
+            float right = o[R_ARM + i];
+            o[R_ARM + i] = i == 0 ? o[L_ARM + i] : -o[L_ARM + i];
+            o[L_ARM + i] = i == 0 ? right : -right;
+        }
+        for (int i = 0; i < 2; i++) {
+            float right = o[R_LEG + i];
+            o[R_LEG + i] = i == 0 ? o[L_LEG + i] : -o[L_LEG + i];
+            o[L_LEG + i] = i == 0 ? right : -right;
+        }
+    }
+
+    /** Бег в полёте: 1 — правая нога отведена назад до конца, −1 — вынесена вперёд; начинается с толчка правой. */
+    private static float stride(float t) {
+        return (float) Math.cos(Math.max(0f, t) * STRIDE * 2f * Math.PI);
+    }
+
     /** Поза движения id спустя t секунд; v — скорость, dir — куда летел последним. */
     private static void target(int id, float t, Vec3 v, Vec3 dir, float bodyYaw, float[] o, float[] body) {
         Vec3 look = Vec3.directionFromRotation(0, bodyYaw);
@@ -184,19 +220,20 @@ public final class MoveAnim {
         boolean back = hl > 0.2 && ahead < -0.4f, side = hl > 0.2 && Math.abs(ahead) <= 0.4f;
         // Наклон корпуса по ходу полёта; руки при этом вытянуты назад против скорости, а не торчат над спиной.
         float along = Math.min(LEAN_MAX, (float) (Math.PI / 2 - Math.asin(Mth.clamp(dir.y, -1, 1))) * LEAN), behind = Math.max(0.15f, 1.7f - along);
+        float run = stride(t);
         switch (id) {
             case JUMP -> {
                 if (v.y > 0.05) arms(o, 0.75f, 0.4f, 0.75f, 0.4f).legs(o, -1.15f, 0.05f, 0.35f, 0.05f); // колено вверх, руки отброшены
-                else arms(o, -0.5f, 1.25f, -0.5f, 1.25f).legs(o, -0.55f, 0.12f, 0.3f, 0.12f); // падает: руки в стороны
+                else arms(o, -0.5f, 1.25f, -0.5f, 1.25f).legs(o, 0.5f * run - 0.1f, 0.12f, -0.5f * run - 0.1f, 0.12f); // падает: руки в стороны, ноги перебирают
                 body[0] = v.y > 0.05 ? 0.15f : 0f;
             }
             case DASH -> {
-                arms(o, behind, 0.22f, behind, 0.22f).legs(o, 0.3f, 0.03f, -0.3f, 0.03f);
+                arms(o, behind, 0.22f, behind, 0.22f).legs(o, 0.7f * run, 0.03f, -0.7f * run, 0.03f); // бег ниндзя по воздуху
                 body[0] = along;
             }
             case HOP -> {
-                if (side) arms(o, 0.2f, 1.1f, 0.2f, 1.1f).legs(o, 0.1f, 0.4f, 0.1f, 0.4f);
-                else arms(o, -0.9f, 0.15f, 1.1f, 0.25f).legs(o, 0.85f, 0.03f, -0.95f, 0.03f);
+                if (side) arms(o, 0.2f, 1.1f, 0.2f, 1.1f).legs(o, 0.4f * run, 0.3f, -0.4f * run, 0.3f);
+                else arms(o, -0.9f * run, 0.15f, 1f * run, 0.2f).legs(o, 0.9f * run, 0.03f, -0.95f * run, 0.03f); // широкий шаг
                 body[0] = along * 0.6f;
             }
             case FLIP -> flip(o, body, t, v);
@@ -206,7 +243,21 @@ public final class MoveAnim {
                     body[2] = -0.15f;
                 } else if (back) flip(o, body, t - KICK_TIME, v);
                 else {
-                    arms(o, -2.6f, 0.1f, 1.1f, 0.25f).legs(o, 0.15f, 0.04f, 0.5f, 0.04f); // вытянулся по ходу
+                    run = stride(t - KICK_TIME);
+                    arms(o, -2.6f, 0.1f, 1.1f, 0.25f).legs(o, 0.65f * run, 0.04f, -0.65f * run, 0.04f); // вытянулся по ходу
+                    body[0] = along;
+                }
+            }
+            case PUSH -> {
+                if (t < TUCK_TIME) {
+                    arms(o, -0.9f, 0.5f, -0.9f, 0.5f).legs(o, -1.5f, 0.12f, -1.2f, 0.12f); // колени поджаты, руки вперёд
+                    body[2] = 0.1f;
+                } else if (t < STRETCH_TIME) {
+                    arms(o, behind + 0.3f, 0.45f, behind + 0.3f, 0.45f).legs(o, 0.55f, 0.06f, 0.35f, 0.06f); // толчок: ноги вытянуты к облачку
+                    body[0] = along;
+                } else {
+                    run = dir.y < -0.6 ? 0.2f : stride(t - STRETCH_TIME);
+                    arms(o, behind, 0.25f, behind, 0.25f).legs(o, 0.7f * run, 0.04f, -0.7f * run, 0.04f);
                     body[0] = along;
                 }
             }
