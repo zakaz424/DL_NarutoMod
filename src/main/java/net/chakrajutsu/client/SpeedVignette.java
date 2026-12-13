@@ -69,7 +69,7 @@ public final class SpeedVignette {
         float part = Math.min(1f, delta.getRealtimeDeltaTicks());
         shown += (strength() - shown) * 0.25f * part;
         fear += ((ClientState.horror ? 1f : 0f) - fear) * 0.2f * part;
-        if (shown > 0.01f) dim(g, SPEED_MAX * shown, 1);
+        if (shown > 0.01f) dim(g, SPEED_MAX * shown, 2);
         if (fear > 0.01f) {
             // Удар сердца: края резко сходятся и медленно отпускают.
             float t = (Util.getMillis() - beatAt) / 1000f, pulse = (float) Math.exp(-4f * t);

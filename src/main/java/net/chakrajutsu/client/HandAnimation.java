@@ -153,7 +153,8 @@ public final class HandAnimation {
                 return;
             }
             // Бег ниндзя: руки отведены за спину — в кадре их (и предмета) не видно.
-            if (BodyPose.run(player) > 0.5f && !MoveAnim.hitting()) event.setCanceled(true); // удар с налёта видно и от первого лица
+            // Удар и использование предмета видно и на бегу.
+            if (BodyPose.run(player) > 0.5f && !MoveAnim.hitting() && !player.swinging && !player.isUsingItem()) event.setCanceled(true);
             return;
         }
         event.setCanceled(true);

@@ -111,9 +111,8 @@ final class TargetDash {
         Vec3 over = null;
         if (!clear(p, from, spot)) {
             // Прямо мешает блок: над ним, если там свободно.
-            Vec3 mid = from.lerp(spot, 0.5);
-            over = new Vec3(mid.x, Math.max(from.y, spot.y) + OVER, mid.z);
-            if (!clear(p, from, over) || !clear(p, over, spot)) return false;
+            over = over(p, from, spot);
+            if (over == null) return false;
         }
         plan = new Plan(e, spot, over, over == null ? direct : over.distanceTo(from) + over.distanceTo(spot));
         return true;
@@ -141,6 +140,17 @@ final class TargetDash {
         MoveAnim.play(MoveAnim.DASH);
         step(p);
         return plan.length;
+    }
+
+    /** Точка над препятствием, через которую путь свободен: над серединой, ближе к началу или к концу. null — не облететь. */
+    private static Vec3 over(LocalPlayer p, Vec3 from, Vec3 to) {
+        for (double up : new double[]{OVER, OVER + 1}) {
+            for (double t : new double[]{0.5, 0.3, 0.7}) {
+                Vec3 at = from.lerp(to, t), via = new Vec3(at.x, Math.max(from.y, to.y) + up, at.z);
+                if (clear(p, from, via) && clear(p, via, to)) return via;
+            }
+        }
+        return null;
     }
 
     private static boolean clear(LocalPlayer p, Vec3 from, Vec3 to) {
@@ -182,9 +192,8 @@ final class TargetDash {
         if (length > reach || e.hurtTime > Math.ceil(length / MAX_SPEED)) return null;
         preyVia = null;
         if (!clear(p, from.add(lift), to.add(lift))) {
-            Vec3 mid = from.lerp(to, 0.5);
-            preyVia = new Vec3(mid.x, Math.max(from.y, to.y) + OVER, mid.z);
-            if (!clear(p, from.add(lift), preyVia) || !clear(p, preyVia, to.add(lift))) return null;
+            preyVia = over(p, from.add(lift), to.add(lift));
+            if (preyVia == null) return null;
             length = preyVia.distanceTo(from) + preyVia.distanceTo(to);
         }
         preyLength = length;
