@@ -18,8 +18,8 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
- * Края экрана темнеют и зрение сужается: от скорости — мягко, чем быстрее, тем сильнее; от ужаса — толчками в такт
- * сердцу. Темноту ужаса даёт ванильный эффект вардена (Mobility.sense), сердце — его же звук.
+ * Зрение сужается от скорости: на земле мягко темнеют края экрана, а в прыжках и полёте на чакре сверху и снизу сходятся
+ * чёрные полосы, как в кино, — чем быстрее, тем толще. От ужаса края темнеют толчками в такт сердцу. Темноту ужаса даёт ванильный эффект вардена (Mobility.sense), сердце — его же звук.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class SpeedVignette {
@@ -33,7 +33,13 @@ public final class SpeedVignette {
     /** Тиков между ударами сердца. */
     private static final int BEAT = 16;
 
-    private static float speed, shown, fear;
+    /**
+     * Полосы в полёте на чакре, доля высоты экрана каждая: самые тонкие (в верхней точке прыжка тоже видны, чтобы не
+     * мигали) и на скорости BARS_FULL блоков в тик и выше.
+     */
+    private static final float BAR_MIN = 0.045f, BAR_MAX = 0.15f, BARS_FULL = 2f;
+
+    private static float speed, shown, bars, fear;
     private static int beat;
     private static long beatAt;
 
@@ -41,7 +47,7 @@ public final class SpeedVignette {
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
-            speed = shown = fear = 0f;
+            speed = shown = bars = fear = 0f;
             beat = 0;
             return;
         }
@@ -64,10 +70,29 @@ public final class SpeedVignette {
         return t * t * (3f - 2f * t);
     }
 
+    /** Толщина полосы в полёте на чакре при нынешней скорости (доля высоты экрана). */
+    static float barSize() {
+        return Mth.lerp(Mth.clamp(speed / BARS_FULL, 0f, 1f), BAR_MIN, BAR_MAX);
+    }
+
+    /** Чёрные полосы сверху и снизу; высота дробная, чтобы росла без рывков. */
+    private static void bars(GuiGraphics g, float size) {
+        for (int i = 0; i < 2; i++) {
+            g.pose().pushPose();
+            g.pose().translate(0f, i == 0 ? 0f : g.guiHeight() - size, 0f);
+            g.pose().scale(1f, size, 1f);
+            g.fill(0, 0, g.guiWidth(), 1, 0xFF000000);
+            g.pose().popPose();
+        }
+    }
+
     static void render(GuiGraphics g, DeltaTracker delta) {
         if (Minecraft.getInstance().player == null) return;
         float part = Math.min(1f, delta.getRealtimeDeltaTicks());
-        shown += (strength() - shown) * 0.25f * part;
+        boolean flight = ClientMovement.chakraFlight(Minecraft.getInstance().player);
+        shown += ((flight ? 0f : strength()) - shown) * 0.25f * part;
+        bars += ((flight ? barSize() : 0f) - bars) * 0.18f * part;
+        if (bars > 0.002f) bars(g, bars * g.guiHeight());
         fear += ((ClientState.horror ? 1f : 0f) - fear) * 0.2f * part;
         if (shown > 0.01f) dim(g, SPEED_MAX * shown, 2);
         if (fear > 0.01f) {

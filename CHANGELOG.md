@@ -11,7 +11,7 @@
 - The concentration seal and lotus meditation heal you, faster with rank.
 - Body energy is capped by health: half health means half body energy.
 - Body animations for chakra movement, visible to other players; while moving on chakra the held item goes between the teeth.
-- Vision narrows with speed; fear from a much stronger player brings warden darkness and a heartbeat.
+- Vision narrows with speed, and in chakra jumps and dashes cinematic bars close in from the top and bottom; fear from a much stronger player brings warden darkness and a heartbeat.
 - Seal wheel: LMB held before opening forms the hand seal, and the wheel does not reopen until V is released.
 - Without chakra, running, jumping and falling are fully vanilla at any agility.
 - Third-person camera no longer enters blocks while you walk on walls; smoother landing on water.
@@ -26,7 +26,7 @@
 - Печать концентрации и медитация в лотосе лечат, с рангом быстрее.
 - Телесная энергия зависит от здоровья: половина здоровья — половина энергии.
 - Анимации тела для движений на чакре, видны и другим игрокам; в таком движении предмет из руки — в зубах.
-- Зрение сужается от скорости; страх перед намного более сильным игроком — темнота, как от вардена, и стук сердца.
+- Зрение сужается от скорости, а в прыжках и рывках на чакре сверху и снизу сходятся полосы, как в кино; страх перед намного более сильным игроком — темнота, как от вардена, и стук сердца.
 - Колесо печатей: ЛКМ, зажатая ещё до колеса, складывает печать в руке, а само колесо не открывается снова, пока не отпустишь V.
 - Без чакры бег, прыжок и падение полностью ванильные при любой ловкости.
 - Камера от третьего лица на стене больше не заходит в блоки; на воду встаёшь плавнее.

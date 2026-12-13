@@ -210,6 +210,11 @@ public final class ClientMovement {
         return wallSide >= 0 || grabSide >= 0 || reachTarget != null;
     }
 
+    /** В воздухе на чакре: прыжок, рывок, отскоки после них, мерцание вверх. Ванильный прыжок и падение — нет. */
+    static boolean chakraFlight(LocalPlayer p) {
+        return chakraAir && !p.onGround() && !water && !held() && !p.isInWater() && !p.isFallFlying();
+    }
+
     /** Мерцание переносит мгновенно: начатый рывок или полёт на цель обрывается. */
     static void flickered(boolean up) {
         // Вверх — полёт на чакре: ловкость в нём действует, как после прыжка на чакре.
