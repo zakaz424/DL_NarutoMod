@@ -1804,6 +1804,7 @@ public final class ClientMovement {
     @SubscribeEvent
     public static void onInput(MovementInputUpdateEvent event) {
         var in = event.getInput();
+        TargetDash.releaseLatches();
         if (Minecraft.getInstance().player != null && Lotus.input(Minecraft.getInstance().player, in)) {
             inShift = false;
             inForward = inStrafe = 0f;

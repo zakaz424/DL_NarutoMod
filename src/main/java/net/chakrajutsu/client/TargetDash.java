@@ -72,20 +72,29 @@ final class TargetDash {
     }
 
     static boolean latched() {
-        if (latch && !Minecraft.getInstance().options.keyJump.isDown()) latch = false;
         return latch;
     }
 
-    /** S выбирала место за спиной: пока её не отпустят, она не уводит персонажа спиной вперёд от противника. */
-    private static boolean latchBack;
+    /**
+     * S выбирала место за спиной: столько тиков она, всё ещё зажатая, не уводит персонажа спиной вперёд от противника.
+     * Отпустил раньше — следующее нажатие сразу ведёт назад.
+     */
+    private static final int BACK_LATCH = 10;
+    private static int backLatch;
 
     static boolean backLatched() {
-        if (latchBack && !Minecraft.getInstance().options.keyDown.isDown()) latchBack = false;
-        return latchBack;
+        return backLatch > 0;
     }
 
     static void latchBack() {
-        latchBack = true;
+        backLatch = BACK_LATCH;
+    }
+
+    /** Каждый тик ввода, что бы ни было зажато: отпускание клавиши нельзя пропустить, иначе она останется заглушённой. */
+    static void releaseLatches() {
+        var keys = Minecraft.getInstance().options;
+        if (!keys.keyJump.isDown()) latch = false;
+        if (backLatch > 0) backLatch = keys.keyDown.isDown() ? backLatch - 1 : 0;
     }
 
     static void stop() {
@@ -292,7 +301,8 @@ final class TargetDash {
 
     /** Встал рядом, лицом к противнику. */
     private static void stand(LocalPlayer p, LivingEntity e) {
-        latchBack = Minecraft.getInstance().options.keyDown.isDown();
+        if (Minecraft.getInstance().options.keyDown.isDown()) latchBack();
+        else backLatch = 0;
         p.setDeltaMovement(0, p.onGround() ? -0.08 : 0, 0);
         turnTo(p, Targeting.face(p.getEyePosition(), e));
     }
@@ -330,7 +340,8 @@ final class TargetDash {
 
     static void reset() {
         stop();
-        latch = latchBack = false;
+        latch = false;
+        backLatch = 0;
         turned = 1f;
     }
 
