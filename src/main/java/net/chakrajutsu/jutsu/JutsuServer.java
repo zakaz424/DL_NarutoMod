@@ -148,6 +148,8 @@ public final class JutsuServer {
             net.minecraft.world.phys.Vec3 to = net.chakrajutsu.chakra.WallState.transition(player, player.position(), st.wallSide - 1, side - 1);
             st.wallSide = side;
             player.setPos(to);
+            // Шаг клиента считается уже от новой точки, иначе сервер прибавит перенос дважды и отдёрнет назад.
+            player.connection.resetPosition();
             if (side > 0) player.setPose(net.minecraft.world.entity.Pose.STANDING);
         }
         st.wallRun = st.wallWalking && (flags & MovementStatePayload.WALL_RUN) != 0;

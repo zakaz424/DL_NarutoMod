@@ -30,6 +30,15 @@ public final class WallState {
     /** Клиент: id игрока → сторона стены (Direction 2D). */
     public static final Map<Integer, Integer> CLIENT = new ConcurrentHashMap<>();
 
+    /** Клиент: свой игрок стоит на воде. */
+    public static boolean clientOnWater;
+
+    /** Стоит на воде на чакре: на клиенте — свой игрок, на сервере — по его сообщению. */
+    public static boolean onWater(Player p) {
+        if (p.level().isClientSide()) return clientOnWater && p.isLocalPlayer();
+        return p.hasData(ModAttachments.CAST) && p.getData(ModAttachments.CAST).waterWalking;
+    }
+
     public static int side(Entity e) {
         if (!(e instanceof Player p) || e.level() == null) return -1;
         if (e.level().isClientSide()) return CLIENT.getOrDefault(e.getId(), -1);

@@ -220,6 +220,11 @@ public final class Mobility {
     public static void onFall(LivingFallEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
+        if (st.waterWalking) {
+            // Встал на воду с высоты: вода гасит удар, как и без чакры.
+            event.setDistance(0f);
+            return;
+        }
         if (p.level().getGameTime() <= st.boostUntil) {
             float fall = event.getDistance();
             // Отскок вверх: высота, набранная им самим, не ранит — считается только падение ниже места отскока.

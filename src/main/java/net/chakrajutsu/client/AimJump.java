@@ -66,6 +66,11 @@ final class AimJump {
         rest = 0;
     }
 
+    /** Цель сейчас подсвечена. */
+    static boolean lit() {
+        return shown != null;
+    }
+
     /** Пауза после приземления на цель. */
     static boolean resting() {
         return rest > 0;

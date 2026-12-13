@@ -21,6 +21,14 @@ public abstract class EntityWallMixin {
         return side < 0 ? box : WallState.box(self.position(), side);
     }
 
+    /** Высота глаз — для воды у лица и прицела мобов: на стене глаза вровень со ступнями, на потолке ниже них. */
+    @Inject(method = "getEyeY", at = @At("HEAD"), cancellable = true)
+    private void chakrajutsu$wallEyeY(CallbackInfoReturnable<Double> cir) {
+        Entity self = (Entity) (Object) this;
+        int side = WallState.side(self);
+        if (side >= 0) cir.setReturnValue(WallState.eye(self.position(), side).y);
+    }
+
     @Inject(method = "getEyePosition()Lnet/minecraft/world/phys/Vec3;", at = @At("HEAD"), cancellable = true)
     private void chakrajutsu$wallEye(CallbackInfoReturnable<Vec3> cir) {
         Entity self = (Entity) (Object) this;

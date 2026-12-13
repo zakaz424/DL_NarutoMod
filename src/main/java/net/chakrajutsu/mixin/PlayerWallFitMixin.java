@@ -18,4 +18,10 @@ public abstract class PlayerWallFitMixin {
     private void chakrajutsu$fitsOnWall(Pose pose, CallbackInfoReturnable<Boolean> cir) {
         if (WallState.side((Player) (Object) this) >= 0) cir.setReturnValue(true);
     }
+
+    /** С Shift ваниль не даёт сойти с края; на воде опоры под ногами для неё нет, и персонаж замирал на месте. */
+    @Inject(method = "isStayingOnGroundSurface", at = @At("HEAD"), cancellable = true)
+    private void chakrajutsu$sneakOnWater(CallbackInfoReturnable<Boolean> cir) {
+        if (WallState.onWater((Player) (Object) this)) cir.setReturnValue(false);
+    }
 }

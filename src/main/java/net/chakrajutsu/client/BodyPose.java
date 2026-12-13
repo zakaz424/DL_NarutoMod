@@ -330,6 +330,19 @@ public final class BodyPose {
         event.setRoll(event.getRoll() + a[2]);
     }
 
+    /**
+     * Ваниль закрывает экран текстурой блока, если голова в блоке, а голову ищет над ступнями: на стене это сама стена.
+     * Судим по камере: она снаружи — экран чистый.
+     */
+    @SubscribeEvent
+    public static void onBlockOverlay(net.neoforged.neoforge.client.event.RenderBlockScreenEffectEvent event) {
+        if (event.getOverlayType() != net.neoforged.neoforge.client.event.RenderBlockScreenEffectEvent.OverlayType.BLOCK) return;
+        Player p = event.getPlayer();
+        if (!camActive && WallState.side(p) < 0) return;
+        var at = net.minecraft.core.BlockPos.containing(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+        if (!p.level().getBlockState(at).isViewBlocking(p.level(), at)) event.setCanceled(true);
+    }
+
     /** Поворот мышью в локальных углах — как ванильный (чувствительность, инверсия). */
     private static void turnByMouse(Minecraft mc) {
         double x = mc.mouseHandler.xpos(), y = mc.mouseHandler.ypos();

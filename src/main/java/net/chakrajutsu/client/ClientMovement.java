@@ -150,7 +150,9 @@ public final class ClientMovement {
         }
         boolean jump = p.input.jumping;
         if (airDashDelay > 0) airDashDelay--;
-        shiftTicks = p.input.shiftKeyDown ? shiftTicks + 1 : 0;
+        // Нырок — Shift, зажатый на самой воде: в полёте им цепляются, а с подсвеченной целью и пока копят чакру — готовят прыжок.
+        if (!p.input.shiftKeyDown) shiftTicks = 0;
+        else if (shiftTicks > 6 || p.isInWater() || water && !AimJump.lit() && !ClientEvents.charging()) shiftTicks++;
         if (ClientState.horror) AimJump.stop();
         // Летит на цель: путь уже рассчитан, зацеп по Shift, вода и ловкость в него не вмешиваются.
         boolean aimed = AimJump.active();
@@ -277,10 +279,14 @@ public final class ClientMovement {
 
     /** Хождение по воде: в ногах не меньше WATER_MIN; шифт — нырнуть. Под водой с зажатой R — всплываешь. */
     private static void tickWater(LocalPlayer p) {
+        if (wallSide >= 0 || grabSide >= 0 || reachTarget != null) {
+            water = false; // держится за стену: ступни не на воде
+            return;
+        }
         float legs = legs();
         boolean enough = legs >= Limbs.WATER_MIN;
         // Шифт — нырнуть, но не в первые тики: шифт+прыжок — усиленный прыжок с воды.
-        boolean dive = p.input.shiftKeyDown && shiftTicks > 6 && !p.input.jumping;
+        boolean dive = shiftTicks > 6 && !p.input.jumping;
         boolean able = enough && canSurf() && !dive;
         BlockPos feet = BlockPos.containing(p.getX(), p.getY() + 0.05, p.getZ());
         double surface = Double.NaN;
@@ -307,6 +313,13 @@ public final class ClientMovement {
             }
         }
 
+        Vec3 fell = able && !water ? fellInto(p) : null;
+        if (fell != null) {
+            // Быстрое падение: за тик пролетел поверхность насквозь — встаёт там, где её пересёк.
+            p.setPos(fell);
+            surface = fell.y;
+            deep = false;
+        }
         boolean nearWater = deep || !Double.isNaN(surface);
         if (nearWater && enough && !canSurf()) hintConcentration(p);
 
@@ -322,6 +335,17 @@ public final class ClientMovement {
         }
         double gap = p.getY() - surface;
         double vy = p.getDeltaMovement().y;
+        // На уровне воды телу мешает блок: стоит на берегу у самой кромки, на затопленной ступеньке или под низким сводом.
+        if (gap > -1.2 && gap < 0.15 && !p.level().noCollision(p, p.getBoundingBox().move(0, -gap, 0).deflate(0.001))) {
+            water = false;
+            return;
+        }
+        if (!water && gap < RISE_FROM && gap > -1.2) {
+            // Поднимается на поверхность плавно. Плывёт под самой водой — не мешает.
+            Vec3 v = p.getDeltaMovement();
+            if (!p.isSwimming()) p.setDeltaMovement(v.x, Math.max(v.y, 0.3), v.z);
+            return;
+        }
         // Стоим, опускаемся на воду или поднялись из-под неё к поверхности.
         boolean snap = gap > -1.2 && gap < 0.15 && (water || vy <= 0.05 || gap < 0);
         if (snap && vy <= 0.3) {
@@ -346,6 +370,25 @@ public final class ClientMovement {
         }
     }
 
+    /** Ниже этого под поверхностью персонаж всплывает, а не переносится на неё. */
+    private static final double RISE_FROM = -0.35;
+
+    /** Где за этот тик пересёк сверху поверхность воды, или null. */
+    private static Vec3 fellInto(LocalPlayer p) {
+        Vec3 from = new Vec3(p.xo, p.yo, p.zo), to = p.position();
+        if (from.y - to.y < 0.3) return null;
+        var hit = p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.ANY, p));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+        BlockPos at = hit.getBlockPos();
+        FluidState f = p.level().getFluidState(at);
+        if (!f.is(FluidTags.WATER)) return null;
+        double top = at.getY() + f.getHeight(p.level(), at);
+        if (from.y < top || Math.abs(hit.getLocation().y - top) > 0.05) return null;
+        Vec3 feet = new Vec3(hit.getLocation().x, top, hit.getLocation().z);
+        return p.level().noCollision(p, p.getDimensions(p.getPose()).makeBoundingBox(feet).deflate(0.001)) ? feet : null;
+    }
+
     private static void sink(LocalPlayer p) {
         splash(p, 6);
         p.playSound(SoundEvents.PLAYER_SPLASH, 0.3f, 0.8f);
@@ -368,7 +411,7 @@ public final class ClientMovement {
         if (wallSide < 0) {
             wall = false;
             // На стену встают только шагом: подбежал спринтом — просто упёрся. На стене бежать можно.
-            boolean into = grabSide < 0 && p.horizontalCollision && p.input.forwardImpulse > 0 && !water && wallCooldown == 0 && !p.isSprinting()
+            boolean into = grabSide < 0 && p.horizontalCollision && p.input.forwardImpulse > 0 && !p.isInWater() && wallCooldown == 0 && !p.isSprinting()
                     && !Minecraft.getInstance().options.keySprint.isDown();
             pushTicks = into ? pushTicks + 1 : 0;
             if (into && pushTicks >= 4 && legs >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
@@ -465,7 +508,7 @@ public final class ClientMovement {
             wallCooldown = 10;
             return;
         }
-        if ((p.onGround() && move.y < -0.01) || !p.level().noCollision(p, WallState.below(p.position(), wallSide))) {
+        if ((p.onGround() && move.y < -0.01) || move.y < -0.01 && waterUnder(p, out) || !p.level().noCollision(p, WallState.below(p.position(), wallSide))) {
             // Спустился низко (до земли меньше 1,4 от линии тела): встаёт на землю вертикально, камера плавно возвращается.
             detach(p, new Vec3(0, -0.1, 0));
             wallCooldown = 10;
@@ -478,10 +521,19 @@ public final class ClientMovement {
         wallFeedback(p, side, move.length() > 0.01);
     }
 
+    /** Спустился по стене к воде: линия тела в GROUND_CLEAR над ней — пора вставать на воду. */
+    private static boolean waterUnder(LocalPlayer p, Vec3 out) {
+        Vec3 at = p.position().add(out.scale(WallState.HALF)).add(0, -WallState.GROUND_CLEAR, 0);
+        BlockPos pos = BlockPos.containing(at);
+        FluidState f = p.level().getFluidState(pos);
+        return f.is(FluidTags.WATER) && at.y <= pos.getY() + f.getHeight(p.level(), pos) && p.level().getFluidState(pos.above()).isEmpty();
+    }
+
     /** Встал на стену: «низ» — в стену, ступни на её поверхности, хитбокс повёрнут (WallState). */
     private static void attach(LocalPlayer p, int side) {
         Vec3 to = WallState.transition(p, p.position(), wallSide, side);
         wallSide = side;
+        water = false;
         dashLeft = 0;
         glide = false;
         WallState.CLIENT.put(p.getId(), side);
@@ -1621,6 +1673,7 @@ public final class ClientMovement {
     }
 
     private static void sendState() {
+        WallState.clientOnWater = water;
         int flags = (ClientState.concentration ? MovementStatePayload.CONCENTRATION : 0)
                 | (water ? MovementStatePayload.WATER : 0) | (wall ? MovementStatePayload.WALL : 0)
                 | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0)

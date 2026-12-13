@@ -253,7 +253,9 @@ public final class Rhythm {
         var options = Minecraft.getInstance().options;
         if (!options.keyAttack.isDown()) swallow = false;
         if (!holding() && !options.keyJump.isDown()) jumpLatch = false;
-        if (held || p.isInWater() || p.isInLava() || p.isFallFlying() || ClientState.horror) {
+        // Встал на воду с лёту: для игры он в этом тике ещё «в воде».
+        boolean swims = p.isInWater() && !ClientMovement.onWater();
+        if (held || swims || p.isInLava() || p.isFallFlying() || ClientState.horror) {
             stop();
             return;
         }
