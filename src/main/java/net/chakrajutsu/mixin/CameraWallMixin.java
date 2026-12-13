@@ -61,9 +61,9 @@ public abstract class CameraWallMixin {
         if (detached) {
             float scale = entity instanceof LivingEntity living ? living.getScale() : 1.0F;
             float dist = net.neoforged.neoforge.client.ClientHooks.getDetachedCameraDistance((Camera) (Object) this, reverse, scale, 4.0F);
-            float free = getMaxZoom(dist * scale);
-            // Упёрлась в блок — чуть ближе: на стене отъезд идёт отвесно в пол, и ванильная точка оказывается в нём.
-            move(-(free < dist * scale - 0.01F ? Math.max(0.0F, free - 0.15F) : free), 0.0F, 0.0F);
+            float free = getMaxZoom(dist * scale + 0.15F);
+            // Запас 0,15 до блока всегда: на стене отъезд идёт отвесно в пол.
+            move(-Math.max(0.0F, free - 0.15F), 0.0F, 0.0F);
         }
     }
 }
