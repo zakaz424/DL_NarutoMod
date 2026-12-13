@@ -462,7 +462,7 @@ public final class ClientMovement {
                 // Смотришь вверх — сперва за низ блока над головой, иначе — за стену.
                 boolean up = p.getXRot() < -35f, fresh = airPress > 0 && legs >= Limbs.WALL_MIN;
                 // Копит чакру: дальний рывок к блоку ждёт, пока отпустит R (onChargeRelease), вплотную хватается сразу.
-                boolean charging = ClientEvents.charging() && ClientState.prepared == null;
+                boolean charging = ClientEvents.charging();
                 if (!(fresh && !charging && startDashTo(p, reachRange())) && !(up && startHang(p)) && !startGrab(p)
                         && !(charging ? aimsAtBlock(p) : startReach(p))) startPassing(p);
                 if (fresh && !charging && grabSide < 0 && reachTarget == null && p.getDeltaMovement().y <= FALLING) startStand(p, reachRange());
@@ -662,6 +662,19 @@ public final class ClientMovement {
         return (float) Math.max(Limbs.BOOST_MIN, Math.min(legs, legs * length / distance));
     }
 
+    /** ЛКМ по подсвеченному противнику: рывок с ударом на чакре ног, она уходит по расстоянию length. Возвращает скорость. */
+    static double strikeDash(LocalPlayer p, double length) {
+        float legs = legs(), eff = Limbs.dashLegs(legs, p.getArmorValue());
+        double reach = dashReach(p, legs), distance = Rhythm.ramp(reach);
+        int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
+        dashLeft = 0;
+        glide = diving = false;
+        Rhythm.startAimed(distance, ticks);
+        airDashDelay = AFTER_DASH;
+        boost(p, MoveBoostPayload.DASH, (float) Math.max(Limbs.BOOST_MIN, Math.min(legs, legs * length / reach)));
+        return distance / ticks;
+    }
+
     /** Рывок вниз: скорость растёт от влитой в ноги чакры; ею же, ударом о землю, набирают темп. */
     private static void startDive(LocalPlayer p, Vec3 dir, float legs, boolean sameTick) {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
@@ -803,7 +816,8 @@ public final class ClientMovement {
         AimJump.preview(p, ready && !enemy, up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
     }
 
-    private static double dashReach(LocalPlayer p, float legs) {
+    /** Дальность рывка с такой чакрой в ногах. */
+    static double dashReach(LocalPlayer p, float legs) {
         return Limbs.dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * (p.isSprinting() ? 1.3 : 1.0);
     }
 
@@ -1707,12 +1721,12 @@ public final class ClientMovement {
         water = false;
         boost(p, up ? MoveBoostPayload.JUMP : MoveBoostPayload.DASH, legs);
     }
-    /** Отпустил R без сложенной техники в воздухе — рывок туда, куда смотришь. */
+    /** Отпустил клавишу чакры движения (R) в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
         // Копил чакру с зажатым Shift — рывок к блоку, на который смотрит; не достать — обычный.
         if (reachTarget != null || TargetDash.active()) return;
         if (inShift && grabDelay == 0 && wallSide < 0 && grabSide < 0 && !p.onGround() && !water && !p.isInWater() && !AimJump.active()
-                && !Rhythm.holding() && ClientState.prepared == null && legs() >= Limbs.WALL_MIN) {
+                && !Rhythm.holding() && !ClientEvents.claimed() && legs() >= Limbs.WALL_MIN) {
             double range = releaseRange(p);
             if (startDashTo(p, range) || startStand(p, range)) {
                 dashLeft = 0;
@@ -1722,7 +1736,7 @@ public final class ClientMovement {
         }
         // На бегу, сойдя с края без прыжка, рывка нет (магнит к земле): только после прыжка или если уже не бежит.
         // Сразу после взлёта R можно спокойно отпустить (чтобы ловить темп): рывок сработает только после отката.
-        if (airDashDelay > 0 || AimJump.active() || Rhythm.catching() || ClientState.prepared != null || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
+        if (airDashDelay > 0 || AimJump.active() || Rhythm.catching() || ClientEvents.claimed() || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
         float legs = legs();
         if (legs < Limbs.BOOST_MIN) return;
         // Смотришь вниз круче 45° — рывок вниз, чтобы быстрее приземлиться (приземление смягчается сильнее). Но внизу противник — к нему.

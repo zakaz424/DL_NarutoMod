@@ -1,0 +1,102 @@
+package net.chakrajutsu.client;
+
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.Util;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.ChakraJutsuMod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+
+/**
+ * Края экрана темнеют и зрение сужается: от скорости — мягко, чем быстрее, тем сильнее; от ужаса — толчками в такт
+ * сердцу. Темноту ужаса даёт ванильный эффект вардена (Mobility.sense), сердце — его же звук.
+ */
+@EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
+public final class SpeedVignette {
+    private static final ResourceLocation VIGNETTE = ResourceLocation.withDefaultNamespace("textures/misc/vignette.png");
+    /** С какой скорости (блоков в тик) края начинают темнеть — быстрее ванильного бега с прыжками — и где предел. */
+    private static final float START = 0.45f, FULL = 2.4f;
+    /** Предел затемнения краёв от скорости и от ужаса (1 — край чёрный). */
+    private static final float SPEED_MAX = 0.75f, FEAR_MAX = 1f;
+    /** Дальше стольких блоков за тик — перенос, а не скорость. */
+    private static final double TELEPORT = 8;
+    /** Тиков между ударами сердца. */
+    private static final int BEAT = 16;
+
+    private static float speed, shown, fear;
+    private static int beat;
+    private static long beatAt;
+
+    @SubscribeEvent
+    public static void onTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) {
+            speed = shown = fear = 0f;
+            beat = 0;
+            return;
+        }
+        if (mc.isPaused()) return;
+        Vec3 d = new Vec3(mc.player.getX() - mc.player.xo, mc.player.getY() - mc.player.yo, mc.player.getZ() - mc.player.zo);
+        double v = d.length();
+        if (v <= TELEPORT) speed += ((mc.player.isPassenger() || mc.player.isFallFlying() ? 0f : (float) v) - speed) * 0.3f;
+        if (!ClientState.horror) {
+            beat = 0;
+        } else if (beat-- <= 0) {
+            beat = BEAT;
+            beatAt = Util.getMillis();
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.WARDEN_HEARTBEAT, 1f, 1f));
+        }
+    }
+
+    /** Насколько сужено зрение от скорости (0…1). */
+    static float strength() {
+        float t = Mth.clamp((speed - START) / (FULL - START), 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+
+    static void render(GuiGraphics g, DeltaTracker delta) {
+        if (Minecraft.getInstance().player == null) return;
+        float part = Math.min(1f, delta.getRealtimeDeltaTicks());
+        shown += (strength() - shown) * 0.25f * part;
+        fear += ((ClientState.horror ? 1f : 0f) - fear) * 0.2f * part;
+        if (shown > 0.01f) dim(g, SPEED_MAX * shown, 1);
+        if (fear > 0.01f) {
+            // Удар сердца: края резко сходятся и медленно отпускают.
+            float t = (Util.getMillis() - beatAt) / 1000f, pulse = (float) Math.exp(-4f * t);
+            dim(g, FEAR_MAX * fear * (0.55f + 0.45f * pulse), 2);
+            int c = SpeedLines.argb(0.28f * fear * pulse, 0x000000);
+            g.fill(0, 0, g.guiWidth(), g.guiHeight(), c);
+        }
+    }
+
+    /** Ванильная виньетка: картинка светлая у краёв, вычитается из кадра; times раз — темнее и ближе к центру. */
+    private static void dim(GuiGraphics g, float k, int times) {
+        g.flush();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.enableBlend();
+        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
+        g.setColor(k, k, k, 1f);
+        for (int i = 0; i < times; i++) {
+            g.blit(VIGNETTE, 0, 0, 0, 0f, 0f, g.guiWidth(), g.guiHeight(), g.guiWidth(), g.guiHeight());
+        }
+        g.setColor(1f, 1f, 1f, 1f);
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableBlend();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+    }
+
+    private SpeedVignette() {}
+}

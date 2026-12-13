@@ -1,17 +1,23 @@
 package net.chakrajutsu.client;
 
+import java.util.HashMap;
+import java.util.Map;
+
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.chakrajutsu.network.HandPosePayload;
 
 /**
- * Предмет в зубах: пока обе руки (или ведущая) заняты печатью, предмет из руки зажат во рту, а руки свободны.
+ * Предмет в зубах: пока обе руки (или ведущая) заняты печатью, предмет из руки зажат во рту, а руки свободны. Так же в
+ * движении на чакре: бег, прыжки, рывки, отскоки, стена, зацеп. Бьёт, копает или пользуется предметом — он снова в руке.
  * Только картинка — в инвентаре предмет остаётся в руке. Блоки в зубы не берут: их сервер бросает перед игроком.
  */
 public final class TeethItem {
@@ -21,12 +27,49 @@ public final class TeethItem {
         return mode != HandPosePayload.NONE && mode != HandPosePayload.GRAB;
     }
 
-    /** Предмет не рисуется в руке: он в зубах (или руки за спиной в зацепе/печати). */
-    public static boolean hideInHand(net.minecraft.world.entity.LivingEntity e) {
-        return e instanceof AbstractClientPlayer p && busy(p);
+    /** Движение кончилось — предмет ещё столько в зубах; после удара столько же в руке (мс). */
+    private static final long KEEP_MS = 250, HAND_MS = 400;
+
+    /** До какого времени (мс) предмет остаётся в зубах и до какого — в руке, по игрокам. */
+    private static final Map<Integer, long[]> UNTIL = new HashMap<>();
+
+    /** Движется на чакре, руки ничем не заняты: предмет в зубах. */
+    static boolean carries(AbstractClientPlayer p) {
+        ItemStack s = stack(p);
+        if (s.isEmpty() || s.getItem() instanceof BlockItem b && b.getBlock().defaultBlockState().blocksMotion()) return false;
+        long now = Util.getMillis();
+        long[] until = UNTIL.computeIfAbsent(p.getId(), k -> new long[2]);
+        if (p.swinging || p.isUsingItem() || p == Minecraft.getInstance().player && MoveAnim.hitting()) {
+            until[0] = 0;
+            until[1] = now + HAND_MS;
+        } else if (moves(p)) {
+            until[0] = now + KEEP_MS;
+        }
+        return now >= until[1] && now < until[0];
     }
 
-    private static ItemStack stack(AbstractClientPlayer p) {
+    private static boolean moves(AbstractClientPlayer p) {
+        if (BodyPose.run(p) > 0.3f || HandAnimation.grabSide(p) >= 0 || BodyPose.onWall(p)) return true;
+        return switch (MoveAnim.moveOf(p)) {
+            case MoveAnim.JUMP, MoveAnim.DASH, MoveAnim.HOP, MoveAnim.FLIP, MoveAnim.KICK, MoveAnim.DIVE -> true;
+            default -> false;
+        };
+    }
+
+    static void reset() {
+        UNTIL.clear();
+    }
+
+    static boolean inTeeth(AbstractClientPlayer p) {
+        return busy(p) || carries(p);
+    }
+
+    /** Предмет не рисуется в руке: он в зубах (или руки за спиной в зацепе/печати). */
+    public static boolean hideInHand(net.minecraft.world.entity.LivingEntity e) {
+        return e instanceof AbstractClientPlayer p && inTeeth(p);
+    }
+
+    static ItemStack stack(AbstractClientPlayer p) {
         return p.getMainHandItem().isEmpty() ? p.getOffhandItem() : p.getMainHandItem();
     }
 

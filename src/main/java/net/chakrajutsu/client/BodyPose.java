@@ -278,6 +278,11 @@ public final class BodyPose {
     private static long eyeStart;
     private static net.minecraft.world.phys.Vec3 lastEye, eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
 
+    /** Стоит или бежит по стене или потолку. */
+    static boolean onWall(Player p) {
+        return target(p)[0] >= 0;
+    }
+
     /** Насколько игрок в позе бега ниндзя (0…1) — для рук в HandAnimation. */
     static float run(Player p) {
         Blend b = BLENDS.get(p.getId());

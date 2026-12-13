@@ -34,10 +34,11 @@ public final class ChakraHud {
     private static final float MIN_ALPHA = 0.06f;
 
     /** Плавное изменение, чтобы индикаторы не «мигали» на синхронизациях. */
-    private static float shownSpirit = 1f, shownBody = 1f, shownLegs, shownArms;
+    private static float shownSpirit = 1f, shownBody = 1f, shownLegs, shownTorso, shownArms;
 
     @SubscribeEvent
     public static void registerLayers(RegisterGuiLayersEvent event) {
+        event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("speed"), SpeedVignette::render);
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("tension"), TensionVignette::render);
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("infuse_flash"), InfuseMarkers::renderVignette);
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("condition"), ConditionOverlay::render);
@@ -57,8 +58,9 @@ public final class ChakraHud {
         shownSpirit += (spirit - shownSpirit) * 0.15f;
         shownBody += (body - shownBody) * 0.15f;
         shownLegs += (ClientState.legs / Limbs.capacity(ClientState.control) - shownLegs) * 0.2f;
-        // Руки на схеме светятся и от чакры в ладони (печать концентрации чакры в руке).
-        shownArms += (Math.max(ClientState.arms, ClientState.hand) / Limbs.capacity(ClientState.control) - shownArms) * 0.2f;
+        shownTorso += (ClientState.torso / Limbs.capacity(ClientState.control) - shownTorso) * 0.2f;
+        // Руки на схеме светятся от чакры в ладони (печать концентрации чакры в руке).
+        shownArms += (ClientState.hand / Limbs.capacity(ClientState.control) - shownArms) * 0.2f;
 
         int hotbarLeft = w / 2 - 91;
         int groupW = SIZE + GAP + FIG_W + 2;
@@ -87,7 +89,7 @@ public final class ChakraHud {
         InfuseMarkers.renderOverflow(g, x + SIZE / 2f, y + SIZE / 2f, SIZE / 2f);
         RenderSystem.disableBlend();
 
-        drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownArms);
+        drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownTorso, shownArms);
 
         // Название сложенной техники держится, пока техника не применена.
         if (ClientState.concentration) {
@@ -99,8 +101,9 @@ public final class ChakraHud {
         }
     }
 
-    /** Стив спереди: голова 8×8, туловище 8×12, руки и ноги 4×12. Конечности светятся синим. */
-    private static void drawFigure(GuiGraphics g, int ox, int oy, float legs, float arms) {
+    /** Стив спереди: голова 8×8, туловище 8×12, руки и ноги 4×12. Заряженные части светятся синим: туловище — защита. */
+    private static void drawFigure(GuiGraphics g, int ox, int oy, float legs, float torso, float arms) {
+        float[] fill = {0f, torso, arms, arms, legs, legs};
         int[][] parts = {
                 {4, 0, 8, 8},    // голова
                 {4, 8, 8, 12},   // туловище
@@ -109,9 +112,9 @@ public final class ChakraHud {
                 {4, 20, 4, 12},  // левая нога
                 {8, 20, 4, 12},  // правая нога
         };
-        // Свечение вокруг заряженных конечностей.
-        for (int i = 2; i < 6; i++) {
-            float f = i < 4 ? arms : legs;
+        // Свечение вокруг заряженных частей тела.
+        for (int i = 1; i < 6; i++) {
+            float f = fill[i];
             if (f < 0.02f) continue;
             int[] p = parts[i];
             g.fill(ox + p[0] - 2, oy + p[1] - 2, ox + p[0] + p[2] + 2, oy + p[1] + p[3] + 2, SpeedLines.argb(0.35f * f, 0x3FA9FF));
@@ -121,14 +124,13 @@ public final class ChakraHud {
             int[] p = parts[i];
             int x0 = ox + p[0], y0 = oy + p[1], x1 = x0 + p[2], y1 = y0 + p[3];
             g.fill(x0, y0, x1, y1, SHADE[i]);
-            if (i < 2) continue;
-            float f = i < 4 ? arms : legs;
+            float f = fill[i];
             if (f < 0.02f) continue;
             // Чакра заполняет конечность снизу вверх (ноги) / от кисти к плечу (руки) и светит каналом по центру.
             int fillH = Math.max(1, Math.round(p[3] * Math.min(1f, f)));
             g.fill(x0, y1 - fillH, x1, y1, SpeedLines.argb(0.55f + 0.45f * f, 0x2F7FEF));
             int cx = x0 + p[2] / 2 - (i == 2 || i == 4 ? 0 : 1);
-            g.fill(cx, y1 - fillH, cx + 1, y1, SpeedLines.argb(Math.min(1f, 0.4f + f), 0xBFEFFF));
+            g.fill(cx, y1 - fillH, cx + (i == 1 ? 2 : 1), y1, SpeedLines.argb(Math.min(1f, 0.4f + f), 0xBFEFFF));
         }
         // Глаза — чтобы голова читалась как голова.
         g.fill(ox + 6, oy + 4, ox + 7, oy + 5, 0xFF141418);

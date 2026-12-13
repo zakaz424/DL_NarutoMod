@@ -1,7 +1,8 @@
 {
   "key.categories.chakrajutsu": "Chakra & Jutsu: Ninjutsu",
   "key.chakrajutsu.seal_menu": "Hand seals (hold)",
-  "key.chakrajutsu.chakra_infuse": "Infuse chakra (hold)",
+  "key.chakrajutsu.chakra_infuse": "Chakra to legs, with Shift to torso (hold)",
+  "key.chakrajutsu.chakra_technique": "Chakra into technique (hold)",
   "screen.chakrajutsu.seals": "Hand seals",
   "itemGroup.chakrajutsu": "Chakra & Jutsu: Jutsu Scrolls",
   "seal.chakrajutsu.rat": "Rat",

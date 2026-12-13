@@ -195,6 +195,11 @@ public final class Rhythm {
     /** От противника отскакивает чуть вверх, как от наклонной стены. */
     private static final double STRIKE_LIFT = 0.3;
 
+    /** Противник, к которому ЛКМ сейчас бросит с ударом, — его видно по контуру (EnemyGlow). */
+    static LivingEntity prey() {
+        return prey;
+    }
+
     /** Ударил с налёта: замирает, как перед отскоком от стены, и отталкивается от противника; темп идёт дальше. */
     static void struck(LocalPlayer p, LivingEntity e, Vec3 out, double speed) {
         if (distance <= 0 || speed > speed()) gain(speed);
@@ -491,7 +496,7 @@ public final class Rhythm {
             else InfuseMarkers.quad(vc, m, 0, 0, band, 0, band, h, 0, h, edge, clear, clear, edge);
             g.flush();
         }
-        if (prey != null && !hang) {
+        if (prey != null && !hang && tempo) {
             // Враг под прицелом: вместо стрелок — красный значок удара, сходится к прицелу, когда враг рядом.
             shownLead = ARROW_WINDOW;
             strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(prey)));

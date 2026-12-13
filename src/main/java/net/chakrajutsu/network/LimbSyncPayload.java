@@ -7,10 +7,10 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.chakrajutsu.ChakraJutsuMod;
 
 /**
- * Сервер → клиент: чакра в ногах, руках и ведущей руке (индикатор конечностей, ходьба по воде/стенам, усиленные движения),
+ * Сервер → клиент: чакра в ногах, туловище и ведущей руке (индикатор конечностей, ходьба по воде/стенам, усиленные движения),
  * контроль чакры, ловкость, напряжение (виньетка), ужас, действующая техника и состояние (слабость, обморок).
  */
-public record LimbSyncPayload(float legs, float arms, float hand, float control, float agility, float tension, boolean horror,
+public record LimbSyncPayload(float legs, float torso, float hand, float control, float agility, float tension, boolean horror,
                               boolean sustaining, int condition) implements CustomPacketPayload {
     /** Биты condition. */
     public static final int WEAK = 1, FAINT = 2,
@@ -20,7 +20,7 @@ public record LimbSyncPayload(float legs, float arms, float hand, float control,
     public static final StreamCodec<ByteBuf, LimbSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buf, p) -> {
                 buf.writeFloat(p.legs());
-                buf.writeFloat(p.arms());
+                buf.writeFloat(p.torso());
                 buf.writeFloat(p.hand());
                 buf.writeFloat(p.control());
                 buf.writeFloat(p.agility());

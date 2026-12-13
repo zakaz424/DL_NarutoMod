@@ -9,8 +9,10 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.chakra.Limbs;
 import net.chakrajutsu.jutsu.Targeting;
 import net.chakrajutsu.network.StrikePayload;
 import net.neoforged.api.distmarker.Dist;
@@ -24,7 +26,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * <ul>
  *   <li>рывок — встаёт прямо перед ним или, с зажатой S, у него за спиной и поворачивается к нему лицом;</li>
  *   <li>удар с налёта (ЛКМ в темпе) — долетает на своей скорости, бьёт тем, что в руке, и отскакивает от него, как от
- *       стены: темп не прерывается (Rhythm.struck). Урон считает сервер (SpeedStrike).</li>
+ *       стены: темп не прерывается (Rhythm.struck). Урон считает сервер (SpeedStrike);</li>
+ *   <li>рывок с ударом (ЛКМ по подсвеченному, темп не нужен) — летит на чакре из ног, бьёт и остаётся рядом.</li>
  * </ul>
  * Цель движется — полёт подправляется каждый тик.
  */
@@ -52,7 +55,8 @@ final class TargetDash {
     private static final double OVER = 1.2;
 
     private static LivingEntity target;
-    private static boolean strike;
+    /** Летит бить; после удара отскакивает, как от стены (удар в темпе), или остаётся рядом (рывок на чакре). */
+    private static boolean strike, bounce;
     private static Vec3 offset = Vec3.ZERO, via;
     private static double speed, left;
     private static int ticks;
@@ -149,22 +153,61 @@ final class TargetDash {
 
     // ------------------------------------------------------------------ удар с налёта
 
-    /** Кого сейчас ударит ЛКМ: противник под прицелом в темпе или на большой скорости. null — некого. */
+    /** До выбранной цели ЛКМ довезёт чакра ног; путь в обход препятствия (null — прямо) и его длина. */
+    private static boolean paid;
+    private static Vec3 preyVia;
+    private static double preyLength;
+
+    /** Кого сейчас ударит ЛКМ: в темпе или на большой скорости — вблизи без чакры, иначе — на чакре ног. null — некого. */
     static LivingEntity prey(LocalPlayer p) {
-        if (!Rhythm.handsFree() || Rhythm.focusing() || !Rhythm.tempo() && p.getDeltaMovement().length() < STRIKE_SPEED) return null;
-        if (active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater() || p.isFallFlying()) return null;
+        paid = false;
+        if (!Rhythm.handsFree() || Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
+                || p.isFallFlying() || p.isPassenger() || p.isUsingItem()) return null;
+        LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED ? near(p) : null;
+        return e != null ? e : far(p);
+    }
+
+    /** На чакре: противник под прицелом дальше вытянутой руки, но в дальности рывка, и путь к нему свободен. */
+    private static LivingEntity far(LocalPlayer p) {
+        float legs = ClientMovement.legs();
+        if (legs < Limbs.BOOST_MIN) return null;
+        // Прицел на блоке под рукой — игрок копает, а не бьёт.
+        var hit = Minecraft.getInstance().hitResult;
+        if (!Rhythm.tempo() && hit != null && hit.getType() == HitResult.Type.BLOCK) return null;
+        double reach = ClientMovement.dashReach(p, legs);
+        LivingEntity e = Targeting.aimed(p, reach + Targeting.GAP);
+        if (e == null || e.getBoundingBox().distanceToSqr(p.getEyePosition()) <= p.entityInteractionRange() * p.entityInteractionRange()) return null;
+        Vec3 from = p.position(), to = contact(p, e), lift = new Vec3(0, 0.1, 0);
+        double length = to.distanceTo(from);
+        if (length > reach || e.hurtTime > Math.ceil(length / MAX_SPEED)) return null;
+        preyVia = null;
+        if (!clear(p, from.add(lift), to.add(lift))) {
+            Vec3 mid = from.lerp(to, 0.5);
+            preyVia = new Vec3(mid.x, Math.max(from.y, to.y) + OVER, mid.z);
+            if (!clear(p, from.add(lift), preyVia) || !clear(p, preyVia, to.add(lift))) return null;
+            length = preyVia.distanceTo(from) + preyVia.distanceTo(to);
+        }
+        preyLength = length;
+        paid = true;
+        return e;
+    }
+
+    private static LivingEntity near(LocalPlayer p) {
         LivingEntity e = Targeting.aimed(p, STRIKE_RANGE + STRIKE_EARLY * p.getDeltaMovement().length());
         // Только что получил удар и ещё неуязвим: бить впустую незачем, ЛКМ остаётся отскоком.
         if (e != null && e.hurtTime > HURT_LEFT) return null;
         return e != null && clear(p, p.position().add(0, 0.1, 0), contact(p, e).add(0, 0.1, 0)) ? e : null;
     }
 
-    /** ЛКМ: бросок к противнику на своей скорости. */
+    /** ЛКМ: бросок к противнику, только что найденному в prey, — на своей скорости или рывком на чакре ног. */
     static void strike(LocalPlayer p, LivingEntity e) {
+        bounce = Rhythm.tempo() || !paid;
+        double own = Math.max(p.getDeltaMovement().length(), Rhythm.speed());
+        if (paid) own = Math.max(own, ClientMovement.strikeDash(p, preyLength));
         target = e;
         strike = true;
-        via = null;
-        speed = Mth.clamp(Math.max(p.getDeltaMovement().length(), Rhythm.speed()), MIN_SPEED, MAX_SPEED);
+        via = paid ? preyVia : null;
+        speed = Mth.clamp(own, MIN_SPEED, MAX_SPEED);
         ticks = 0;
         left = Double.MAX_VALUE;
         AimJump.stop();
@@ -226,14 +269,23 @@ final class TargetDash {
             p.resetAttackStrengthTicker();
             p.playSound(SoundEvents.PLAYER_ATTACK_STRONG, 0.8f, 0.8f);
             MoveAnim.play(MoveAnim.HIT);
+            if (!bounce) {
+                stand(p, e);
+                return;
+            }
             Vec3 out = new Vec3(p.getX() - e.getX(), 0, p.getZ() - e.getZ());
             Rhythm.struck(p, e, out.lengthSqr() < 1.0E-3 ? p.getLookAngle().multiply(-1, 0, -1).normalize() : out.normalize(), speed);
             return;
         }
+        stand(p, e);
+        p.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.4f, 1.7f);
+    }
+
+    /** Встал рядом, лицом к противнику. */
+    private static void stand(LocalPlayer p, LivingEntity e) {
         latchBack = Minecraft.getInstance().options.keyDown.isDown();
         p.setDeltaMovement(0, p.onGround() ? -0.08 : 0, 0);
         turnTo(p, Targeting.face(p.getEyePosition(), e));
-        p.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.4f, 1.7f);
     }
 
     /** Цель пропала или путь закрыт: дальше летит сам. */

@@ -56,7 +56,7 @@ public final class Lotus {
         }
         ClientState.concentration = true;
         boolean wheel = SealWheel.active();
-        if (!can || shiftPress || !wheel && (usePress || attackPress) || ClientSetup.CHAKRA_INFUSE.isDown()) leave(p);
+        if (!can || shiftPress || !wheel && (usePress || attackPress) || ClientSetup.CHAKRA_INFUSE.isDown() || ClientSetup.CHAKRA_TECHNIQUE.isDown()) leave(p);
     }
 
     private static void leave(LocalPlayer p) {

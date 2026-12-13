@@ -131,7 +131,7 @@ public final class ModCommands {
         p.setData(ModAttachments.SKILL, skill);
         CastState st = p.getData(ModAttachments.CAST);
         st.reset();
-        st.legs = st.arms = st.hand = 0f;
+        st.legs = st.torso = st.hand = 0f;
         resyncAll(p);
         ctx.getSource().sendSuccess(() -> Component.literal("Сброшено к стартовым значениям.").withStyle(ChatFormatting.GOLD), false);
         return 1;
@@ -172,8 +172,8 @@ public final class ModCommands {
                 .append(rank(Rank.forHandFocus(c.handFocus())))
                 .append(String.format("   ловкость: %.3f ", c.agility())).append(rank(Rank.forAgility(c.agility())))
                 .withStyle(ChatFormatting.AQUA), false);
-        line(src, String.format("Ноги: %.1f   руки: %.1f   ладонь: %.1f   концентрация: %s   вода: %s   стена: %s",
-                st.legs, st.arms, st.hand, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
+        line(src, String.format("Ноги: %.1f   туловище: %.1f   ладонь: %.1f   концентрация: %s   вода: %s   стена: %s",
+                st.legs, st.torso, st.hand, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
         line(src, String.format("Напряжение: %.2f   ужас: %s", st.tension, yes(p.level().getGameTime() < st.horrorUntil)), ChatFormatting.AQUA);
         line(src, String.format("Истощение: %s   слабость: %s   обморок: %s   контроль с учётом тела: %.3f", yes(c.exhausted()), yes(st.weak), yes(st.faint), c.controlNow()), ChatFormatting.AQUA);
         line(src, "Геномы: не выбраны (система геномов ещё не реализована)", ChatFormatting.GRAY);

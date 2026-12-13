@@ -24,8 +24,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class ClientEvents {
-    /** Кнопка вливания сейчас зажата (отправлено на сервер). */
-    static boolean infusing;
+    /**
+     * Зажатые сейчас клавиши чакры (отправлено на сервер): движение — чакра в ноги или туловище, техника — вливание.
+     * shared — в настройках это одна и та же клавиша: куда течёт чакра, решает сложенная техника.
+     */
+    private static boolean bodyKey, techniqueKey, shared;
+    /** Колесо уже открывалось с этого нажатия: пока клавишу не отпустят, второй раз не откроется. */
+    private static boolean wheelLatch;
     private static int sentPose = -1;
 
     @SubscribeEvent
@@ -37,13 +42,12 @@ public final class ClientEvents {
         for (KeyMapping k : mc.options.keyHotbarSlots) {
             while (k.consumeClick()) { }
         }
-        while (mc.options.keyAttack.consumeClick()) {
-            // ЛКМ: колесо закрывается, ведущая рука складывает печать концентрации чакры в руке.
-            if (!ClientState.concentration && !ClientState.handFocusing) {
-                SealWheel.finish();
-                ClientState.handFocusing = true;
-                break;
-            }
+        boolean attack = mc.options.keyAttack.isDown();
+        while (mc.options.keyAttack.consumeClick()) attack = true;
+        // ЛКМ (и зажатая ещё до колеса): колесо закрывается, ведущая рука складывает печать концентрации чакры в руке.
+        if (attack && !ClientState.concentration && !ClientState.handFocusing) {
+            SealWheel.finish();
+            ClientState.handFocusing = true;
         }
     }
 
@@ -51,7 +55,7 @@ public final class ClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
-            infusing = false;
+            bodyKey = techniqueKey = wheelLatch = false;
             Lotus.stop();
             ClientState.concentration = false;
             ClientState.handFocusing = false;
@@ -69,8 +73,13 @@ public final class ClientEvents {
             ClientState.concentration = false;
             ClientState.handFocusing = false;
         }
+        // Зажатая клавиша повторяет нажатия: колесо, закрытое печатью (ЛКМ, ПКМ), само заново не открывается.
+        if (!ClientSetup.SEAL_MENU.isDown()) wheelLatch = false;
         while (ClientSetup.SEAL_MENU.consumeClick()) {
-            if (mc.screen == null && !ClientState.faint && !SealWheel.active()) SealWheel.open();
+            if (mc.screen == null && !ClientState.faint && !SealWheel.active() && !wheelLatch) {
+                SealWheel.open();
+                wheelLatch = true;
+            }
         }
         if (SealWheel.active() && (mc.screen != null || !ClientSetup.SEAL_MENU.isDown())) SealWheel.finish();
         while (ClientSetup.DISPEL.consumeClick()) {
@@ -82,11 +91,18 @@ public final class ClientEvents {
         // Печать чакры в руке — пока зажата ЛКМ (экран — снимается).
         if (ClientState.handFocusing && (mc.screen != null || !ClientSetup.isHeld(mc.options.keyAttack))) ClientState.handFocusing = false;
 
-        boolean down = mc.screen == null && !ClientState.faint && ClientSetup.CHAKRA_INFUSE.isDown();
-        if (down != infusing) {
-            infusing = down;
-            if (!down && !ClientState.faint) ClientMovement.onChargeRelease(mc.player);
-            PacketDistributor.sendToServer(new ChakraInfusePayload(down, ClientMovement.inputForward(), ClientMovement.inputStrafe()));
+        boolean able = mc.screen == null && !ClientState.faint;
+        boolean body = able && ClientSetup.CHAKRA_INFUSE.isDown(), technique = able && ClientSetup.CHAKRA_TECHNIQUE.isDown();
+        if (!bodyKey && !techniqueKey) shared = ClientSetup.CHAKRA_INFUSE.getKey().equals(ClientSetup.CHAKRA_TECHNIQUE.getKey());
+        if (shared) body = technique = body || technique;
+        if (body != bodyKey) {
+            bodyKey = body;
+            if (!body && !ClientState.faint) ClientMovement.onChargeRelease(mc.player);
+            sendInfuse(shared ? ChakraInfusePayload.ANY : ChakraInfusePayload.BODY, body);
+        }
+        if (technique != techniqueKey) {
+            techniqueKey = technique;
+            if (!shared) sendInfuse(ChakraInfusePayload.TECHNIQUE, technique);
         }
 
         // Поза рук для других игроков.
@@ -109,9 +125,23 @@ public final class ClientEvents {
         sentPose = -1;
     }
 
-    /** R зажата и техника не сложена — чакра копится в конечностях. */
+    private static void sendInfuse(int kind, boolean down) {
+        PacketDistributor.sendToServer(new ChakraInfusePayload(kind, down, ClientMovement.inputForward(), ClientMovement.inputStrafe()));
+    }
+
+    /** Чакра копится в теле: зажата клавиша движения (а если клавиша одна на всё — техника не сложена). */
     static boolean charging() {
-        return infusing && ClientState.prepared == null;
+        return bodyKey && !claimed();
+    }
+
+    /** Чакра течёт в сложенную технику. */
+    static boolean infusing() {
+        return techniqueKey && ClientState.prepared != null;
+    }
+
+    /** Клавиша чакры одна на всё, и её ждёт сложенная техника: рывков и прыжков по ней нет. */
+    static boolean claimed() {
+        return shared && ClientState.prepared != null;
     }
 
     /** Пока колесо открыто, мышь водит курсор колеса, а камера стоит. */
@@ -178,7 +208,7 @@ public final class ClientEvents {
         ClientState.clearPoses();
         ClientMovement.reset();
         BodyPose.reset();
-        infusing = false;
+        bodyKey = techniqueKey = wheelLatch = false;
         sentPose = -1;
     }
 

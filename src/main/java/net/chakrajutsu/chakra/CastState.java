@@ -16,10 +16,10 @@ public class CastState {
     /** Влито из телесной энергии (излишек), уже предупредили игрока. */
     public boolean overflowWarned;
 
-    // Чакра в конечностях (мобильность): накапливается кнопкой вливания, когда техника не сложена.
-    public float legs, arms;
-    /** Кнопка вливания зажата без сложенной техники; true — в руки (присед при нажатии), false — в ноги. */
-    public boolean charging, chargeArms;
+    // Чакра в теле: ноги — движение, туловище — защита (гасит урон). Копится клавишей чакры движения.
+    public float legs, torso;
+    /** Чакра копится в теле (куда — Mobility.fillsTorso); зажата ли клавиша чакры техник. */
+    public boolean charging, techniqueKey;
     /** Чакра в ведущей руке (печать концентрации чакры в руке) и складывается ли сейчас эта печать. */
     public float hand;
     public boolean handCharging;
@@ -80,7 +80,7 @@ public class CastState {
     public float sentSpirit = Float.NaN, sentSpiritMax, sentBody, sentBodyMax;
     public int sentPrepared = -2;
     public boolean sentInfusing;
-    public float sentLegs = Float.NaN, sentArms, sentTension, sentControl, sentHand, sentAgility;
+    public float sentLegs = Float.NaN, sentTorso, sentTension, sentControl, sentHand, sentAgility;
     public boolean sentHorror, sentSustaining;
     public boolean skillDirty = true;
 

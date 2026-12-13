@@ -100,13 +100,14 @@ public final class HandAnimation {
     /** Текущая (плавно догоняющая) поза от первого лица и момент последнего кадра. */
     private static final float[] shown = POSES[RAISED].clone();
     private static float raise; // 0 — руки опущены, 1 — подняты
+    private static float teeth; // 0 — предмет в руке, 1 — в зубах (движение на чакре)
     private static long lastFrame;
 
     /** Поза своего игрока: {режим, печать}. */
     static int[] localPose() {
         if (SealWheel.active()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSeal()};
         if (ClientMovement.grabSide() >= 0) return new int[]{HandPosePayload.GRAB, -1};
-        if (ClientEvents.infusing && ClientState.prepared != null) return new int[]{HandPosePayload.INFUSING, -1};
+        if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, -1};
         if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};
         if (ClientState.handFocusing) return new int[]{HandPosePayload.HAND_FOCUS, -1};
         return new int[]{HandPosePayload.NONE, -1};
@@ -138,8 +139,19 @@ public final class HandAnimation {
             for (int i = 0; i < shown.length; i++) shown[i] += (target[i] - shown[i]) * k;
             float[] wt = WRIST[poseIndex(pose[0], pose[1])];
             for (int i = 0; i < 3; i++) shownWrist[i] += (wt[i] - shownWrist[i]) * k;
+            boolean carried = TeethItem.carries(player);
+            teeth += ((carried ? 1f : 0f) - teeth) * Math.min(1f, dt * 14f);
+            // Бьёт или пользуется предметом — он в руке сразу.
+            if (!carried && (player.swinging || player.isUsingItem() || MoveAnim.hitting())) teeth = 0f;
         }
         if (raise < 0.02f) {
+            if (teeth > 0.05f && !TeethItem.stack(player).isEmpty()) {
+                event.setCanceled(true);
+                if (event.getHand() == InteractionHand.MAIN_HAND) {
+                    TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, teeth);
+                }
+                return;
+            }
             // Бег ниндзя: руки отведены за спину — в кадре их (и предмета) не видно.
             if (BodyPose.run(player) > 0.5f && !MoveAnim.hitting()) event.setCanceled(true); // удар с налёта видно и от первого лица
             return;
@@ -177,8 +189,9 @@ public final class HandAnimation {
                         at.y + (player.getRandom().nextDouble() - 0.5) * 0.1, at.z + (player.getRandom().nextDouble() - 0.5) * 0.1, 0, 0.015, 0);
             }
         }
-        if (pose[0] != HandPosePayload.GRAB && pose[0] != HandPosePayload.NONE) {
-            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, raise);
+        float bite = Math.max(teeth, pose[0] != HandPosePayload.GRAB && pose[0] != HandPosePayload.NONE ? raise : 0f);
+        if (bite > 0.05f) {
+            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, bite);
         }
         // Пока руки поднимаются, они «выезжают» снизу.
         float lift = (1f - raise) * 0.6f;
@@ -291,7 +304,7 @@ public final class HandAnimation {
                 SplitLegs.render(ps, buffers, player.getSkin().texture(), light, LivingEntityRenderer.getOverlayCoords(player, 0f),
                         player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG));
             }
-            if (TeethItem.busy(player)) TeethItem.renderOnHead(ps, buffers, light, player, m);
+            if (TeethItem.inTeeth(player)) TeethItem.renderOnHead(ps, buffers, light, player, m);
             if (pose[0] == 0) {
                 float run = BodyPose.run(player);
                 if (run <= 0.02f) return;

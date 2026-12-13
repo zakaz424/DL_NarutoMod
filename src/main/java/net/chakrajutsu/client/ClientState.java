@@ -12,8 +12,8 @@ public final class ClientState {
     public static Jutsu prepared;
     public static boolean infusing;
 
-    /** Чакра в ногах и руках, контроль, напряжение от чужой чакры (0…1), ужас. */
-    public static float legs, arms, control, tension;
+    /** Чакра в ногах и туловище, контроль, напряжение от чужой чакры (0…1), ужас. */
+    public static float legs, torso, control, tension;
     public static boolean horror;
     /** Чакра иссякла — слабость; телесная энергия почти кончилась — обморок. */
     public static boolean weak, faint;
@@ -86,6 +86,7 @@ public final class ClientState {
     public static void clearPoses() {
         POSES.clear();
         BODY.clear();
+        TeethItem.reset();
         net.chakrajutsu.chakra.WallState.CLIENT.clear();
     }
 

@@ -1,7 +1,8 @@
 {
   "key.categories.chakrajutsu": "Chakra & Jutsu: ниндзюцу",
   "key.chakrajutsu.seal_menu": "Складывание печатей (удерживать)",
-  "key.chakrajutsu.chakra_infuse": "Вливание чакры (удерживать)",
+  "key.chakrajutsu.chakra_infuse": "Чакра в ноги, с Shift - в туловище (удерживать)",
+  "key.chakrajutsu.chakra_technique": "Чакра в технику (удерживать)",
   "screen.chakrajutsu.seals": "Ручные печати",
   "itemGroup.chakrajutsu": "Chakra & Jutsu: свитки техник",
   "seal.chakrajutsu.rat": "Крыса",

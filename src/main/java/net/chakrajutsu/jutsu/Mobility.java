@@ -10,6 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -24,7 +26,7 @@ import net.chakrajutsu.entity.CloneEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
-import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.chakrajutsu.network.BodyStatePayload;
@@ -49,14 +51,15 @@ public final class Mobility {
         float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
         float cap = Limbs.capacity(chakra.control());
 
-        if (st.charging && !st.infusing) {
-            float pool = st.chargeArms ? st.arms : st.legs;
+        if (st.charging) {
+            boolean torso = fillsTorso(p, st);
+            float pool = torso ? st.torso : st.legs;
             // Ноги стоят втрое дешевле: движение не должно съедать запас за несколько прыжков.
-            float cost = st.chargeArms ? 1f : Limbs.LEG_COST;
+            float cost = torso ? 1f : Limbs.LEG_COST;
             float got = chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - pool)) * cost) / cost;
-            if (st.chargeArms) st.arms += got; else st.legs += got;
+            if (torso) st.torso += got; else st.legs += got;
             if (got > 0 && p.level().getGameTime() % 4 == 0) {
-                double y = st.chargeArms ? p.getY() + 1.1 : p.getY() + 0.15;
+                double y = torso ? p.getY() + 1.1 : p.getY() + 0.15;
                 p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), y, p.getZ(), 2, 0.25, 0.1, 0.25, 0.003);
             }
         } else {
@@ -74,10 +77,10 @@ public final class Mobility {
             if (moving && !st.concentration) {
                 float leak = (1f - eff) * 0.04f;
                 st.legs -= leak;
-                st.arms -= leak;
+                st.torso -= leak;
             }
             st.legs -= 0.01f;
-            st.arms -= 0.01f;
+            st.torso -= 0.01f;
         }
 
         tickHand(p, chakra, st, cap);
@@ -99,19 +102,20 @@ public final class Mobility {
             }
         }
 
-        // Щит: удержание шифта тратит чакру из рук. Шифт+прыжок с чакрой в ногах — прыжок, щит в полёте не держится.
-        boolean jumping = !p.onGround() && p.level().getGameTime() <= st.boostUntil;
-        if (p.isShiftKeyDown() && st.arms > 0 && !st.charging && !jumping && st.grabSide == 0) {
-            st.arms -= 0.1f;
-            if (p.level().getGameTime() % 5 == 0) {
-                p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 1, 0.35, 0.4, 0.35, 0.0);
-            }
+        // Защита видна и другим: вокруг заряженного туловища редкие искры.
+        if (st.torso >= 1f && p.level().getGameTime() % 10 == 0) {
+            p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.05, p.getZ(), 1, 0.3, 0.25, 0.3, 0.0);
         }
 
         st.legs = Math.max(0f, Math.min(cap, st.legs));
-        st.arms = Math.max(0f, Math.min(cap, st.arms));
+        st.torso = Math.max(0f, Math.min(cap, st.torso));
         broadcastPose(p, st);
         broadcastBody(p, st);
+    }
+
+    /** Куда копится чакра: стоит с зажатым Shift — в туловище (защита), иначе — в ноги. На стене, в воздухе и на воде Shift занят. */
+    static boolean fillsTorso(ServerPlayer p, CastState st) {
+        return p.isShiftKeyDown() && p.onGround() && !st.waterWalking && !st.wallWalking && st.grabSide == 0;
     }
 
     /** Скорость печати руки по её рангу: Академия ×1 … Санин ×2,5 (поверх ускорения от контроля). */
@@ -318,16 +322,25 @@ public final class Mobility {
         p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
     }
 
-    /** Щит из чакры в руках поглощает урон. */
+    /** Защита: какую долю урона гасит заряженное туловище и сколько чакры уходит на единицу урона. */
+    public static final float GUARD_SHARE = 0.8f, GUARD_COST = 2f;
+
+    /**
+     * Чакра в туловище гасит урон, держать ничего не надо. Считается урон, который и правда дойдёт до тела: после брони и
+     * вне неуязвимости от прошлого удара. От голода, удушья и пустоты не защищает.
+     */
     @SubscribeEvent
-    public static void onIncomingDamage(LivingIncomingDamageEvent event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || !p.isShiftKeyDown()) return;
+    public static void onDamage(LivingDamageEvent.Pre event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
-        if (st.arms <= 0 || st.charging) return;
-        float absorb = Math.min(event.getAmount() * 0.8f, st.arms / 2f);
-        event.setAmount(event.getAmount() - absorb);
-        st.arms -= absorb * 2f;
-        p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8, 0.4, 0.5, 0.4, 0.02);
+        var src = event.getSource();
+        if (st.torso <= 0f || event.getNewDamage() <= 0f || src.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || src.is(DamageTypeTags.NO_IMPACT)
+                || src.is(DamageTypes.STARVE) || src.is(DamageTypes.IN_WALL)) return;
+        float absorb = Math.min(event.getNewDamage() * GUARD_SHARE, st.torso / GUARD_COST);
+        event.setNewDamage(event.getNewDamage() - absorb);
+        st.torso = Math.max(0f, st.torso - absorb * GUARD_COST);
+        p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8 + (int) Math.min(20f, absorb * 2f), 0.4, 0.5, 0.4, 0.02);
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.5f, 1.5f);
     }
 
     /** Напряжение от чужой чакры поблизости и ужас перед намного более сильным. Раз в 4 тика. */
@@ -340,7 +353,7 @@ public final class Mobility {
             double dist = s.distanceTo(observer);
             if (dist > SENSE_RADIUS) continue;
             CastState ss = s.getData(ModAttachments.CAST);
-            float amount = ss.infusing ? ss.infused : ss.charging ? ss.legs + ss.arms : 0f;
+            float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs + ss.torso : 0f);
             if (amount <= 0f) continue;
             // Чем больше объём и контроль противника относительно своих, тем сильнее давит его чакра.
             float ratio = s.getData(ModAttachments.CHAKRA).might() / ownMight;
@@ -351,6 +364,8 @@ public final class Mobility {
         long now = observer.level().getGameTime();
         if (horror && now >= st.horrorUntil) {
             st.horrorUntil = now + HORROR_TICKS;
+            // Темнота, как от вардена: пульсирует, затем тает. Сердце стучит у клиента (SpeedVignette).
+            observer.addEffect(new MobEffectInstance(MobEffects.DARKNESS, HORROR_TICKS + 20, 0, false, false));
             observer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, HORROR_TICKS, 6, false, false));
             observer.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, HORROR_TICKS, 2, false, false));
             observer.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, HORROR_TICKS, 2, false, false));
@@ -394,18 +409,18 @@ public final class Mobility {
         WorldEffects.dispelWalls(p);
         FireBreath.stop(p);
         CastState st = p.getData(ModAttachments.CAST);
-        // Чакра в теле (ноги, руки) и уже влитая в технику рассеивается и в запас не возвращается.
-        boolean hadLimbs = st.legs > 0.5f || st.arms > 0.5f || st.hand > 0.5f;
-        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.arms + st.hand + st.infused);
+        // Чакра в теле (ноги, туловище, ладонь) и уже влитая в технику рассеивается и в запас не возвращается.
+        boolean hadLimbs = st.legs > 0.5f || st.torso > 0.5f || st.hand > 0.5f;
+        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.torso + st.hand + st.infused);
         boolean hadInfused = st.infused > 0.5f;
-        // Видно, как рассеянная чакра улетает: из ног — снизу, из рук и техники — от груди.
+        // Видно, как рассеянная чакра улетает: из ног — снизу, из туловища и техники — от груди.
         if (st.legs > 0.5f) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) st.legs / 2, 0.25);
-        if (st.arms > 0.5f || hadInfused) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 1.1, p.getZ(), 10 + (int) (st.arms + st.infused) / 2, 0.35);
+        if (st.torso > 0.5f || hadInfused) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 1.1, p.getZ(), 10 + (int) (st.torso + st.infused) / 2, 0.35);
         if (st.hand > 0.5f) {
             Vec3 at = handPos(p, false);
             net.chakrajutsu.effect.ModParticles.scatter(level, at.x, at.y, at.z, 8 + (int) st.hand / 2, 0.1);
         }
-        st.legs = st.arms = st.hand = 0f;
+        st.legs = st.torso = st.hand = 0f;
         st.charging = false;
         if (st.prepared != null) {
             st.reset();

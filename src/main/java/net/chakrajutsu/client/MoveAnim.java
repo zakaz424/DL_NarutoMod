@@ -129,6 +129,11 @@ public final class MoveAnim {
 
     private static final Map<Integer, State> STATES = new HashMap<>();
 
+    /** Движение на чакре, которое сейчас показывает тело игрока (JUMP, DASH …). */
+    static int moveOf(Player p) {
+        return flagsOf(p) & 15;
+    }
+
     private static int flagsOf(Player p) {
         return p == Minecraft.getInstance().player ? flags() : (ClientState.body(p.getId()) >> BodyStatePayload.MOVE_SHIFT) & BodyStatePayload.MOVE_MASK;
     }

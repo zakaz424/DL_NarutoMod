@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ModNetwork {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("1");
+        PayloadRegistrar registrar = event.registrar("2");
         registrar.playToServer(SealSequencePayload.TYPE, SealSequencePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals());
@@ -24,7 +24,7 @@ public final class ModNetwork {
         });
         registrar.playToServer(ChakraInfusePayload.TYPE, ChakraInfusePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onInfuse(player, payload.pressed(), payload.forward(), payload.strafe());
+                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onInfuse(player, payload.kind(), payload.pressed(), payload.forward(), payload.strafe());
             });
         });
         registrar.playToServer(MovementStatePayload.TYPE, MovementStatePayload.STREAM_CODEC, (payload, ctx) -> {
@@ -69,7 +69,7 @@ public final class ModNetwork {
         registrar.playToClient(LimbSyncPayload.TYPE, LimbSyncPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 ClientState.legs = payload.legs();
-                ClientState.arms = payload.arms();
+                ClientState.torso = payload.torso();
                 ClientState.hand = payload.hand();
                 ClientState.control = payload.control();
                 ClientState.agility = payload.agility();

@@ -23,9 +23,15 @@ public final class ClientSetup {
     /** Удерживать — открыто радиальное меню печатей, отпустить — печати сложены. */
     public static final KeyMapping SEAL_MENU = new KeyMapping("key.chakrajutsu.seal_menu",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_V, CATEGORY);
-    /** Удерживать — вливать чакру в сложенную технику (или копить в ногах/руках), отпустить — применить. */
+    /** Удерживать — копить чакру в ногах (с Shift — в туловище), для движения и защиты. */
     public static final KeyMapping CHAKRA_INFUSE = new KeyMapping("key.chakrajutsu.chakra_infuse",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
+    /**
+     * Удерживать — вливать чакру в сложенную технику, отпустить — применить. Можно назначить ту же клавишу, что и для
+     * движения: тогда чакра идёт в технику, если она сложена, иначе в тело.
+     */
+    public static final KeyMapping CHAKRA_TECHNIQUE = new KeyMapping("key.chakrajutsu.chakra_technique",
+            InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_4, CATEGORY);
     /** Рассеять свои техники: клоны, туман, сложенные печати. */
     public static final KeyMapping DISPEL = new KeyMapping("key.chakrajutsu.dispel",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
@@ -47,6 +53,7 @@ public final class ClientSetup {
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(SEAL_MENU);
         event.register(CHAKRA_INFUSE);
+        event.register(CHAKRA_TECHNIQUE);
         event.register(DISPEL);
         for (KeyMapping k : SEAL_KEYS) event.register(k);
     }

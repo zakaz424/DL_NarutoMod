@@ -14,6 +14,7 @@ import net.chakrajutsu.chakra.ChakraData;
 import net.chakrajutsu.chakra.JutsuSkill;
 import net.chakrajutsu.chakra.ModAttachments;
 import net.chakrajutsu.chakra.Rank;
+import net.chakrajutsu.network.ChakraInfusePayload;
 import net.chakrajutsu.network.ChakraSyncPayload;
 import net.chakrajutsu.network.LimbSyncPayload;
 import net.chakrajutsu.network.MovementStatePayload;
@@ -110,28 +111,27 @@ public final class JutsuServer {
         st.prepared = jutsu;
         st.preparedSeals = List.copyOf(seals);
         st.preparedAt = level.getGameTime();
+        if (st.techniqueKey) st.infusing = true; // клавишу техники зажали ещё до последней печати
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.6f, 1.4f);
     }
 
     /**
-     * Кнопка вливания. Есть сложенная техника — чакра идёт в неё.
-     * Нет — чакра копится в ногах (с шифтом — в руках) для мобильности.
+     * Клавиша чакры. Движения — чакра копится в теле (ноги, с шифтом туловище), техники — идёт в сложенную технику.
+     * Одна клавиша на всё: есть сложенная техника — чакра идёт в неё, нет — в тело.
      */
-    public static void onInfuse(ServerPlayer player, boolean pressed, float forward, float strafe) {
+    public static void onInfuse(ServerPlayer player, int kind, boolean pressed, float forward, float strafe) {
         CastState st = player.getData(ModAttachments.CAST);
         st.castForward = forward;
         st.castStrafe = strafe;
+        boolean any = kind == ChakraInfusePayload.ANY, technique = any || kind == ChakraInfusePayload.TECHNIQUE;
+        if (!any && technique) st.techniqueKey = pressed;
         if (st.faint) return;
         if (pressed) {
-            if (st.prepared != null) {
-                st.infusing = true;
-            } else {
-                st.charging = true;
-                st.chargeArms = player.isShiftKeyDown();
-            }
-        } else if (st.infusing) {
+            if (technique && st.prepared != null) st.infusing = true;
+            else if (kind != ChakraInfusePayload.TECHNIQUE) st.charging = true;
+        } else if (technique && st.infusing) {
             release(player, st);
-        } else if (st.charging) {
+        } else if (kind != ChakraInfusePayload.TECHNIQUE && st.charging) {
             Mobility.onChargeRelease(player, st);
         }
     }
@@ -349,7 +349,7 @@ public final class JutsuServer {
         if (st.infusing && st.prepared != null) {
             full = st.infused >= st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - 0.01f;
         } else if (st.charging) {
-            full = (st.chargeArms ? st.arms : st.legs) >= cap - 0.01f;
+            full = (Mobility.fillsTorso(player, st) ? st.torso : st.legs) >= cap - 0.01f;
         } else if (st.handCharging) {
             full = st.hand >= cap - 0.01f;
         }
@@ -426,15 +426,15 @@ public final class JutsuServer {
 
         boolean horror = player.level().getGameTime() < st.horrorUntil;
         boolean limbs = force || Float.isNaN(st.sentLegs)
-                || Math.abs(st.legs - st.sentLegs) >= 0.25f || Math.abs(st.arms - st.sentArms) >= 0.25f
-                || (st.legs == 0f) != (st.sentLegs == 0f) || (st.arms == 0f) != (st.sentArms == 0f)
+                || Math.abs(st.legs - st.sentLegs) >= 0.25f || Math.abs(st.torso - st.sentTorso) >= 0.25f
+                || (st.legs == 0f) != (st.sentLegs == 0f) || (st.torso == 0f) != (st.sentTorso == 0f)
                 || Math.abs(c.control() - st.sentControl) >= 0.002f || Math.abs(c.agility() - st.sentAgility) >= 0.002f
                 || Math.abs(st.hand - st.sentHand) >= 0.25f || (st.hand == 0f) != (st.sentHand == 0f)
                 || Math.abs(st.tension - st.sentTension) >= 0.02f || horror != st.sentHorror
                 || FireBreath.isActive(player) != st.sentSustaining || Exhaustion.flags(player, st) != st.sentCondition;
         if (limbs) {
             st.sentLegs = st.legs;
-            st.sentArms = st.arms;
+            st.sentTorso = st.torso;
             st.sentControl = c.control();
             st.sentAgility = c.agility();
             st.sentHand = st.hand;
@@ -442,7 +442,7 @@ public final class JutsuServer {
             st.sentHorror = horror;
             st.sentSustaining = FireBreath.isActive(player);
             st.sentCondition = Exhaustion.flags(player, st);
-            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.arms, st.hand, c.control(), c.agility(), st.tension, horror, st.sentSustaining, st.sentCondition));
+            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, c.control(), c.agility(), st.tension, horror, st.sentSustaining, st.sentCondition));
         }
     }
 
@@ -465,7 +465,7 @@ public final class JutsuServer {
         if (event.getEntity() instanceof ServerPlayer p) {
             CastState st = p.getData(ModAttachments.CAST);
             st.reset();
-            st.legs = st.arms = st.hand = 0f;
+            st.legs = st.torso = st.hand = 0f;
             st.charging = st.handCharging = false;
             st.weak = false;
             Exhaustion.wake(p, st);
