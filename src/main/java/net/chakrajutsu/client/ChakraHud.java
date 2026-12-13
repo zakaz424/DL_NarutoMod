@@ -92,7 +92,7 @@ public final class ChakraHud {
         drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownTorso, shownArms);
 
         // Название сложенной техники держится, пока техника не применена.
-        if (ClientState.concentration) {
+        if (ClientState.concentration && !Lotus.active()) { // в лотосе надписи сбоку (Lotus)
             g.drawCenteredString(mc.font, net.minecraft.network.chat.Component.translatable("screen.chakrajutsu.concentration"), w / 2, h - 92, 0xFF9FD8FF);
         }
         if (ClientState.prepared != null) {

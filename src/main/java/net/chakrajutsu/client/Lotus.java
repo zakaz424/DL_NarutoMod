@@ -88,7 +88,8 @@ public final class Lotus {
         if (!active || mc.player == null || SealWheel.active() || mc.options.hideGui) return;
         float t = (Util.getMillis() - since) / 1000f - 1f;
         if (t <= 0) return;
-        int x = g.guiWidth() / 2, y = g.guiHeight() / 2 - 62;
+        int x = g.guiWidth() - EDGE, y = (g.guiHeight() - (ClientState.training != null ? 6 : 5) * ROW) / 2;
+        if (!ClientState.hudOff) text(g, mc, x, y - 16, t, 0, Component.translatable("screen.chakrajutsu.concentration"), 0x9FD8FF);
         line(g, mc, x, y, t, 0, "journal.chakrajutsu.volume", Rank.forVolume(ClientState.spiritMax));
         line(g, mc, x, y, t, 1, "journal.chakrajutsu.control", Rank.forControl(ClientState.control));
         line(g, mc, x, y, t, 2, "journal.chakrajutsu.meditation", Rank.forMeditation(ClientState.meditation));
@@ -100,22 +101,26 @@ public final class Lotus {
         }
     }
 
-    private static void line(GuiGraphics g, Minecraft mc, int cx, int y, float t, int i, String key, Rank rank) {
-        line(g, mc, cx, y, t, i, Component.translatable(key), rank);
+    /** Столбик у правого края, по центру высоты: отступ от края, высота строки (название и под ним ранг). */
+    private static final int EDGE = 8, ROW = 24;
+
+    private static void line(GuiGraphics g, Minecraft mc, int right, int y, float t, int i, String key, Rank rank) {
+        line(g, mc, right, y, t, i, Component.translatable(key), rank);
     }
 
-    /** Строки проступают одна за другой и чуть дышат. */
-    private static void line(GuiGraphics g, Minecraft mc, int cx, int y, float t, int i, Component name, Rank rank) {
+    private static void line(GuiGraphics g, Minecraft mc, int right, int y, float t, int i, Component name, Rank rank) {
+        Integer c = rank.color.getColor();
+        text(g, mc, right, y + i * ROW, t, i, name, 0xC8DCEB);
+        text(g, mc, right, y + i * ROW + 10, t, i, Component.translatable(rank.key()), c == null ? 0xFFFFFF : c);
+    }
+
+    /** Строки проступают одна за другой и чуть дышат; прижаты к правому краю. */
+    private static void text(GuiGraphics g, Minecraft mc, int right, int y, float t, int i, Component words, int color) {
         float a = Math.max(0f, Math.min(1f, (t - i * 0.35f) / 0.8f));
         if (a <= 0.05f) return;
         a *= 0.82f + 0.18f * (float) Math.sin(t * 1.4 - i * 0.5);
         int alpha = Math.max(5, (int) (a * 255)) << 24;
-        Integer c = rank.color.getColor();
-        int ty = y + i * 12 + Math.round((1f - Math.min(1f, a)) * 3);
-        int gap = 5;
-        Component word = Component.translatable(rank.key());
-        g.drawString(mc.font, name, cx - gap - mc.font.width(name), ty, alpha | 0xC8DCEB);
-        g.drawString(mc.font, word, cx + gap, ty, alpha | (c == null ? 0xFFFFFF : c));
+        g.drawString(mc.font, words, right - mc.font.width(words), y + Math.round((1f - Math.min(1f, a)) * 3), alpha | color);
     }
 
     private Lotus() {}
