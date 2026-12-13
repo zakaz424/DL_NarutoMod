@@ -30,7 +30,7 @@ public class KunaiItem extends Item {
 
     public KunaiItem(Properties properties) {
         // Урон удара как у каменного меча (5), бьёт чаще: 2 удара в секунду против 1,6.
-        super(properties.stacksTo(16).attributes(SwordItem.createAttributes(Tiers.STONE, 3, -2.0f)));
+        super(properties.stacksTo(1).attributes(SwordItem.createAttributes(Tiers.STONE, 3, -2.0f)));
     }
 
     @Override

@@ -3,5 +3,5 @@
   "category": "equipment",
   "pattern": ["I", "S"],
   "key": { "I": { "tag": "c:ingots/iron" }, "S": { "tag": "c:rods/wooden" } },
-  "result": { "id": "chakrajutsu:kunai", "count": 2 }
+  "result": { "id": "chakrajutsu:kunai", "count": 1 }
 }

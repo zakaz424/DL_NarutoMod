@@ -20,6 +20,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.item.KunaiItem;
 import net.chakrajutsu.item.ModItems;
 import net.neoforged.neoforge.event.EventHooks;
 
@@ -156,10 +157,13 @@ public class ThrownKunai extends AbstractArrow {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (!inGround || hand != InteractionHand.MAIN_HAND || !player.getMainHandItem().isEmpty()
-                || pickup != Pickup.ALLOWED && !player.hasInfiniteMaterials()) return InteractionResult.PASS;
+        if (!inGround || hand != InteractionHand.MAIN_HAND || pickup != Pickup.ALLOWED && !player.hasInfiniteMaterials()) return InteractionResult.PASS;
+        // В слоте один кунай: пустая рука берёт его в себя, рука с кунаем — в свободный слот; места нет — остаётся торчать.
+        ItemStack held = player.getMainHandItem();
+        int slot = held.isEmpty() ? player.getInventory().selected : held.getItem() instanceof KunaiItem ? player.getInventory().getFreeSlot() : -1;
+        if (slot < 0) return InteractionResult.PASS;
         if (!level().isClientSide) {
-            player.setItemInHand(hand, getPickupItem());
+            player.getInventory().setItem(slot, getPickupItem());
             playSound(SoundEvents.ITEM_PICKUP, 0.4f, 1.4f);
             discard();
         }
