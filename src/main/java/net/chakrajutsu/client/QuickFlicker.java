@@ -67,7 +67,7 @@ final class QuickFlicker {
         lastAt = now;
         if (!twice || !able(p)) return;
         boolean jump = rank().ordinal() >= JutsuServer.QUICK_FLICKER.ordinal();
-        if (jump ? ClientMovement.legs() < Jutsu.BODY_FLICKER.minChakra : ClientMovement.legs() >= Limbs.quickLegs(rank())) return;
+        if (jump ? ClientMovement.legs() < Jutsu.BODY_FLICKER.minChakra : ClientMovement.legs() >= Limbs.quickLegs(Rank.jutsuScale(ClientState.count(Jutsu.BODY_FLICKER), Jutsu.BODY_FLICKER.requiredUses()))) return;
         if (jump) ClientMovement.flickered(key == UP);
         if (jump && key == 2 && Targeting.aimed(p, REACH) != null) TargetDash.latchBack();
         PacketDistributor.sendToServer(new FlickerPayload(key == 0 ? 1 : key == 2 ? -1 : 0, key == 1 ? 1 : key == 3 ? -1 : 0, key == UP));

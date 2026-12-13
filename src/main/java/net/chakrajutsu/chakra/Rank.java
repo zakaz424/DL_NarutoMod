@@ -31,14 +31,45 @@ public enum Rank {
         return Component.translatable(key());
     }
 
+    // ---- Шкала: 0 — новичок, 1 — метка Генина, 2 — Чунина, 3 — Джонина, 4 — Санина; между метками растёт плавно.
+    // Ранг — только слово у метки: сила, скорость и пределы считаются от места на шкале (along), а не от ранга.
+
+    private static final float[] JUTSU = {0.25f, 0.6f, 1f, 3f}, SEAL = {0.15f, 0.4f, 0.7f, 0.99f}, CONTROL = {0.1f, 0.3f, 0.55f, 0.85f},
+            MEDITATION = {500f, 2000f, 6000f, 15000f}, VOLUME = {150f, 250f, 400f, 600f};
+
+    private static float scale(float v, float[] marks) {
+        float from = 0f;
+        for (int i = 0; i < marks.length; i++) {
+            if (v < marks[i]) return i + Math.max(0f, v - from) / (marks[i] - from);
+            from = marks[i];
+        }
+        return marks.length;
+    }
+
+    private static Rank at(float v, float[] marks) {
+        int i = 0;
+        while (i < marks.length && v >= marks[i]) i++;
+        return values()[i];
+    }
+
+    /** Значение в точке шкалы: values — сколько у новичка и на каждой метке, между ними — по прямой. */
+    public static float along(float scale, float... values) {
+        int i = Math.max(0, Math.min(values.length - 2, (int) scale));
+        return values[i] + (values[i + 1] - values[i]) * Math.max(0f, Math.min(1f, scale - i));
+    }
+
+    /** Место на шкале владения техникой, печати концентрации и печати чакры в руке. */
+    public static float jutsuScale(int count, int required) {
+        return scale(count / (float) Math.max(1, required), JUTSU);
+    }
+
+    public static float meditationScale(float restored) {
+        return scale(restored, MEDITATION);
+    }
+
     /** Техника: S успешных применений из N нужных. */
     public static Rank forJutsu(int count, int required) {
-        float n = Math.max(1, required);
-        if (count < 0.25f * n) return ACADEMY;
-        if (count < 0.6f * n) return GENIN;
-        if (count < n) return CHUNIN;
-        if (count < 3f * n) return JONIN;
-        return SANNIN;
+        return at(count / (float) Math.max(1, required), JUTSU);
     }
 
     /**
@@ -46,31 +77,18 @@ public enum Rank {
      * holdMs = 150 + 450·e^(−u/40), значит доля = 1 − e^(−u/40); мастер — когда удержание почти дошло до 0,15 с.
      */
     public static Rank forSeal(int uses) {
-        double p = 1.0 - Math.exp(-uses / 40.0);
-        if (p < 0.15) return ACADEMY;
-        if (p < 0.4) return GENIN;
-        if (p < 0.7) return CHUNIN;
-        if (p < 0.99) return JONIN;
-        return SANNIN;
+        return at((float) (1.0 - Math.exp(-uses / 40.0)), SEAL);
     }
 
     /** Контроль чакры 0…1. */
     public static Rank forControl(float control) {
-        if (control < 0.1f) return ACADEMY;
-        if (control < 0.3f) return GENIN;
-        if (control < 0.55f) return CHUNIN;
-        if (control < 0.85f) return JONIN;
-        return SANNIN;
+        return at(control, CONTROL);
     }
 
     /** Объём духовной чакры (стартовый 100). */
     /** Печать концентрации: по чакре, восстановленной под концентрацией. */
     public static Rank forMeditation(float restored) {
-        if (restored < 500f) return ACADEMY;
-        if (restored < 2000f) return GENIN;
-        if (restored < 6000f) return CHUNIN;
-        if (restored < 15000f) return JONIN;
-        return SANNIN;
+        return at(restored, MEDITATION);
     }
 
     /** Печать концентрации чакры в руке: по чакре, собранной в руке (те же пороги, что у печати концентрации). */
@@ -84,10 +102,6 @@ public enum Rank {
     }
 
     public static Rank forVolume(float spiritMax) {
-        if (spiritMax < 150f) return ACADEMY;
-        if (spiritMax < 250f) return GENIN;
-        if (spiritMax < 400f) return CHUNIN;
-        if (spiritMax < 600f) return JONIN;
-        return SANNIN;
+        return at(spiritMax, VOLUME);
     }
 }

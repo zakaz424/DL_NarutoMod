@@ -40,9 +40,9 @@ public final class Interruption {
         return st.prepared != null || st.lotus || st.concentration || st.handMode != HandPosePayload.NONE;
     }
 
-    /** Сопротивление 0…1: контроль (с печатью концентрации и состоянием тела) и ранг концентрации. */
+    /** Сопротивление 0…1: контроль (с печатью концентрации и состоянием тела) и опыт концентрации. */
     private static float resist(ChakraData chakra, CastState st) {
-        return Mth.clamp(Limbs.effectiveControl(chakra.controlNow(), st.concentration) + 0.05f * Rank.forMeditation(chakra.meditation()).ordinal(), 0f, 1f);
+        return Mth.clamp(Limbs.effectiveControl(chakra.controlNow(), st.concentration) + 0.05f * Rank.meditationScale(chakra.meditation()), 0f, 1f);
     }
 
     /** Шанс сбить: новичок ≈ 1, мастер — только от почти смертельного. */

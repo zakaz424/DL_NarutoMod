@@ -45,15 +45,15 @@ public final class Limbs {
         return FILL_RATE * (1f + 2f * Math.max(0f, Math.min(1f, control)));
     }
 
-    /** Доля запаса техники над минимумом, которую можно влить, по рангу владения техникой: Академия … Санин. */
+    /** Доля запаса техники над минимумом, которую можно влить: у новичка и на каждой метке владения, между ними плавно. */
     public static final float[] MASTERY_SHARE = {0.4f, 0.55f, 0.7f, 0.85f, 1f};
 
     /**
      * Сколько чакры можно влить в технику: минимум + доля запаса над ним по владению этой техникой.
      * Упёрся — дальше чакра не идёт («максимум»).
      */
-    public static float jutsuMax(float min, float max, Rank mastery) {
-        return min + (max - min) * MASTERY_SHARE[mastery.ordinal()];
+    public static float jutsuMax(float min, float max, float mastery) {
+        return min + (max - min) * Rank.along(mastery, MASTERY_SHARE);
     }
 
     /** Множитель урона/силы атакующих техник от контроля: ×0,75 при 0 … ×1,25 при 1. */
@@ -61,11 +61,9 @@ public final class Limbs {
         return 0.75f + 0.5f * Math.max(0f, Math.min(1f, control));
     }
 
-    /** Двойное нажатие клавиши движения до Джонина: до скольких чакры наполняет ноги, по рангу мерцания (Академия, Генин, Чунин). */
-    private static final float[] QUICK_LEGS = {12f, 18f, 24f};
-
-    public static float quickLegs(Rank flicker) {
-        return QUICK_LEGS[Math.min(flicker.ordinal(), QUICK_LEGS.length - 1)];
+    /** Двойное нажатие клавиши движения, пока мерцание не стало частью тела: до скольких чакры наполняет ноги — растёт с владением. */
+    public static float quickLegs(float flicker) {
+        return 12f + 6f * flicker;
     }
 
     public static float effectiveControl(float control, boolean concentration) {
@@ -135,6 +133,14 @@ public final class Limbs {
     /** Обычная броня тяжёлая: на рывок уходит больше чакры, и из той же чакры он короче (алмазная — в 2,2 раза). */
     public static float dashLegs(float legs, int armor) {
         return Math.max(BOOST_MIN, legs / (1f + 0.06f * Math.max(0, armor)));
+    }
+
+    /**
+     * Сколько рывков отпусканием клавиши чакры есть в воздухе до приземления: растёт с ловкостью, без привязки к рангам.
+     * Новичок — ни одного, первый — при ловкости 0,10, дальше 0,27, 0,48, 0,73 и пятый — на пределе.
+     */
+    public static int airDashes(float agility) {
+        return (int) (5.0 * Math.pow(Math.max(0f, Math.min(1f, agility)), 0.7) + 0.01);
     }
 
     private Limbs() {}

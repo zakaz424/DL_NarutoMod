@@ -8,7 +8,9 @@
 - An enemy within dash range is outlined when your legs hold chakra: LMB dashes to them and strikes. In rhythm the flying strike is still free, grows with speed and bounces you off.
 - Chakra dashes put you right in front of the enemy you aim at, or behind them while S is held.
 - Body Flicker without seals from Jonin rank: double-tap W/A/S/D, or Space to go up. It uses chakra stored in the legs. Below Jonin a double tap quickly charges the legs for a dash.
-- The concentration seal and lotus meditation heal you, faster with rank.
+- The concentration seal and lotus meditation heal you, faster with practice.
+- Growth is smooth: regeneration, healing, technique power and charging speed rise with every bit of practice. Ranks are only marks on the scale.
+- Rank texts in meditation moved to the right edge of the screen.
 - Body energy is capped by health: half health means half body energy.
 - Body animations for chakra movement, visible to other players; while moving on chakra the held item goes between the teeth.
 - Vision narrows with speed, and in chakra jumps and dashes cinematic bars close in from the top and bottom; fear from a much stronger player brings warden darkness and a heartbeat.
@@ -23,7 +25,9 @@
 - Если в ногах есть чакра и враг в дальности рывка, он подсвечен контуром: ЛКМ — рывок к нему с ударом. В темпе удар с налёта по-прежнему бесплатный, растёт со скоростью и отбрасывает тебя от врага.
 - Рывок на чакре ставит прямо перед врагом под прицелом, с зажатой S — у него за спиной.
 - Шуншин без печатей с ранга Джонина: двойное нажатие W/A/S/D, двойной пробел — вверх. Тратит чакру, собранную в ногах. До Джонина двойное нажатие быстро заряжает ноги для рывка.
-- Печать концентрации и медитация в лотосе лечат, с рангом быстрее.
+- Печать концентрации и медитация в лотосе лечат, с опытом быстрее.
+- Рост плавный: восстановление, лечение, предел техник и скорость заряда растут от каждой крупицы практики, а ранги — только метки на шкале.
+- Надписи в медитации — у правого края экрана, а не по центру.
 - Телесная энергия зависит от здоровья: половина здоровья — половина энергии.
 - Анимации тела для движений на чакре, видны и другим игрокам; в таком движении предмет из руки — в зубах.
 - Зрение сужается от скорости, а в прыжках и рывках на чакре сверху и снизу сходятся полосы, как в кино; страх перед намного более сильным игроком — темнота, как от вардена, и стук сердца.

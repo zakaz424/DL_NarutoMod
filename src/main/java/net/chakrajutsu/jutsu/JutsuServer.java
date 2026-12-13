@@ -32,30 +32,28 @@ public final class JutsuServer {
     public static final float INFUSE_RATE = net.chakrajutsu.chakra.Limbs.FILL_RATE;
     /** Восстановление синей чакры в тик: обычное, в медитации (присел и не двигаешься), во сне. */
     public static final float SPIRIT_REGEN = 0.025f, SPIRIT_REGEN_MEDITATION = 0.15f, SPIRIT_REGEN_SLEEP = 0.35f;
-    /** Печать экономной концентрации умножает восстановление. */
-    /** Восстановление под печатью концентрации по рангу: Академия ×2, Генин ×5, Чунин ×15, Джонин ×40. */
+    /** Печать концентрации умножает восстановление: у новичка и на каждой метке опыта концентрации, между ними плавно. */
     public static final float[] CONCENTRATION_REGEN_MULT = {2f, 5f, 15f, 40f, 40f};
-    /** Санин: базовые 100 чакры примерно за секунду. */
+    /** К метке Санина восстановление доходит до этого: базовые 100 чакры примерно за секунду. */
     public static final float SANNIN_REGEN = 5f;
     /** Поза лотоса: синяя чакра возвращается во столько раз быстрее, чем под одной печатью; телесная — столько в тик. */
     public static final float LOTUS_MULT = 2f, LOTUS_BODY = 0.12f;
 
     /**
-     * Здоровье под печатью концентрации: единиц за раз (раз в HEAL_PERIOD тиков) по рангу концентрации; сердце — 2 единицы.
-     * Академия лечит сердце за 8 с, Санин — за 2 с; в лотосе вдвое быстрее.
+     * Здоровье под печатью концентрации: единиц за раз (раз в HEAL_PERIOD тиков) по опыту концентрации, плавно; сердце — 2 единицы.
+     * Новичок лечит сердце за 8 с, мастер — за 2 с; в лотосе вдвое быстрее.
      */
     public static final float[] CONCENTRATION_HEAL = {0.25f, 0.4f, 0.6f, 0.8f, 1f};
     public static final int HEAL_PERIOD = 20;
     public static final float LOTUS_HEAL_MULT = 2f;
 
-    /** Частицы концентрации: с рангом гуще и спокойнее. */
-    private static void concentrationAura(ServerPlayer player, ServerLevel level, Rank rank, long now) {
+    /** Частицы концентрации: с опытом гуще и спокойнее. */
+    private static void concentrationAura(ServerPlayer player, ServerLevel level, float skill, long now) {
         if (now % 4 != 0) return;
-        int r = rank.ordinal();
-        double speed = 0.02 / (1 + r);
-        double spread = 0.6 - r * 0.06;
+        double speed = 0.02 / (1 + skill);
+        double spread = 0.6 - skill * 0.06;
         level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 0.9, player.getZ(),
-                1 + r * 2, spread, 0.5, spread, speed);
+                1 + Math.round(skill * 2), spread, 0.5, spread, speed);
     }
 
     /** Лотос: тело тоже восстанавливается, чакра стекается к телу кольцом. */
@@ -201,7 +199,7 @@ public final class JutsuServer {
     /**
      * Двойное нажатие клавиши движения или прыжка (вверх). С ранга Джонина — мерцание без печатей на чакре, уже собранной в ногах: уходит
      * столько же, сколько в обычное, влитое до предела владения (меньше в ногах — ближе перенос, пусто — ничего).
-     * До Джонина переноса нет: ноги быстро набирают чакру для рывка, тем больше, чем выше ранг.
+     * До Джонина переноса нет: ноги быстро набирают чакру для рывка, тем больше, чем лучше владение.
      */
     public static void onQuickFlicker(ServerPlayer player, int forward, int strafe, boolean up) {
         CastState st = player.getData(ModAttachments.CAST);
@@ -210,9 +208,8 @@ public final class JutsuServer {
         if (st.faint || st.infusing || st.lotus || st.wallWalking || st.grabSide > 0 || player.level().getGameTime() < st.horrorUntil
                 || player.isSpectator() || player.isPassenger() || !player.isAlive() || up && player.getAbilities().mayfly) return;
         if (!skill.isUnlocked(jutsu)) return;
-        Rank rank = Rank.forJutsu(skill.count(jutsu), jutsu.requiredUses());
-        if (rank.ordinal() < QUICK_FLICKER.ordinal()) {
-            Mobility.quickCharge(player, st, rank);
+        if (Rank.forJutsu(skill.count(jutsu), jutsu.requiredUses()).ordinal() < QUICK_FLICKER.ordinal()) {
+            Mobility.quickCharge(player, st, Rank.jutsuScale(skill.count(jutsu), jutsu.requiredUses()));
             return;
         }
         if (st.legs < jutsu.minChakra) return;
@@ -264,14 +261,15 @@ public final class JutsuServer {
             if (!st.charging) {
                 float regen = spiritRegen(player, st);
                 if (st.concentration) {
-                    Rank rank = Rank.forMeditation(chakra.meditation());
-                    regen = rank == Rank.SANNIN ? Math.max(regen, SANNIN_REGEN) : regen * CONCENTRATION_REGEN_MULT[rank.ordinal()];
+                    float skill = Rank.meditationScale(chakra.meditation());
+                    regen *= Rank.along(skill, CONCENTRATION_REGEN_MULT);
+                    regen += Math.max(0f, SANNIN_REGEN - regen) * Math.max(0f, skill - Rank.JONIN.ordinal());
                     if (st.lotus) regen *= LOTUS_MULT;
                     // Опыт концентрации — только реально восстановленная чакра (полный запас ничего не даёт).
                     chakra.addMeditation(chakra.regenSpirit(regen));
-                    concentrationAura(player, level, rank, now);
+                    concentrationAura(player, level, skill, now);
                     if (now % HEAL_PERIOD == 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
-                        player.heal(CONCENTRATION_HEAL[rank.ordinal()] * (st.lotus ? LOTUS_HEAL_MULT : 1f));
+                        player.heal(Rank.along(skill, CONCENTRATION_HEAL) * (st.lotus ? LOTUS_HEAL_MULT : 1f));
                     }
                     if (st.lotus) lotusAura(player, chakra, level, now);
                 } else {

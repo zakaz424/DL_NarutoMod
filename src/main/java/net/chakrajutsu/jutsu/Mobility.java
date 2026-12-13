@@ -115,7 +115,7 @@ public final class Mobility {
     }
 
     /** Мерцание ещё не стало частью тела: двойное нажатие лишь быстро гонит чакру в ноги — на рывок. */
-    static void quickCharge(ServerPlayer p, CastState st, net.chakrajutsu.chakra.Rank flicker) {
+    static void quickCharge(ServerPlayer p, CastState st, float flicker) {
         float to = Limbs.quickLegs(flicker);
         if (st.legs >= to || p.getData(ModAttachments.CHAKRA).spirit() <= 0f) return;
         st.quickLegs = to;
@@ -141,19 +141,19 @@ public final class Mobility {
         return p.isShiftKeyDown() && p.onGround() && !st.waterWalking && !st.wallWalking && st.grabSide == 0;
     }
 
-    /** Скорость печати руки по её рангу: Академия ×1 … Санин ×2,5 (поверх ускорения от контроля). */
-    private static final float[] HAND_RANK_RATE = {1f, 1.25f, 1.5f, 2f, 2.5f};
+    /** Скорость печати руки: у новичка ×1 и на каждой метке её опыта до ×2,5, между ними плавно (поверх ускорения от контроля). */
+    private static final float[] HAND_RATE = {1f, 1.25f, 1.5f, 2f, 2.5f};
     /** Рост ловкости: усиленный прыжок/рывок, зацеп за стену, отскок от стены, шаг по воде/стене (в тик). */
     public static final float AGILITY_JUMP = 0.002f, AGILITY_GRAB = 0.003f, AGILITY_WALL_JUMP = 0.004f, AGILITY_SURFACE = 0.00003f;
 
     /**
      * Печать концентрации чакры в руке: пока сложена (ЛКМ в колесе, зажата), чакра из синей половины течёт
-     * в ведущую руку — быстрее с контролем и рангом печати, не больше вместимости руки. Отпустил — чакра остаётся
+     * в ведущую руку — быстрее с контролем и опытом печати, не больше вместимости руки. Отпустил — чакра остаётся
      * в руке (медленно рассеивается), следующий удар её тратит (HandStrike). Рука светится.
      */
     private static void tickHand(ServerPlayer p, ChakraData chakra, CastState st, float cap) {
         if (st.handCharging && !st.infusing && !st.charging) {
-            float rate = Limbs.fillRate(chakra.controlNow()) * HAND_RANK_RATE[net.chakrajutsu.chakra.Rank.forHandFocus(chakra.handFocus()).ordinal()];
+            float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Rank.along(net.chakrajutsu.chakra.Rank.meditationScale(chakra.handFocus()), HAND_RATE);
             float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, cap - st.hand)));
             st.hand += got;
             chakra.addHandFocus(got);

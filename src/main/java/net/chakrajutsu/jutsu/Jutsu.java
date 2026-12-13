@@ -113,9 +113,9 @@ public enum Jutsu {
         return this == BODY_FLICKER ? 3.5f : 1f;
     }
 
-    /** Предел вливания для игрока — по рангу владения этой техникой. */
+    /** Предел вливания для игрока — по владению этой техникой. */
     public float maxFor(net.chakrajutsu.chakra.JutsuSkill skill) {
-        return net.chakrajutsu.chakra.Limbs.jutsuMax(minChakra, maxChakra, net.chakrajutsu.chakra.Rank.forJutsu(skill.count(this), requiredUses()));
+        return net.chakrajutsu.chakra.Limbs.jutsuMax(minChakra, maxChakra, net.chakrajutsu.chakra.Rank.jutsuScale(skill.count(this), requiredUses()));
     }
 
     /** Хватает ли контроля, чтобы техника держала форму. */
