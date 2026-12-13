@@ -36,7 +36,8 @@ import org.joml.Vector3f;
  * Ориентация на стене — кватернион F(t): поворот на 90°·t вокруг оси up × n (n — нормаль стены наружу),
  * он переводит «верх» в n, а направление «в стену» — в мировой верх. Взгляд игрока хранится в локальных
  * углах (до поворота), мировые yRot/xRot выставляются из F · локальное направление — по ним работают
- * прицел, удары и техники.
+ * прицел, удары и техники. Сошёл с опоры — мировые углы сразу равны локальным (settle): камера доворачивается
+ * ровно на угол опоры, а шаг и поправки сервера в переходе уже смотрят туда, куда она придёт.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class BodyPose {
@@ -133,13 +134,14 @@ public final class BodyPose {
     }
 
     /**
-     * Движение по стене: ввод (вперёд/вбок) относительно локального взгляда, повёрнутый на стену.
+     * Движение своего игрока по стене: ввод (вперёд/вбок) относительно локального взгляда, повёрнутый на стену.
+     * Локальный взгляд — тот, что ведёт камеру: мировой, пока камера ещё поворачивается, для этого не годится.
      * Возвращает мировой вектор длиной до 1 (в плоскости стены).
      */
-    static net.minecraft.world.phys.Vec3 wallMove(int side2d, float worldYaw, float worldPitch, float forward, float strafe) {
-        Quaternionf f = frame(side2d);
-        Vector3f local = new Quaternionf(f).conjugate().transform(dir(worldYaw, worldPitch));
-        double yaw = Math.toRadians(yawOf(local));
+    static net.minecraft.world.phys.Vec3 wallMove(LocalPlayer p, int side, float forward, float strafe) {
+        Blend b = BLENDS.get(p.getId());
+        Quaternionf f = b == null || b.side != side ? frame(side) : new Quaternionf().rotationAxis(b.target(), b.axis);
+        double yaw = Math.toRadians(camActive ? localYaw : p.getYRot());
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
         Vector3f m = new Vector3f((float) (strafe * cos - forward * sin), 0, (float) (forward * cos + strafe * sin));
         if (m.lengthSquared() > 1f) m.normalize();
@@ -220,6 +222,32 @@ public final class BodyPose {
         } else {
             b.shift = outward(from).mul(-0.3f).add(0, 0.3f, 0);
         }
+    }
+
+    /**
+     * Свой игрок сменил опору в этом тике: ось и локальный взгляд пересчитываются сразу, не дожидаясь кадра.
+     * Сошёл на пол — взгляд и тело уже смотрят туда, куда придёт камера: этот же тик уходит на сервер, и его
+     * поправка места не вернёт взгляд со стены (он мог смотреть назад).
+     */
+    static void settle(LocalPlayer p) {
+        Blend b = update(p);
+        if (b.side >= 0 || !camActive) return;
+        face(p, localYaw, localPitch);
+        p.yBodyRot = p.yBodyRotO = localYaw;
+    }
+
+    private static void face(LocalPlayer p, float yaw, float pitch) {
+        p.setYRot(yaw);
+        p.setXRot(pitch);
+        p.yRotO = yaw;
+        p.xRotO = pitch;
+        p.setYHeadRot(yaw);
+        p.yHeadRotO = yaw;
+        // Без покачивания камеры и раскачки рук на стене: мировой yaw у взгляда «вверх по стене» скачет,
+        // ванильная раскачка рук (xBob/yBob) и шаги (bob) давали бы дрожь.
+        p.xBob = p.xBobO = pitch;
+        p.yBob = p.yBobO = yaw;
+        p.bob = p.oBob = 0f;
     }
 
     /** Горизонтальное направление взгляда в мире. */
@@ -317,18 +345,13 @@ public final class BodyPose {
         Quaternionf f = b.frame();
         Vector3f look = f.transform(dir(localYaw, localPitch));
         float yaw = yawOf(look), pitch = pitchOf(look);
-        p.setYRot(yaw);
-        p.setXRot(pitch);
-        p.yRotO = yaw;
-        p.xRotO = pitch;
-        p.setYHeadRot(yaw);
-        p.yHeadRotO = yaw;
-        // Без покачивания камеры и раскачки рук на стене: мировой yaw у взгляда «вверх по стене» скачет,
-        // ванильная раскачка рук (xBob/yBob) и шаги (bob) давали бы дрожь.
-        p.xBob = p.xBobO = pitch;
-        p.yBob = p.yBobO = yaw;
-        p.bob = p.oBob = 0f;
-        if (mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT) return; // вид спереди — без крена
+        if (b.side < 0) face(p, localYaw, localPitch);
+        else face(p, yaw, pitch);
+        if (mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT) { // вид спереди — без крена
+            event.setYaw(yaw);
+            event.setPitch(pitch);
+            return;
+        }
         float[] a = cameraAngles(f, localYaw, localPitch);
         event.setYaw(a[0]);
         event.setPitch(a[1]);
@@ -388,9 +411,13 @@ public final class BodyPose {
             float k = b.left();
             ps.translate(b.shift.x * k, b.shift.y * k, b.shift.z * k);
             ps.mulPose(f);
-            // Тело смотрит по локальному взгляду.
-            Vector3f local = new Quaternionf(f).conjugate().transform(dir(p.getYRot(), p.getXRot()));
-            float yaw = yawOf(local), pitch = pitchOf(local);
+            // Тело смотрит по локальному взгляду; сошёл с опоры — углы игрока уже локальные.
+            float yaw = p.getYRot(), pitch = p.getXRot();
+            if (b.side >= 0) {
+                Vector3f local = new Quaternionf(f).conjugate().transform(dir(yaw, pitch));
+                yaw = yawOf(local);
+                pitch = pitchOf(local);
+            }
             p.yBodyRot = p.yBodyRotO = yaw;
             p.yHeadRot = p.yHeadRotO = yaw;
             p.setXRot(pitch);

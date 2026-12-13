@@ -503,7 +503,7 @@ public final class ClientMovement {
 
         float f = inForward, s = inStrafe;
         if (p.input.shiftKeyDown) f = s = 0f; // висеть
-        Vec3 move = BodyPose.wallMove(wallSide, p.getYRot(), p.getXRot(), f, s);
+        Vec3 move = BodyPose.wallMove(p, wallSide, f, s);
         double speed = Minecraft.getInstance().options.keySprint.isDown() ? 0.22 : 0.13;
         move = move.scale(speed);
 
@@ -578,6 +578,7 @@ public final class ClientMovement {
         p.setPose(net.minecraft.world.entity.Pose.STANDING);
         shiftTo(p, to);
         p.setDeltaMovement(Vec3.ZERO);
+        BodyPose.settle(p);
     }
 
     /** Мгновенный перенос ступней без «проезда» камеры между старой и новой точкой. */
@@ -1072,6 +1073,7 @@ public final class ClientMovement {
         jumped = true;
         if (WallState.CLIENT.remove(p.getId()) != null && side >= 0) shiftTo(p, WallState.transition(p, p.position(), side, -1));
         p.setDeltaMovement(v);
+        BodyPose.settle(p);
     }
 
     /**
