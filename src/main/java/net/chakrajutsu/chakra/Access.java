@@ -1,8 +1,8 @@
 package net.chakrajutsu.chakra;
 
 /**
- * С чего начинаются умения и как они крепнут — в одном месте, общее для клиента и сервера. Ни одно не включается рангом:
- * сперва получается слабо, с практикой лучше. Шкала — как в Rank: 1 — метка Генина, 2 — Чунина, 3 — Джонина, 4 — Санина,
+ * С чего начинаются умения и как они крепнут — в одном месте, общее для клиента и сервера. Сперва получается слабо, с практикой
+ * лучше; рангом ничего не включается, кроме воды и стен без печати концентрации (с Генина). Шкала — как в Rank: 1 — метка Генина, 2 — Чунина, 3 — Джонина, 4 — Санина,
  * между метками плавно.
  */
 public final class Access {
@@ -88,11 +88,16 @@ public final class Access {
 
     // ---- Вода и стены: от контроля.
 
-    /** С таким контролем чакра держится в ступнях сама; ниже она уходит быстрее, без контроля совсем — в SURFACE_DRAIN раз. */
-    private static final float SURFACE_CONTROL = 0.25f, SURFACE_DRAIN = 5f;
+    /** До метки Генина без печати концентрации не пройти; у неё чакра уходит в SURFACE_DRAIN раз быстрее, чем с печатью, к Джонину — так же. */
+    private static final float SURFACE_FROM = 1f, SURFACE_FREE = 3f, SURFACE_DRAIN = 3f;
 
-    /** Во сколько раз быстрее уходит чакра из ног на воде и стене. Печать концентрации держит её. */
+    /** Держат ли ступни на воде и стене: с печатью — всегда, без неё — от метки Генина (сам контроль, усталость не в счёт). */
+    public static boolean walksSurfaces(float control, boolean concentration) {
+        return concentration || Rank.controlScale(control) >= SURFACE_FROM;
+    }
+
+    /** Во сколько раз быстрее, чем с печатью концентрации, уходит чакра из ног на воде и стене. */
     public static float surfaceDrain(float control, boolean concentration) {
-        return concentration ? 1f : 1f + (SURFACE_DRAIN - 1f) * (1f - clamp(control / SURFACE_CONTROL));
+        return concentration ? 1f : 1f + (SURFACE_DRAIN - 1f) * clamp((SURFACE_FREE - Rank.controlScale(control)) / (SURFACE_FREE - SURFACE_FROM));
     }
 }

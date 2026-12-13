@@ -125,10 +125,15 @@ public final class ClientMovement {
         return Math.max(0f, ClientState.legs - spent);
     }
 
+    /** Ступни держат на воде и стене: с печатью концентрации или от метки Генина в контроле. */
+    private static boolean canSurf() {
+        return net.chakrajutsu.chakra.Access.walksSurfaces(ClientState.control, ClientState.concentration);
+    }
+
     /** Контроль слаб: на воде и стене чакра уходит из ног заметно быстрее (Access.surfaceDrain). */
     private static boolean leaksFast() {
         float share = ClientState.bodyMax > 0 ? ClientState.body / ClientState.bodyMax : 1f;
-        return net.chakrajutsu.chakra.Access.surfaceDrain(Limbs.conditioned(ClientState.control, share), ClientState.concentration) > 1.5f;
+        return net.chakrajutsu.chakra.Access.surfaceDrain(Limbs.conditioned(ClientState.control, share), ClientState.concentration) > 2f;
     }
 
     @SubscribeEvent
@@ -331,11 +336,11 @@ public final class ClientMovement {
         return false;
     }
 
-    /** Подсказка без цифр, когда встал на воду или стену: контроля мало, чакру удержит печать концентрации. */
+    /** Подсказка без цифр: без печати концентрации ступни ещё не держат — или держат, но чакра быстро утекает. */
     private static void hintConcentration(LocalPlayer p) {
-        if (!leaksFast() || p.tickCount - lastHintTick < 60) return;
+        if (canSurf() && !leaksFast() || p.tickCount - lastHintTick < 60) return;
         lastHintTick = p.tickCount;
-        p.displayClientMessage(Component.translatable("msg.chakrajutsu.need_concentration"), true);
+        p.displayClientMessage(Component.translatable(canSurf() ? "msg.chakrajutsu.chakra_slips" : "msg.chakrajutsu.need_concentration"), true);
     }
 
     /** Хождение по воде: в ногах не меньше WATER_MIN; шифт — нырнуть. Под водой с зажатой R — всплываешь. */
@@ -348,7 +353,7 @@ public final class ClientMovement {
         boolean enough = legs >= Limbs.WATER_MIN;
         // Шифт — нырнуть, но не в первые тики: шифт+прыжок — усиленный прыжок с воды.
         boolean dive = shiftTicks > 6 && !p.input.jumping;
-        boolean able = enough && !dive;
+        boolean able = enough && canSurf() && !dive;
         BlockPos feet = BlockPos.containing(p.getX(), p.getY() + 0.05, p.getZ());
         double surface = Double.NaN;
         boolean deep = false;
@@ -382,6 +387,7 @@ public final class ClientMovement {
             deep = false;
         }
         boolean nearWater = deep || !Double.isNaN(surface);
+        if (nearWater && enough && !canSurf()) hintConcentration(p);
 
         // Под водой: зажатая R (копишь чакру в ногах) выталкивает к поверхности.
         if (deep && able && ClientEvents.charging()) {
@@ -476,9 +482,11 @@ public final class ClientMovement {
                     && !Minecraft.getInstance().options.keySprint.isDown();
             pushTicks = into ? pushTicks + 1 : 0;
             if (into && pushTicks >= 4 && legs >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
-                attach(p, p.getDirection().get2DDataValue());
                 hintConcentration(p);
-                p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
+                if (canSurf()) {
+                    attach(p, p.getDirection().get2DDataValue());
+                    p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
+                }
             }
             // Зацеп в воздухе (отдельно от хождения по стене): летишь возле стены с зажатым Shift — нажатым сейчас или заранее.
             if (grabSide >= 0) {
@@ -501,7 +509,7 @@ public final class ClientMovement {
         boolean ceiling = wallSide == WallState.CEILING;
         Direction side = WallState.into(wallSide);
         Vec3 out = WallState.out(wallSide);
-        if (legs < Limbs.WALL_MIN || water) {
+        if (legs < Limbs.WALL_MIN || !canSurf() || water) {
             detach(p, p.getDeltaMovement().add(out.scale(0.15)));
             return;
         }
@@ -1584,6 +1592,10 @@ public final class ClientMovement {
     /** Ctrl на зацепе: с чакрой в ногах встаёт на стену или потолок и идёт по ним. */
     private static boolean walkFromGrab(LocalPlayer p, Direction d) {
         if (legs() < Limbs.WALL_MIN) return false;
+        if (!canSurf()) {
+            hintConcentration(p);
+            return false;
+        }
         int side = grabSide;
         if (side == WallState.CEILING) {
             Vec3 to = WallState.transition(p, p.position(), -1, side);

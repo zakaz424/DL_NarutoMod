@@ -47,7 +47,7 @@ public final class Mobility {
     public static final float HORROR_RATIO = 3f;
     public static final int HORROR_TICKS = 60;
 
-    /** Расход чакры ног в тик на воде и на стене (× 1,2 − контроль × Access.surfaceDrain). */
+    /** Расход чакры ног в тик на воде и на стене с печатью концентрации (× 1,2 − контроль с ней); без печати — ещё × Access.surfaceDrain. */
     private static final float WATER_DRAIN = 0.12f, WALL_DRAIN = 0.2f;
 
     public static void tick(ServerPlayer p, ChakraData chakra, CastState st, boolean moving) {
@@ -59,7 +59,7 @@ public final class Mobility {
         float surface = (st.waterWalking ? WATER_DRAIN : 0f) + (st.wallWalking ? WALL_DRAIN : 0f);
         if (surface > 0f) {
             float more = net.chakrajutsu.chakra.Access.surfaceDrain(chakra.controlNow(), st.concentration) - (st.charging ? 1f : 0f);
-            st.legs -= surface * (1.2f - eff) * more;
+            st.legs -= surface * (1.2f - Limbs.effectiveControl(chakra.controlNow(), true)) * more;
         }
         if (st.charging) {
             boolean torso = fillsTorso(p, st);
@@ -84,7 +84,7 @@ public final class Mobility {
             // При низком контроле движения сбивают накопленную чакру (печать концентрации не даёт её терять).
             if (moving && !st.concentration) {
                 float leak = (1f - eff) * 0.04f;
-                st.legs -= leak;
+                if (surface <= 0f) st.legs -= leak; // на воде и стене утечка уже в их расходе
                 st.torso -= leak;
             }
             st.legs -= 0.01f;
