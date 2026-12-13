@@ -19,6 +19,7 @@
 - Seal wheel: LMB held before opening forms the hand seal, and the wheel does not reopen until V is released.
 - Without chakra, running, jumping and falling are fully vanilla at any agility.
 - Stepping off a wall onto the top of a block turns the camera by exactly 90 degrees, so you keep looking the way you were going; the same for floor, wall and ceiling changes.
+- Clones distract: they circle your enemy, jump, fake swings and lure mobs away from you. When you form seals they form them too, but only for show: there is no chakra in them, and a sensor feels nothing.
 - Third-person camera no longer enters blocks while you walk on walls; smoother landing on water.
 - Both the server and all players need this version. Worlds from 0.6.0 open as before.
 
@@ -39,6 +40,7 @@
 - Колесо печатей: ЛКМ, зажатая ещё до колеса, складывает печать в руке, а само колесо не открывается снова, пока не отпустишь V.
 - Без чакры бег, прыжок и падение полностью ванильные при любой ловкости.
 - Выходишь со стены на верх блока — камера поворачивается ровно на 90° и смотрит туда же, куда ты шёл; так же между полом, стеной и потолком.
+- Клоны отвлекают: кружат вокруг твоего врага, прыгают, замахиваются и сманивают на себя мобов. Складываешь печати — они повторяют, но только видом: чакры в них нет, и сенсор ничего не чувствует.
 - Камера от третьего лица на стене больше не заходит в блоки; на воду встаёшь плавнее.
 - Версия нужна одинаковая у сервера и всех игроков. Миры с 0.6.0 открываются как раньше.
 ## 0.6.0-alpha — first public alpha

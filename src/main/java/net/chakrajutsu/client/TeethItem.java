@@ -74,8 +74,7 @@ public final class TeethItem {
     }
 
     /** От третьего лица: поперёк рта, рукоятью вбок. */
-    static void renderOnHead(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, PlayerModel<AbstractClientPlayer> m) {
-        ItemStack s = stack(p);
+    static void renderOnHead(PoseStack ps, MultiBufferSource buffers, int light, net.minecraft.world.entity.LivingEntity p, ItemStack s, PlayerModel<?> m) {
         if (s.isEmpty()) return;
         ps.pushPose();
         m.head.translateAndRotate(ps);

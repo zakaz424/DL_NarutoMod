@@ -163,6 +163,8 @@ public final class JutsuEffects {
 
     // ---------------------------------------------------------------- Бушин
 
+    private static final float CLONE_LURE = 0.65f;
+
     public static void clone(ServerPlayer p, float t) {
         ServerLevel level = p.serverLevel();
         int count = 1 + Math.round(2 * t);
@@ -186,10 +188,10 @@ public final class JutsuEffects {
             clones.add(clone);
             level.sendParticles(ParticleTypes.CLOUD, clone.getX(), clone.getY() + 1, clone.getZ(), 15, 0.3, 0.6, 0.3, 0.02);
         }
-        // Мобы, которые охотились за игроком, отвлекаются на двойников.
+        // Мобы, которые охотились за игроком, отвлекаются на двойников — не все: остальных сманивают сами двойники (DistractGoal).
         if (!clones.isEmpty()) {
             for (Mob mob : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(20))) {
-                if (mob.getTarget() == p) mob.setTarget(clones.get(level.random.nextInt(clones.size())));
+                if (mob.getTarget() == p && level.random.nextFloat() < CLONE_LURE) mob.setTarget(clones.get(level.random.nextInt(clones.size())));
             }
         }
         sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.0f, 1.0f);

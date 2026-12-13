@@ -24,8 +24,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
 /**
- * Двойник из Бушин но Дзюцу: выглядит как хозяин (скин и имя), бродит рядом,
- * отвлекает мобов и исчезает в облаке дыма от любого удара или по истечении времени.
+ * Двойник из Бушин но Дзюцу: выглядит как хозяин (скин и имя), отвлекает противника (DistractGoal), складывает печати
+ * вместе с хозяином — только видом (CloneRenderer): чакры в нём нет, сенсорика его не чувствует. Исчезает в облаке дыма
+ * от любого удара или по истечении времени.
  */
 public class CloneEntity extends PathfinderMob {
     private static final EntityDataAccessor<Optional<UUID>> OWNER =
@@ -65,9 +66,18 @@ public class CloneEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new WaterAvoidingRandomStrollGoal(this, 1.0));
-        goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 8f));
-        goalSelector.addGoal(3, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(1, new DistractGoal(this));
+        // Хозяин погиб или далеко — просто бродит.
+        goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 1.0));
+        goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8f));
+        goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+    }
+
+    /** Замахи: у обычных мобов взмах руки сам не идёт. */
+    @Override
+    public void aiStep() {
+        updateSwingTime();
+        super.aiStep();
     }
 
     @Override

@@ -305,7 +305,7 @@ public final class HandAnimation {
                 SplitLegs.render(ps, buffers, player.getSkin().texture(), light, LivingEntityRenderer.getOverlayCoords(player, 0f),
                         player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG));
             }
-            if (TeethItem.inTeeth(player)) TeethItem.renderOnHead(ps, buffers, light, player, m);
+            if (TeethItem.inTeeth(player)) TeethItem.renderOnHead(ps, buffers, light, player, TeethItem.stack(player), m);
             if (pose[0] == 0) {
                 float run = BodyPose.run(player);
                 if (run <= 0.02f) return;
@@ -336,10 +336,17 @@ public final class HandAnimation {
                 renderLegs(ps, buffers, light, player, m);
                 return;
             }
+            renderSeal(ps, buffers, light, player.getSkin(), player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_SLEEVE),
+                    LivingEntityRenderer.getOverlayCoords(player, 0f), m, pose, ageInTicks);
+        }
+
+        /** Руки складывают печать pose {режим, печать} — у игрока и у его двойников. */
+        static void renderSeal(PoseStack ps, MultiBufferSource buffers, int light, PlayerSkin look, boolean sleeves, int overlay,
+                               PlayerModel<?> m, int[] pose, float ageInTicks) {
             if (pose[0] == HandPosePayload.HAND_FOCUS) {
                 // Печать чакры в руке: правая рука поднята перед грудью ладонью ребром, левая — как обычно.
                 set(m.rightArm, -1.45f + m.head.xRot * 0.3f + 0.02f * (float) Math.sin(ageInTicks * 2.1f), -0.42f, 0.05f);
-                renderSplit(ps, buffers, light, player, m, WRIST[HAND_FOCUS], WRIST[RAISED]);
+                renderSplit(ps, buffers, light, look, sleeves, overlay, m, WRIST[HAND_FOCUS], WRIST[RAISED]);
                 return;
             }
             float[] p = POSES[poseIndex(pose[0], pose[1])];
@@ -355,7 +362,7 @@ public final class HandAnimation {
             set(m.rightArm, pitch, -yaw, roll);
             set(m.leftArm, pitch, yaw, -roll);
             float[] w = WRIST[poseIndex(pose[0], pose[1])];
-            renderSplit(ps, buffers, light, player, m, w, w);
+            renderSplit(ps, buffers, light, look, sleeves, overlay, m, w, w);
         }
 
         private static float lerp(float a, float b, float t) {
@@ -382,12 +389,10 @@ public final class HandAnimation {
         }
 
         /** Руки с отдельными кистями: предплечья в позе модели, кисти повёрнуты в запястье на печать. */
-        private static void renderSplit(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer player,
-                                        PlayerModel<AbstractClientPlayer> m, float[] right, float[] left) {
-            boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
-            ResourceLocation skin = player.getSkin().texture();
-            int overlay = LivingEntityRenderer.getOverlayCoords(player, 0f);
-            boolean sleeves = player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_SLEEVE);
+        private static void renderSplit(PoseStack ps, MultiBufferSource buffers, int light, PlayerSkin look, boolean sleeves, int overlay,
+                                        PlayerModel<?> m, float[] right, float[] left) {
+            boolean slim = look.model() == PlayerSkin.Model.SLIM;
+            ResourceLocation skin = look.texture();
             float rad = (float) (Math.PI / 180);
             for (int side : new int[]{1, -1}) {
                 SplitArms.Arm arm = SplitArms.get(side > 0, slim);
