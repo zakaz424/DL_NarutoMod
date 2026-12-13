@@ -1,0 +1,332 @@
+package net.chakrajutsu.client;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.chakra.WallState;
+import net.chakrajutsu.network.BodyStatePayload;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * Позы тела в движениях на чакре от третьего лица, без библиотек: прыжок, рывок, отскок, сальто назад, толчок от стены,
+ * рывок вниз, приземление на скорости, замах и удар с налёта; под блоком персонаж раскачивается. Какое движение идёт,
+ * решает клиент игрока (play/tick), остальным его пересылает сервер (BodyStatePayload), поэтому позы видны всем.
+ * <p>
+ * Руки и ноги ставит {@link #pose} сразу после ванильной анимации (PlayerModelMixin), наклон и сальто всего тела —
+ * {@link #turn} перед отрисовкой. Печати, стена, лотос и бег ниндзя главнее или рисуются поверх.
+ */
+public final class MoveAnim {
+    static final int NONE = 0, JUMP = 1, DASH = 2, HOP = 3, FLIP = 4, KICK = 5, DIVE = 6, LAND = 7, STRIKE = 8, HIT = 9;
+
+    /** Быстрее этого (блоков в тик) коснулся земли — приседает, гася удар. Сколько тиков длится присед и удар. */
+    private static final double LAND_SPEED = 0.9;
+    private static final int LAND_TICKS = 8, HIT_TICKS = 8;
+    /** Дольше этого в воздухе поза движения не держится: дальше обычное падение. Раньше AIR_MIN земля её не снимает. */
+    private static final int AIR_MAX = 70, AIR_MIN = 3;
+    /** Скорость перехода между позами (в секунду), входа в позу и выхода из неё. */
+    private static final float SMOOTH = 20f, ENTER = 12f, LEAVE = 6f;
+    /** Длительность сальто и паузы перед ним, когда толкается от стены (секунды). */
+    private static final float FLIP_TIME = 0.45f, KICK_TIME = 0.1f;
+    /** Наклон по ходу движения: доля угла между вертикалью и скоростью; предел (радианы). */
+    private static final float LEAN = 0.62f, LEAN_MAX = 2.1f;
+    /** На сколько блоков опускается тело в приземлении. */
+    private static final float LAND_DROP = 0.4f;
+    /** Вокруг чего крутится тело: высота середины роста. */
+    private static final float CENTER = 0.95f;
+
+    // ------------------------------------------------------------------ что делает свой игрок
+
+    private static int move, seq, age;
+    private static boolean grounded;
+
+    /** Началось движение; то же самое подряд — анимация сначала. */
+    static void play(int id) {
+        move = id;
+        seq ^= 1;
+        age = 0;
+    }
+
+    /** Отскок: назад — сальто, от стены — толчок ногами, иначе широкий шаг. */
+    static void playHop(Vec3 dir, float yaw, Vec3 surface) {
+        Vec3 look = Vec3.directionFromRotation(0, yaw);
+        boolean back = dir.horizontalDistance() > 0.2 && dir.x * look.x + dir.z * look.z < -0.5 * dir.horizontalDistance();
+        play(surface != null ? KICK : back ? FLIP : HOP);
+    }
+
+    /** speed — с какой скоростью летел перед этим тиком; held — держится за стену, плывёт или летит на элитрах. */
+    static void tick(LocalPlayer p, boolean onGround, boolean held, double speed, boolean striking) {
+        age++;
+        boolean touched = onGround && !grounded;
+        grounded = onGround;
+        if (held) {
+            move = NONE;
+            return;
+        }
+        if (touched && speed >= LAND_SPEED && move != STRIKE && move != HIT) {
+            play(LAND);
+            return;
+        }
+        switch (move) {
+            case NONE -> { }
+            case LAND -> {
+                // Пока выбирает направление отскока, так и стоит пружиной.
+                if (age > LAND_TICKS && !Rhythm.focusing()) move = NONE;
+            }
+            case STRIKE -> {
+                if (!striking) move = onGround ? NONE : DASH;
+            }
+            case HIT -> {
+                if (age > HIT_TICKS) move = NONE;
+            }
+            default -> {
+                if (onGround && age > AIR_MIN && !TargetDash.active() || age > AIR_MAX) move = NONE;
+            }
+        }
+    }
+
+    static void stop() {
+        move = NONE;
+    }
+
+    /** Движение и чётность запуска — для сервера и других игроков. */
+    static int flags() {
+        return move == NONE ? 0 : move | seq << 4;
+    }
+
+    static void reset() {
+        STATES.clear();
+        move = NONE;
+    }
+
+    // ------------------------------------------------------------------ плавные состояния по игрокам
+
+    private static final int PARTS = 11, R_ARM = 0, L_ARM = 3, R_LEG = 6, L_LEG = 8, HEAD = 10;
+
+    private static final class State {
+        int key;
+        long start, last;
+        float weight, leanX, leanZ, spin, drop, hang;
+        /** Правая рука x, y, z; левая рука; правая нога x, z; левая нога; поправка головы. */
+        final float[] shown = new float[PARTS];
+        Vec3 dir = Vec3.ZERO;
+        boolean swings;
+    }
+
+    private static final Map<Integer, State> STATES = new HashMap<>();
+
+    private static int flagsOf(Player p) {
+        return p == Minecraft.getInstance().player ? flags() : (ClientState.body(p.getId()) >> BodyStatePayload.MOVE_SHIFT) & BodyStatePayload.MOVE_MASK;
+    }
+
+    private static State update(Player p) {
+        State s = STATES.computeIfAbsent(p.getId(), k -> new State());
+        long now = Util.getMillis();
+        if (now == s.last) return s;
+        float dt = s.last == 0 ? 0f : Math.min(0.1f, (now - s.last) / 1000f);
+        s.last = now;
+        int key = flagsOf(p);
+        if (key != s.key) {
+            s.key = key;
+            if ((key & 15) != NONE) s.start = now;
+        }
+        int id = p.isSleeping() || p.isPassenger() || p.isFallFlying() || p.isSwimming() ? NONE : key & 15;
+        Vec3 v = new Vec3(p.getX() - p.xo, p.getY() - p.yo, p.getZ() - p.zo);
+        if (v.length() > 0.12) s.dir = v.normalize();
+        float t = (now - s.start) / 1000f;
+
+        boolean hangs = p instanceof net.minecraft.client.player.AbstractClientPlayer a && HandAnimation.grabSide(a) == WallState.CEILING;
+        if (hangs && !s.swings) s.hang = 1f;
+        s.swings = hangs;
+        s.hang = Math.max(0f, s.hang - dt * 0.6f);
+
+        float[] to = new float[PARTS];
+        float[] body = new float[3]; // наклон по ходу (радианы), поворот сальто, опускание
+        if (id != NONE) target(id, t, v, s.dir, p.yBodyRot, to, body);
+        s.weight = Mth.clamp(s.weight + (id != NONE ? ENTER : -LEAVE) * dt, 0f, 1f);
+        float k = 1f - (float) Math.exp(-SMOOTH * dt);
+        if (id != NONE) {
+            for (int i = 0; i < PARTS; i++) s.shown[i] += (to[i] - s.shown[i]) * (s.weight < 0.15f ? 1f : k);
+        }
+        Vec3 flat = new Vec3(s.dir.x, 0, s.dir.z);
+        flat = flat.lengthSqr() < 0.01 ? Vec3.ZERO : flat.normalize();
+        s.leanX += ((float) flat.x * body[0] - s.leanX) * k;
+        s.leanZ += ((float) flat.z * body[0] - s.leanZ) * k;
+        s.drop += (body[2] - s.drop) * k;
+        s.spin = body[1];
+        return s;
+    }
+
+    /** Поза движения id спустя t секунд; v — скорость, dir — куда летел последним. */
+    private static void target(int id, float t, Vec3 v, Vec3 dir, float bodyYaw, float[] o, float[] body) {
+        Vec3 look = Vec3.directionFromRotation(0, bodyYaw);
+        double hl = Math.max(1.0E-4, dir.horizontalDistance());
+        float ahead = (float) ((dir.x * look.x + dir.z * look.z) / hl);
+        boolean back = hl > 0.2 && ahead < -0.4f, side = hl > 0.2 && Math.abs(ahead) <= 0.4f;
+        float along = Math.min(LEAN_MAX, (float) (Math.PI / 2 - Math.asin(Mth.clamp(dir.y, -1, 1))) * LEAN);
+        switch (id) {
+            case JUMP -> {
+                if (v.y > 0.05) arms(o, 0.75f, 0.4f, 0.75f, 0.4f).legs(o, -1.15f, 0.05f, 0.35f, 0.05f); // колено вверх, руки отброшены
+                else arms(o, -0.5f, 1.25f, -0.5f, 1.25f).legs(o, -0.55f, 0.12f, 0.3f, 0.12f); // падает: руки в стороны
+                body[0] = v.y > 0.05 ? 0.15f : 0f;
+            }
+            case DASH -> {
+                arms(o, 1.35f, 0.22f, 1.35f, 0.22f).legs(o, 0.3f, 0.03f, -0.3f, 0.03f);
+                body[0] = along;
+            }
+            case HOP -> {
+                if (side) arms(o, 0.2f, 1.1f, 0.2f, 1.1f).legs(o, 0.1f, 0.4f, 0.1f, 0.4f);
+                else arms(o, -0.9f, 0.15f, 1.1f, 0.25f).legs(o, 0.85f, 0.03f, -0.95f, 0.03f);
+                body[0] = along * 0.6f;
+            }
+            case FLIP -> flip(o, body, t, v);
+            case KICK -> {
+                if (t < KICK_TIME) {
+                    arms(o, -0.8f, 0.3f, -0.8f, 0.3f).legs(o, -1.6f, 0.1f, -1.3f, 0.1f); // ноги упёрты в стену
+                    body[2] = -0.15f;
+                } else if (back) flip(o, body, t - KICK_TIME, v);
+                else {
+                    arms(o, -2.6f, 0.1f, 1.1f, 0.25f).legs(o, 0.15f, 0.04f, 0.5f, 0.04f); // вытянулся по ходу
+                    body[0] = along;
+                }
+            }
+            case DIVE -> {
+                arms(o, 1.45f, 0.4f, 1.45f, 0.4f).legs(o, 0.1f, 0.06f, 0.25f, 0.06f);
+                body[0] = along;
+            }
+            case LAND -> {
+                arms(o, -0.75f, 0.15f, 1.15f, 0.75f).legs(o, -1.25f, 0.1f, 0.85f, 0.15f); // рука к земле, вторая сзади
+                body[0] = 0.4f;
+                body[2] = -LAND_DROP;
+            }
+            case STRIKE -> {
+                arms(o, 1.2f, 0.35f, -1.35f, 0.1f).legs(o, 0.6f, 0.04f, -0.7f, 0.04f); // кулак отведён
+                body[0] = along * 0.8f;
+            }
+            case HIT -> {
+                arms(o, -1.6f, -0.1f, 0.8f, 0.3f).legs(o, 0.55f, 0.04f, -0.6f, 0.04f); // кулак вперёд
+                body[0] = 0.25f;
+            }
+            default -> { }
+        }
+        // Наклонился вперёд — голова смотрит туда же, куда и раньше.
+        if (body[1] == 0f) o[HEAD] = -Math.max(0f, ahead) * Math.min(1.1f, body[0] * 0.7f);
+    }
+
+    private static void flip(float[] o, float[] body, float t, Vec3 v) {
+        float f = Mth.clamp(t / FLIP_TIME, 0f, 1f);
+        if (f < 0.85f) arms(o, -1.1f, 0.1f, -1.1f, 0.1f).legs(o, -1.75f, 0.05f, -1.6f, 0.05f); // сгруппировался
+        else arms(o, -0.4f, 1.1f, -0.4f, 1.1f).legs(o, -0.45f, 0.12f, 0.2f, 0.12f);
+        body[1] = f >= 1f ? 0f : f * f * (3f - 2f * f) * 2f * (float) Math.PI;
+    }
+
+    private static final Legs LEGS = new Legs();
+
+    private static Legs arms(float[] o, float rx, float rOut, float lx, float lOut) {
+        o[R_ARM] = rx;
+        o[R_ARM + 2] = rOut;
+        o[L_ARM] = lx;
+        o[L_ARM + 2] = -lOut;
+        return LEGS;
+    }
+
+    private static final class Legs {
+        void legs(float[] o, float rx, float rOut, float lx, float lOut) {
+            o[R_LEG] = rx;
+            o[R_LEG + 1] = rOut;
+            o[L_LEG] = lx;
+            o[L_LEG + 1] = -lOut;
+        }
+    }
+
+    // ------------------------------------------------------------------ модель
+
+    /** Насколько тело занято позой движения (0…1): бег ниндзя на это время уступает. */
+    static float weight(Player p) {
+        State s = STATES.get(p.getId());
+        return s == null || Util.getMillis() - s.last > 250 ? 0f : s.weight; // модель давно не рисовали — позы нет
+    }
+
+    /** Чья модель сейчас рисуется целиком: руку от первого лица позы не трогают. */
+    private static Player drawn;
+
+    /** Перед отрисовкой модели. false — поза движения сейчас не нужна. */
+    static boolean begin(Player p) {
+        State s = update(p);
+        drawn = p;
+        return s.weight > 0f || Math.abs(s.leanX) + Math.abs(s.leanZ) > 0.01f || Math.abs(s.drop) > 0.01f;
+    }
+
+    static void end() {
+        drawn = null;
+    }
+
+    /** Наклон, сальто и присед всего тела. */
+    static void turn(Player p, PoseStack ps) {
+        State s = STATES.get(p.getId());
+        float lean = (float) Math.sqrt(s.leanX * s.leanX + s.leanZ * s.leanZ);
+        ps.translate(0f, s.drop + CENTER, 0f);
+        if (lean > 0.001f) ps.mulPose(new Quaternionf().rotationAxis(lean, new Vector3f(s.leanZ / lean, 0f, -s.leanX / lean)));
+        if (s.spin != 0f) {
+            Vec3 d = new Vec3(s.dir.x, 0, s.dir.z);
+            d = d.lengthSqr() < 0.01 ? Vec3.directionFromRotation(0, p.yBodyRot).scale(-1) : d.normalize();
+            ps.mulPose(new Quaternionf().rotationAxis(s.spin, new Vector3f((float) d.z, 0f, (float) -d.x)));
+        }
+        ps.translate(0f, -CENTER, 0f);
+    }
+
+    /** Руки и ноги модели после ванильной анимации. */
+    public static void pose(PlayerModel<?> m, Player p) {
+        State s = STATES.get(p.getId());
+        if (s == null || drawn != p) return;
+        if (s.swings) {
+            // Висит под блоком: ноги качаются, сперва сильно, потом чуть-чуть.
+            float a = Util.getMillis() / 1000f, swing = (0.08f + 0.55f * s.hang * s.hang) * (float) Math.sin(a * 5.5f);
+            m.rightLeg.xRot = swing - 0.12f;
+            m.leftLeg.xRot = swing * 0.8f + 0.1f;
+            m.rightLeg.zRot = 0.06f;
+            m.leftLeg.zRot = -0.06f;
+        } else if (s.weight > 0f) {
+            float w = s.weight;
+            float[] a = s.shown;
+            // Присед от Shift в воздухе позе не мешает.
+            m.body.xRot = Mth.lerp(w, m.body.xRot, 0f);
+            m.body.y = Mth.lerp(w, m.body.y, 0f);
+            m.head.y = Mth.lerp(w, m.head.y, 0f);
+            m.rightArm.y = Mth.lerp(w, m.rightArm.y, 2f);
+            m.leftArm.y = Mth.lerp(w, m.leftArm.y, 2f);
+            m.rightLeg.y = Mth.lerp(w, m.rightLeg.y, 12f);
+            m.leftLeg.y = Mth.lerp(w, m.leftLeg.y, 12f);
+            m.rightLeg.z = Mth.lerp(w, m.rightLeg.z, 0.1f);
+            m.leftLeg.z = Mth.lerp(w, m.leftLeg.z, 0.1f);
+            set(m.rightArm, w, a[R_ARM], a[R_ARM + 1], a[R_ARM + 2]);
+            set(m.leftArm, w, a[L_ARM], a[L_ARM + 1], a[L_ARM + 2]);
+            set(m.rightLeg, w, a[R_LEG], 0f, a[R_LEG + 1]);
+            set(m.leftLeg, w, a[L_LEG], 0f, a[L_LEG + 1]);
+            m.head.xRot += a[HEAD] * w;
+        } else return;
+        m.hat.copyFrom(m.head);
+        m.jacket.copyFrom(m.body);
+        m.rightSleeve.copyFrom(m.rightArm);
+        m.leftSleeve.copyFrom(m.leftArm);
+        m.rightPants.copyFrom(m.rightLeg);
+        m.leftPants.copyFrom(m.leftLeg);
+    }
+
+    private static void set(ModelPart part, float w, float x, float y, float z) {
+        part.xRot = Mth.lerp(w, part.xRot, x);
+        part.yRot = Mth.lerp(w, part.yRot, y);
+        part.zRot = Mth.lerp(w, part.zRot, z);
+    }
+
+    private MoveAnim() {}
+}

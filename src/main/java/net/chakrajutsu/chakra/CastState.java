@@ -43,6 +43,8 @@ public class CastState {
     public boolean wallRun;
     /** Зацеп за стену в воздухе: сторона + 1, 0 — нет. */
     public int grabSide;
+    /** Движение на чакре, которое сейчас показывает тело (для других игроков). */
+    public int move;
     public int sentBodyState;
 
     /** Синяя чакра кончилась — слабость (пока не восстановится часть запаса); телесной почти нет — обморок. */
@@ -65,7 +67,13 @@ public class CastState {
     public long horrorUntil;
 
     // Для медитации: положение в прошлом тике.
-    public double lastX = Double.NaN, lastZ = Double.NaN;
+    public double lastX = Double.NaN, lastY, lastZ = Double.NaN;
+    /** Наибольшая скорость за последние мгновения (блоков в тик, быстро забывается) — для удара с налёта. */
+    public float recentSpeed;
+    /** Удар с налёта: множитель урона, пока он наносится (0 — не наносится), попал ли, когда был последний. */
+    public float strikeMult;
+    public boolean strikeLanded;
+    public long struckAt = -100;
     public int stillTicks;
 
     // Последнее отправленное клиенту состояние (NaN — ещё не отправляли).

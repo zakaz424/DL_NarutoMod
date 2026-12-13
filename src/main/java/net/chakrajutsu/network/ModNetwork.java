@@ -37,6 +37,16 @@ public final class ModNetwork {
                 if (ctx.player() instanceof ServerPlayer player) Mobility.onBoost(player, payload.kind(), payload.used());
             });
         });
+        registrar.playToServer(StrikePayload.TYPE, StrikePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.SpeedStrike.strike(player, payload.target(), payload.speed());
+            });
+        });
+        registrar.playToServer(FlickerPayload.TYPE, FlickerPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onQuickFlicker(player, payload.forward(), payload.strafe());
+            });
+        });
         registrar.playToServer(DispelPayload.TYPE, DispelPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) Mobility.dispel(player);

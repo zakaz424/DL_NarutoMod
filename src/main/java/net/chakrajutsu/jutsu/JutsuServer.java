@@ -154,6 +154,7 @@ public final class JutsuServer {
         }
         st.wallRun = st.wallWalking && (flags & MovementStatePayload.WALL_RUN) != 0;
         st.grabSide = (flags >> MovementStatePayload.GRAB_SHIFT) & 7;
+        st.move = (flags >> MovementStatePayload.MOVE_SHIFT) & MovementStatePayload.MOVE_MASK;
         boolean lotus = (flags & MovementStatePayload.LOTUS) != 0 && player.onGround() && !st.infusing;
         if (lotus && !st.lotus) st.charging = st.handCharging = false;
         st.lotus = lotus;
@@ -177,20 +178,54 @@ public final class JutsuServer {
                 return;
             }
             jutsu.cast(player, infused);
-            // Пока техника тренируется, внутренний объём чакры растёт быстрее.
-            if (skill.training() == jutsu && skill.count(jutsu) < jutsu.requiredUses()) chakra.growSpiritMax(TRAINING_GROWTH);
-            // Удачные техники развивают контроль; сложные — сильнее.
-            chakra.trainControl(CONTROL_PER_SUCCESS * jutsu.difficulty);
-            // Каждая удачная техника (и уже выученная) понемногу растит объём.
-            chakra.growSpiritMax(VOLUME_PER_SUCCESS * jutsu.difficulty * chakra.growthFactor());
-            skill.recordSuccess(jutsu, seals);
-            st.skillDirty = true;
+            succeed(player, st, jutsu, seals);
         } else {
             // Чакры не хватило: она рассеивается, техника не выходит.
             player.displayClientMessage(Component.translatable("msg.chakrajutsu.not_enough_chakra"), true);
             player.serverLevel().sendParticles(ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.4, player.getZ(), 10, 0.3, 0.2, 0.3, 0.02);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.5f, 1.2f);
         }
+    }
+
+    /** С какого ранга владения Телесным мерцанием ему не нужны печати. */
+    public static final Rank QUICK_FLICKER = Rank.JONIN;
+
+    /**
+     * Телесное мерцание двойным нажатием клавиши движения: без печатей и вливания, чакры уходит столько же, сколько в
+     * обычное, влитое до предела владения (меньше в запасе — ближе перенос). Телесную энергию само не тратит.
+     */
+    public static void onQuickFlicker(ServerPlayer player, int forward, int strafe) {
+        CastState st = player.getData(ModAttachments.CAST);
+        JutsuSkill skill = player.getData(ModAttachments.SKILL);
+        Jutsu jutsu = Jutsu.BODY_FLICKER;
+        if (st.faint || st.infusing || st.lotus || st.wallWalking || st.grabSide > 0 || player.level().getGameTime() < st.horrorUntil
+                || player.isSpectator() || player.isPassenger() || !player.isAlive()) return;
+        if (!skill.isUnlocked(jutsu) || Rank.forJutsu(skill.count(jutsu), jutsu.requiredUses()).ordinal() < QUICK_FLICKER.ordinal()) return;
+        ChakraData chakra = player.getData(ModAttachments.CHAKRA);
+        float k = jutsu.costFactor(player), max = jutsu.maxFor(skill), amount = k > 0f ? Math.min(max, chakra.spirit() / k) : max;
+        if (amount < jutsu.minChakra) {
+            player.displayClientMessage(Component.translatable("msg.chakrajutsu.not_enough_chakra"), true);
+            return;
+        }
+        chakra.drainSpirit(amount * k);
+        st.castForward = Integer.signum(forward);
+        st.castStrafe = Integer.signum(strafe);
+        jutsu.cast(player, amount);
+        succeed(player, st, jutsu, List.of());
+    }
+
+    /** Техника удалась: растут контроль, объём и владение ею. */
+    private static void succeed(ServerPlayer player, CastState st, Jutsu jutsu, List<HandSeal> seals) {
+        JutsuSkill skill = player.getData(ModAttachments.SKILL);
+        ChakraData chakra = player.getData(ModAttachments.CHAKRA);
+        // Пока техника тренируется, внутренний объём чакры растёт быстрее.
+        if (skill.training() == jutsu && skill.count(jutsu) < jutsu.requiredUses()) chakra.growSpiritMax(TRAINING_GROWTH);
+        // Удачные техники развивают контроль; сложные — сильнее.
+        chakra.trainControl(CONTROL_PER_SUCCESS * jutsu.difficulty);
+        // Каждая удачная техника (и уже выученная) понемногу растит объём.
+        chakra.growSpiritMax(VOLUME_PER_SUCCESS * jutsu.difficulty * chakra.growthFactor());
+        skill.recordSuccess(jutsu, seals);
+        st.skillDirty = true;
     }
 
     @SubscribeEvent
@@ -337,11 +372,18 @@ public final class JutsuServer {
         }
     }
 
+    /** Какая доля недавней скорости помнится через тик; дальше TELEPORT блоков за тик — перенос, а не полёт. */
+    private static final float SPEED_MEMORY = 0.93f;
+    private static final double TELEPORT = 8;
+
     /** Запоминает позицию; true — если игрок за тик сдвинулся. */
     private static boolean trackMovement(ServerPlayer player, CastState st) {
         double dx = Double.isNaN(st.lastX) ? 0 : player.getX() - st.lastX;
         double dz = Double.isNaN(st.lastZ) ? 0 : player.getZ() - st.lastZ;
+        double dy = Double.isNaN(st.lastX) ? 0 : player.getY() - st.lastY, speed = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        st.recentSpeed = Math.max(st.recentSpeed * SPEED_MEMORY, speed > TELEPORT ? 0f : (float) speed);
         st.lastX = player.getX();
+        st.lastY = player.getY();
         st.lastZ = player.getZ();
         boolean still = dx * dx + dz * dz < 1.0e-4;
         st.stillTicks = still && player.isShiftKeyDown() && player.onGround() ? st.stillTicks + 1 : 0;

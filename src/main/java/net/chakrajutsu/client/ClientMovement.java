@@ -128,6 +128,8 @@ public final class ClientMovement {
             grabSide = -1;
             reachTarget = null;
             AimJump.stop();
+            TargetDash.reset();
+            MoveAnim.stop();
             AimJump.preview(p, false, AimJump.Kind.JUMP, 0f, 0, 0);
             Rhythm.reset();
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
@@ -143,6 +145,8 @@ public final class ClientMovement {
             dashLeft = 0;
             glide = false;
             AimJump.stop();
+            TargetDash.reset();
+            MoveAnim.stop();
             AimJump.preview(p, false, AimJump.Kind.JUMP, 0f, 0, 0);
             Rhythm.reset();
             sendState();
@@ -154,8 +158,9 @@ public final class ClientMovement {
         if (!p.input.shiftKeyDown) shiftTicks = 0;
         else if (shiftTicks > 6 || p.isInWater() || water && !AimJump.lit() && !ClientEvents.charging()) shiftTicks++;
         if (ClientState.horror) AimJump.stop();
-        // Летит на цель: путь уже рассчитан, зацеп по Shift, вода и ловкость в него не вмешиваются.
-        boolean aimed = AimJump.active();
+        // Летит на цель или к противнику: путь уже рассчитан, зацеп по Shift, вода и ловкость в него не вмешиваются.
+        boolean aimed = AimJump.active(), chasing = TargetDash.active();
+        aimed |= chasing;
         if (!aimed) {
             tickWater(p);
             tickWall(p, jump);
@@ -163,12 +168,15 @@ public final class ClientMovement {
         tickRun(p);
         tickDash(p);
         // До ритма: приземлился на цель — окно отскока открывается в тот же тик, раньше зажатого прыжка.
-        if (aimed) AimJump.tick(p);
+        if (chasing) TargetDash.tick(p);
+        else if (aimed) AimJump.tick(p);
         boolean grip = gripEdge(p);
         Vec3 touch = aimed ? null : touched(p);
-        Rhythm.tick(p, p.onGround() || water || grip, wallSide >= 0 || grabSide >= 0 || reachTarget != null, dashLeft > 0 || AimJump.active(),
+        Rhythm.tick(p, p.onGround() || water || grip, held(), dashLeft > 0 || AimJump.active() || TargetDash.active(),
                 planned.length(), touch);
-        if (!aimed) {
+        MoveAnim.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || p.isInWater() && !water || p.isFallFlying() || Lotus.active(),
+                planned.length(), TargetDash.striking());
+        if (!aimed && !TargetDash.active()) {
             agilityAir(p);
             fallFaster(p);
         }
@@ -180,11 +188,24 @@ public final class ClientMovement {
             p.setDeltaMovement(0, -0.02, 0);
             p.resetFallDistance();
         }
-        else if (!aimed && !AimJump.active()) clearPath(p);
+        else if (!aimed && !AimJump.active() && !TargetDash.active()) clearPath(p);
         previewAim(p);
         planned = p.getDeltaMovement();
         wasJump = jump;
         sendState();
+    }
+
+    /** Держится за стену, идёт по ней или притягивается к ней. */
+    static boolean held() {
+        return wallSide >= 0 || grabSide >= 0 || reachTarget != null;
+    }
+
+    /** Мерцание переносит мгновенно: начатый рывок или полёт на цель обрывается. */
+    static void flickered() {
+        dashLeft = 0;
+        glide = diving = false;
+        AimJump.stop();
+        TargetDash.stop();
     }
 
     /** Стена или потолок, в которые влетел на скорости (нормаль наружу), или null. */
@@ -227,7 +248,7 @@ public final class ClientMovement {
     /** Стена сбоку не дальше блока, вдоль которой персонаж пролетает (нормаль наружу), или null. Впереди и позади не считаются. */
     static Vec3 passing(LocalPlayer p) {
         Vec3 v = new Vec3(planned.x, 0, planned.z);
-        if (v.length() < TOUCH_SPEED || AimJump.active()) return null;
+        if (v.length() < TOUCH_SPEED || AimJump.active() || TargetDash.active()) return null;
         v = v.normalize();
         var body = p.getBoundingBox().deflate(0.01);
         body = body.setMinY(body.minY + 0.7); // ступеньки и кочки под ногами — не стена
@@ -454,8 +475,7 @@ public final class ClientMovement {
                 double away = look.dot(out);
                 Vec3 dir = away < 0.3 ? look.add(out.scale(0.3 - away)) : look;
                 detach(p, Vec3.ZERO);
-                startDash(p, dir, legs, 1.0, true);
-                boost(p, MoveBoostPayload.WALL_JUMP, legs);
+                boost(p, MoveBoostPayload.WALL_JUMP, startDash(p, dir, legs, 1.0, true));
             } else {
                 detach(p, out.scale(0.3).add(0, ceiling ? 0 : 0.2, 0));
             }
@@ -602,12 +622,34 @@ public final class ClientMovement {
     /**
      * Рывок сродни телепорту: с первого тика полная скорость, без разгона и торможения; в конце — резкая остановка,
      * если клавиши движения отпущены, или полёт по пологой дуге, если зажаты. power — множитель длины (на бегу 1,3).
-     * sameTick — вызван после движения этого тика (отскок от стены), первый шаг будет в следующем.
+     * sameTick — вызван после движения этого тика (отскок от стены), первый шаг будет в следующем. Под прицелом
+     * противник — рывок к нему. Возвращает, сколько чакры ног ушло.
      */
-    private static void startDash(LocalPlayer p, Vec3 dir, float legs, double power, boolean sameTick) {
+    private static float startDash(LocalPlayer p, Vec3 dir, float legs, double power, boolean sameTick) {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
+        float enemy = dashToEnemy(p, legs, power);
+        if (enemy >= 0) return enemy;
         double distance = Rhythm.ramp(Limbs.dashDistance(eff) * power);
         launch(p, dir, distance, Rhythm.rampTicks(distance, Limbs.dashTicks(eff)), sameTick);
+        return legs;
+    }
+
+    /**
+     * Противник под прицелом в дальности рывка: рывок ставит персонажа прямо перед ним, с зажатой S — за спиной, лицом
+     * к нему. Чакры уходит по расстоянию, разгон и темп те же. Возвращает потраченное или −1, если рваться не к кому.
+     */
+    private static float dashToEnemy(LocalPlayer p, float legs, double power) {
+        float eff = Limbs.dashLegs(legs, p.getArmorValue());
+        double natural = Limbs.dashDistance(eff) * power;
+        if (!TargetDash.find(p, natural, inForward < 0)) return -1f;
+        double distance = Rhythm.ramp(natural);
+        int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
+        dashLeft = 0;
+        glide = diving = false;
+        double length = TargetDash.start(p, distance / ticks);
+        Rhythm.startAimed(distance, ticks);
+        airDashDelay = AFTER_DASH;
+        return (float) Math.max(Limbs.BOOST_MIN, Math.min(legs, legs * length / distance));
     }
 
     /** Рывок вниз: скорость растёт от влитой в ноги чакры; ею же, ударом о землю, набирают темп. */
@@ -623,6 +665,7 @@ public final class ClientMovement {
         airDashDelay = AFTER_DASH;
         p.setDeltaMovement(dashVelocity);
         Rhythm.startDive();
+        MoveAnim.play(MoveAnim.DIVE);
     }
 
     /** Прибавка скорости рывка вниз за единицу чакры в ногах (блоков в тик) и его предел. */
@@ -635,6 +678,8 @@ public final class ClientMovement {
         // Вверх рывок слабее: это не полёт.
         if (d.y > 0) d = new Vec3(d.x, d.y * 0.65, d.z);
         fly(p, d, distance, ticks, sameTick);
+        // Оттолкнулся от стены, потолка или зацепа — толчок ногами, иначе просто рывок.
+        MoveAnim.play(sameTick ? MoveAnim.KICK : MoveAnim.DASH);
     }
 
     private static void fly(LocalPlayer p, Vec3 d, double distance, int ticks, boolean sameTick) {
@@ -669,6 +714,8 @@ public final class ClientMovement {
             if (away < 0) dir = dir.add(surface.scale(-2 * away));
             away = dir.dot(surface);
             if (away < 0.2) dir = dir.add(surface.scale(0.2 - away));
+            // От противника (наклонная «стена») — всегда чуть вверх, а не волоком по земле.
+            if (surface.y > 0) dir = new Vec3(dir.x, Math.max(dir.y, 0.25), dir.z);
             dir = dir.normalize();
         }
         return dir;
@@ -690,12 +737,14 @@ public final class ClientMovement {
         jumped = true;
         water = false;
         grabDelay = GRAB_AFTER_HOP;
+        boolean aims = hopAims() && !Rhythm.atStruck(p);
+        MoveAnim.playHop(dir, p.getYRot(), surface);
         if (ClientEvents.charging() && legs >= Limbs.BOOST_MIN) {
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
             double strong = Limbs.dashDistance(eff) * 1.3;
             double far = Math.max(last, strong);
             int time = strong > last ? Limbs.dashTicks(eff) : ticks;
-            float need = hopAims() ? AimJump.start(p, AimJump.Kind.HOP, legs, far, far / time) : -1f;
+            float need = aims ? AimJump.start(p, AimJump.Kind.HOP, legs, far, far / time) : -1f;
             if (need >= 0) {
                 Rhythm.startAimed(far, time);
                 airDashDelay = AFTER_DASH;
@@ -706,7 +755,7 @@ public final class ClientMovement {
             boost(p, MoveBoostPayload.DASH, legs);
             return;
         }
-        if (hopAims() && AimJump.start(p, AimJump.Kind.HOP, legs, free, free / ticks) >= 0) {
+        if (aims && AimJump.start(p, AimJump.Kind.HOP, legs, free, free / ticks) >= 0) {
             // Смотрит на стену, уступ или перекладину — летит точно на верх; скорость и темп те же.
             Rhythm.startAimed(free, ticks);
             airDashDelay = AFTER_DASH;
@@ -730,13 +779,17 @@ public final class ClientMovement {
         var o = Minecraft.getInstance().options;
         float legs = legs();
         if (Rhythm.holding()) {
-            AimJump.preview(p, !SealWheel.active() && hopAims(), AimJump.Kind.HOP, legs, Rhythm.nextDistance(), Rhythm.nextSpeed());
+            AimJump.preview(p, !SealWheel.active() && hopAims() && !Rhythm.atStruck(p), AimJump.Kind.HOP, legs, Rhythm.nextDistance(), Rhythm.nextSpeed());
             return;
         }
         boolean up = o.keyShift.isDown(), ready = (up || o.keySprint.isDown()) && (p.onGround() || water) && wallSide < 0
                 && legs >= Limbs.BOOST_MIN && !SealWheel.active();
         double reach = dashReach(p, legs);
-        AimJump.preview(p, ready, up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
+        boolean rush = ready && !up || ClientEvents.charging() && !p.onGround() && !held() && legs >= Limbs.BOOST_MIN;
+        // Рывок придётся к противнику: место, где встанет, искрит; уступ при этом не светится.
+        boolean enemy = rush && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
+        if (enemy && p.tickCount % 2 == 0) TargetDash.mark(p);
+        AimJump.preview(p, ready && !enemy, up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
     }
 
     private static double dashReach(LocalPlayer p, float legs) {
@@ -767,7 +820,7 @@ public final class ClientMovement {
         boolean stuck = edgeHeld;
         edgeHeld = false;
         Vec3 v = p.getDeltaMovement();
-        if (!Rhythm.tempo() && !AimJump.resting() || !sureFooted() || AimJump.active() || Rhythm.focusing() || dashLeft > 0 || water || p.isInWater()
+        if (!Rhythm.tempo() && !AimJump.resting() || !sureFooted() || AimJump.active() || TargetDash.active() || Rhythm.focusing() || dashLeft > 0 || water || p.isInWater()
                 || wallSide >= 0 || grabSide >= 0 || reachTarget != null || v.y > 0) return false;
         if (p.onGround()) {
             if (stuck && supported(p, Vec3.ZERO)) {
@@ -1221,6 +1274,7 @@ public final class ClientMovement {
         reachTicks = 0;
         reachLeft = Double.MAX_VALUE;
         reachFast = chakra;
+        MoveAnim.play(MoveAnim.DASH);
         if (chakra) {
             float used = (float) Math.min(legs, 1.5 * target.distanceTo(p.position()));
             boost(p, MoveBoostPayload.DASH, used);
@@ -1410,13 +1464,15 @@ public final class ClientMovement {
         dir = dir.normalize();
         if (legs < Limbs.BOOST_MIN) {
             endGrab(p, dir.scale(0.5));
+            MoveAnim.play(MoveAnim.KICK);
             p.playSound(SoundEvents.BREEZE_JUMP, 0.3f, 1.5f);
             return;
         }
         endGrab(p, Vec3.ZERO);
+        float used = legs;
         if (down) startDive(p, dir, legs, true);
-        else startDash(p, dir, legs, 1.0, true);
-        boost(p, down ? MoveBoostPayload.DASH_DOWN : MoveBoostPayload.WALL_JUMP, legs);
+        else used = startDash(p, dir, legs, 1.0, true);
+        boost(p, down ? MoveBoostPayload.DASH_DOWN : MoveBoostPayload.WALL_JUMP, used);
     }
 
     /** Ctrl на зацепе: с чакрой в ногах встаёт на стену или потолок и идёт по ним. */
@@ -1597,6 +1653,7 @@ public final class ClientMovement {
             return;
         }
         if (up) {
+            MoveAnim.play(MoveAnim.JUMP);
             double pace = Rhythm.chain();
             float aimed = AimJump.start(p, AimJump.Kind.JUMP, legs, 0, 0);
             if (aimed >= 0) {
@@ -1609,6 +1666,12 @@ public final class ClientMovement {
             p.setDeltaMovement(v.x, v0, v.z);
         } else {
             boolean run = p.isSprinting();
+            float enemy = dashToEnemy(p, legs, run ? 1.3 : 1.0);
+            if (enemy >= 0) {
+                water = false;
+                boost(p, MoveBoostPayload.DASH, enemy);
+                return;
+            }
             // На бегу — длиннее и с подбросом вверх: дуга, как прыжки ниндзя с ветки на ветку. С земли — не в землю.
             Vec3 look = p.getLookAngle();
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
@@ -1619,6 +1682,7 @@ public final class ClientMovement {
             if (aimed >= 0) {
                 // Скорость разгона не теряется: следующий рывок или отскок считается от полной длины.
                 Rhythm.startAimed(distance, ticks);
+                MoveAnim.play(MoveAnim.DASH);
                 water = false;
                 airDashDelay = AFTER_DASH;
                 boost(p, MoveBoostPayload.DASH, aimed);
@@ -1633,7 +1697,7 @@ public final class ClientMovement {
     /** Отпустил R без сложенной техники в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
         // Копил чакру с зажатым Shift — рывок к блоку, на который смотрит; не достать — обычный.
-        if (reachTarget != null) return;
+        if (reachTarget != null || TargetDash.active()) return;
         if (inShift && grabDelay == 0 && wallSide < 0 && grabSide < 0 && !p.onGround() && !water && !p.isInWater() && !AimJump.active()
                 && !Rhythm.holding() && ClientState.prepared == null && legs() >= Limbs.WALL_MIN) {
             double range = releaseRange(p);
@@ -1648,10 +1712,14 @@ public final class ClientMovement {
         if (airDashDelay > 0 || AimJump.active() || Rhythm.catching() || ClientState.prepared != null || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
         float legs = legs();
         if (legs < Limbs.BOOST_MIN) return;
-        if (p.getXRot() > 45f) startDive(p, p.getLookAngle(), legs, false);
-        else startDash(p, p.getLookAngle(), legs, 1.0, false);
-        // Смотришь вниз круче 45° — рывок вниз, чтобы быстрее приземлиться (приземление смягчается сильнее).
-        boost(p, p.getXRot() > 45f ? MoveBoostPayload.DASH_DOWN : MoveBoostPayload.DASH, legs);
+        // Смотришь вниз круче 45° — рывок вниз, чтобы быстрее приземлиться (приземление смягчается сильнее). Но внизу противник — к нему.
+        boolean down = p.getXRot() > 45f;
+        float enemy = down ? dashToEnemy(p, legs, 1.0) : -1f;
+        if (enemy >= 0) boost(p, MoveBoostPayload.DASH_DOWN, enemy);
+        else if (down) {
+            startDive(p, p.getLookAngle(), legs, false);
+            boost(p, MoveBoostPayload.DASH_DOWN, legs);
+        } else boost(p, MoveBoostPayload.DASH, startDash(p, p.getLookAngle(), legs, 1.0, false));
     }
 
     private static void boost(Player p, int kind, float used) {
@@ -1679,7 +1747,8 @@ public final class ClientMovement {
                 | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0)
                 | (wall && wallRunning() ? MovementStatePayload.WALL_RUN : 0)
                 | (Lotus.active() ? MovementStatePayload.LOTUS : 0)
-                | (grabSide >= 0 ? (grabSide + 1) << MovementStatePayload.GRAB_SHIFT : 0);
+                | (grabSide >= 0 ? (grabSide + 1) << MovementStatePayload.GRAB_SHIFT : 0)
+                | MoveAnim.flags() << MovementStatePayload.MOVE_SHIFT;
         if (flags != sentFlags || !sentAny) {
             sentFlags = flags;
             sentAny = true;
@@ -1695,6 +1764,7 @@ public final class ClientMovement {
         jumped = magnet = false;
         Rhythm.reset();
         AimJump.stop();
+        TargetDash.reset();
         reachTarget = null;
         dashLeft = 0;
         glide = false;
@@ -1717,11 +1787,11 @@ public final class ClientMovement {
             inForward = in.forwardImpulse;
             inStrafe = in.leftImpulse;
             // В окне ритма зажатый пробел не прыгает и не рвёт рывком, а во время паузы персонаж висит на месте.
-            if (Rhythm.blocksJump()) in.jumping = false;
+            if (Rhythm.blocksJump() || TargetDash.active() || TargetDash.latched()) in.jumping = false;
             // Только что приземлился на цель: полсекунды на выбор следующей. Обычный прыжок не задерживается.
             var keys = Minecraft.getInstance().options;
             if (AimJump.resting() && (keys.keyShift.isDown() || keys.keySprint.isDown())) in.jumping = false;
-            if (Rhythm.focusing() || Rhythm.clinging() || AimJump.active() || edgeHeld) in.forwardImpulse = in.leftImpulse = 0;
+            if (Rhythm.focusing() || Rhythm.clinging() || AimJump.active() || TargetDash.active() || edgeHeld) in.forwardImpulse = in.leftImpulse = 0;
             if (wallSide >= 0 || grabSide >= 0) {
                 if (grabSide >= 0) in.jumping = false; // на зацепе W/прыжок ничего не делают: рывок — отпусканием Shift
                 in.forwardImpulse = 0;

@@ -60,6 +60,8 @@ public final class JutsuEffects {
      * горизонтального взгляда (W вперёд, S назад, A/D вбок, диагонали); ничего не нажато — вперёд. Путь проверяется
      * по шагам: перед препятствием останавливается, на ступеньку в блок перескакивает, в лаву и огонь не встаёт.
      * Места нет совсем — техника срывается. В воздухе скорость сохраняется, падение сбрасывается.
+     * Под прицелом противник в дальности техники: вперёд (или без клавиш) — встаёт прямо перед ним, назад — у него за
+     * спиной, лицом к нему. Вбок — обычный перенос: уклоняться можно и глядя на врага.
      */
     public static void bodyFlicker(ServerPlayer p, float t) {
         ServerLevel level = p.serverLevel();
@@ -69,6 +71,15 @@ public final class JutsuEffects {
         Vec3 dir = fwd.scale(Math.signum(st.castForward)).subtract(right.scale(Math.signum(st.castStrafe)));
         dir = dir.lengthSqr() < 1.0e-4 ? fwd : dir.normalize();
         double dist = lerp(4f, 10f, t);
+        if (st.castStrafe == 0f) {
+            LivingEntity enemy = Targeting.aimed(p, dist);
+            Vec3 spot = enemy == null ? null : Targeting.spot(p, enemy, st.castForward < 0f);
+            if (spot != null && spot.distanceToSqr(p.position()) >= 0.25) {
+                float[] face = Targeting.face(spot.add(0, p.getEyeHeight(), 0), enemy);
+                vanish(p, spot, face[0], face[1]);
+                return;
+            }
+        }
         Vec3 start = p.position();
         Vec3 best = start;
         AABB box = p.getBoundingBox();
@@ -92,17 +103,23 @@ public final class JutsuEffects {
             return;
         }
         Vec3 v = p.getDeltaMovement();
-        level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1, p.getZ(), 14, 0.3, 0.6, 0.3, 0.03);
-        level.sendParticles(ParticleTypes.POOF, p.getX(), p.getY() + 0.8, p.getZ(), 8, 0.25, 0.5, 0.25, 0.02);
-        level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_SHOOT, SoundSource.PLAYERS, 0.6f, 1.9f);
-        p.teleportTo(best.x, best.y, best.z);
-        p.resetFallDistance();
+        vanish(p, best, p.getYRot(), p.getXRot());
         if (!p.onGround()) {
             p.setDeltaMovement(v);
             p.hurtMarked = true;
         }
-        level.sendParticles(ParticleTypes.POOF, best.x, best.y + 1, best.z, 12, 0.3, 0.5, 0.3, 0.02);
-        level.sendParticles(ParticleTypes.CLOUD, best.x, best.y + 0.5, best.z, 8, 0.3, 0.3, 0.3, 0.02);
+    }
+
+    /** Исчез здесь, появился там: дым и свист в обеих точках. */
+    private static void vanish(ServerPlayer p, Vec3 to, float yaw, float pitch) {
+        ServerLevel level = p.serverLevel();
+        level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1, p.getZ(), 14, 0.3, 0.6, 0.3, 0.03);
+        level.sendParticles(ParticleTypes.POOF, p.getX(), p.getY() + 0.8, p.getZ(), 8, 0.25, 0.5, 0.25, 0.02);
+        level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_SHOOT, SoundSource.PLAYERS, 0.6f, 1.9f);
+        p.connection.teleport(to.x, to.y, to.z, yaw, pitch);
+        p.resetFallDistance();
+        level.sendParticles(ParticleTypes.POOF, to.x, to.y + 1, to.z, 12, 0.3, 0.5, 0.3, 0.02);
+        level.sendParticles(ParticleTypes.CLOUD, to.x, to.y + 0.5, to.z, 8, 0.3, 0.3, 0.3, 0.02);
         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 1.6f);
     }
 

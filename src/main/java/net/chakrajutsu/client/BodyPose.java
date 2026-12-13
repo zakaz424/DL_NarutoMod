@@ -184,7 +184,7 @@ public final class BodyPose {
         if (t[0] != b.side) change(p, b, t[0]);
         float rate = PI / 2 / WALL_TIME * (b.total > PI * 0.6f ? 1.5f : 1f); // переворот на 180° — чуть быстрее
         b.angle = approach(b.angle, b.target(), dt * rate);
-        b.run = approach(b.run, t[1], dt / RUN_TIME);
+        b.run = approach(b.run, MoveAnim.weight(p) > 0.3f && b.side < 0 ? 0 : t[1], dt / RUN_TIME); // в полёте — поза движения
         b.sit = approach(b.sit, Lotus.sitting(p) ? 1f : 0f, dt / SIT_TIME);
         return b;
     }
@@ -371,7 +371,8 @@ public final class BodyPose {
         if (event.isCanceled() || !(event.getEntity() instanceof AbstractClientPlayer p)) return;
         Blend b = update(p);
         boolean wall = b.side >= 0 || b.angle > 0f;
-        if (!wall && b.run <= 0f && b.sit <= 0f) return;
+        boolean moves = !wall && b.sit <= 0f && MoveAnim.begin(p);
+        if (!wall && b.run <= 0f && b.sit <= 0f && !moves) return;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         SAVED.put(p.getId(), new float[]{p.yBodyRot, p.yBodyRotO, p.yHeadRot, p.yHeadRotO, p.getXRot(), p.xRotO});
@@ -395,12 +396,14 @@ public final class BodyPose {
             // Бег ниндзя: корпус наклонён вперёд по направлению тела.
             float bodyYaw = (float) Math.toRadians(p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * event.getPartialTick());
             Vector3f axis = new Vector3f((float) Math.cos(bodyYaw), 0, (float) Math.sin(bodyYaw));
-            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run, axis));
+            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run * (1f - MoveAnim.weight(p)), axis));
+            if (moves) MoveAnim.turn(p, ps);
         }
     }
 
     @SubscribeEvent
     public static void onRenderPost(RenderPlayerEvent.Post event) {
+        MoveAnim.end();
         float[] s = SAVED.remove(event.getEntity().getId());
         if (s == null) return;
         Player p = event.getEntity();
@@ -415,6 +418,7 @@ public final class BodyPose {
 
     static void reset() {
         BLENDS.clear();
+        MoveAnim.reset();
         SAVED.clear();
         camActive = false;
         lastMouseX = Double.NaN;

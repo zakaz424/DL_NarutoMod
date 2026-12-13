@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -131,6 +132,7 @@ public final class Rhythm {
         if (combo == 0) combo = 1;
         if (dist / dashTicks >= TEMPO_SPEED) tempo = true;
         passed = surface != null;
+        struck = null;
         groundTicks = focus = cling = pass = passAway = 0;
         landed = window = aimed = late = dive = lapsed = false;
         offEdge = 0;
@@ -173,6 +175,7 @@ public final class Rhythm {
 
     static void reset() {
         stop();
+        prey = struck = null;
         enough = false;
         jumpLatch = swallow = false;
     }
@@ -180,6 +183,36 @@ public final class Rhythm {
     /** Стена или потолок, от которых оттолкнёт ЛКМ (нормаль): коснулся их в полёте или упирается в стену, стоя на земле. Иначе null. */
     static Vec3 surface(LocalPlayer p) {
         return surface != null ? surface : ClientMovement.against(p);
+    }
+
+    /** Скорость прошлого рывка или отскока (блоков в тик), 0 — разгона нет. */
+    static double speed() {
+        return distance > 0 && ticks > 0 ? distance / ticks : 0;
+    }
+
+    /** Кого сейчас ударит с налёта ЛКМ (пересчитывается каждый тик, для значка) и кого ударил последним. */
+    private static LivingEntity prey, struck;
+    /** От противника отскакивает чуть вверх, как от наклонной стены. */
+    private static final double STRIKE_LIFT = 0.3;
+
+    /** Ударил с налёта: замирает, как перед отскоком от стены, и отталкивается от противника; темп идёт дальше. */
+    static void struck(LocalPlayer p, LivingEntity e, Vec3 out, double speed) {
+        if (distance <= 0 || speed > speed()) gain(speed);
+        if (combo == 0) combo = 1;
+        tempo = true;
+        struck = e;
+        surface = new Vec3(out.x, STRIKE_LIFT, out.z).normalize();
+        landed = window = late = dive = lapsed = false;
+        pass = cling = offEdge = 0;
+        landing = -1;
+        focus = FOCUS;
+        sprinting = p.isSprinting() || ClientMovement.inputForward() > 0 && Minecraft.getInstance().options.keySprint.isDown();
+        ClientMovement.hover(p);
+    }
+
+    /** Отталкивается от противника и всё ещё смотрит на него: уступ за ним отскок не притягивает. */
+    static boolean atStruck(LocalPlayer p) {
+        return struck != null && surface != null && surface.y > 0 && net.chakrajutsu.jutsu.Targeting.aimed(p, 8) == struck;
     }
 
     /** Идёт темп: скорость набрана. */
@@ -220,7 +253,8 @@ public final class Rhythm {
     /** speed — с какой скоростью летел перед этим тиком; touch — нормаль стены или потолка, которых коснулся, или null. */
     static void tick(LocalPlayer p, boolean grounded, boolean held, boolean dashing, double speed, Vec3 touch) {
         step(p, grounded, held, dashing, speed, touch);
-        passBy(p, grounded, held);
+        passBy(p, grounded, held || TargetDash.active());
+        prey = TargetDash.prey(p);
         enough = !grounded && !held && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && focus == 0
                 && (tempo ? distance * KEEP >= MIN_DISTANCE : (!dashing || dive) && ClientMovement.fallsFast(p, TEMPO_IMPACT));
     }
@@ -378,14 +412,28 @@ public final class Rhythm {
     }
     /** Окно открыто и ЛКМ сейчас — отскок, а не удар. */
     static boolean ready() {
-        Minecraft mc = Minecraft.getInstance();
-        return (window && (moving() || dive || cling > 0) || pass > 0) && focus == 0 && mc.screen == null && !SealWheel.active() && !ClientState.handFocusing
+        return (window && (moving() || dive || cling > 0) || pass > 0) && focus == 0 && handsFree();
+    }
+
+    /** ЛКМ сейчас свободна: экран и колесо закрыты, печать руки не сложена, техника не действует. */
+    static boolean handsFree() {
+        return Minecraft.getInstance().screen == null && !SealWheel.active() && !ClientState.handFocusing
                 && !ClientState.sustaining && !ClientState.faint && !Lotus.active();
     }
 
-    /** Нажатие ЛКМ: в окне — отскок. Вызывается до ванильной обработки клавиш. */
+    /** Нажатие ЛКМ: враг под прицелом — удар с налёта, иначе в окне — отскок. Вызывается до ванильной обработки клавиш. */
     static void onClientTickPre(Minecraft mc) {
-        if (mc.player == null || !ready()) return;
+        if (mc.player == null) return;
+        LivingEntity enemy = prey == null ? null : TargetDash.prey(mc.player);
+        if (enemy != null && mc.options.keyAttack.consumeClick()) {
+            while (mc.options.keyAttack.consumeClick()) { }
+            swallow = mc.options.keyAttack.isDown();
+            window = false;
+            pass = cling = 0;
+            TargetDash.strike(mc.player, enemy);
+            return;
+        }
+        if (!ready()) return;
         KeyMapping attack = mc.options.keyAttack;
         if (!attack.consumeClick()) return;
         while (attack.consumeClick()) { }
@@ -438,6 +486,12 @@ public final class Rhythm {
             else InfuseMarkers.quad(vc, m, 0, 0, band, 0, band, h, 0, h, edge, clear, clear, edge);
             g.flush();
         }
+        if (prey != null && !hang) {
+            // Враг под прицелом: вместо стрелок — красный значок удара, сходится к прицелу, когда враг рядом.
+            shownLead = ARROW_WINDOW;
+            strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(prey)));
+            return;
+        }
         // Стрелка: голубая неподвижная — скорости хватит на отскок, у земли подходит к прицелу; белая — можно жать.
         boolean lead = enough && !open && !hang && mc.screen == null && !SealWheel.active();
         float hop = (Util.getMillis() - hopAt) / 220f;
@@ -469,6 +523,25 @@ public final class Rhythm {
             }
         }
         arrow(g, m, cx, cy, r, main, 1f, a, back(main) ? ARROW_BACK : can ? 0xFFFFFF : 0x9FD8FF);
+    }
+
+    private static final int STRIKE_COLOR = 0xFF2A2A;
+
+    /** Значок удара с налёта: четыре красных клина по диагонали остриём к прицелу, с тенью. */
+    private static void strikeMark(GuiGraphics g, Matrix4f m, float cx, float cy, float r) {
+        VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
+        for (int shade = 1; shade >= 0; shade--) {
+            float grow = shade, wide = 2.4f + grow, tall = 9f + grow;
+            int c = shade == 1 ? SpeedLines.argb(0.5f, 0x200404) : SpeedLines.argb(0.9f, STRIKE_COLOR);
+            for (int i = 0; i < 4; i++) {
+                double a = Math.PI / 4 + i * Math.PI / 2;
+                float sin = (float) Math.sin(a), cos = (float) Math.cos(a), in = r - grow, mid = r + tall * 0.75f, out = r + tall;
+                // Остриё к прицелу, самое широкое место у дальнего конца.
+                InfuseMarkers.quad(vc, m, cx + in * sin, cy - in * cos, cx + mid * sin - wide * cos, cy - mid * cos - wide * sin,
+                        cx + out * sin, cy - out * cos, cx + mid * sin + wide * cos, cy - mid * cos + wide * sin, c, c, c, c);
+            }
+        }
+        g.flush();
     }
 
     /** Отскок назад, против взгляда: стрелка красная. */

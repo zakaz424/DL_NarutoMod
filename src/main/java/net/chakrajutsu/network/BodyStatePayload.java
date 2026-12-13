@@ -15,7 +15,9 @@ import net.chakrajutsu.ChakraJutsuMod;
 public record BodyStatePayload(int entityId, int flags) implements CustomPacketPayload {
     public static final int SIDE_MASK = 7, RUN = 8, GRAB_SHIFT = 4,
             /** Бит 7: сидит в позе лотоса. */
-            LOTUS = 128;
+            LOTUS = 128,
+            /** Биты 8–12: движение на чакре (MoveAnim) и чётность его запуска — чтобы повтор начал анимацию заново. */
+            MOVE_SHIFT = 8, MOVE_MASK = 31;
     public static final Type<BodyStatePayload> TYPE = new Type<>(ChakraJutsuMod.id("body_state"));
     public static final StreamCodec<ByteBuf, BodyStatePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, BodyStatePayload::entityId,
