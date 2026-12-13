@@ -4,6 +4,6 @@
   "package": "net.chakrajutsu.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["EntityWallMixin", "PlayerWallFitMixin"],
-  "client": ["CameraWallMixin", "LocalPlayerWallMixin", "HitboxDebugWallMixin", "MistSilhouetteMixin", "HandItemLayerMixin", "PlayerModelMixin"],
+  "client": ["CameraWallMixin", "LocalPlayerWallMixin", "HitboxDebugWallMixin", "MistSilhouetteMixin", "HandItemLayerMixin", "PlayerModelMixin", "PlayerNameMixin"],
   "injectors": { "defaultRequire": 1 }
 }

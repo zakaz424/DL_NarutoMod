@@ -1788,6 +1788,7 @@ public final class ClientMovement {
             inStrafe = in.leftImpulse;
             // В окне ритма зажатый пробел не прыгает и не рвёт рывком, а во время паузы персонаж висит на месте.
             if (Rhythm.blocksJump() || TargetDash.active() || TargetDash.latched()) in.jumping = false;
+            if (in.forwardImpulse < 0 && TargetDash.backLatched()) in.forwardImpulse = 0;
             // Только что приземлился на цель: полсекунды на выбор следующей. Обычный прыжок не задерживается.
             var keys = Minecraft.getInstance().options;
             if (AimJump.resting() && (keys.keyShift.isDown() || keys.keySprint.isDown())) in.jumping = false;

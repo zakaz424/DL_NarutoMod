@@ -374,6 +374,7 @@ public final class BodyPose {
         boolean moves = !wall && b.sit <= 0f && MoveAnim.begin(p);
         if (!wall && b.run <= 0f && b.sit <= 0f && !moves) return;
         PoseStack ps = event.getPoseStack();
+        if (!wall) MoveAnim.keepName(ps);
         ps.pushPose();
         SAVED.put(p.getId(), new float[]{p.yBodyRot, p.yBodyRotO, p.yHeadRot, p.yHeadRotO, p.getXRot(), p.xRotO});
         if (wall) {

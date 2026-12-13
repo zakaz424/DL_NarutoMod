@@ -94,6 +94,11 @@ public final class MoveAnim {
         }
     }
 
+    /** Летит бить или бьёт с налёта. */
+    static boolean hitting() {
+        return move == STRIKE || move == HIT;
+    }
+
     static void stop() {
         move = NONE;
     }
@@ -172,7 +177,8 @@ public final class MoveAnim {
         double hl = Math.max(1.0E-4, dir.horizontalDistance());
         float ahead = (float) ((dir.x * look.x + dir.z * look.z) / hl);
         boolean back = hl > 0.2 && ahead < -0.4f, side = hl > 0.2 && Math.abs(ahead) <= 0.4f;
-        float along = Math.min(LEAN_MAX, (float) (Math.PI / 2 - Math.asin(Mth.clamp(dir.y, -1, 1))) * LEAN);
+        // Наклон корпуса по ходу полёта; руки при этом вытянуты назад против скорости, а не торчат над спиной.
+        float along = Math.min(LEAN_MAX, (float) (Math.PI / 2 - Math.asin(Mth.clamp(dir.y, -1, 1))) * LEAN), behind = Math.max(0.15f, 1.7f - along);
         switch (id) {
             case JUMP -> {
                 if (v.y > 0.05) arms(o, 0.75f, 0.4f, 0.75f, 0.4f).legs(o, -1.15f, 0.05f, 0.35f, 0.05f); // колено вверх, руки отброшены
@@ -180,7 +186,7 @@ public final class MoveAnim {
                 body[0] = v.y > 0.05 ? 0.15f : 0f;
             }
             case DASH -> {
-                arms(o, 1.35f, 0.22f, 1.35f, 0.22f).legs(o, 0.3f, 0.03f, -0.3f, 0.03f);
+                arms(o, behind, 0.22f, behind, 0.22f).legs(o, 0.3f, 0.03f, -0.3f, 0.03f);
                 body[0] = along;
             }
             case HOP -> {
@@ -200,7 +206,7 @@ public final class MoveAnim {
                 }
             }
             case DIVE -> {
-                arms(o, 1.45f, 0.4f, 1.45f, 0.4f).legs(o, 0.1f, 0.06f, 0.25f, 0.06f);
+                arms(o, behind, 0.3f, behind, 0.3f).legs(o, 0.1f, 0.06f, 0.25f, 0.06f);
                 body[0] = along;
             }
             case LAND -> {
@@ -259,6 +265,26 @@ public final class MoveAnim {
     /** Чья модель сейчас рисуется целиком: руку от первого лица позы не трогают. */
     private static Player drawn;
 
+    private static final org.joml.Matrix4f NAME_POSE = new org.joml.Matrix4f();
+    private static final org.joml.Matrix3f NAME_NORMAL = new org.joml.Matrix3f();
+    private static boolean upright;
+
+    /** Имя над головой не наклоняется и не кувыркается вместе с телом: запоминает положение до поворотов. */
+    static void keepName(PoseStack ps) {
+        NAME_POSE.set(ps.last().pose());
+        NAME_NORMAL.set(ps.last().normal());
+        upright = true;
+    }
+
+    /** Рисуется имя игрока p: возвращает его в исходное положение (PlayerNameMixin). true — потом нужен popPose. */
+    public static boolean nameUpright(Player p, PoseStack ps) {
+        if (!upright || drawn != p) return false;
+        ps.pushPose();
+        ps.last().pose().set(NAME_POSE);
+        ps.last().normal().set(NAME_NORMAL);
+        return true;
+    }
+
     /** Перед отрисовкой модели. false — поза движения сейчас не нужна. */
     static boolean begin(Player p) {
         State s = update(p);
@@ -268,6 +294,7 @@ public final class MoveAnim {
 
     static void end() {
         drawn = null;
+        upright = false;
     }
 
     /** Наклон, сальто и присед всего тела. */

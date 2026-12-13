@@ -6,6 +6,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.jutsu.Jutsu;
 import net.chakrajutsu.jutsu.JutsuServer;
+import net.chakrajutsu.jutsu.Targeting;
 import net.chakrajutsu.chakra.Rank;
 import net.chakrajutsu.network.FlickerPayload;
 import net.neoforged.api.distmarker.Dist;
@@ -23,6 +24,8 @@ import org.lwjgl.glfw.GLFW;
 final class QuickFlicker {
     /** Второе нажатие той же клавиши не позже этого (мс). */
     static final long DOUBLE_MS = 250;
+    /** Дальше этого мерцание не переносит (JutsuEffects.bodyFlicker). */
+    private static final double REACH = 10;
 
     private static int last = -1;
     private static long lastAt;
@@ -49,6 +52,7 @@ final class QuickFlicker {
         lastAt = now;
         if (!twice || !able(p)) return;
         ClientMovement.flickered();
+        if (key == 2 && Targeting.aimed(p, REACH) != null) TargetDash.latchBack();
         PacketDistributor.sendToServer(new FlickerPayload(key == 0 ? 1 : key == 2 ? -1 : 0, key == 1 ? 1 : key == 3 ? -1 : 0));
     }
 

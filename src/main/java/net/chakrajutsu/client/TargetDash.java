@@ -40,6 +40,8 @@ final class TargetDash {
     private static final double MIN_SPEED = 1.6, MAX_SPEED = 4.2;
     /** Удар достаёт с такого расстояния от бока врага. */
     private static final double CONTACT = 0.9;
+    /** Сколько тиков неуязвимости врага успеет пройти, пока до него летят. */
+    private static final int HURT_LEFT = 1;
     /** Дольше этого (тиков) не гонится. */
     private static final int TIMEOUT = 14;
     /** Уже стоит там, куда рывок поставил бы (блоки), — рывок обычный. */
@@ -68,6 +70,18 @@ final class TargetDash {
     static boolean latched() {
         if (latch && !Minecraft.getInstance().options.keyJump.isDown()) latch = false;
         return latch;
+    }
+
+    /** S выбирала место за спиной: пока её не отпустят, она не уводит персонажа спиной вперёд от противника. */
+    private static boolean latchBack;
+
+    static boolean backLatched() {
+        if (latchBack && !Minecraft.getInstance().options.keyDown.isDown()) latchBack = false;
+        return latchBack;
+    }
+
+    static void latchBack() {
+        latchBack = true;
     }
 
     static void stop() {
@@ -140,6 +154,8 @@ final class TargetDash {
         if (!Rhythm.handsFree() || Rhythm.focusing() || !Rhythm.tempo() && p.getDeltaMovement().length() < STRIKE_SPEED) return null;
         if (active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater() || p.isFallFlying()) return null;
         LivingEntity e = Targeting.aimed(p, STRIKE_RANGE + STRIKE_EARLY * p.getDeltaMovement().length());
+        // Только что получил удар и ещё неуязвим: бить впустую незачем, ЛКМ остаётся отскоком.
+        if (e != null && e.hurtTime > HURT_LEFT) return null;
         return e != null && clear(p, p.position().add(0, 0.1, 0), contact(p, e).add(0, 0.1, 0)) ? e : null;
     }
 
@@ -214,6 +230,7 @@ final class TargetDash {
             Rhythm.struck(p, e, out.lengthSqr() < 1.0E-3 ? p.getLookAngle().multiply(-1, 0, -1).normalize() : out.normalize(), speed);
             return;
         }
+        latchBack = Minecraft.getInstance().options.keyDown.isDown();
         p.setDeltaMovement(0, p.onGround() ? -0.08 : 0, 0);
         turnTo(p, Targeting.face(p.getEyePosition(), e));
         p.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 0.4f, 1.7f);
@@ -252,7 +269,7 @@ final class TargetDash {
 
     static void reset() {
         stop();
-        latch = false;
+        latch = latchBack = false;
         turned = 1f;
     }
 
