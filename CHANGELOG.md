@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.2-alpha
+
+**EN**
+- Legs hold ten times more chakra and fill only 10% longer. Charge them before a fight and spend them bit by bit.
+- A dash, chakra jump, wall jump or Body Flicker takes one portion instead of everything in the legs: a full charge lasts for about ten moves. Their strength depends on chakra control, not on how full the legs are; only the last move on the leftovers is weaker.
+- Chakra for the legs costs half as much: a full charge takes about half of a beginner's reserve.
+- Shield aura: while your torso is charged, blue-white flames of chakra rise off your body with rare sparks, like the Raikage's cloak. The more chakra in the shield, the thicker and taller they are. Everyone sees it; in first person there is only a faint glow at the edges.
+- Clones copy the look of your chakra too: the shield aura, charging sparks, the glowing palm, the fireball, the gust and the lightning. It is only an image: no damage, no fire, and nobody senses chakra in them.
+- Both the server and all players need 0.7.2; it does not connect to older versions.
+
+**RU**
+- В ноги помещается в 10 раз больше чакры, а заряжаются они лишь на 10% дольше. Заряди их перед боем и трать понемногу.
+- Рывок, прыжок на чакре, отскок от стены и Шуншин берут одну порцию, а не всё, что есть в ногах: полных ног хватает примерно на 10 движений. Их сила зависит от контроля, а не от наполнения; слабее выходит только последнее, на остатке.
+- Чакра в ноги вдвое дешевле: полный заряд стоит новичку около половины запаса.
+- Аура щита: пока туловище заряжено, от тела поднимаются сине-белые языки чакры с редкими искрами, как у Райкаге. Чем больше чакры в щите, тем они гуще и выше. Видят все, от первого лица — только слабый отсвет по краям.
+- Клоны повторяют и вид твоей чакры: ауру щита, искры заряда, свечение ладони, огненный шар, порыв ветра и молнию. Это только картинка: они не ранят, не поджигают, и чакры в них никто не чувствует.
+- 0.7.2 нужна и серверу, и всем игрокам: со старыми версиями она не соединяется.
+
 ## 0.7.1-alpha
 
 **EN**
@@ -7,14 +25,12 @@
 - The concentration seal and lotus meditation heal you, faster with practice. Body energy is capped by health: half health means half body energy.
 - Abilities grow smoothly with practice; ranks are only marks on the scale. Body Flicker without seals starts at a couple of blocks, jumping onto a target misses until you practise, you hold on to a ledge longer with agility, and Lightning Strike can be tried early but slips often.
 - Water and walls: below Genin control you need the concentration seal. After that you can go without it, but chakra drains faster; by Jonin it costs the same.
-- Legs hold ten times more chakra and fill only 10% longer. Every dash, jump and flicker takes one portion, so a full charge lasts for about ten moves and their strength no longer depends on how full the legs are, only on control. Filling the legs takes about half of a beginner's chakra.
 - Body Flicker by double tap uses chakra stored in the legs; double-tap Space to go up. Until you can do it, a double tap quickly charges the legs.
 - Dashes by releasing R in the air are limited until you land: none for a beginner, up to five with agility, shown as dots under the crosshair. You push off a puff of smoke.
 - Momentum: above 120% of rhythm speed landing no longer stops you. Stop with a downward R dash (hurts without chakra in the legs), with Shift and chakra in the legs, or against a wall: bounce off it or take damage.
 - The pause before a rhythm bounce happens only next to the ground or wall. Legs keep running in rhythm.
 - Stepping off a wall onto a block turns the camera by exactly 90 degrees.
-- Clones distract: they circle your enemy, fake swings, lure mobs away, copy your seals and every visible trace of your chakra, from the shield aura to the fireball. It is only an image: no chakra, no damage.
-- While your torso is charged as a shield, chakra rises off your body in blue-white flames with rare sparks, like the Raikage's cloak. Everyone sees it; in first person there is only a faint glow at the edges.
+- Clones distract: they circle your enemy, fake swings, lure mobs away and copy your seals, but there is no chakra in them.
 - Cinematic bars in chakra jumps and dashes. Meditation texts moved to the right edge of the screen.
 - The technique key is now Mouse 5. If you played 0.7.0, change it in the controls yourself.
 - Both the server and all players need 0.7.1; it does not connect to 0.7.0.
@@ -24,14 +40,12 @@
 - Печать концентрации и медитация в лотосе лечат, с опытом быстрее. Телесная энергия зависит от здоровья: половина здоровья — половина энергии.
 - Умения крепнут с практикой плавно, ранги — только метки на шкале. Шуншин без печатей начинается с пары блоков, прыжок на цель сперва с промахом, на краю блока с ловкостью держишься дольше, Удар молнии можно пробовать рано, но он часто срывается.
 - Вода и стены: до Генина в контроле нужна печать концентрации. Дальше можно и без неё, но чакра уходит быстрее, а к Джонину — уже так же.
-- В ноги помещается в 10 раз больше чакры, а заряжаются они лишь на 10% дольше. Рывок, прыжок и Шуншин берут одну порцию: полных ног хватает примерно на 10 движений, а их сила зависит не от наполнения, а только от контроля. Полный заряд стоит новичку около половины запаса.
 - Шуншин двойным нажатием тратит чакру из ног; двойной пробел — вверх. Пока он не даётся, двойное нажатие быстро заряжает ноги.
 - Рывки отпусканием R в воздухе ограничены до приземления: у новичка ни одного, с ловкостью до пяти, остаток — точки под прицелом. Отталкиваешься от облачка дыма.
 - Инерция: быстрее 120% скорости темпа приземление не останавливает. Встать можно рывком R вниз (без чакры в ногах — с уроном), Shift с чакрой в ногах или о стену: оттолкнись или получишь урон.
 - Пауза перед отскоком в темпе — только у самой земли или стены. Ноги в темпе бегут.
 - Выходишь со стены на верх блока — камера поворачивается ровно на 90°.
-- Клоны отвлекают: кружат вокруг врага, замахиваются, сманивают мобов, повторяют твои печати и весь вид твоей чакры, от ауры щита до огненного шара. Это только картинка: ни чакры, ни урона.
-- Пока туловище заряжено щитом, от тела поднимаются сине-белые языки чакры с редкими искрами, как у Райкаге. Видят все, от первого лица — только слабый отсвет по краям.
+- Клоны отвлекают: кружат вокруг врага, замахиваются, сманивают мобов и повторяют твои печати, но чакры в них нет.
 - Киношные полосы в прыжках и рывках на чакре. Надписи в медитации — у правого края экрана.
 - Чакра в технику — кнопка мыши 5. Если играл в 0.7.0, поменяй её в настройках управления сам.
 - 0.7.1 нужна и серверу, и всем игрокам: с 0.7.0 она не соединяется.
