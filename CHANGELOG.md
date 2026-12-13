@@ -14,6 +14,7 @@
 - The pause before a rhythm bounce happens only next to the ground or wall. Legs keep running in rhythm.
 - Stepping off a wall onto a block turns the camera by exactly 90 degrees.
 - Clones distract: they circle your enemy, fake swings, lure mobs away and copy your seals, but there is no chakra in them.
+- While your torso is charged as a shield, chakra rises off your body in blue-white flames with rare sparks, like the Raikage's cloak. Everyone sees it; in first person there is only a faint glow at the edges.
 - Cinematic bars in chakra jumps and dashes. Meditation texts moved to the right edge of the screen.
 - The technique key is now Mouse 5. If you played 0.7.0, change it in the controls yourself.
 - Both the server and all players need 0.7.1; it does not connect to 0.7.0.
@@ -30,6 +31,7 @@
 - Пауза перед отскоком в темпе — только у самой земли или стены. Ноги в темпе бегут.
 - Выходишь со стены на верх блока — камера поворачивается ровно на 90°.
 - Клоны отвлекают: кружат вокруг врага, замахиваются, сманивают мобов и повторяют твои печати, но чакры в них нет.
+- Пока туловище заряжено щитом, от тела поднимаются сине-белые языки чакры с редкими искрами, как у Райкаге. Видят все, от первого лица — только слабый отсвет по краям.
 - Киношные полосы в прыжках и рывках на чакре. Надписи в медитации — у правого края экрана.
 - Чакра в технику — кнопка мыши 5. Если играл в 0.7.0, поменяй её в настройках управления сам.
 - 0.7.1 нужна и серверу, и всем игрокам: с 0.7.0 она не соединяется.

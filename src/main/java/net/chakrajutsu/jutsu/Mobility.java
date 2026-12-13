@@ -110,11 +110,6 @@ public final class Mobility {
             }
         }
 
-        // Защита видна и другим: вокруг заряженного туловища редкие искры.
-        if (st.torso >= 1f && p.level().getGameTime() % 10 == 0) {
-            p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.05, p.getZ(), 1, 0.3, 0.25, 0.3, 0.0);
-        }
-
         st.legs = Math.max(0f, Math.min(legCap, st.legs));
         st.torso = Math.max(0f, Math.min(cap, st.torso));
         broadcastPose(p, st);
@@ -189,7 +184,12 @@ public final class Mobility {
     private static int bodyFlags(ServerPlayer p, CastState st) {
         return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0)
                 | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT) | (st.lotus ? BodyStatePayload.LOTUS : 0)
-                | st.move << BodyStatePayload.MOVE_SHIFT;
+                | st.move << BodyStatePayload.MOVE_SHIFT | shield(st) << BodyStatePayload.SHIELD_SHIFT;
+    }
+
+    /** Щит виден и другим: сколько чакры в туловище, грубыми ступенями, чтобы не слать пакет на каждую каплю. */
+    private static int shield(CastState st) {
+        return st.torso < 1f ? 0 : Math.max(1, Math.min(BodyStatePayload.SHIELD_MAX, Math.round(st.torso / Limbs.capacity(1f) * BodyStatePayload.SHIELD_MAX)));
     }
 
     /** Стена и бег ниндзя — наблюдателям. */

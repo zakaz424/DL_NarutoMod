@@ -17,7 +17,9 @@ public record BodyStatePayload(int entityId, int flags) implements CustomPacketP
             /** Бит 7: сидит в позе лотоса. */
             LOTUS = 128,
             /** Биты 8–12: движение на чакре (MoveAnim) и чётность его запуска — чтобы повтор начал анимацию заново. */
-            MOVE_SHIFT = 8, MOVE_MASK = 31;
+            MOVE_SHIFT = 8, MOVE_MASK = 31,
+            /** Биты 13–15: сколько чакры в туловище, 0…SHIELD_MAX — для ауры щита (ShieldAura). */
+            SHIELD_SHIFT = 13, SHIELD_MAX = 7;
     public static final Type<BodyStatePayload> TYPE = new Type<>(ChakraJutsuMod.id("body_state"));
     public static final StreamCodec<ByteBuf, BodyStatePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, BodyStatePayload::entityId,
