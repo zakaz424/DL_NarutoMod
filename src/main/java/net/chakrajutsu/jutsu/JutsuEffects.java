@@ -71,6 +71,10 @@ public final class JutsuEffects {
         Vec3 dir = fwd.scale(Math.signum(st.castForward)).subtract(right.scale(Math.signum(st.castStrafe)));
         dir = dir.lengthSqr() < 1.0e-4 ? fwd : dir.normalize();
         double dist = lerp(4f, 10f, t);
+        if (st.castUp) {
+            flickerUp(p, st, dist);
+            return;
+        }
         if (st.castStrafe == 0f) {
             LivingEntity enemy = Targeting.aimed(p, dist);
             Vec3 spot = enemy == null ? null : Targeting.spot(p, enemy, st.castForward < 0f);
@@ -108,6 +112,33 @@ public final class JutsuEffects {
             p.setDeltaMovement(v);
             p.hurtMarked = true;
         }
+    }
+
+    /**
+     * Мерцание вверх: поднимается, пока над головой свободно, под потолком останавливается, в огне и лаве не появляется.
+     * Разбег сохраняется, падение начинается заново; приземление мягче на высоту, которую дало само мерцание.
+     */
+    private static void flickerUp(ServerPlayer p, net.chakrajutsu.chakra.CastState st, double dist) {
+        ServerLevel level = p.serverLevel();
+        AABB box = p.getBoundingBox();
+        double up = 0;
+        for (double d = 0.25; d <= dist + 1.0e-6; d += 0.25) {
+            AABB at = box.move(0, d, 0);
+            if (!level.noCollision(p, at)) break;
+            if (!hazard(level, at)) up = d;
+        }
+        if (up < 1.0) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.flicker_blocked"), true);
+            level.sendParticles(ParticleTypes.SMOKE, p.getX(), p.getY() + 1, p.getZ(), 8, 0.3, 0.4, 0.3, 0.02);
+            return;
+        }
+        Vec3 v = p.getDeltaMovement();
+        vanish(p, p.position().add(0, up, 0), p.getYRot(), p.getXRot());
+        p.setDeltaMovement(v.x, Math.max(0.0, v.y), v.z);
+        p.hurtMarked = true;
+        st.hopY = Double.NaN;
+        st.boostSoften = (float) up + 1.5f;
+        st.boostUntil = level.getGameTime() + 100;
     }
 
     /** Исчез здесь, появился там: дым и свист в обеих точках. */

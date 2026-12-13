@@ -199,16 +199,16 @@ public final class JutsuServer {
     public static final Rank QUICK_FLICKER = Rank.JONIN;
 
     /**
-     * Двойное нажатие клавиши движения. С ранга Джонина — мерцание без печатей на чакре, уже собранной в ногах: уходит
+     * Двойное нажатие клавиши движения или прыжка (вверх). С ранга Джонина — мерцание без печатей на чакре, уже собранной в ногах: уходит
      * столько же, сколько в обычное, влитое до предела владения (меньше в ногах — ближе перенос, пусто — ничего).
      * До Джонина переноса нет: ноги быстро набирают чакру для рывка, тем больше, чем выше ранг.
      */
-    public static void onQuickFlicker(ServerPlayer player, int forward, int strafe) {
+    public static void onQuickFlicker(ServerPlayer player, int forward, int strafe, boolean up) {
         CastState st = player.getData(ModAttachments.CAST);
         JutsuSkill skill = player.getData(ModAttachments.SKILL);
         Jutsu jutsu = Jutsu.BODY_FLICKER;
         if (st.faint || st.infusing || st.lotus || st.wallWalking || st.grabSide > 0 || player.level().getGameTime() < st.horrorUntil
-                || player.isSpectator() || player.isPassenger() || !player.isAlive()) return;
+                || player.isSpectator() || player.isPassenger() || !player.isAlive() || up && player.getAbilities().mayfly) return;
         if (!skill.isUnlocked(jutsu)) return;
         Rank rank = Rank.forJutsu(skill.count(jutsu), jutsu.requiredUses());
         if (rank.ordinal() < QUICK_FLICKER.ordinal()) {
@@ -221,7 +221,9 @@ public final class JutsuServer {
         st.legs = Math.max(0f, st.legs - amount * k);
         st.castForward = Integer.signum(forward);
         st.castStrafe = Integer.signum(strafe);
+        st.castUp = up;
         jutsu.cast(player, amount);
+        st.castUp = false;
         succeed(player, st, jutsu, List.of());
     }
 

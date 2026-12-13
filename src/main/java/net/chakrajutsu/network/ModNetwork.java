@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ModNetwork {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("2");
+        PayloadRegistrar registrar = event.registrar("3");
         registrar.playToServer(SealSequencePayload.TYPE, SealSequencePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals());
@@ -44,7 +44,7 @@ public final class ModNetwork {
         });
         registrar.playToServer(FlickerPayload.TYPE, FlickerPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onQuickFlicker(player, payload.forward(), payload.strafe());
+                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onQuickFlicker(player, payload.forward(), payload.strafe(), payload.up());
             });
         });
         registrar.playToServer(DispelPayload.TYPE, DispelPayload.STREAM_CODEC, (payload, ctx) -> {

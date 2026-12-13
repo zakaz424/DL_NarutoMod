@@ -211,7 +211,9 @@ public final class ClientMovement {
     }
 
     /** Мерцание переносит мгновенно: начатый рывок или полёт на цель обрывается. */
-    static void flickered() {
+    static void flickered(boolean up) {
+        // Вверх — полёт на чакре: ловкость в нём действует, как после прыжка на чакре.
+        if (up) chakraAir = true;
         dashLeft = 0;
         glide = diving = false;
         AimJump.stop();

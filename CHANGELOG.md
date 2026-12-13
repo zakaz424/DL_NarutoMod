@@ -7,7 +7,9 @@
 - Defence: hold Shift while charging and chakra fills the torso instead of the arms. A charged torso absorbs up to 80% of each hit until it runs out; the body diagram shows it.
 - An enemy within dash range is outlined when your legs hold chakra: LMB dashes to them and strikes. In rhythm the flying strike is still free, grows with speed and bounces you off.
 - Chakra dashes put you right in front of the enemy you aim at, or behind them while S is held.
-- Body Flicker without seals from Jonin rank: double-tap W/A/S/D.
+- Body Flicker without seals from Jonin rank: double-tap W/A/S/D, or Space to go up. It uses chakra stored in the legs. Below Jonin a double tap quickly charges the legs for a dash.
+- The concentration seal and lotus meditation heal you, faster with rank.
+- Body energy is capped by health: half health means half body energy.
 - Body animations for chakra movement, visible to other players; while moving on chakra the held item goes between the teeth.
 - Vision narrows with speed; fear from a much stronger player brings warden darkness and a heartbeat.
 - Seal wheel: LMB held before opening forms the hand seal, and the wheel does not reopen until V is released.
@@ -20,7 +22,9 @@
 - Защита: с зажатым Shift чакра заполняет туловище, а не руки. Заряженное туловище гасит до 80% каждого удара, пока чакра не кончится; видно на схеме тела.
 - Если в ногах есть чакра и враг в дальности рывка, он подсвечен контуром: ЛКМ — рывок к нему с ударом. В темпе удар с налёта по-прежнему бесплатный, растёт со скоростью и отбрасывает тебя от врага.
 - Рывок на чакре ставит прямо перед врагом под прицелом, с зажатой S — у него за спиной.
-- Шуншин без печатей с ранга Джонина: двойное нажатие W/A/S/D.
+- Шуншин без печатей с ранга Джонина: двойное нажатие W/A/S/D, двойной пробел — вверх. Тратит чакру, собранную в ногах. До Джонина двойное нажатие быстро заряжает ноги для рывка.
+- Печать концентрации и медитация в лотосе лечат, с рангом быстрее.
+- Телесная энергия зависит от здоровья: половина здоровья — половина энергии.
 - Анимации тела для движений на чакре, видны и другим игрокам; в таком движении предмет из руки — в зубах.
 - Зрение сужается от скорости; страх перед намного более сильным игроком — темнота, как от вардена, и стук сердца.
 - Колесо печатей: ЛКМ, зажатая ещё до колеса, складывает печать в руке, а само колесо не открывается снова, пока не отпустишь V.
