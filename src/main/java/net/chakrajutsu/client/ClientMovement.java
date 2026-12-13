@@ -143,6 +143,8 @@ public final class ClientMovement {
             MoveAnim.stop();
             AimJump.preview(p, false, AimJump.Kind.JUMP, 0f, 0, 0);
             Rhythm.reset();
+            Momentum.stop();
+            dry = 0;
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
             sendState();
             return;
@@ -160,6 +162,8 @@ public final class ClientMovement {
             MoveAnim.stop();
             AimJump.preview(p, false, AimJump.Kind.JUMP, 0f, 0, 0);
             Rhythm.reset();
+            Momentum.stop();
+            dry = 0;
             sendState();
             return;
         }
@@ -176,6 +180,9 @@ public final class ClientMovement {
             tickWater(p);
             tickWall(p, jump);
         }
+        // До того как земля всё сбросит: летел на чакре, с какой скоростью шёл темп.
+        boolean flew = chakraAir || chakraChain;
+        double pace = Rhythm.tempo() ? Rhythm.speed() : 0;
         tickRun(p);
         tickDash(p);
         // До ритма: приземлился на цель — окно отскока открывается в тот же тик, раньше зажатого прыжка.
@@ -185,6 +192,13 @@ public final class ClientMovement {
         Vec3 touch = aimed ? null : touched(p);
         Rhythm.tick(p, p.onGround() || water || grip, held(), dashLeft > 0 || AimJump.active() || TargetDash.active(),
                 planned.length(), touch);
+        boolean on = p.onGround() || water;
+        if (dashLeft > 0) Momentum.flying();
+        else if (aimed || AimJump.active() || TargetDash.active() || held() || Rhythm.focusing() || Rhythm.clinging() || Rhythm.queued()
+                || p.isInWater() && !water || p.isInLava() || p.isFallFlying() || p.onClimbable() || ClientState.horror) Momentum.busy(on);
+        else Momentum.tick(p, planned, pace, flew && !diving && !AimJump.resting(), on, legs());
+        tickDry(p, on);
+        if (on) diving = false;
         MoveAnim.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || p.isInWater() && !water || p.isFallFlying() || Lotus.active(),
                 planned.length(), TargetDash.striking());
         if (!aimed && !TargetDash.active()) {
@@ -200,6 +214,7 @@ public final class ClientMovement {
             p.resetFallDistance();
         }
         else if (!aimed && !AimJump.active() && !TargetDash.active()) clearPath(p);
+        if (Rhythm.queued()) Rhythm.approach(p);
         previewAim(p);
         planned = p.getDeltaMovement();
         wasJump = jump;
@@ -222,6 +237,8 @@ public final class ClientMovement {
         if (up) chakraAir = true;
         dashLeft = 0;
         glide = diving = false;
+        dry = 0;
+        Momentum.stop();
         AimJump.stop();
         TargetDash.stop();
     }
@@ -230,11 +247,15 @@ public final class ClientMovement {
     private static Vec3 touched(LocalPlayer p) {
         if (p.onGround() || water || planned.length() < TOUCH_SPEED) return null;
         if (p.verticalCollision && !p.verticalCollisionBelow && planned.y > 0.2) return new Vec3(0, -1, 0);
-        if (!p.horizontalCollision) return null;
+        return p.horizontalCollision ? wallHit(p, planned) : null;
+    }
+
+    /** Стена, в которую упёрся, двигаясь со скоростью v (нормаль наружу), или null. */
+    static Vec3 wallHit(LocalPlayer p, Vec3 v) {
         Direction best = null;
         double most = 0.1;
         for (Direction d : Direction.Plane.HORIZONTAL) {
-            double into = planned.x * d.getStepX() + planned.z * d.getStepZ();
+            double into = v.x * d.getStepX() + v.z * d.getStepZ();
             if (into > most && !p.level().noCollision(p, p.getBoundingBox().move(d.getStepX() * 0.06, 0, d.getStepZ() * 0.06))) {
                 best = d;
                 most = into;
@@ -694,6 +715,7 @@ public final class ClientMovement {
         dashFresh = sameTick;
         glide = false;
         diving = true;
+        dry = 0;
         airDashDelay = AFTER_DASH;
         p.setDeltaMovement(dashVelocity);
         Rhythm.startDive();
@@ -703,6 +725,43 @@ public final class ClientMovement {
     /** Прибавка скорости рывка вниз за единицу чакры в ногах (блоков в тик) и его предел. */
     private static final double DIVE_PER_LEGS = 0.03, DIVE_MAX = 3.9;
     private static boolean diving;
+    /** Рывок вниз без чакры: скорость, которую погасит земля ценой урона (0 — не летит), и как быстро летит он сам. */
+    private static double dry;
+    private static final double DRY_DIVE = 2.0;
+    private static final int DRY_TICKS = 6;
+
+    /** Остановиться о землю без чакры в ногах: падает отвесно, разгон теряет, удар ранит. */
+    private static void dryDive(LocalPlayer p) {
+        double lost = Math.max(planned.length(), Rhythm.speed());
+        Rhythm.stop();
+        Momentum.stop();
+        dashVelocity = new Vec3(0, -DRY_DIVE, 0);
+        dashLeft = DRY_TICKS;
+        dashFresh = glide = false;
+        diving = true;
+        dry = lost;
+        airDashDelay = AFTER_DASH;
+        p.setDeltaMovement(dashVelocity);
+        MoveAnim.play(MoveAnim.DIVE);
+    }
+
+    private static void tickDry(LocalPlayer p, boolean on) {
+        if (dry <= 0 || !on && !held() && !p.isInWater()) return;
+        if (p.onGround() && !water) PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.STOMP, (float) dry));
+        dry = 0;
+    }
+
+    /** Врезался на скорости в стену и не оттолкнулся. */
+    static void slam(LocalPlayer p, double speed) {
+        PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.SLAM, (float) speed));
+    }
+
+    /** Тормозит ногами: немного чакры уходит сразу. */
+    static void brake(LocalPlayer p, float cost) {
+        spent += cost;
+        PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.BRAKE, cost));
+        p.playSound(SoundEvents.BREEZE_SLIDE, 0.5f, 1.1f);
+    }
 
     /** Сам полёт рывка: длина в блоках, за сколько тиков. Отсюда же считается следующий отскок в ритме. */
     private static void launch(LocalPlayer p, Vec3 dir, double distance, int ticks, boolean sameTick) {
@@ -717,6 +776,7 @@ public final class ClientMovement {
     private static void fly(LocalPlayer p, Vec3 d, double distance, int ticks, boolean sameTick) {
         dashVelocity = d.scale(distance / ticks);
         diving = false;
+        dry = 0;
         dashLeft = ticks;
         dashFresh = sameTick;
         glide = false;
@@ -857,6 +917,8 @@ public final class ClientMovement {
         if (!Rhythm.tempo() && !AimJump.resting() || !sureFooted() || AimJump.active() || TargetDash.active() || Rhythm.focusing() || dashLeft > 0 || water || p.isInWater()
                 || wallSide >= 0 || grabSide >= 0 || reachTarget != null || v.y > 0) return false;
         if (p.onGround()) {
+            // Разогнался сильнее — край не держит, несёт дальше (Momentum).
+            if (Momentum.active() || !AimJump.resting() && Math.max(planned.length(), Rhythm.speed()) >= Momentum.FROM) return false;
             if (stuck && supported(p, Vec3.ZERO)) {
                 // Уже держится за край — стоит, пока окно открыто.
                 p.setDeltaMovement(0, v.y, 0);
@@ -922,7 +984,7 @@ public final class ClientMovement {
 
     /** Летит рывком, в темпе или бежит на чакре: блок высотой в один не помеха. */
     private static boolean fast(LocalPlayer p) {
-        return wallSide < 0 && grabSide < 0 && reachTarget == null && (Rhythm.tempo() || dashLeft > 0 || glide || chakraRunning(p));
+        return wallSide < 0 && grabSide < 0 && reachTarget == null && (Rhythm.tempo() || Momentum.active() || dashLeft > 0 || glide || chakraRunning(p));
     }
 
     private static final double STEP = 1.0625, STEP_MAX = 2.2;
@@ -1747,15 +1809,22 @@ public final class ClientMovement {
         }
         // На бегу, сойдя с края без прыжка, рывка нет (магнит к земле): только после прыжка или если уже не бежит.
         // Сразу после взлёта R можно спокойно отпустить (чтобы ловить темп): рывок сработает только после отката.
-        if (airDashDelay > 0 || AimJump.active() || Rhythm.catching() || ClientEvents.claimed() || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
+        // Смотришь вниз и летишь слишком быстро — рывок в землю, чтобы остановиться: его не держат ни окно темпа, ни счёт рывков.
+        boolean down = p.getXRot() > 45f, halt = down && !Rhythm.focusing() && !Rhythm.queued() && (chakraAir || chakraChain)
+                && Math.max(planned.length(), Rhythm.tempo() ? Rhythm.speed() : 0) >= Momentum.FROM;
+        if (airDashDelay > 0 || AimJump.active() || Rhythm.catching() && !halt || ClientEvents.claimed() || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
         float legs = legs();
-        if (legs < Limbs.BOOST_MIN || AirDash.left() <= 0) return; // рывков в воздухе столько, сколько даёт ловкость
-        AirDash.spend();
+        if (legs < Limbs.BOOST_MIN) {
+            if (halt) dryDive(p);
+            return;
+        }
+        boolean spare = AirDash.left() > 0; // рывков в воздухе столько, сколько даёт ловкость
+        if (!spare && !halt) return;
+        if (spare) AirDash.spend();
         Vec3 look = p.getLookAngle();
         AirDash.puff(p, look);
         // Смотришь вниз круче 45° — рывок вниз, чтобы быстрее приземлиться (приземление смягчается сильнее). Но внизу противник — к нему.
-        boolean down = p.getXRot() > 45f;
-        float enemy = down ? dashToEnemy(p, legs, 1.0) : -1f;
+        float enemy = down && spare ? dashToEnemy(p, legs, 1.0) : -1f;
         if (enemy >= 0) boost(p, MoveBoostPayload.DASH_DOWN, enemy);
         else if (down) {
             startDive(p, look, legs, false);
@@ -1806,6 +1875,8 @@ public final class ClientMovement {
         climbTicks = -1;
         jumped = magnet = chakraAir = chakraChain = false;
         Rhythm.reset();
+        Momentum.stop();
+        dry = 0;
         AimJump.stop();
         TargetDash.reset();
         AirDash.restore();

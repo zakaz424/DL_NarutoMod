@@ -109,7 +109,7 @@ final class DistractGoal extends Goal {
 
     private boolean ownerBusy() {
         CastState st = owner.getData(ModAttachments.CAST);
-        return st.infusing || st.prepared != null;
+        return st.infusing || st.handMode != net.chakrajutsu.network.HandPosePayload.NONE;
     }
 
     /** С кем дерётся хозяин: кто ударил его, кого ударил он, кто за ним охотится, иначе ближайший враждебный моб на виду. */

@@ -310,6 +310,18 @@ public final class Mobility {
         }
     }
 
+    /** Удар на скорости (блоков в тик): урон за каждую единицу сверх CRASH_FROM, но не меньше CRASH_LEAST; быстрее CRASH_MAX не летают. */
+    private static final float CRASH_DAMAGE = 2.5f, CRASH_FROM = 1.2f, CRASH_LEAST = 1f, CRASH_MAX = 4.2f;
+
+    /** Врезался в стену или встал рывком в землю без чакры: чем быстрее нёсся, тем больнее. */
+    private static void crash(ServerPlayer p, boolean wall, float speed) {
+        if (!(speed > 0f)) return;
+        float damage = Math.max(CRASH_LEAST, CRASH_DAMAGE * (Math.min(CRASH_MAX, speed) - CRASH_FROM));
+        p.hurt(wall ? p.damageSources().flyIntoWall() : p.damageSources().fall(), damage);
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), damage > 4f ? SoundEvents.PLAYER_BIG_FALL : SoundEvents.PLAYER_SMALL_FALL,
+                SoundSource.PLAYERS, 0.8f, 0.9f);
+    }
+
     /** Клиент сделал усиленный прыжок/рывок: списываем чакру из ног. */
     public static void onBoost(ServerPlayer p, int kind, float used) {
         CastState st = p.getData(ModAttachments.CAST);
@@ -325,6 +337,15 @@ public final class Mobility {
             // Зацепился за стену в воздухе: падение прервано.
             p.resetFallDistance();
             chakra.trainAgility(AGILITY_GRAB);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.SLAM || kind == net.chakrajutsu.network.MoveBoostPayload.STOMP) {
+            crash(p, kind == net.chakrajutsu.network.MoveBoostPayload.SLAM, used);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.BRAKE) {
+            st.legs -= Math.max(0f, Math.min(used, st.legs));
+            p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.25, 0.05, 0.25, 0.01);
             return;
         }
         chakra.trainAgility(kind == net.chakrajutsu.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);

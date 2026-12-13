@@ -33,7 +33,8 @@ public final class Rhythm {
     /** Предел длины рывка (блоки) и скорости (блоков в тик). */
     private static final double MAX_DISTANCE = 25, MAX_SPEED = 4.2;
     /** Темп: с такой скоростью (блоков в тик) летит рывок или ударился о землю. Отскок короче MIN_DISTANCE — разгон иссяк. */
-    private static final double TEMPO_SPEED = 2.4, TEMPO_IMPACT = 2.0;
+    private static final double TEMPO_SPEED = 2.4;
+    static final double TEMPO_IMPACT = 2.0;
     private static final double MIN_DISTANCE = 4.5;
     /** Набрал скорость падением или рывком вниз: за сколько тиков пролетит отскок, который из неё получится. */
     private static final int IMPACT_TICKS = 5;
@@ -47,6 +48,15 @@ public final class Rhythm {
     private static final int COYOTE = 3;
     /** Сколько тиков персонаж висит перед отскоком, выбирая направление. */
     private static final int FOCUS = 6;
+    /** Висит только у самой опоры, не дальше этого (блоки). Нажал раньше — сперва долетает и встаёт в HOVER_STOP от неё. */
+    private static final double HOVER_MAX = 1.0, HOVER_STOP = 0.4;
+    /** ЛКМ уже нажата, но до опоры ещё далеко: долетает, и только там замирает; сколько тиков ждёт опору. */
+    private static boolean queued;
+    private static int queuedTicks;
+    private static final int QUEUE_MAX = 10;
+    /** Стена, о которую ударился: с какой скоростью; на скольжении по земле — держится и стоя на ней. */
+    private static double slam;
+    private static boolean crashed;
     /** Сколько тиков на земле разгон ещё не потерян. */
     private static final int GAP = 12;
     /** На сколько тиков вперёд считается приземление: стрелка сходится чуть раньше окна. */
@@ -95,6 +105,8 @@ public final class Rhythm {
     static double chain() {
         combo++;
         groundTicks = focus = cling = pass = 0;
+        queued = crashed = false;
+        Momentum.stop();
         passed = false;
         landed = window = aimed = late = dive = lapsed = false;
         offEdge = 0;
@@ -134,6 +146,8 @@ public final class Rhythm {
         passed = surface != null;
         struck = null;
         groundTicks = focus = cling = pass = passAway = 0;
+        queued = crashed = false;
+        Momentum.stop();
         landed = window = aimed = late = dive = lapsed = false;
         offEdge = 0;
         landing = -1;
@@ -167,6 +181,7 @@ public final class Rhythm {
     static void stop() {
         distance = 0;
         combo = focus = cling = pass = 0;
+        queued = crashed = false;
         tempo = landed = window = late = dive = lapsed = false;
         offEdge = 0;
         landing = -1;
@@ -206,6 +221,7 @@ public final class Rhythm {
         if (combo == 0) combo = 1;
         tempo = true;
         struck = e;
+        queued = crashed = false;
         surface = new Vec3(out.x, STRIKE_LIFT, out.z).normalize();
         landed = window = late = dive = lapsed = false;
         pass = cling = offEdge = 0;
@@ -235,6 +251,52 @@ public final class Rhythm {
         return focus > 0;
     }
 
+    /** Нажал отскок и долетает до опоры. */
+    static boolean queued() {
+        return queued;
+    }
+
+    /** Долетает до опоры: последний тик укорачивается, чтобы замереть у неё, а не удариться. */
+    static void approach(LocalPlayer p) {
+        Vec3 pos = p.position(), v = p.getDeltaMovement();
+        BlockHitResult hit = p.level().clip(new ClipContext(pos, pos.add(v), ClipContext.Block.COLLIDER,
+                p.isInWater() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY, p));
+        if (hit.getType() == HitResult.Type.MISS || hit.getDirection() == net.minecraft.core.Direction.DOWN) return;
+        p.setDeltaMovement(hit.getLocation().add(Vec3.atLowerCornerOf(hit.getDirection().getNormal()).scale(HOVER_STOP)).subtract(pos));
+    }
+
+    /** Опора, от которой оттолкнётся, не дальше HOVER_MAX. */
+    private static boolean near(LocalPlayer p) {
+        Vec3 to = (surface == null ? UP() : surface).scale(-HOVER_MAX);
+        return !p.level().noCollision(p, p.getBoundingBox().expandTowards(to))
+                || p.level().clip(new ClipContext(p.position(), p.position().add(to), ClipContext.Block.COLLIDER,
+                p.isInWater() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY, p)).getType() != HitResult.Type.MISS;
+    }
+
+    /** Замирает у опоры перед отскоком. */
+    private static void hang(LocalPlayer p, int time) {
+        queued = crashed = false;
+        focus = time;
+        ClientMovement.hover(p);
+    }
+
+    /** Несло по земле и ударило о стену: окно отскока от неё. Не оттолкнулся — урон. */
+    static void crash(LocalPlayer p, Vec3 normal, double speed) {
+        gain(speed);
+        late = true;
+        window = false;
+        open(p);
+        if (!window) {
+            stop();
+            ClientMovement.slam(p, speed);
+            return;
+        }
+        surface = normal;
+        cling = AFTER_LATE;
+        slam = speed;
+        crashed = true;
+    }
+
     /** Коснулся в темпе стены или потолка и держится на них, пока открыто окно. */
     static boolean clinging() {
         return cling > 0;
@@ -242,7 +304,7 @@ public final class Rhythm {
 
     /** Окно открыто или персонаж ловит концентрацию. */
     static boolean holding() {
-        return window || focus > 0;
+        return window || focus > 0 || queued;
     }
 
     /** Сейчас ловят темп: отпущенная R не должна сбить скорость рывком в воздухе. */
@@ -311,9 +373,23 @@ public final class Rhythm {
             }
             return;
         }
-        if (grounded) cling = 0;
+        if (queued) {
+            if (grounded || touch != null || near(p)) {
+                if (grounded) surface = null;
+                else if (touch != null) surface = touch;
+                hang(p, FOCUS);
+            } else if (++queuedTicks > QUEUE_MAX) queued = false;
+            return;
+        }
+        if (grounded && !crashed) cling = 0;
         if (cling > 0) {
-            if (--cling == 0) stop(); // не оттолкнулся — падает
+            if (--cling == 0) {
+                // Не оттолкнулся — падает; на большой скорости удар о стену ранит.
+                double hit = slam;
+                boolean hurts = crashed || hit >= Momentum.FROM;
+                stop();
+                if (hurts) ClientMovement.slam(p, hit);
+            }
             return;
         }
         if (!grounded && touch != null && tempo && (dashing || !landed)) {
@@ -321,6 +397,7 @@ public final class Rhythm {
             if (window) {
                 surface = touch;
                 cling = AFTER_LATE;
+                slam = touch.y == 0 ? Math.max(speed, speed()) : 0;
                 return;
             }
         }
@@ -422,7 +499,7 @@ public final class Rhythm {
     }
     /** Окно открыто и ЛКМ сейчас — отскок, а не удар. */
     static boolean ready() {
-        return (window && (moving() || dive || cling > 0) || pass > 0) && focus == 0 && handsFree();
+        return (window && (moving() || dive || cling > 0) || pass > 0) && focus == 0 && !queued && handsFree();
     }
 
     /** ЛКМ сейчас свободна: экран и колесо закрыты, печать руки не сложена, техника не действует. */
@@ -449,12 +526,18 @@ public final class Rhythm {
         while (attack.consumeClick()) { }
         swallow = attack.isDown();
         if (!window) surface = passNormal; // окна у земли нет — отталкивается от стены, мимо которой летит
+        // Далеко от опоры не зависает: сперва долетит. Сошёл с края — отскакивает сразу, без паузы над обрывом.
+        boolean now = !window || cling > 0 || landed || near(mc.player);
+        int time = offEdge > 0 ? 1 : FOCUS;
         window = false;
         pass = 0;
-        focus = FOCUS;
         cling = 0;
         sprinting = mc.player.isSprinting() || ClientMovement.edgeHeld() && ClientMovement.inputForward() > 0;
-        ClientMovement.hover(mc.player);
+        if (now) hang(mc.player, time);
+        else {
+            queued = true;
+            queuedTicks = 0;
+        }
         mc.player.playSound(SoundEvents.BREEZE_INHALE, 0.25f, 1.6f);
     }
 
@@ -466,12 +549,12 @@ public final class Rhythm {
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
-        boolean can = ready(), open = can && window, side = can && !window, hang = focus > 0;
+        boolean can = ready(), open = can && window, side = can && !window, hang = focus > 0 || queued;
         float part = delta.getGameTimeDeltaPartialTick(false);
         // Окно: виньетка вспыхивает сразу и сжимается к краю, пока время уходит. Концентрация: густеет до вылета.
         float ahead = landed || cling > 0 ? 0f : Math.max(0f, Math.min(BEFORE, landing < 0 ? BEFORE : landing - part));
         float left = open ? cling > 0 ? (cling - part) / AFTER_LATE : Math.max(0f, (ahead + after() - (landed ? groundTicks + part : 0f)) / (BEFORE + AFTER)) : 0f;
-        float want = hang ? 0.6f + 0.4f * (1f - (focus - part) / FOCUS) : open ? 0.3f + 0.6f * left : 0f;
+        float want = hang ? focus > 0 ? 0.6f + 0.4f * (1f - (focus - part) / FOCUS) : 0.6f : open ? 0.3f + 0.6f * left : 0f;
         shownVignette += (want - shownVignette) * (want > shownVignette ? 0.5f : 0.25f);
         int w = g.guiWidth(), h = g.guiHeight();
         Matrix4f m = g.pose().last().pose();

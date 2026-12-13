@@ -17,7 +17,9 @@ public record MoveBoostPayload(int kind, float used) implements CustomPacketPayl
             /** Отскок в ритме: без чакры. */
             HOP = 6,
             /** Рывок отпусканием клавиши чакры в воздухе: отталкивается от облачка дыма. */
-            AIR_DASH = 7;
+            AIR_DASH = 7,
+            /** Не движение, а расплата за разгон; used — скорость: врезался в стену, рывок в землю без чакры. Торможение Shift — used чакры. */
+            SLAM = 8, STOMP = 9, BRAKE = 10;
     public static final Type<MoveBoostPayload> TYPE = new Type<>(ChakraJutsuMod.id("move_boost"));
     public static final StreamCodec<ByteBuf, MoveBoostPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MoveBoostPayload::kind,
