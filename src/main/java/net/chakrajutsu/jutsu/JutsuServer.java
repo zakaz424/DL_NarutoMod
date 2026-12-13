@@ -40,6 +40,14 @@ public final class JutsuServer {
     /** Поза лотоса: синяя чакра возвращается во столько раз быстрее, чем под одной печатью; телесная — столько в тик. */
     public static final float LOTUS_MULT = 2f, LOTUS_BODY = 0.12f;
 
+    /**
+     * Здоровье под печатью концентрации: единиц за раз (раз в HEAL_PERIOD тиков) по рангу концентрации; сердце — 2 единицы.
+     * Академия лечит сердце за 8 с, Санин — за 2 с; в лотосе вдвое быстрее.
+     */
+    public static final float[] CONCENTRATION_HEAL = {0.25f, 0.4f, 0.6f, 0.8f, 1f};
+    public static final int HEAL_PERIOD = 20;
+    public static final float LOTUS_HEAL_MULT = 2f;
+
     /** Частицы концентрации: с рангом гуще и спокойнее. */
     private static void concentrationAura(ServerPlayer player, ServerLevel level, Rank rank, long now) {
         if (now % 4 != 0) return;
@@ -256,6 +264,9 @@ public final class JutsuServer {
                     // Опыт концентрации — только реально восстановленная чакра (полный запас ничего не даёт).
                     chakra.addMeditation(chakra.regenSpirit(regen));
                     concentrationAura(player, level, rank, now);
+                    if (now % HEAL_PERIOD == 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
+                        player.heal(CONCENTRATION_HEAL[rank.ordinal()] * (st.lotus ? LOTUS_HEAL_MULT : 1f));
+                    }
                     if (st.lotus) lotusAura(player, chakra, level, now);
                 } else {
                     chakra.regenSpirit(regen);
