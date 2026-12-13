@@ -33,7 +33,7 @@ public final class HandStrike {
         /** Игрок её знает (выучил по свитку) и она сейчас подходит. */
         boolean available(ServerPlayer player);
 
-        /** Нужный контроль (ранг): Расенган — RASENGAN_CONTROL, Райкири — RAIKIRI_CONTROL. Ниже — чакра не держит форму. */
+        /** Нужный контроль (ранг): Расенган — RASENGAN_CONTROL, Райкири — RAIKIRI_CONTROL. Ниже — срывается с шансом Access.slip. */
         default net.chakrajutsu.chakra.Rank minControl() {
             return net.chakrajutsu.chakra.Rank.ACADEMY;
         }
@@ -42,7 +42,7 @@ public final class HandStrike {
         void strike(ServerPlayer player, LivingEntity target, float chakra, LivingIncomingDamageEvent event);
     }
 
-    /** Требуемый контроль для будущих ударных техник. */
+    /** Метка контроля, с которой будущие ударные техники уже не срываются; ниже их можно пробовать (Access.slip). */
     public static final net.chakrajutsu.chakra.Rank RASENGAN_CONTROL = net.chakrajutsu.chakra.Rank.CHUNIN,
             RAIKIRI_CONTROL = net.chakrajutsu.chakra.Rank.JONIN;
 

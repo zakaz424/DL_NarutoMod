@@ -12,8 +12,6 @@ public final class Limbs {
     public static final float WALL_MIN = 6f;
     /** Меньше этого в ногах — усиленного прыжка/рывка не будет. */
     public static final float BOOST_MIN = 4f;
-    /** Ниже этого контроля ходьба по воде и стенам требует печати концентрации. */
-    public static final float LOW_CONTROL = 0.25f;
     /** Печать экономной концентрации повышает контроль на столько. */
     public static final float CONCENTRATION_BONUS = 0.25f;
 
@@ -61,17 +59,8 @@ public final class Limbs {
         return 0.75f + 0.5f * Math.max(0f, Math.min(1f, control));
     }
 
-    /** Двойное нажатие клавиши движения, пока мерцание не стало частью тела: до скольких чакры наполняет ноги — растёт с владением. */
-    public static float quickLegs(float flicker) {
-        return 12f + 6f * flicker;
-    }
-
     public static float effectiveControl(float control, boolean concentration) {
         return Math.min(1f, control + (concentration ? CONCENTRATION_BONUS : 0f));
-    }
-
-    public static boolean canWalkOnSurfaces(float control, boolean concentration) {
-        return control >= LOW_CONTROL || concentration;
     }
 
     /**

@@ -125,9 +125,10 @@ public final class ClientMovement {
         return Math.max(0f, ClientState.legs - spent);
     }
 
-    private static boolean canSurf() {
+    /** Контроль слаб: на воде и стене чакра уходит из ног заметно быстрее (Access.surfaceDrain). */
+    private static boolean leaksFast() {
         float share = ClientState.bodyMax > 0 ? ClientState.body / ClientState.bodyMax : 1f;
-        return Limbs.canWalkOnSurfaces(Limbs.conditioned(ClientState.control, share), ClientState.concentration);
+        return net.chakrajutsu.chakra.Access.surfaceDrain(Limbs.conditioned(ClientState.control, share), ClientState.concentration) > 1.5f;
     }
 
     @SubscribeEvent
@@ -330,9 +331,9 @@ public final class ClientMovement {
         return false;
     }
 
-    /** Подсказка без цифр: чакры хватает, но контроля мало — нужна печать концентрации. */
+    /** Подсказка без цифр, когда встал на воду или стену: контроля мало, чакру удержит печать концентрации. */
     private static void hintConcentration(LocalPlayer p) {
-        if (p.tickCount - lastHintTick < 60) return;
+        if (!leaksFast() || p.tickCount - lastHintTick < 60) return;
         lastHintTick = p.tickCount;
         p.displayClientMessage(Component.translatable("msg.chakrajutsu.need_concentration"), true);
     }
@@ -347,7 +348,7 @@ public final class ClientMovement {
         boolean enough = legs >= Limbs.WATER_MIN;
         // Шифт — нырнуть, но не в первые тики: шифт+прыжок — усиленный прыжок с воды.
         boolean dive = shiftTicks > 6 && !p.input.jumping;
-        boolean able = enough && canSurf() && !dive;
+        boolean able = enough && !dive;
         BlockPos feet = BlockPos.containing(p.getX(), p.getY() + 0.05, p.getZ());
         double surface = Double.NaN;
         boolean deep = false;
@@ -381,7 +382,6 @@ public final class ClientMovement {
             deep = false;
         }
         boolean nearWater = deep || !Double.isNaN(surface);
-        if (nearWater && enough && !canSurf()) hintConcentration(p);
 
         // Под водой: зажатая R (копишь чакру в ногах) выталкивает к поверхности.
         if (deep && able && ClientEvents.charging()) {
@@ -416,6 +416,7 @@ public final class ClientMovement {
             p.resetFallDistance();
             p.setSwimming(false);
             if (!water) {
+                hintConcentration(p);
                 splash(p, 10);
                 p.playSound(SoundEvents.PLAYER_SPLASH, 0.35f, 1.6f);
             }
@@ -475,12 +476,9 @@ public final class ClientMovement {
                     && !Minecraft.getInstance().options.keySprint.isDown();
             pushTicks = into ? pushTicks + 1 : 0;
             if (into && pushTicks >= 4 && legs >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
-                if (!canSurf()) {
-                    hintConcentration(p);
-                } else {
-                    attach(p, p.getDirection().get2DDataValue());
-                    p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
-                }
+                attach(p, p.getDirection().get2DDataValue());
+                hintConcentration(p);
+                p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
             }
             // Зацеп в воздухе (отдельно от хождения по стене): летишь возле стены с зажатым Shift — нажатым сейчас или заранее.
             if (grabSide >= 0) {
@@ -503,7 +501,7 @@ public final class ClientMovement {
         boolean ceiling = wallSide == WallState.CEILING;
         Direction side = WallState.into(wallSide);
         Vec3 out = WallState.out(wallSide);
-        if (legs < Limbs.WALL_MIN || !canSurf() || water) {
+        if (legs < Limbs.WALL_MIN || water) {
             detach(p, p.getDeltaMovement().add(out.scale(0.15)));
             return;
         }
@@ -896,9 +894,17 @@ public final class ClientMovement {
     /** Сход ниже этого — край, а не ступенька; на сколько ниже верха блока ещё можно подтянуться. */
     private static final double EDGE_DROP = 1.05, EDGE_PULL = 1.25;
 
-    /** Ловкость от чуунина: приземлился в темпе на край блока — удержится. */
-    static boolean sureFooted() {
-        return chakraChain && net.chakrajutsu.chakra.Rank.forAgility(ClientState.agility).ordinal() >= net.chakrajutsu.chakra.Rank.CHUNIN.ordinal();
+    /** Сколько тиков уже держится на этом краю; дольше, чем даёт ловкость (Access.edgeTicks), не удержится. */
+    private static int edgeTicks;
+
+    /** Приземлился в темпе на край блока — ловкость ещё держит его. */
+    private static boolean sureFooted() {
+        return chakraChain && edgeTicks < net.chakrajutsu.chakra.Access.edgeTicks(ClientState.agility);
+    }
+
+    /** Сошёл с края в темпе: столько тиков ещё ловится отскок. */
+    static int coyote() {
+        return chakraChain ? net.chakrajutsu.chakra.Access.coyoteTicks(ClientState.agility) : 0;
     }
 
     static boolean edgeHeld() {
@@ -913,6 +919,8 @@ public final class ClientMovement {
     private static boolean gripEdge(LocalPlayer p) {
         boolean stuck = edgeHeld;
         edgeHeld = false;
+        if (stuck) edgeTicks++;
+        else if (!p.onGround()) edgeTicks = 0;
         Vec3 v = p.getDeltaMovement();
         if (!Rhythm.tempo() && !AimJump.resting() || !sureFooted() || AimJump.active() || TargetDash.active() || Rhythm.focusing() || dashLeft > 0 || water || p.isInWater()
                 || wallSide >= 0 || grabSide >= 0 || reachTarget != null || v.y > 0) return false;
@@ -948,10 +956,11 @@ public final class ClientMovement {
         }
         if (!p.horizontalCollision || planned.horizontalDistance() < 0.1) return false;
         Vec3 way = new Vec3(planned.x, 0, planned.z).normalize();
+        double pull = EDGE_PULL * net.chakrajutsu.chakra.Access.edgePull(ClientState.agility);
         for (Vec3 dir : new Vec3[]{way, new Vec3(Math.signum(way.x), 0, 0), new Vec3(0, 0, Math.signum(way.z))}) {
             if (dir.lengthSqr() < 0.5) continue;
             Vec3 in = dir.scale(0.35);
-            for (double r = 0.0625; r <= EDGE_PULL; r += 0.0625) {
+            for (double r = 0.0625; r <= pull; r += 0.0625) {
                 var up = p.getBoundingBox().move(0, r, 0);
                 if (!p.level().noCollision(p, up) || !clear(p, up, in)) continue;
                 var on = up.move(in);
@@ -1575,10 +1584,6 @@ public final class ClientMovement {
     /** Ctrl на зацепе: с чакрой в ногах встаёт на стену или потолок и идёт по ним. */
     private static boolean walkFromGrab(LocalPlayer p, Direction d) {
         if (legs() < Limbs.WALL_MIN) return false;
-        if (!canSurf()) {
-            hintConcentration(p);
-            return false;
-        }
         int side = grabSide;
         if (side == WallState.CEILING) {
             Vec3 to = WallState.transition(p, p.position(), -1, side);
@@ -1595,6 +1600,7 @@ public final class ClientMovement {
         endGrab(p, Vec3.ZERO);
         wallCooldown = 0;
         attach(p, side);
+        hintConcentration(p);
         p.playSound(SoundEvents.STONE_STEP, 0.5f, 1.1f);
         return true;
     }

@@ -5,9 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.jutsu.Jutsu;
-import net.chakrajutsu.jutsu.JutsuServer;
 import net.chakrajutsu.jutsu.Targeting;
-import net.chakrajutsu.chakra.Limbs;
+import net.chakrajutsu.chakra.Access;
 import net.chakrajutsu.chakra.Rank;
 import net.chakrajutsu.network.FlickerPayload;
 import net.neoforged.api.distmarker.Dist;
@@ -18,17 +17,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
 /**
- * Телесное мерцание без печатей: техника стала частью тела (ранг владения от Джонина) — двойное нажатие клавиши движения
+ * Телесное мерцание без печатей: техника входит в тело постепенно (Access.flickerReach) — двойное нажатие клавиши движения
  * переносит в эту сторону на чакре, собранной в ногах. Противник под прицелом: W W — прямо перед ним, S S — за спину. Прыжок дважды — вверх.
- * До Джонина двойное нажатие только быстро заряжает ноги для рывка. Ранг и чакру проверяет сервер.
+ * Пока переносить рано или нечем, двойное нажатие быстро заряжает ноги для рывка. Владение и чакру проверяет сервер.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 final class QuickFlicker {
     /** Второе нажатие той же клавиши не позже этого (мс). */
     static final long DOUBLE_MS = 250;
-    /** Дальше этого мерцание не переносит (JutsuEffects.bodyFlicker). */
-    private static final double REACH = 10;
-
     private static int last = -1;
     private static long lastAt;
 
@@ -66,15 +62,12 @@ final class QuickFlicker {
         last = twice ? -1 : key; // третье нажатие подряд — уже новое первое
         lastAt = now;
         if (!twice || !able(p)) return;
-        boolean jump = rank().ordinal() >= JutsuServer.QUICK_FLICKER.ordinal();
-        if (jump ? ClientMovement.legs() < Jutsu.BODY_FLICKER.minChakra : ClientMovement.legs() >= Limbs.quickLegs(Rank.jutsuScale(ClientState.count(Jutsu.BODY_FLICKER), Jutsu.BODY_FLICKER.requiredUses()))) return;
+        float mastery = Rank.jutsuScale(ClientState.count(Jutsu.BODY_FLICKER), Jutsu.BODY_FLICKER.requiredUses()), reach = Access.flickerReach(mastery);
+        boolean jump = reach > 0f && ClientMovement.legs() >= Jutsu.BODY_FLICKER.minChakra;
+        if (!jump && ClientMovement.legs() >= Access.quickLegs(mastery)) return;
         if (jump) ClientMovement.flickered(key == UP);
-        if (jump && key == 2 && Targeting.aimed(p, REACH) != null) TargetDash.latchBack();
+        if (jump && key == 2 && Targeting.aimed(p, reach) != null) TargetDash.latchBack();
         PacketDistributor.sendToServer(new FlickerPayload(key == 0 ? 1 : key == 2 ? -1 : 0, key == 1 ? 1 : key == 3 ? -1 : 0, key == UP));
-    }
-
-    private static Rank rank() {
-        return Rank.forJutsu(ClientState.count(Jutsu.BODY_FLICKER), Jutsu.BODY_FLICKER.requiredUses());
     }
 
     /** Не мешает остальному: на стене, в окне ритма и с руками в печатях клавиши движения значат другое. */

@@ -7,7 +7,8 @@
 - Defence: hold Shift while charging and chakra fills the torso instead of the arms. A charged torso absorbs up to 80% of each hit until it runs out; the body diagram shows it.
 - An enemy within dash range is outlined when your legs hold chakra: LMB dashes to them and strikes. In rhythm the flying strike is still free, grows with speed and bounces you off.
 - Chakra dashes put you right in front of the enemy you aim at, or behind them while S is held.
-- Body Flicker without seals from Jonin rank: double-tap W/A/S/D, or Space to go up. It uses chakra stored in the legs. Below Jonin a double tap quickly charges the legs for a dash.
+- Body Flicker without seals: double-tap W/A/S/D, or Space to go up. It uses chakra stored in the legs. With practice it starts at a couple of blocks and grows to full range; before that a double tap quickly charges the legs for a dash.
+- Nothing unlocks at a rank any more. Jumping onto a target works early but misses until you practise, holding on to a ledge lasts longer with agility, Lightning Strike can be tried with little control but slips more often, and walking on water and walls without the concentration seal is possible but drains chakra faster.
 - The concentration seal and lotus meditation heal you, faster with practice.
 - Dashes by releasing R in the air are limited until you land: none for a beginner, more with agility, up to five; faint dots under the crosshair show what is left. You push off a small puff of smoke, with its own animation.
 - Legs keep running in rhythm hops and dashes, each leap starts from the other foot.
@@ -30,7 +31,8 @@
 - Защита: с зажатым Shift чакра заполняет туловище, а не руки. Заряженное туловище гасит до 80% каждого удара, пока чакра не кончится; видно на схеме тела.
 - Если в ногах есть чакра и враг в дальности рывка, он подсвечен контуром: ЛКМ — рывок к нему с ударом. В темпе удар с налёта по-прежнему бесплатный, растёт со скоростью и отбрасывает тебя от врага.
 - Рывок на чакре ставит прямо перед врагом под прицелом, с зажатой S — у него за спиной.
-- Шуншин без печатей с ранга Джонина: двойное нажатие W/A/S/D, двойной пробел — вверх. Тратит чакру, собранную в ногах. До Джонина двойное нажатие быстро заряжает ноги для рывка.
+- Шуншин без печатей: двойное нажатие W/A/S/D, двойной пробел — вверх. Тратит чакру, собранную в ногах. С практикой начинается с пары блоков и растёт до полной дальности; раньше двойное нажатие быстро заряжает ноги для рывка.
+- Ничего больше не открывается по рангу. Прыжок на цель доступен рано, но с промахом, пока не набьёшь руку; на краю блока с ловкостью держишься дольше; Удар молнии можно пробовать и со слабым контролем, но он чаще срывается; по воде и стенам можно ходить без печати концентрации, но чакра уходит быстрее.
 - Печать концентрации и медитация в лотосе лечат, с опытом быстрее.
 - Рывки отпусканием R в воздухе ограничены до приземления: у новичка ни одного, с ловкостью больше, до пяти; остаток — бледные точки под прицелом. Отталкиваешься от облачка дыма, у рывка своя анимация.
 - Ноги в отскоках и рывках в темпе бегут, каждый прыжок — с другой ноги.

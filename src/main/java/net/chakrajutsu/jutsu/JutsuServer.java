@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.chakra.Access;
 import net.chakrajutsu.chakra.CastState;
 import net.chakrajutsu.chakra.ChakraData;
 import net.chakrajutsu.chakra.JutsuSkill;
@@ -193,13 +194,10 @@ public final class JutsuServer {
         }
     }
 
-    /** С какого ранга владения Телесным мерцанием ему не нужны печати. */
-    public static final Rank QUICK_FLICKER = Rank.JONIN;
-
     /**
-     * Двойное нажатие клавиши движения или прыжка (вверх). С ранга Джонина — мерцание без печатей на чакре, уже собранной в ногах: уходит
-     * столько же, сколько в обычное, влитое до предела владения (меньше в ногах — ближе перенос, пусто — ничего).
-     * До Джонина переноса нет: ноги быстро набирают чакру для рывка, тем больше, чем лучше владение.
+     * Двойное нажатие клавиши движения или прыжка (вверх). Мерцание без печатей на чакре, уже собранной в ногах: сперва на пару
+     * блоков, с владением дальше (Access.flickerReach); чакры уходит по дальности, меньше в ногах — ближе перенос.
+     * Переносить ещё рано или нечем: ноги быстро набирают чакру для рывка (Access.quickLegs) — пока мерцание не вошло в тело совсем.
      */
     public static void onQuickFlicker(ServerPlayer player, int forward, int strafe, boolean up) {
         CastState st = player.getData(ModAttachments.CAST);
@@ -208,19 +206,21 @@ public final class JutsuServer {
         if (st.faint || st.infusing || st.lotus || st.wallWalking || st.grabSide > 0 || player.level().getGameTime() < st.horrorUntil
                 || player.isSpectator() || player.isPassenger() || !player.isAlive() || up && player.getAbilities().mayfly) return;
         if (!skill.isUnlocked(jutsu)) return;
-        if (Rank.forJutsu(skill.count(jutsu), jutsu.requiredUses()).ordinal() < QUICK_FLICKER.ordinal()) {
-            Mobility.quickCharge(player, st, Rank.jutsuScale(skill.count(jutsu), jutsu.requiredUses()));
+        float mastery = Rank.jutsuScale(skill.count(jutsu), jutsu.requiredUses()), reach = Access.flickerReach(mastery);
+        if (reach <= 0f || st.legs < jutsu.minChakra) {
+            Mobility.quickCharge(player, st, mastery);
             return;
         }
-        if (st.legs < jutsu.minChakra) return;
-        float k = jutsu.costFactor(player), max = jutsu.maxFor(skill), amount = k > 0f ? Math.min(max, st.legs / k) : max;
+        float k = jutsu.costFactor(player), max = Math.min(jutsu.maxFor(skill), JutsuEffects.flickerChakra(reach)), amount = k > 0f ? Math.min(max, st.legs / k) : max;
         if (amount < jutsu.minChakra) return;
         st.legs = Math.max(0f, st.legs - amount * k);
         st.castForward = Integer.signum(forward);
         st.castStrafe = Integer.signum(strafe);
         st.castUp = up;
+        st.castReach = reach;
         jutsu.cast(player, amount);
         st.castUp = false;
+        st.castReach = 0f;
         succeed(player, st, jutsu, List.of());
     }
 
@@ -302,9 +302,11 @@ public final class JutsuServer {
             got += overflow(player, chakra, st, need - got);
         }
         st.infused += k > 0f ? got / k : flow; // сервер сделал техники бесплатными — вливается само
-        if (!st.prepared.controlEnough(net.chakrajutsu.chakra.Limbs.effectiveControl(chakra.controlNow(), st.concentration))
-                && st.infused >= st.prepared.minChakra * 0.5f) {
-            // Контроля не хватает для этой техники: чакра не держит форму — техника срывается, влитое теряется.
+        boolean forming = !st.formed && st.infused >= st.prepared.minChakra * 0.5f;
+        if (forming) st.formed = true;
+        if (forming && player.getRandom().nextFloat()
+                < Access.slip(net.chakrajutsu.chakra.Limbs.effectiveControl(chakra.controlNow(), st.concentration), st.prepared.minControl)) {
+            // Контроля для этой техники мало, и в этот раз чакра не удержала форму: техника срывается, влитое теряется.
             boolean training = player.getData(ModAttachments.SKILL).training() == st.prepared;
             st.reset();
             player.displayClientMessage(Component.translatable(training ? "msg.chakrajutsu.unstable_training" : "msg.chakrajutsu.unstable"), true);

@@ -67,6 +67,16 @@ public enum Rank {
         return scale(restored, MEDITATION);
     }
 
+    /** Место на шкале контроля и ловкости. */
+    public static float controlScale(float value) {
+        return scale(value, CONTROL);
+    }
+
+    /** Контроль у метки ранга. */
+    public static float controlMark(Rank rank) {
+        return rank == ACADEMY ? 0f : CONTROL[rank.ordinal() - 1];
+    }
+
     /** Техника: S успешных применений из N нужных. */
     public static Rank forJutsu(int count, int required) {
         return at(count / (float) Math.max(1, required), JUTSU);

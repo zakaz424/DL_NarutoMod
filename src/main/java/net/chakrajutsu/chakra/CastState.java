@@ -28,6 +28,10 @@ public class CastState {
 
     // Маркеры наполнения: порог техники пройден (звук уже был), упёрся в максимум по контролю.
     public boolean thresholdMarked, atMax;
+    /** Чакра техники уже удержала форму (Access.slip проверяется один раз за вливание). */
+    public boolean formed;
+    /** Мерцание без печатей: не дальше стольких блоков; 0 — без ограничения. */
+    public float castReach;
     /** Ввод движения в момент отпускания R (вперёд, влево) — направление Телесного мерцания. */
     public float castForward, castStrafe;
     /** Мерцание вверх: двойное нажатие прыжка. */
@@ -95,5 +99,6 @@ public class CastState {
         infused = 0f;
         overflowWarned = false;
         thresholdMarked = false;
+        formed = false;
     }
 }

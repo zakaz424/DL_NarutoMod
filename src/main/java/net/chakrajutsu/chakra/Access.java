@@ -1,0 +1,98 @@
+package net.chakrajutsu.chakra;
+
+/**
+ * С чего начинаются умения и как они крепнут — в одном месте, общее для клиента и сервера. Ни одно не включается рангом:
+ * сперва получается слабо, с практикой лучше. Шкала — как в Rank: 1 — метка Генина, 2 — Чунина, 3 — Джонина, 4 — Санина,
+ * между метками плавно.
+ */
+public final class Access {
+    private Access() {}
+
+    private static float clamp(float v) {
+        return Math.max(0f, Math.min(1f, v));
+    }
+
+    // ---- Шуншин двойным нажатием: от владения техникой.
+
+    /** Первый перенос без печатей — с середины пути от Чунина к Джонину, на FLICKER_NEAR блоков; к FLICKER_FULL — полная дальность. */
+    private static final float FLICKER_FROM = 2.5f, FLICKER_FULL = 3.25f, FLICKER_NEAR = 2f, FLICKER_FAR = 10f;
+    /** Быстрый заряд ног двойным нажатием растёт с владением, а когда мерцание входит в тело, сходит на нет к этой метке. */
+    private static final float QUICK_GONE = 3f, QUICK_BASE = 12f, QUICK_GROWTH = 6f;
+
+    /** На сколько блоков переносит двойное нажатие; 0 — ещё никак. */
+    public static float flickerReach(float mastery) {
+        if (mastery < FLICKER_FROM) return 0f;
+        return FLICKER_NEAR + (FLICKER_FAR - FLICKER_NEAR) * clamp((mastery - FLICKER_FROM) / (FLICKER_FULL - FLICKER_FROM));
+    }
+
+    /** Чакры в ногах мало для переноса: до скольких её быстро наполнит двойное нажатие. */
+    public static float quickLegs(float mastery) {
+        float most = QUICK_BASE + QUICK_GROWTH * Math.min(mastery, FLICKER_FROM);
+        return most * (1f - clamp((mastery - FLICKER_FROM) / (QUICK_GONE - FLICKER_FROM)));
+    }
+
+    // ---- Прыжок на цель: от худшего из ловкости и контроля.
+
+    /** Цель видна с AIM_FROM, промах до AIM_MISS блоков сходит на нет к AIM_TRUE. */
+    private static final float AIM_FROM = 0.5f, AIM_TRUE = 2f, AIM_MISS = 1.5f;
+
+    private static float aim(float agility, float control) {
+        return Math.min(Rank.controlScale(agility), Rank.controlScale(control));
+    }
+
+    public static boolean aims(float agility, float control) {
+        return aim(agility, control) >= AIM_FROM;
+    }
+
+    /** Точность 0…1: 1 — приземляется ровно на цель. */
+    public static float precision(float agility, float control) {
+        return clamp((aim(agility, control) - AIM_FROM) / (AIM_TRUE - AIM_FROM));
+    }
+
+    /** На сколько блоков самое большее промахнётся. */
+    public static float miss(float agility, float control) {
+        return AIM_MISS * (1f - precision(agility, control));
+    }
+
+    // ---- Край блока в темпе: от ловкости.
+
+    /** Тиков на каждую метку ловкости: сколько держится на краю; сколько после схода ещё ловится отскок (не больше COYOTE_MAX). */
+    private static final float EDGE_TICKS = 5.5f, COYOTE_TICKS = 1.5f;
+    private static final int COYOTE_MAX = 3;
+    /** С какой ловкостью (шкала) подтягивается на край в полную высоту. */
+    private static final float PULL_FULL = 2f;
+
+    public static int edgeTicks(float agility) {
+        return (int) (EDGE_TICKS * Rank.controlScale(agility));
+    }
+
+    public static int coyoteTicks(float agility) {
+        return Math.min(COYOTE_MAX, (int) (COYOTE_TICKS * Rank.controlScale(agility)));
+    }
+
+    /** Доля высоты, с которой подтянется, чуть не долетев до края. */
+    public static float edgePull(float agility) {
+        return clamp(Rank.controlScale(agility) / PULL_FULL);
+    }
+
+    // ---- Сложные техники: от контроля.
+
+    /** Шанс срыва, когда контроля нет совсем; у метки, с которой техника даётся, — ноль. */
+    private static final float SLIP_MAX = 0.95f;
+
+    /** Шанс, что чакра не удержит форму: need — метка контроля, с которой техника уже не срывается. */
+    public static float slip(float control, Rank need) {
+        float mark = Rank.controlMark(need);
+        return mark <= 0f ? 0f : SLIP_MAX * (1f - clamp(control / mark));
+    }
+
+    // ---- Вода и стены: от контроля.
+
+    /** С таким контролем чакра держится в ступнях сама; ниже она уходит быстрее, без контроля совсем — в SURFACE_DRAIN раз. */
+    private static final float SURFACE_CONTROL = 0.25f, SURFACE_DRAIN = 5f;
+
+    /** Во сколько раз быстрее уходит чакра из ног на воде и стене. Печать концентрации держит её. */
+    public static float surfaceDrain(float control, boolean concentration) {
+        return concentration ? 1f : 1f + (SURFACE_DRAIN - 1f) * (1f - clamp(control / SURFACE_CONTROL));
+    }
+}

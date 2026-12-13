@@ -47,11 +47,20 @@ public final class Mobility {
     public static final float HORROR_RATIO = 3f;
     public static final int HORROR_TICKS = 60;
 
+    /** Расход чакры ног в тик на воде и на стене (× 1,2 − контроль × Access.surfaceDrain). */
+    private static final float WATER_DRAIN = 0.12f, WALL_DRAIN = 0.2f;
+
     public static void tick(ServerPlayer p, ChakraData chakra, CastState st, boolean moving) {
         float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
         float cap = Limbs.capacity(chakra.control());
 
         tickQuickCharge(p, chakra, st);
+        // Вода и стены: при слабом контроле чакра утекает из ступней быстрее — и пока её доливаешь, тоже.
+        float surface = (st.waterWalking ? WATER_DRAIN : 0f) + (st.wallWalking ? WALL_DRAIN : 0f);
+        if (surface > 0f) {
+            float more = net.chakrajutsu.chakra.Access.surfaceDrain(chakra.controlNow(), st.concentration) - (st.charging ? 1f : 0f);
+            st.legs -= surface * (1.2f - eff) * more;
+        }
         if (st.charging) {
             boolean torso = fillsTorso(p, st);
             float pool = torso ? st.torso : st.legs;
@@ -65,12 +74,10 @@ public final class Mobility {
             }
         } else {
             if (st.waterWalking) {
-                st.legs -= 0.12f * (1.2f - eff);
                 chakra.trainControl(0.0001f);
                 if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
             if (st.wallWalking) {
-                st.legs -= 0.2f * (1.2f - eff);
                 chakra.trainControl(0.00005f);
                 if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
@@ -116,7 +123,7 @@ public final class Mobility {
 
     /** Мерцание ещё не стало частью тела: двойное нажатие лишь быстро гонит чакру в ноги — на рывок. */
     static void quickCharge(ServerPlayer p, CastState st, float flicker) {
-        float to = Limbs.quickLegs(flicker);
+        float to = net.chakrajutsu.chakra.Access.quickLegs(flicker);
         if (st.legs >= to || p.getData(ModAttachments.CHAKRA).spirit() <= 0f) return;
         st.quickLegs = to;
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_INHALE, SoundSource.PLAYERS, 0.3f, 1.6f);

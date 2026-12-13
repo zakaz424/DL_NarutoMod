@@ -59,7 +59,7 @@
   "msg.chakrajutsu.faint": "Тело больше не держит тебя",
   "msg.chakrajutsu.interrupted": "Печати сбиты",
   "msg.chakrajutsu.horror": "Чужая чакра давит так, что тело не слушается",
-  "msg.chakrajutsu.need_concentration": "Не хватает контроля: сложи печать концентрации",
+  "msg.chakrajutsu.need_concentration": "Чакра утекает из ступней: печать концентрации её удержит",
   "key.chakrajutsu.dispel": "Рассеять технику (клоны, туман, печати)",
   "key.chakrajutsu.seal.rat": "Печать: Крыса",
   "key.chakrajutsu.seal.ox": "Печать: Бык",

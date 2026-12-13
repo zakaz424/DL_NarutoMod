@@ -44,7 +44,7 @@ public final class Rhythm {
     private static final int AFTER_LATE = BEFORE + AFTER;
     /** До стены и потолка окно открывается только вплотную: отскакивают от опоры, а не от воздуха. */
     private static final int BEFORE_WALL = 2;
-    /** Ловкость от чуунина: сошёл с края блока — ЛКМ ещё ловится столько тиков, даже если окно на земле уже закрылось. */
+    /** Сошёл с края блока: ещё столько тиков это то же приземление. ЛКМ в них ловится, сколько даёт ловкость (ClientMovement.coyote). */
     private static final int COYOTE = 3;
     /** Сколько тиков персонаж висит перед отскоком, выбирая направление. */
     private static final int FOCUS = 6;
@@ -402,7 +402,7 @@ public final class Rhythm {
             }
         }
         // Только что сошёл с края: задел его боком — темп ещё жив.
-        boolean slipped = landed && !grounded && offEdge < COYOTE && ClientMovement.sureFooted();
+        boolean slipped = landed && !grounded && offEdge < ClientMovement.coyote();
         if (combo > 0 && !slipped && !grounded && p.horizontalCollision && !p.minorHorizontalCollision) {
             stop();
             return;
@@ -413,11 +413,12 @@ public final class Rhythm {
         if (!grounded) {
             if (landed) {
                 offEdge++;
-                if (ClientMovement.sureFooted() && p.getDeltaMovement().y <= 0) {
+                int coyote = ClientMovement.coyote();
+                if (coyote > 0 && p.getDeltaMovement().y <= 0) {
                     if (offEdge == 1 && lapsed && !dash) {
                         tempo = true;
                         open(p);
-                    } else if (offEdge > COYOTE && lapsed) {
+                    } else if (offEdge > coyote && lapsed) {
                         window = tempo = lapsed = false;
                     }
                 }
@@ -446,7 +447,7 @@ public final class Rhythm {
         if (combo == 0) return;
         offEdge = 0;
         groundTicks++;
-        if (groundTicks > after() + (ClientMovement.edgeHeld() ? COYOTE : 0)) {
+        if (groundTicks > after() + (ClientMovement.edgeHeld() ? ClientMovement.coyote() : 0)) {
             lapsed |= tempo;
             window = tempo = false; // опоздал; разгон ещё можно подхватить рывком
         }

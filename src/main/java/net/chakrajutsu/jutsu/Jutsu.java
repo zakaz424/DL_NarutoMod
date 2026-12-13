@@ -60,8 +60,8 @@ public enum Jutsu {
     public final int mastery;
     private final Effect effect;
     /**
-     * Какой контроль нужен, чтобы техника вообще сформировалась (ранг контроля). Ниже — чакра «не держит форму»,
-     * техника срывается при вливании. Для будущих: Расенган — Чунин, Райкири — Джонин (HandStrike).
+     * С какой метки контроля техника уже не срывается. Ниже пробовать можно, но чакра может «не удержать форму»: чем
+     * меньше контроля, тем чаще техника срывается при вливании (Access.slip). Для будущих: Расенган — Чунин, Райкири — Джонин (HandStrike).
      */
     public final net.chakrajutsu.chakra.Rank minControl;
 
@@ -116,11 +116,6 @@ public enum Jutsu {
     /** Предел вливания для игрока — по владению этой техникой. */
     public float maxFor(net.chakrajutsu.chakra.JutsuSkill skill) {
         return net.chakrajutsu.chakra.Limbs.jutsuMax(minChakra, maxChakra, net.chakrajutsu.chakra.Rank.jutsuScale(skill.count(this), requiredUses()));
-    }
-
-    /** Хватает ли контроля, чтобы техника держала форму. */
-    public boolean controlEnough(float control) {
-        return net.chakrajutsu.chakra.Rank.forControl(control).ordinal() >= minControl.ordinal();
     }
 
     /** Сила техники 0…1 по влитой чакре. */

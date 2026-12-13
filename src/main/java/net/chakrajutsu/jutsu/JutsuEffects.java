@@ -55,6 +55,15 @@ public final class JutsuEffects {
 
     // ---------------------------------------------------------------- Шуншин
 
+    /** Дальность мерцания (блоки): при минимуме чакры и при максимуме. */
+    private static final float FLICKER_MIN = 4f, FLICKER_MAX = 10f;
+
+    /** Сколько чакры нужно мерцанию на столько блоков. */
+    static float flickerChakra(float reach) {
+        Jutsu j = Jutsu.BODY_FLICKER;
+        return j.minChakra + (j.maxChakra - j.minChakra) * Math.max(0f, Math.min(1f, (reach - FLICKER_MIN) / (FLICKER_MAX - FLICKER_MIN)));
+    }
+
     /**
      * Телесное мерцание (шуншин): мгновенный телепорт на 4–10 блоков по нажатым клавишам движения относительно
      * горизонтального взгляда (W вперёд, S назад, A/D вбок, диагонали); ничего не нажато — вперёд. Путь проверяется
@@ -70,7 +79,8 @@ public final class JutsuEffects {
         Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
         Vec3 dir = fwd.scale(Math.signum(st.castForward)).subtract(right.scale(Math.signum(st.castStrafe)));
         dir = dir.lengthSqr() < 1.0e-4 ? fwd : dir.normalize();
-        double dist = lerp(4f, 10f, t);
+        double dist = lerp(FLICKER_MIN, FLICKER_MAX, t);
+        if (st.castReach > 0f) dist = Math.min(dist, st.castReach);
         if (st.castUp) {
             flickerUp(p, st, dist);
             return;

@@ -59,7 +59,7 @@
   "msg.chakrajutsu.faint": "Your body gives out",
   "msg.chakrajutsu.interrupted": "Your seals are broken",
   "msg.chakrajutsu.horror": "Their chakra is so heavy your body won't obey",
-  "msg.chakrajutsu.need_concentration": "Not enough control: hold the concentration seal",
+  "msg.chakrajutsu.need_concentration": "Chakra slips out of your feet: the concentration seal will hold it",
   "key.chakrajutsu.dispel": "Dispel technique (clones, mist, seals)",
   "key.chakrajutsu.seal.rat": "Seal: Rat",
   "key.chakrajutsu.seal.ox": "Seal: Ox",

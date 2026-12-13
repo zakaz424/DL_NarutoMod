@@ -20,17 +20,18 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.chakra.Access;
 import net.chakrajutsu.chakra.Limbs;
-import net.chakrajutsu.chakra.Rank;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Прыжок на цель: с ловкостью и контролем от чуунина персонаж сам рассчитывает прыжок, рывок или отскок в ритме на уступ,
+ * Прыжок на цель: персонаж сам рассчитывает прыжок, рывок или отскок в ритме на уступ,
  * стену (достаточно смотреть на неё — запрыгнет на верх) или перекладину, на которую смотрит, и приземляется точно сверху, тратя столько чакры, сколько нужно. Путь просчитывается заранее
- * по тикам и проверяется на столкновения; не долететь или не пройти — прыжок обычный.
+ * по тикам и проверяется на столкновения; не долететь или не пройти — прыжок обычный. Без навыка приземляется мимо:
+ * промах тает с ловкостью и контролем (Access.miss).
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 final class AimJump {
@@ -77,8 +78,26 @@ final class AimJump {
     }
 
     static boolean skilled() {
-        return Rank.forAgility(ClientState.agility).ordinal() >= Rank.CHUNIN.ordinal()
-                && Rank.forControl(ClientState.control).ordinal() >= Rank.CHUNIN.ordinal();
+        return Access.aims(ClientState.agility, ClientState.control);
+    }
+
+    /** Промах неопытного: путь в точку рядом с целью. Туда не пролететь — ближе к цели, совсем никак — точно на неё. */
+    private static Plan astray(LocalPlayer p, Plan found, Kind kind, float legs, double reach, double speed) {
+        double most = Access.miss(ClientState.agility, ClientState.control);
+        if (most < 0.05) return found;
+        Vec3 to = found.path.get(found.path.size() - 1);
+        double angle = p.getRandom().nextDouble() * Math.PI * 2, off = most * Math.sqrt(p.getRandom().nextDouble());
+        for (double part = 1; part > 0.2; part /= 2) {
+            Vec3 near = to.add(Math.cos(angle) * off * part, 0, Math.sin(angle) * off * part);
+            Plan path = route(p, near, kind, legs, reach, high(kind, legs, reach), speed);
+            if (path != null) return new Plan(found.top, path.path, path.chakra);
+        }
+        return found;
+    }
+
+    /** На какую высоту можно запрыгнуть. */
+    private static double high(Kind kind, float legs, double reach) {
+        return kind != Kind.JUMP ? reach * 0.65 : Limbs.apex(Limbs.boostedJumpVelocity(legs));
     }
 
     /**
@@ -88,6 +107,7 @@ final class AimJump {
     static float start(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
         Plan found = find(p, kind, legs, reach, speed);
         if (found == null) return -1f;
+        found = astray(p, found, kind, legs, reach, speed);
         plan = found;
         step = 0;
         rest = 0;
@@ -135,7 +155,7 @@ final class AimJump {
 
     private static Plan find(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
         if (!skilled() || kind != Kind.HOP && legs < Limbs.BOOST_MIN) return null;
-        double high = kind != Kind.JUMP ? reach * 0.65 : Limbs.apex(Limbs.boostedJumpVelocity(legs));
+        double high = high(kind, legs, reach);
         Vec3 eye = p.getEyePosition();
         List<BlockPos> tried = new ArrayList<>();
         for (double off : AIM) {
@@ -276,7 +296,8 @@ final class AimJump {
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        float bright = rest > 0 ? 0.35f : 1f;
+        // Чем менее точен прыжок, тем бледнее цель.
+        float bright = (rest > 0 ? 0.35f : 1f) * (0.4f + 0.6f * Access.precision(ClientState.agility, ClientState.control));
         var buffers = mc.renderBuffers().bufferSource();
         // Светящаяся кромка: полоска по верху блока, видна и сбоку, и снизу.
         AABB rim = shown.top.inflate(0.01, 0, 0.01).setMinY(shown.top.minY - 0.12).setMaxY(shown.top.maxY + 0.015);
