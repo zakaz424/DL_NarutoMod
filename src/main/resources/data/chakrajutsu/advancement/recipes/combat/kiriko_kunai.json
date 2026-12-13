@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_kunai": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [{ "items": "chakrajutsu:kunai" }] } },
+    "has_the_recipe": { "trigger": "minecraft:recipe_unlocked", "conditions": { "recipe": "chakrajutsu:kiriko_kunai" } }
+  },
+  "requirements": [["has_the_recipe", "has_kunai"]],
+  "rewards": { "recipes": ["chakrajutsu:kiriko_kunai"] }
+}

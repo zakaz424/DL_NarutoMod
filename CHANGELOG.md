@@ -5,10 +5,12 @@
 **EN**
 - Kunai: LMB is a quick stab, tapping RMB deflects incoming kunai, arrows and snowballs, holding and releasing RMB throws it.
 - A thrown kunai flies straight through enemies and sticks in the first block. Right-click it with an empty hand to take it back.
+- Kiriko's Kunai: the same kunai with its own look, crafted from a kunai and purple dye.
 
 **RU**
 - Кунай: ЛКМ — быстрый удар, короткое ПКМ отбивает летящие кунаи, стрелы и снежки, подержать и отпустить ПКМ — бросок.
 - Брошенный кунай пролетает врагов насквозь и втыкается в первый блок. Забрать его — ПКМ пустой рукой.
+- Кунай Кирико: тот же кунай с другим видом, крафт — кунай и фиолетовый краситель.
 
 ## 0.7.0-alpha
 

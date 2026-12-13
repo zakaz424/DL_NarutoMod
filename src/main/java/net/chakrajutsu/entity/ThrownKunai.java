@@ -1,6 +1,10 @@
 package net.chakrajutsu.entity;
 
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
@@ -33,6 +37,9 @@ public class ThrownKunai extends AbstractArrow {
     /** Воткнутый лежит столько тиков (5 минут, как обычный предмет). */
     private static final int LIE_TICKS = 6000;
 
+    /** Какой именно кунай летит — для отрисовки (обычный, Кирико). */
+    private static final EntityDataAccessor<ItemStack> SHOWN = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.ITEM_STACK);
+
     /** Кого этим броском уже задел: второй раз не ранит. */
     private final IntOpenHashSet struck = new IntOpenHashSet();
     private int lying;
@@ -44,6 +51,23 @@ public class ThrownKunai extends AbstractArrow {
     public ThrownKunai(Level level, LivingEntity owner, ItemStack stack) {
         super(ModEntities.KUNAI.get(), owner, level, stack, null);
         pickup = owner instanceof Player p && p.hasInfiniteMaterials() ? Pickup.CREATIVE_ONLY : Pickup.ALLOWED;
+        entityData.set(SHOWN, getPickupItemStackOrigin().copy());
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SHOWN, new ItemStack(ModItems.KUNAI.get()));
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        entityData.set(SHOWN, getPickupItemStackOrigin().copy());
+    }
+
+    public ItemStack shown() {
+        return entityData.get(SHOWN);
     }
 
     /**

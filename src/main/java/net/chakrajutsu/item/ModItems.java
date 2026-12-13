@@ -35,6 +35,8 @@ public final class ModItems {
 
     /** Кунай: удар, отбивание, бросок. */
     public static final DeferredItem<KunaiItem> KUNAI = ITEMS.register("kunai", () -> new KunaiItem(new Item.Properties()));
+    /** Кунай Кирико: тот же кунай, другие имя и вид. */
+    public static final DeferredItem<KunaiItem> KIRIKO_KUNAI = ITEMS.register("kiriko_kunai", () -> new KunaiItem(new Item.Properties()));
 
     public static final Supplier<CreativeModeTab> TAB = TABS.register("scrolls", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.chakrajutsu"))
@@ -42,6 +44,7 @@ public final class ModItems {
             .displayItems((params, output) -> {
                 output.accept(JOURNAL.get());
                 output.accept(KUNAI.get());
+                output.accept(KIRIKO_KUNAI.get());
                 for (Jutsu j : Jutsu.values()) output.accept(SCROLLS.get(j).get());
             })
             .build());

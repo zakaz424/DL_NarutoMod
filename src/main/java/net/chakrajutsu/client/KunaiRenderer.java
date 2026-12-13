@@ -11,16 +11,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
-import net.minecraft.world.item.ItemStack;
 import net.chakrajutsu.entity.ThrownKunai;
-import net.chakrajutsu.item.ModItems;
 
 /** Летящий и воткнутый кунай — модель самого предмета остриём вперёд. */
 final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
     private static final float SIZE = 0.75f;
 
     private final ItemRenderer items;
-    private final ItemStack stack = new ItemStack(ModItems.KUNAI.get());
 
     KunaiRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -38,7 +35,7 @@ final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
         ps.translate(-0.3f, 0f, 0f); // в блок уходит только остриё
         ps.scale(SIZE, SIZE, SIZE);
         ps.mulPose(Axis.ZP.rotationDegrees(-45f)); // на рисунке остриё смотрит вправо вверх
-        items.renderStatic(stack, ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, ps, buffers, kunai.level(), kunai.getId());
+        items.renderStatic(kunai.shown(), ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, ps, buffers, kunai.level(), kunai.getId());
         ps.popPose();
         super.render(kunai, yaw, partial, ps, buffers, light);
     }
