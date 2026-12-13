@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.7.0-alpha
+
+**EN**
+- Two chakra keys: R charges the body (legs), Mouse 4 feeds the sealed technique. Both can be rebound; the same key for both works too.
+- Defence: hold Shift while charging and chakra fills the torso instead of the arms. A charged torso absorbs up to 80% of each hit until it runs out; the body diagram shows it.
+- An enemy within dash range is outlined when your legs hold chakra: LMB dashes to them and strikes. In rhythm the flying strike is still free, grows with speed and bounces you off.
+- Chakra dashes put you right in front of the enemy you aim at, or behind them while S is held.
+- Body Flicker without seals from Jonin rank: double-tap W/A/S/D.
+- Body animations for chakra movement, visible to other players; while moving on chakra the held item goes between the teeth.
+- Vision narrows with speed; fear from a much stronger player brings warden darkness and a heartbeat.
+- Seal wheel: LMB held before opening forms the hand seal, and the wheel does not reopen until V is released.
+- Without chakra, running, jumping and falling are fully vanilla at any agility.
+- Third-person camera no longer enters blocks while you walk on walls; smoother landing on water.
+- Both the server and all players need this version. Worlds from 0.6.0 open as before.
+
+**RU**
+- Две клавиши чакры: R копит её в теле (ноги), кнопка мыши 4 вливает в сложенную технику. Обе меняются в настройках, можно поставить и одну на всё.
+- Защита: с зажатым Shift чакра заполняет туловище, а не руки. Заряженное туловище гасит до 80% каждого удара, пока чакра не кончится; видно на схеме тела.
+- Если в ногах есть чакра и враг в дальности рывка, он подсвечен контуром: ЛКМ — рывок к нему с ударом. В темпе удар с налёта по-прежнему бесплатный, растёт со скоростью и отбрасывает тебя от врага.
+- Рывок на чакре ставит прямо перед врагом под прицелом, с зажатой S — у него за спиной.
+- Шуншин без печатей с ранга Джонина: двойное нажатие W/A/S/D.
+- Анимации тела для движений на чакре, видны и другим игрокам; в таком движении предмет из руки — в зубах.
+- Зрение сужается от скорости; страх перед намного более сильным игроком — темнота, как от вардена, и стук сердца.
+- Колесо печатей: ЛКМ, зажатая ещё до колеса, складывает печать в руке, а само колесо не открывается снова, пока не отпустишь V.
+- Без чакры бег, прыжок и падение полностью ванильные при любой ловкости.
+- Камера от третьего лица на стене больше не заходит в блоки; на воду встаёшь плавнее.
+- Версия нужна одинаковая у сервера и всех игроков. Миры с 0.6.0 открываются как раньше.
 ## 0.6.0-alpha — first public alpha
 
 **EN**
@@ -10,9 +37,6 @@
 - Scroll training with misfires; 7 techniques: Body Flicker, Clone, Hidden Mist, Fireball, Great Breakthrough, Earth Wall, Lightning Strike.
 - Mobility: chakra jumps and dashes, momentum that builds from chained jumps and dashes, downward dash, jump/dash to a target you look at, water walking, wall and ceiling walking (gravity shift, Ctrl on a wall), rhythmic wall kicks, wall grab from above and below (Shift) and ledge climb, ninja run, fall damping, chakra shield.
 - Rhythm back-flip (LMB): hit the timing to keep 95% of your speed; arrow hints show the window.
-- Close combat at speed: dash to the enemy you aim at and end up in front of them (hold S: behind them); LMB in rhythm is a flying strike that scales with speed and bounces you off.
-- Body Flicker without seals from Jonin rank: double-tap W/A/S/D.
-- Third-person body animations for chakra movement, visible to other players.
 - Chakra in hand (LMB in wheel) for a strong punch.
 - Sensing: tension strokes and fear paralysis from much stronger players.
 - Server game rules and operator commands.
@@ -25,9 +49,6 @@
 - Обучение по свиткам с осечками; 7 техник: Шуншин, Клонирование, Туман, Огненный шар, Порыв ветра, Земляная стена, Удар молнии.
 - Мобильность: прыжки и рывки на чакре, разгон от цепочки прыжков и рывков, рывок вниз, прыжок и рывок к цели по взгляду, ходьба по воде, стенам и потолку (смена гравитации, Ctrl на стене), отскоки от стен в ритме, зацеп Shift сверху и снизу, подъём на уступ, бег ниндзя, смягчение падения, щит.
 - Отскок в ритме (ЛКМ): попал в темп — сохраняешь 95% скорости, стрелки подсказывают момент.
-- Ближний бой на скорости: рывок к врагу под прицелом ставит прямо перед ним (с зажатой S — за спину), а ЛКМ в темпе — удар с налёта: урон растёт со скоростью, от врага отскакиваешь.
-- Шуншин без печатей с ранга Джонина: двойное нажатие W/A/S/D.
-- Анимации тела от третьего лица для движений на чакре, видны и другим игрокам.
 - Чакра в руке (ЛКМ в колесе) для сильного удара.
 - Чувство силы: штрихи напряжения и паралич страхом от намного более сильных игроков.
 - Правила игры для серверов и команды оператора.
