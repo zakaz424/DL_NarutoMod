@@ -215,6 +215,11 @@ public final class Rhythm {
         return struck != null && surface != null && surface.y > 0 && net.chakrajutsu.jutsu.Targeting.aimed(p, 8) == struck;
     }
 
+    /** Разгон ещё не потерян. */
+    static boolean running() {
+        return combo > 0;
+    }
+
     /** Идёт темп: скорость набрана. */
     static boolean tempo() {
         return tempo;

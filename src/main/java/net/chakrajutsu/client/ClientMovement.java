@@ -58,6 +58,16 @@ public final class ClientMovement {
     private static boolean inShift;
     /** После отрыва от земли был прыжок/рывок/отскок (тогда рывок в воздухе разрешён); «магнит к земле» на бегу. */
     private static boolean jumped, magnet;
+    /**
+     * Ловкость помогает только движениям на чакре, без неё физика ванильная: этот полёт начат прыжком, рывком на чакре
+     * или отскоком после них; разгон, который сейчас идёт, набран на чакре.
+     */
+    private static boolean chakraAir, chakraChain;
+
+    /** Действует ли сейчас ловкость: полёт на чакре или бег с чакрой в ногах. */
+    private static boolean agile(LocalPlayer p) {
+        return chakraAir || chakraRunning(p);
+    }
     private static final net.minecraft.resources.ResourceLocation STEP_ID = ChakraJutsuMod.id("chakra_step");
     /** Притягивание к стене (Shift в воздухе, стена дальше блока): точка зацепа (ступни), сторона, рывок на чакре или «тянется». */
     private static Vec3 reachTarget;
@@ -277,7 +287,7 @@ public final class ClientMovement {
     /** Скорость, с которой упадёт с такой высоты, хватит для темпа? Считает полёт до земли с разгоном и ловкостью. */
     static boolean fallsFast(LocalPlayer p, double enough) {
         Vec3 pos = p.position(), v = p.getDeltaMovement();
-        double g = p.getGravity(), a = ClientState.agility;
+        double g = p.getGravity(), a = agile(p) ? ClientState.agility : 0;
         for (int i = 0; i < 100; i++) {
             Vec3 next = pos.add(v);
             if (p.level().clip(new net.minecraft.world.level.ClipContext(pos, next, net.minecraft.world.level.ClipContext.Block.COLLIDER,
@@ -735,6 +745,7 @@ public final class ClientMovement {
         Vec3 dir = hopDir(p, inForward, inStrafe, surface), flat = new Vec3(dir.x, 0, dir.z);
         float legs = legs();
         jumped = true;
+        chakraAir = chakraChain;
         water = false;
         grabDelay = GRAB_AFTER_HOP;
         boolean aims = hopAims() && !Rhythm.atStruck(p);
@@ -804,7 +815,7 @@ public final class ClientMovement {
 
     /** Ловкость от чуунина: приземлился в темпе на край блока — удержится. */
     static boolean sureFooted() {
-        return net.chakrajutsu.chakra.Rank.forAgility(ClientState.agility).ordinal() >= net.chakrajutsu.chakra.Rank.CHUNIN.ordinal();
+        return chakraChain && net.chakrajutsu.chakra.Rank.forAgility(ClientState.agility).ordinal() >= net.chakrajutsu.chakra.Rank.CHUNIN.ordinal();
     }
 
     static boolean edgeHeld() {
@@ -1397,7 +1408,7 @@ public final class ClientMovement {
             endGrab(p, p.getDeltaMovement());
             return;
         }
-        if (grabTicks > 50 + Math.round(30 * ClientState.agility)) {
+        if (grabTicks > 50 + (legs() >= Limbs.WALL_MIN ? Math.round(30 * ClientState.agility) : 0)) {
             // Руки устали — соскальзывает (и сразу снова не цепляется).
             endGrab(p, new Vec3(0, -0.15, 0));
             wallCooldown = 30;
@@ -1524,7 +1535,9 @@ public final class ClientMovement {
         if (p.onGround() || water || wallSide >= 0 || grabSide >= 0 || p.isInWater()) {
             jumped = false;
             magnet = false;
+            if (dashLeft <= 0 && !glide) chakraAir = false;
         }
+        if (!Rhythm.running()) chakraChain = false;
         boolean running = chakraRunning(p) && wallSide < 0 && grabSide < 0;
         var step = p.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.STEP_HEIGHT);
         if (step != null) {
@@ -1566,10 +1579,10 @@ public final class ClientMovement {
     /**
      * Ловкость в полёте (только в обычном воздухе): у верхней точки прыжка (|vY| &lt; 0,15) гравитация слабее
      * на 50% × ловкость — дольше зависаешь; при падении — на 20% × ловкость и предельная скорость ниже до 20%.
-     * При ловкости 0 физика ванильная. Урон от падения сервер считает от фактического движения.
+     * При ловкости 0 и без чакры (обычный бег, прыжок, сход с края) физика ванильная. Урон от падения сервер считает от фактического движения.
      */
     private static void agilityAir(LocalPlayer p) {
-        float a = ClientState.agility;
+        float a = agile(p) ? ClientState.agility : 0f;
         if (a <= 0f || magnet || dashLeft > 0 || glide || wallSide >= 0 || grabSide >= 0 || reachTarget != null || water || p.onGround() || p.isInWater() || p.isInLava() || p.isFallFlying()
                 || p.onClimbable() || p.isNoGravity() || p.getAbilities().flying
                 || p.hasEffect(net.minecraft.world.effect.MobEffects.LEVITATION) || p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)) return;
@@ -1724,6 +1737,7 @@ public final class ClientMovement {
 
     private static void boost(Player p, int kind, float used) {
         jumped = true;
+        if (used > 0) chakraAir = chakraChain = true;
         spent += used;
         PacketDistributor.sendToServer(new MoveBoostPayload(kind, used));
         p.playSound(SoundEvents.BREEZE_JUMP, 0.5f, 1.2f);
@@ -1761,7 +1775,7 @@ public final class ClientMovement {
         wallSide = -1;
         grabSide = -1;
         climbTicks = -1;
-        jumped = magnet = false;
+        jumped = magnet = chakraAir = chakraChain = false;
         Rhythm.reset();
         AimJump.stop();
         TargetDash.reset();
