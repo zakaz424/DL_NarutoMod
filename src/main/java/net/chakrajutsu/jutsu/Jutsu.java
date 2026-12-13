@@ -100,6 +100,11 @@ public enum Jutsu {
         return Math.max(1, Math.round(mastery * INTELLIGENCE_MULTIPLIER));
     }
 
+    /** Мерцание без печатей: сколько чакры ног стоит единица чакры техники. Самое дальнее берёт порцию движения. */
+    public float legPrice(float control) {
+        return net.chakrajutsu.chakra.Limbs.capacity(control) / maxChakra;
+    }
+
     /** Во сколько раз чакра «дешевле» сейчас (молния в грозу — 0.75; множитель сервера jutsuCost). */
     public float costFactor(ServerPlayer player) {
         float weather = this == LIGHTNING_STRIKE && player.level().isThundering() ? 0.75f : 1f;

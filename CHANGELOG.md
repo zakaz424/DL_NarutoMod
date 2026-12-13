@@ -7,6 +7,7 @@
 - The concentration seal and lotus meditation heal you, faster with practice. Body energy is capped by health: half health means half body energy.
 - Abilities grow smoothly with practice; ranks are only marks on the scale. Body Flicker without seals starts at a couple of blocks, jumping onto a target misses until you practise, you hold on to a ledge longer with agility, and Lightning Strike can be tried early but slips often.
 - Water and walls: below Genin control you need the concentration seal. After that you can go without it, but chakra drains faster; by Jonin it costs the same.
+- Legs hold ten times more chakra and fill only 10% longer. Every dash, jump and flicker takes one portion, so a full charge lasts for about ten moves and their strength no longer depends on how full the legs are, only on control. Filling the legs takes about half of a beginner's chakra.
 - Body Flicker by double tap uses chakra stored in the legs; double-tap Space to go up. Until you can do it, a double tap quickly charges the legs.
 - Dashes by releasing R in the air are limited until you land: none for a beginner, up to five with agility, shown as dots under the crosshair. You push off a puff of smoke.
 - Momentum: above 120% of rhythm speed landing no longer stops you. Stop with a downward R dash (hurts without chakra in the legs), with Shift and chakra in the legs, or against a wall: bounce off it or take damage.
@@ -22,6 +23,7 @@
 - Печать концентрации и медитация в лотосе лечат, с опытом быстрее. Телесная энергия зависит от здоровья: половина здоровья — половина энергии.
 - Умения крепнут с практикой плавно, ранги — только метки на шкале. Шуншин без печатей начинается с пары блоков, прыжок на цель сперва с промахом, на краю блока с ловкостью держишься дольше, Удар молнии можно пробовать рано, но он часто срывается.
 - Вода и стены: до Генина в контроле нужна печать концентрации. Дальше можно и без неё, но чакра уходит быстрее, а к Джонину — уже так же.
+- В ноги помещается в 10 раз больше чакры, а заряжаются они лишь на 10% дольше. Рывок, прыжок и Шуншин берут одну порцию: полных ног хватает примерно на 10 движений, а их сила зависит не от наполнения, а только от контроля. Полный заряд стоит новичку около половины запаса.
 - Шуншин двойным нажатием тратит чакру из ног; двойной пробел — вверх. Пока он не даётся, двойное нажатие быстро заряжает ноги.
 - Рывки отпусканием R в воздухе ограничены до приземления: у новичка ни одного, с ловкостью до пяти, остаток — точки под прицелом. Отталкиваешься от облачка дыма.
 - Инерция: быстрее 120% скорости темпа приземление не останавливает. Встать можно рывком R вниз (без чакры в ногах — с уроном), Shift с чакрой в ногах или о стену: оттолкнись или получишь урон.

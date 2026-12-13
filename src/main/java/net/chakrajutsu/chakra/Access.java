@@ -26,8 +26,8 @@ public final class Access {
     }
 
     /** Чакры в ногах мало для переноса: до скольких её быстро наполнит двойное нажатие. */
-    public static float quickLegs(float mastery) {
-        float most = QUICK_BASE + QUICK_GROWTH * Math.min(mastery, FLICKER_FROM);
+    public static float quickLegs(float mastery, float control) {
+        float most = (QUICK_BASE + QUICK_GROWTH * Math.min(mastery, FLICKER_FROM)) * Limbs.capacity(control) / Limbs.BASE_CAP;
         return most * (1f - clamp((mastery - FLICKER_FROM) / (QUICK_GONE - FLICKER_FROM)));
     }
 

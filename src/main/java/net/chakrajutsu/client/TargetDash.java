@@ -188,7 +188,7 @@ final class TargetDash {
 
     /** На чакре: противник под прицелом дальше вытянутой руки, но в дальности рывка, и путь к нему свободен. */
     private static LivingEntity far(LocalPlayer p) {
-        float legs = ClientMovement.legs();
+        float legs = ClientMovement.part();
         if (legs < Limbs.BOOST_MIN) return null;
         // Прицел на блоке под рукой — игрок копает, а не бьёт.
         var hit = Minecraft.getInstance().hitResult;

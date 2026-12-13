@@ -125,6 +125,11 @@ public final class ClientMovement {
         return Math.max(0f, ClientState.legs - spent);
     }
 
+    /** Сколько чакры ног возьмёт следующее движение: порция, а не всё, что есть (Limbs.legPart). */
+    static float part() {
+        return Limbs.legPart(legs(), ClientState.control);
+    }
+
     /** Ступни держат на воде и стене: с печатью концентрации или от метки Генина в контроле. */
     private static boolean canSurf() {
         return net.chakrajutsu.chakra.Access.walksSurfaces(ClientState.control, ClientState.concentration);
@@ -468,7 +473,7 @@ public final class ClientMovement {
      * дошёл до верхнего края — запрыгиваешь наверх.
      */
     private static void tickWall(LocalPlayer p, boolean jump) {
-        float legs = legs();
+        float legs = part();
         if (wallCooldown > 0) wallCooldown--;
         grabDelay = inShift ? Math.max(0, grabDelay - 1) : 0;
         boolean air = !p.onGround() && !water && !p.isInWater();
@@ -700,7 +705,7 @@ public final class ClientMovement {
 
     /** ЛКМ по подсвеченному противнику: рывок с ударом на чакре ног, она уходит по расстоянию length. Возвращает скорость. */
     static double strikeDash(LocalPlayer p, double length) {
-        float legs = legs(), eff = Limbs.dashLegs(legs, p.getArmorValue());
+        float legs = part(), eff = Limbs.dashLegs(legs, p.getArmorValue());
         double reach = dashReach(p, legs), distance = Rhythm.ramp(reach);
         int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
         dashLeft = 0;
@@ -831,7 +836,7 @@ public final class ClientMovement {
      */
     static void hop(LocalPlayer p, double free, int ticks, double last, Vec3 surface) {
         Vec3 dir = hopDir(p, inForward, inStrafe, surface), flat = new Vec3(dir.x, 0, dir.z);
-        float legs = legs();
+        float legs = part();
         jumped = true;
         chakraAir = chakraChain;
         water = false;
@@ -876,7 +881,7 @@ public final class ClientMovement {
     /** Подсветка уступа или перекладины, на которую сейчас прыгнет: Shift — усиленный прыжок, Ctrl — рывок. */
     private static void previewAim(LocalPlayer p) {
         var o = Minecraft.getInstance().options;
-        float legs = legs();
+        float legs = part();
         if (Rhythm.holding()) {
             AimJump.preview(p, !SealWheel.active() && hopAims() && !Rhythm.atStruck(p), AimJump.Kind.HOP, legs, Rhythm.nextDistance(), Rhythm.nextSpeed());
             return;
@@ -1286,7 +1291,7 @@ public final class ClientMovement {
 
     /** Докуда достанет рывок к блоку, если отпустить R с зажатым Shift: не ближе притягивания и не дальше самого рывка. */
     private static double releaseRange(LocalPlayer p) {
-        float legs = legs();
+        float legs = part();
         return legs < Limbs.WALL_MIN ? 0 : Math.max(reachRange(), Limbs.dashDistance(Limbs.dashLegs(legs, p.getArmorValue())));
     }
 
@@ -1321,9 +1326,9 @@ public final class ClientMovement {
         return p.level().noCollision(p, p.getDimensions(p.getPose()).makeBoundingBox(feet).deflate(0.01));
     }
 
-    /** Откуда притягивает: 6…8 блоков с чакрой в ногах, 3 без неё. */
+    /** Откуда притягивает: 8 блоков, пока в ногах есть порция на движение, на остатке до 6; 3 без чакры. */
     private static double reachRange() {
-        float legs = legs();
+        float legs = part();
         if (legs < Limbs.WALL_MIN) return REACH_PLAIN;
         double fill = Math.min(1.0, (legs - Limbs.WALL_MIN) / Math.max(1.0, Limbs.capacity(ClientState.control) - Limbs.WALL_MIN));
         return REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * fill;
@@ -1381,7 +1386,7 @@ public final class ClientMovement {
     }
 
     private static void pullTo(LocalPlayer p, Vec3 target, int side) {
-        float legs = legs();
+        float legs = part();
         boolean chakra = legs >= Limbs.WALL_MIN;
         reachSide = side;
         reachTarget = target;
@@ -1390,7 +1395,8 @@ public final class ClientMovement {
         reachFast = chakra;
         MoveAnim.play(MoveAnim.DASH);
         if (chakra) {
-            float used = (float) Math.min(legs, 1.5 * target.distanceTo(p.position()));
+            // Как рывок: на полную его длину уходит вся порция.
+            float used = (float) Math.max(Limbs.BOOST_MIN, legs * Math.min(1, target.distanceTo(p.position()) / releaseRange(p)));
             boost(p, MoveBoostPayload.DASH, used);
         }
     }
@@ -1551,7 +1557,7 @@ public final class ClientMovement {
      */
     private static void letGo(LocalPlayer p, Vec3 out, boolean under) {
         Vec3 look = p.getLookAngle();
-        float pitch = p.getXRot(), legs = legs();
+        float pitch = p.getXRot(), legs = part();
         boolean down = pitch >= 45f;
         Vec3 dir;
         if (under) {
@@ -1765,7 +1771,7 @@ public final class ClientMovement {
         grabDelay = GRAB_AFTER_JUMP;
         var options = Minecraft.getInstance().options;
         boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
-        float legs = legs();
+        float legs = part();
         if (!up && !dash || legs < Limbs.BOOST_MIN) {
             Rhythm.stop();
             return;
@@ -1831,7 +1837,7 @@ public final class ClientMovement {
         boolean down = p.getXRot() > 45f, halt = down && !Rhythm.focusing() && !Rhythm.queued() && (chakraAir || chakraChain)
                 && Math.max(planned.length(), Rhythm.tempo() ? Rhythm.speed() : 0) >= Momentum.FROM;
         if (airDashDelay > 0 || AimJump.active() || Rhythm.catching() && !halt || ClientEvents.claimed() || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
-        float legs = legs();
+        float legs = part();
         if (legs < Limbs.BOOST_MIN) {
             if (halt) dryDive(p);
             return;

@@ -52,7 +52,7 @@ public final class Mobility {
 
     public static void tick(ServerPlayer p, ChakraData chakra, CastState st, boolean moving) {
         float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
-        float cap = Limbs.capacity(chakra.control());
+        float cap = Limbs.capacity(chakra.control()), legCap = Limbs.legCapacity(chakra.control());
 
         tickQuickCharge(p, chakra, st);
         // Вода и стены: при слабом контроле чакра утекает из ступней быстрее — и пока её доливаешь, тоже.
@@ -63,10 +63,10 @@ public final class Mobility {
         }
         if (st.charging) {
             boolean torso = fillsTorso(p, st);
-            float pool = torso ? st.torso : st.legs;
-            // Ноги стоят втрое дешевле: движение не должно съедать запас за несколько прыжков.
+            float room = torso ? cap - st.torso : legCap - st.legs, rate = torso ? Limbs.fillRate(chakra.controlNow()) : Limbs.legFillRate(chakra.controlNow());
+            // Ноги стоят дешевле: движение не должно съедать запас за несколько прыжков.
             float cost = torso ? 1f : Limbs.LEG_COST;
-            float got = chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - pool)) * cost) / cost;
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, room)) * cost) / cost;
             if (torso) st.torso += got; else st.legs += got;
             if (got > 0 && p.level().getGameTime() % 4 == 0) {
                 double y = torso ? p.getY() + 1.1 : p.getY() + 0.15;
@@ -115,7 +115,7 @@ public final class Mobility {
             p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.05, p.getZ(), 1, 0.3, 0.25, 0.3, 0.0);
         }
 
-        st.legs = Math.max(0f, Math.min(cap, st.legs));
+        st.legs = Math.max(0f, Math.min(legCap, st.legs));
         st.torso = Math.max(0f, Math.min(cap, st.torso));
         broadcastPose(p, st);
         broadcastBody(p, st);
@@ -123,20 +123,21 @@ public final class Mobility {
 
     /** Мерцание ещё не стало частью тела: двойное нажатие лишь быстро гонит чакру в ноги — на рывок. */
     static void quickCharge(ServerPlayer p, CastState st, float flicker) {
-        float to = net.chakrajutsu.chakra.Access.quickLegs(flicker);
-        if (st.legs >= to || p.getData(ModAttachments.CHAKRA).spirit() <= 0f) return;
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        float to = net.chakrajutsu.chakra.Access.quickLegs(flicker, chakra.control());
+        if (st.legs >= to || chakra.spirit() <= 0f) return;
         st.quickLegs = to;
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_INHALE, SoundSource.PLAYERS, 0.3f, 1.6f);
     }
 
-    /** Быстрый заряд: со скоростью вливания в мерцание, по обычной цене чакры ног. */
+    /** Быстрый заряд: с обычной скоростью и по обычной цене чакры ног, но держать ничего не надо. */
     private static void tickQuickCharge(ServerPlayer p, ChakraData chakra, CastState st) {
         if (st.quickLegs <= 0f) return;
         if (st.faint || st.lotus || st.infusing) {
             st.quickLegs = 0f;
             return;
         }
-        float want = Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.jutsu.Jutsu.BODY_FLICKER.fillMult(), st.quickLegs - st.legs));
+        float want = Math.max(0f, Math.min(Limbs.legFillRate(chakra.controlNow()), st.quickLegs - st.legs));
         float got = chakra.drainSpirit(want * Limbs.LEG_COST) / Limbs.LEG_COST;
         st.legs += got;
         if (got > 0f) p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.15, p.getZ(), 4, 0.25, 0.1, 0.25, 0.01);
@@ -306,12 +307,12 @@ public final class Mobility {
     /** Отпустил кнопку вливания без сложенной техники. Переборщил с чакрой на воде — отпрыгивает. */
     public static void onChargeRelease(ServerPlayer p, CastState st) {
         st.charging = false;
-        float cap = Limbs.capacity(p.getData(ModAttachments.CHAKRA).control());
-        if (st.waterWalking && st.legs > cap * Limbs.WATER_OVERFILL) {
+        float control = p.getData(ModAttachments.CHAKRA).control();
+        if (st.waterWalking && st.legs > Limbs.legCapacity(control) * Limbs.WATER_OVERFILL) {
             Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x, 0.9, v.z);
             p.hurtMarked = true;
-            st.legs = cap * 0.5f;
+            st.legs -= Limbs.legPart(st.legs, control); // как любой прыжок
             p.serverLevel().sendParticles(ParticleTypes.SPLASH, p.getX(), p.getY(), p.getZ(), 30, 0.4, 0.1, 0.4, 0.2);
             p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS, 0.6f, 1.4f);
         }
@@ -415,7 +416,7 @@ public final class Mobility {
             double dist = s.distanceTo(observer);
             if (dist > SENSE_RADIUS) continue;
             CastState ss = s.getData(ModAttachments.CAST);
-            float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs + ss.torso : 0f);
+            float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs / Limbs.LEG_MOVES + ss.torso : 0f);
             if (amount <= 0f) continue;
             // Чем больше объём и контроль противника относительно своих, тем сильнее давит его чакра.
             float ratio = s.getData(ModAttachments.CHAKRA).might() / ownMight;
@@ -476,7 +477,7 @@ public final class Mobility {
         trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.torso + st.hand + st.infused);
         boolean hadInfused = st.infused > 0.5f;
         // Видно, как рассеянная чакра улетает: из ног — снизу, из туловища и техники — от груди.
-        if (st.legs > 0.5f) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) st.legs / 2, 0.25);
+        if (st.legs > 0.5f) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) (st.legs / Limbs.LEG_MOVES / 2), 0.25);
         if (st.torso > 0.5f || hadInfused) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 1.1, p.getZ(), 10 + (int) (st.torso + st.infused) / 2, 0.35);
         if (st.hand > 0.5f) {
             Vec3 at = handPos(p, false);

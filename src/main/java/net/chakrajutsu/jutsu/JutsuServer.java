@@ -207,11 +207,12 @@ public final class JutsuServer {
                 || player.isSpectator() || player.isPassenger() || !player.isAlive() || up && player.getAbilities().mayfly) return;
         if (!skill.isUnlocked(jutsu)) return;
         float mastery = Rank.jutsuScale(skill.count(jutsu), jutsu.requiredUses()), reach = Access.flickerReach(mastery);
-        if (reach <= 0f || st.legs < jutsu.minChakra) {
+        float control = player.getData(ModAttachments.CHAKRA).control(), price = jutsu.legPrice(control);
+        if (reach <= 0f || st.legs < jutsu.minChakra * price) {
             Mobility.quickCharge(player, st, mastery);
             return;
         }
-        float k = jutsu.costFactor(player), max = Math.min(jutsu.maxFor(skill), JutsuEffects.flickerChakra(reach)), amount = k > 0f ? Math.min(max, st.legs / k) : max;
+        float k = jutsu.costFactor(player) * price, max = Math.min(jutsu.maxFor(skill), JutsuEffects.flickerChakra(reach)), amount = k > 0f ? Math.min(max, st.legs / k) : max;
         if (amount < jutsu.minChakra) return;
         st.legs = Math.max(0f, st.legs - amount * k);
         st.castForward = Integer.signum(forward);
@@ -361,12 +362,12 @@ public final class JutsuServer {
      * гул переполнения и синяя аура вокруг (видно и слышно рядом), у себя — чакра «вытекает» из индикатора.
      */
     private static void markMax(ServerPlayer player, ChakraData chakra, CastState st, ServerLevel level, long now) {
-        float cap = net.chakrajutsu.chakra.Limbs.capacity(chakra.control());
+        float cap = net.chakrajutsu.chakra.Limbs.capacity(chakra.control()), legCap = net.chakrajutsu.chakra.Limbs.legCapacity(chakra.control());
         boolean full = false;
         if (st.infusing && st.prepared != null) {
             full = st.infused >= st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - 0.01f;
         } else if (st.charging) {
-            full = (Mobility.fillsTorso(player, st) ? st.torso : st.legs) >= cap - 0.01f;
+            full = Mobility.fillsTorso(player, st) ? st.torso >= cap - 0.01f : st.legs >= legCap - 0.01f;
         } else if (st.handCharging) {
             full = st.hand >= cap - 0.01f;
         }

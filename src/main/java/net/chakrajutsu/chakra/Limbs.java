@@ -2,11 +2,11 @@ package net.chakrajutsu.chakra;
 
 /** Общие для клиента и сервера числа чакры в конечностях и контроля. */
 public final class Limbs {
-    /** Сколько чакры помещается в ногу/руку при начальном контроле. */
+    /** Сколько чакры помещается в руку и туловище при начальном контроле; столько же берёт из ног одно сильное движение. */
     public static final float BASE_CAP = 30f;
     /** Встать на воду можно, если в ногах не меньше этого; меньше — проваливаешься. */
     public static final float WATER_MIN = 6f;
-    /** Перебор на воде (доля вместимости): отпустил R — отскок вверх. */
+    /** Перебор на воде (доля вместимости ног): отпустил R — отскок вверх. */
     public static final float WATER_OVERFILL = 0.85f;
     /** Ходьба по стене: столько чакры в ногах нужно, чтобы держаться. */
     public static final float WALL_MIN = 6f;
@@ -25,11 +25,34 @@ public final class Limbs {
         return BASE_CAP * (1f + Math.max(0f, Math.min(1f, control)));
     }
 
+    /** На сколько сильных движений (рывок, прыжок, шуншин) хватает полных ног. */
+    public static final float LEG_MOVES = 10f;
+    /** Во сколько раз дольше, чем рука или туловище, наполняются ноги от нуля до предела. */
+    private static final float LEG_FILL_TIME = 1.1f;
+
+    /** Вместимость ног: запас на LEG_MOVES движений. */
+    public static float legCapacity(float control) {
+        return capacity(control) * LEG_MOVES;
+    }
+
+    /** Скорость, с которой чакра течёт в ноги (в тик). */
+    public static float legFillRate(float control) {
+        return fillRate(control) * LEG_MOVES / LEG_FILL_TIME;
+    }
+
     /**
-     * Движение дешёвое: единица чакры в ногах стоит треть единицы запаса. Мощь прыжков и рывков от этого не меняется,
-     * но запас уходит в три раза медленнее.
+     * Порция одного движения: сколько бы ни было в ногах, берёт не больше неё. Растёт с контролем — с ней дальше рывок и выше
+     * прыжок. В ногах меньше порции — уходит остаток, движение слабее.
      */
-    public static final float LEG_COST = 1f / 3f;
+    public static float legPart(float legs, float control) {
+        return Math.min(legs, capacity(control));
+    }
+
+    /**
+     * Движение дешёвое: единица чакры в ногах стоит шестую часть единицы запаса. Новичок, зарядив полные ноги, отдаёт
+     * половину запаса — на техники остаётся.
+     */
+    public static final float LEG_COST = 1f / 6f;
 
     /** Телесной энергии меньше половины — контроль падает: ×1 при половине … ×0,6 при пустой. */
     public static float conditioned(float control, float bodyShare) {
