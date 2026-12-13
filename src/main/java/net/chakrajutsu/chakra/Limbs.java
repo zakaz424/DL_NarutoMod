@@ -61,6 +61,13 @@ public final class Limbs {
         return 0.75f + 0.5f * Math.max(0f, Math.min(1f, control));
     }
 
+    /** Двойное нажатие клавиши движения до Джонина: до скольких чакры наполняет ноги, по рангу мерцания (Академия, Генин, Чунин). */
+    private static final float[] QUICK_LEGS = {12f, 18f, 24f};
+
+    public static float quickLegs(Rank flicker) {
+        return QUICK_LEGS[Math.min(flicker.ordinal(), QUICK_LEGS.length - 1)];
+    }
+
     public static float effectiveControl(float control, boolean concentration) {
         return Math.min(1f, control + (concentration ? CONCENTRATION_BONUS : 0f));
     }

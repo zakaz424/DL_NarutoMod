@@ -199,8 +199,9 @@ public final class JutsuServer {
     public static final Rank QUICK_FLICKER = Rank.JONIN;
 
     /**
-     * Телесное мерцание двойным нажатием клавиши движения: без печатей и вливания, чакры уходит столько же, сколько в
-     * обычное, влитое до предела владения (меньше в запасе — ближе перенос). Телесную энергию само не тратит.
+     * Двойное нажатие клавиши движения. С ранга Джонина — мерцание без печатей на чакре, уже собранной в ногах: уходит
+     * столько же, сколько в обычное, влитое до предела владения (меньше в ногах — ближе перенос, пусто — ничего).
+     * До Джонина переноса нет: ноги быстро набирают чакру для рывка, тем больше, чем выше ранг.
      */
     public static void onQuickFlicker(ServerPlayer player, int forward, int strafe) {
         CastState st = player.getData(ModAttachments.CAST);
@@ -208,14 +209,16 @@ public final class JutsuServer {
         Jutsu jutsu = Jutsu.BODY_FLICKER;
         if (st.faint || st.infusing || st.lotus || st.wallWalking || st.grabSide > 0 || player.level().getGameTime() < st.horrorUntil
                 || player.isSpectator() || player.isPassenger() || !player.isAlive()) return;
-        if (!skill.isUnlocked(jutsu) || Rank.forJutsu(skill.count(jutsu), jutsu.requiredUses()).ordinal() < QUICK_FLICKER.ordinal()) return;
-        ChakraData chakra = player.getData(ModAttachments.CHAKRA);
-        float k = jutsu.costFactor(player), max = jutsu.maxFor(skill), amount = k > 0f ? Math.min(max, chakra.spirit() / k) : max;
-        if (amount < jutsu.minChakra) {
-            player.displayClientMessage(Component.translatable("msg.chakrajutsu.not_enough_chakra"), true);
+        if (!skill.isUnlocked(jutsu)) return;
+        Rank rank = Rank.forJutsu(skill.count(jutsu), jutsu.requiredUses());
+        if (rank.ordinal() < QUICK_FLICKER.ordinal()) {
+            Mobility.quickCharge(player, st, rank);
             return;
         }
-        chakra.drainSpirit(amount * k);
+        if (st.legs < jutsu.minChakra) return;
+        float k = jutsu.costFactor(player), max = jutsu.maxFor(skill), amount = k > 0f ? Math.min(max, st.legs / k) : max;
+        if (amount < jutsu.minChakra) return;
+        st.legs = Math.max(0f, st.legs - amount * k);
         st.castForward = Integer.signum(forward);
         st.castStrafe = Integer.signum(strafe);
         jutsu.cast(player, amount);
@@ -477,7 +480,7 @@ public final class JutsuServer {
         if (event.getEntity() instanceof ServerPlayer p) {
             CastState st = p.getData(ModAttachments.CAST);
             st.reset();
-            st.legs = st.torso = st.hand = 0f;
+            st.legs = st.torso = st.hand = st.quickLegs = 0f;
             st.charging = st.handCharging = false;
             st.weak = false;
             Exhaustion.wake(p, st);

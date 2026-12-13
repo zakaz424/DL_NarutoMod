@@ -7,6 +7,7 @@ import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.jutsu.Jutsu;
 import net.chakrajutsu.jutsu.JutsuServer;
 import net.chakrajutsu.jutsu.Targeting;
+import net.chakrajutsu.chakra.Limbs;
 import net.chakrajutsu.chakra.Rank;
 import net.chakrajutsu.network.FlickerPayload;
 import net.neoforged.api.distmarker.Dist;
@@ -18,7 +19,8 @@ import org.lwjgl.glfw.GLFW;
 
 /**
  * Телесное мерцание без печатей: техника стала частью тела (ранг владения от Джонина) — двойное нажатие клавиши движения
- * переносит в эту сторону. Противник под прицелом: W W — прямо перед ним, S S — за спину. Ранг и чакру проверяет сервер.
+ * переносит в эту сторону на чакре, собранной в ногах. Противник под прицелом: W W — прямо перед ним, S S — за спину.
+ * До Джонина двойное нажатие только быстро заряжает ноги для рывка. Ранг и чакру проверяет сервер.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 final class QuickFlicker {
@@ -51,16 +53,20 @@ final class QuickFlicker {
         last = twice ? -1 : key; // третье нажатие подряд — уже новое первое
         lastAt = now;
         if (!twice || !able(p)) return;
-        ClientMovement.flickered();
-        if (key == 2 && Targeting.aimed(p, REACH) != null) TargetDash.latchBack();
+        boolean jump = rank().ordinal() >= JutsuServer.QUICK_FLICKER.ordinal();
+        if (jump ? ClientMovement.legs() < Jutsu.BODY_FLICKER.minChakra : ClientMovement.legs() >= Limbs.quickLegs(rank())) return;
+        if (jump) ClientMovement.flickered();
+        if (jump && key == 2 && Targeting.aimed(p, REACH) != null) TargetDash.latchBack();
         PacketDistributor.sendToServer(new FlickerPayload(key == 0 ? 1 : key == 2 ? -1 : 0, key == 1 ? 1 : key == 3 ? -1 : 0));
+    }
+
+    private static Rank rank() {
+        return Rank.forJutsu(ClientState.count(Jutsu.BODY_FLICKER), Jutsu.BODY_FLICKER.requiredUses());
     }
 
     /** Не мешает остальному: на стене, в окне ритма и с руками в печатях клавиши движения значат другое. */
     private static boolean able(LocalPlayer p) {
-        Jutsu j = Jutsu.BODY_FLICKER;
-        return ClientState.isUnlocked(j) && Rank.forJutsu(ClientState.count(j), j.requiredUses()).ordinal() >= JutsuServer.QUICK_FLICKER.ordinal()
-                && ClientState.spirit >= j.minChakra && !ClientState.faint && !ClientState.horror && !ClientState.infusing && !SealWheel.active()
+        return ClientState.isUnlocked(Jutsu.BODY_FLICKER) && !ClientState.faint && !ClientState.horror && !ClientState.infusing && !SealWheel.active()
                 && !Lotus.active() && !ClientMovement.held() && !Rhythm.holding() && !Rhythm.clinging() && !TargetDash.striking()
                 && !p.isSpectator() && !p.isPassenger() && !p.getAbilities().flying && !p.isFallFlying();
     }

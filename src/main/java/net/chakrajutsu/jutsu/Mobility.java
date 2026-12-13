@@ -51,6 +51,7 @@ public final class Mobility {
         float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
         float cap = Limbs.capacity(chakra.control());
 
+        tickQuickCharge(p, chakra, st);
         if (st.charging) {
             boolean torso = fillsTorso(p, st);
             float pool = torso ? st.torso : st.legs;
@@ -111,6 +112,28 @@ public final class Mobility {
         st.torso = Math.max(0f, Math.min(cap, st.torso));
         broadcastPose(p, st);
         broadcastBody(p, st);
+    }
+
+    /** Мерцание ещё не стало частью тела: двойное нажатие лишь быстро гонит чакру в ноги — на рывок. */
+    static void quickCharge(ServerPlayer p, CastState st, net.chakrajutsu.chakra.Rank flicker) {
+        float to = Limbs.quickLegs(flicker);
+        if (st.legs >= to || p.getData(ModAttachments.CHAKRA).spirit() <= 0f) return;
+        st.quickLegs = to;
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_INHALE, SoundSource.PLAYERS, 0.3f, 1.6f);
+    }
+
+    /** Быстрый заряд: со скоростью вливания в мерцание, по обычной цене чакры ног. */
+    private static void tickQuickCharge(ServerPlayer p, ChakraData chakra, CastState st) {
+        if (st.quickLegs <= 0f) return;
+        if (st.faint || st.lotus || st.infusing) {
+            st.quickLegs = 0f;
+            return;
+        }
+        float want = Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.jutsu.Jutsu.BODY_FLICKER.fillMult(), st.quickLegs - st.legs));
+        float got = chakra.drainSpirit(want * Limbs.LEG_COST) / Limbs.LEG_COST;
+        st.legs += got;
+        if (got > 0f) p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.15, p.getZ(), 4, 0.25, 0.1, 0.25, 0.01);
+        if (st.legs >= st.quickLegs - 0.01f || got < want - 0.01f) st.quickLegs = 0f;
     }
 
     /** Куда копится чакра: стоит с зажатым Shift — в туловище (защита), иначе — в ноги. На стене, в воздухе и на воде Shift занят. */
@@ -420,7 +443,7 @@ public final class Mobility {
             Vec3 at = handPos(p, false);
             net.chakrajutsu.effect.ModParticles.scatter(level, at.x, at.y, at.z, 8 + (int) st.hand / 2, 0.1);
         }
-        st.legs = st.torso = st.hand = 0f;
+        st.legs = st.torso = st.hand = st.quickLegs = 0f;
         st.charging = false;
         if (st.prepared != null) {
             st.reset();
