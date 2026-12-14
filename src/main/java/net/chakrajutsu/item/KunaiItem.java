@@ -25,7 +25,8 @@ public class KunaiItem extends Item {
     /** Отпустил ПКМ — рука ещё столько тиков прижимает кунай к себе и разгибается, потом он летит (KunaiThrow). */
     public static final int WINDUP_TICKS = 3;
     /** Скорость броска (блоков в тик) и разброс: быстро и почти точно в прицел. */
-    static final float THROW_SPEED = 3.2f, THROW_SPREAD = 0.3f;
+    public static final float THROW_SPEED = 3.2f;
+    static final float THROW_SPREAD = 0.3f;
 
     public KunaiItem(Properties properties) {
         // Урон удара как у каменного меча (5), бьёт чаще: 2 удара в секунду против 1,6.

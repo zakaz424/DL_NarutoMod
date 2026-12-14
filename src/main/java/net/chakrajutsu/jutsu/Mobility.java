@@ -25,6 +25,7 @@ import net.chakrajutsu.chakra.ModAttachments;
 import net.chakrajutsu.entity.CloneEntity;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingBreatheEvent;
 import net.neoforged.neoforge.event.entity.living.LivingFallEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -77,10 +78,13 @@ public final class Mobility {
         float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
         float cap = Limbs.capacity(chakra.control()), legCap = Limbs.legCapacity(chakra.control());
 
+        chakra.setWeighted(net.chakrajutsu.item.LegWeights.worn(p));
+        if (p.level().getGameTime() % 10 == 0) BodyStrength.apply(p);
         tickQuickCharge(p, chakra, st);
         // Вода и стены: при слабом контроле чакра утекает из ступней быстрее — и пока её доливаешь, тоже.
         boolean snow = onSnow(p);
         float surface = (st.waterWalking || snow ? WATER_DRAIN * (st.lavaWalking ? LAVA_DRAIN : 1f) : 0f) + (st.wallWalking ? WALL_DRAIN : 0f);
+        if (st.lotus) surface = 0f; // в медитации на воде ступни спокойны: чакра из них не уходит
         // Лава держит, но жжёт: персонаж горит, пока идёт по ней, и ещё немного после. Огнестойкость спасает, как обычно.
         if (st.lavaWalking && !p.fireImmune()) p.igniteForSeconds(LAVA_BURN);
         if (surface > 0f) {
@@ -113,7 +117,7 @@ public final class Mobility {
                 if (surface <= 0f) st.legs -= leak; // на воде и стене утечка уже в их расходе
                 st.torso -= leak;
             }
-            st.legs -= 0.01f;
+            if (!st.lotus || !st.waterWalking) st.legs -= 0.01f;
             st.torso -= 0.01f;
         }
 
@@ -475,6 +479,22 @@ public final class Mobility {
         st.torso = Math.max(0f, st.torso - absorb * GUARD_COST);
         p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8 + (int) Math.min(20f, absorb * 2f), 0.4, 0.5, 0.4, 0.02);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.5f, 1.5f);
+    }
+
+    /** Чакра туловища, уходящая за тик под водой. */
+    private static final float BREATH_COST = 0.03f;
+
+    /** Чакра в груди: воздух под водой уходит медленнее, а она сама понемногу тратится. */
+    @SubscribeEvent
+    public static void onBreathe(LivingBreatheEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || event.canBreathe() || event.getConsumeAirAmount() <= 0) return;
+        CastState st = p.getData(ModAttachments.CAST);
+        if (st.torso < 1f) return;
+        st.torso -= BREATH_COST;
+        st.breath += event.getConsumeAirAmount() / net.chakrajutsu.chakra.Access.breath(p.getData(ModAttachments.CHAKRA).controlNow());
+        int whole = (int) st.breath;
+        st.breath -= whole;
+        event.setConsumeAirAmount(whole);
     }
 
     /** С какого расстояния чует того, у кого заряжены эти конечности: чакра в глазах (eyes) удваивает радиус. Общее с клиентом (ShieldAura). */

@@ -27,6 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.item.KunaiItem;
 import net.chakrajutsu.item.ModItems;
 import net.neoforged.neoforge.event.EventHooks;
+import org.joml.Vector3f;
 
 /**
  * Брошенный кунай: летит быстро и почти прямо, врагов ранит и пролетает насквозь, не теряя скорости, втыкается в первый
@@ -39,6 +40,9 @@ public class ThrownKunai extends AbstractArrow {
 
     /** Какой именно кунай летит — для отрисовки (обычный, Кирико). */
     private static final EntityDataAccessor<ItemStack> SHOWN = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.ITEM_STACK);
+
+    /** Скорость, с которой вылетел заряженный чакрой (ноль — обычный бросок): ванильный пакет быстрее 3,9 по оси не передаёт. */
+    private static final EntityDataAccessor<Vector3f> LAUNCH = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.VECTOR3);
 
     /** Кого этим броском уже задел: второй раз не ранит. */
     private final IntOpenHashSet struck = new IntOpenHashSet();
@@ -60,6 +64,39 @@ public class ThrownKunai extends AbstractArrow {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(SHOWN, new ItemStack(ModItems.KUNAI.get()));
+        builder.define(LAUNCH, new Vector3f());
+    }
+
+    /**
+     * Чакра руки разгоняет кунай настолько, чтобы от одной скорости он бил на more сильнее: урон растёт как квадрат скорости.
+     */
+    public void hasten(float more) {
+        if (more <= 0f) return;
+        setDeltaMovement(getDeltaMovement().scale(Math.sqrt(1 + more / DAMAGE)));
+        entityData.set(LAUNCH, getDeltaMovement().toVector3f());
+    }
+
+    private boolean hastened() {
+        return entityData.get(LAUNCH).lengthSquared() > 0f;
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (LAUNCH.equals(key) && level().isClientSide && tickCount == 0 && hastened()) setDeltaMovement(new Vec3(entityData.get(LAUNCH)));
+    }
+
+    /** Скорость с сервера урезана: пока летит туда же, своя точнее. Отбили — летит обычной. */
+    @Override
+    public void lerpMotion(double x, double y, double z) {
+        if (hastened() && !inGround && getDeltaMovement().dot(new Vec3(x, y, z)) > 0) return;
+        super.lerpMotion(x, y, z);
+    }
+
+    /** Быстрее броска от руки — бьёт сильнее, как квадрат скорости; медленнее — как обычно. */
+    private float damage() {
+        double pace = getDeltaMovement().length() / KunaiItem.THROW_SPEED;
+        return DAMAGE * (float) Math.max(1, pace * pace);
     }
 
     @Override
@@ -113,7 +150,7 @@ public class ThrownKunai extends AbstractArrow {
         DamageSource source = damageSources().trident(this, owner == null ? this : owner);
         boolean shield = target instanceof LivingEntity l && l.isDamageSourceBlocked(source);
         if (owner instanceof LivingEntity l) l.setLastHurtMob(target);
-        target.hurt(source, DAMAGE);
+        target.hurt(source, damage());
         if (shield) {
             setDeltaMovement(getDeltaMovement().scale(-0.1));
             hasImpulse = true;
@@ -127,6 +164,7 @@ public class ThrownKunai extends AbstractArrow {
         super.onHitBlock(result);
         face = result.getDirection();
         struck.clear();
+        if (!level().isClientSide) entityData.set(LAUNCH, new Vector3f());
     }
 
     @Override

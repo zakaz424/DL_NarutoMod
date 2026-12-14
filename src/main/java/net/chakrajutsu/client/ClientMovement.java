@@ -101,9 +101,10 @@ public final class ClientMovement {
     /** Ввод движения, снятый до того, как его обнулили на стене (ваниль не должна двигать игрока по своему yaw). */
     private static float inForward, inStrafe;
 
-    /** Доля скорости и дальности движений на чакре, которую даёт скрытая «Скорость» (Limbs.swift). */
+    /** Доля скорости и дальности движений на чакре, которую даёт скрытая «Скорость» (Limbs.swift); с утяжелителями меньше. */
     static float swift() {
-        return Limbs.swift(ClientState.speed);
+        var p = Minecraft.getInstance().player;
+        return Limbs.swift(ClientState.speed) * (p == null ? 1f : net.chakrajutsu.item.LegWeights.pace(p));
     }
 
     /** Этот полёт или разгон набран на чакре. */

@@ -44,8 +44,10 @@ public class ChakraData {
     private float handFocus;
     /** Скорость 0…1 (скрытая): растёт от бега шиноби, серий отскоков и мерцания; от неё скорость и дальность движений на чакре. */
     private float speed;
-    /** Телесная сила 0…1 (скрытая): растёт в ближнем бою, под ударами и на зацепе; от неё дольше держат руки. */
+    /** Телесная сила 0…1 (скрытая): растёт в ближнем бою, под ударами и на зацепе; от неё сильнее удар, больше сердец и дольше держат руки. */
     private float strength;
+    /** На ногах утяжелители: ловкость и скорость растут быстрее (Access.weightGain). Не сохраняется. */
+    private boolean weighted;
     /** Доля здоровья 0…1: больше этой доли объёма тело не держит. Не сохраняется; меньше нуля — ещё не известна. */
     private float healthShare = -1f;
 
@@ -66,6 +68,10 @@ public class ChakraData {
         this.strength = Math.max(0f, Math.min(1f, strength));
     }
 
+    public void setWeighted(boolean on) { weighted = on; }
+
+    private float gain(float skill) { return weighted ? Access.weightGain(skill) : 1f; }
+
     public float strength() { return strength; }
 
     /** Прирост телесной силы замедляется к пределу (как у ловкости). */
@@ -79,7 +85,7 @@ public class ChakraData {
 
     /** Прирост скорости замедляется к пределу (как у контроля и ловкости). */
     public void trainSpeed(float amount) {
-        speed = Math.min(1f, speed + amount * (1f - speed * 0.5f));
+        speed = Math.min(1f, speed + amount * gain(speed) * (1f - speed * 0.5f));
     }
 
     public void setSpeed(float v) { speed = Math.max(0f, Math.min(1f, v)); }
@@ -88,7 +94,7 @@ public class ChakraData {
 
     /** Прирост ловкости замедляется к пределу (как у контроля). */
     public void trainAgility(float amount) {
-        agility = Math.min(1f, agility + amount * (1f - agility * 0.5f));
+        agility = Math.min(1f, agility + amount * gain(agility) * (1f - agility * 0.5f));
     }
 
     public void setAgility(float v) { agility = Math.max(0f, Math.min(1f, v)); }

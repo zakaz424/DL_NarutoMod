@@ -29,7 +29,8 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  * в {@link #TECHNIQUES}. Если игрок знает хоть одну, накопленная в руке чакра идёт в неё; если ни одной —
  * базовое усиление атаки: урон и отбрасывание пропорционально чакре. Что в руке, неважно: заряжается и меч, и топор.
  * <p>
- * Брошенный кунай или трезубец и стрела из лука или арбалета уносят эту чакру с собой: она добавляется к урону первого, в кого попали.
+ * Брошенный трезубец и стрела из лука или арбалета уносят эту чакру с собой: она добавляется к урону первого, в кого попали.
+ * Кунай от неё летит быстрее, а быстрый и ранит сильнее (ThrownKunai.hasten).
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class HandStrike {
@@ -97,7 +98,12 @@ public final class HandStrike {
         CastState st = p.getData(ModAttachments.CAST);
         if (st.hand < MIN || shot.tickCount > 0) return;
         float k = net.chakrajutsu.chakra.Limbs.controlPower(p.getData(ModAttachments.CHAKRA).controlNow());
-        shot.getPersistentData().putFloat(CHARGE, st.hand * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(level));
+        float more = st.hand * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(level);
+        if (shot instanceof net.chakrajutsu.entity.ThrownKunai kunai) {
+            kunai.hasten(more);
+            more = 0f;
+        }
+        shot.getPersistentData().putFloat(CHARGE, more);
         st.hand = 0f;
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.4f, 1.7f);
     }

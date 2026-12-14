@@ -114,6 +114,44 @@ public final class Access {
         return Math.round(HANG_TICKS * (1f + (HANG_MOST - 1f) * fit));
     }
 
+    /** Доля предела, которую уже даёт телесная сила: 1 — у метки Санина. От неё урон вблизи, сердца и стойкость (BodyStrength). */
+    public static float bodyFit(float strength) {
+        return clamp(Rank.controlScale(strength) / Rank.SANNIN.ordinal());
+    }
+
+    // ---- Чакра в груди под водой: от контроля.
+
+    /** Во сколько раз дольше хватает воздуха: у новичка и у метки Санина. */
+    private static final float BREATH_FROM = 2f, BREATH_MOST = 4f;
+
+    public static float breath(float control) {
+        return BREATH_FROM + (BREATH_MOST - BREATH_FROM) * clamp(Rank.controlScale(control) / Rank.SANNIN.ordinal());
+    }
+
+    // ---- Утяжелители для ног: от самого умения.
+
+    /** Во сколько раз быстрее с ними растут ловкость и скорость: до метки Генина — полностью, к метке Чунина прибавка сходит на нет. */
+    private static final float[] WEIGHT_GAIN = {1.5f, 1.5f, 1f, 1f, 1f};
+
+    public static float weightGain(float skill) {
+        return Rank.along(Rank.controlScale(skill), WEIGHT_GAIN);
+    }
+
+    // ---- Скорость в прыжках на чакре подряд: от скрытой «Скорости».
+
+    /** Какую долю скорости новичок теряет за тик полёта; на взлёте перестаёт терять к метке Генина, в падении — к метке Чунина. */
+    private static final float AIR_LOSS = 0.05f;
+
+    /** Какая доля скорости остаётся за тик: rising — ещё летит вверх. */
+    public static float airKeep(float speed, boolean rising) {
+        return 1f - AIR_LOSS * clamp((rising ? 1f : 2f) - Rank.controlScale(speed));
+    }
+
+    /** Насколько полёт сам набирает скорость: до метки Генина — никак, с метки Чунина — в полную силу. */
+    public static float airGrow(float speed) {
+        return clamp(Rank.controlScale(speed) - 1f);
+    }
+
     // ---- Сложные техники: от контроля.
 
     /** Шанс срыва, когда контроля нет совсем; у метки, с которой техника даётся, — ноль. */

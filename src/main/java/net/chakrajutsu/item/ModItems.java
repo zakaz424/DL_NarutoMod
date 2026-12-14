@@ -38,6 +38,9 @@ public final class ModItems {
     /** Кунай Кирико: тот же кунай, другие имя и вид. */
     public static final DeferredItem<KunaiItem> KIRIKO_KUNAI = ITEMS.register("kiriko_kunai", () -> new KunaiItem(new Item.Properties()));
 
+    /** Утяжелители для ног: медленнее, но ловкость и скорость растут быстрее. */
+    public static final DeferredItem<LegWeights> LEG_WEIGHTS = ITEMS.register("leg_weights", () -> new LegWeights(new Item.Properties()));
+
     public static final Supplier<CreativeModeTab> TAB = TABS.register("scrolls", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.chakrajutsu"))
             .icon(() -> new ItemStack(SCROLLS.get(Jutsu.FIRE_FIREBALL).get()))
@@ -45,6 +48,7 @@ public final class ModItems {
                 output.accept(JOURNAL.get());
                 output.accept(KUNAI.get());
                 output.accept(KIRIKO_KUNAI.get());
+                output.accept(LEG_WEIGHTS.get());
                 for (Jutsu j : Jutsu.values()) output.accept(SCROLLS.get(j).get());
             })
             .build());

@@ -21,6 +21,7 @@ public class ChakraJutsuMod {
         ModAttachments.ATTACHMENTS.register(modBus);
         ModEntities.ENTITIES.register(modBus);
         net.chakrajutsu.effect.ModParticles.PARTICLES.register(modBus);
+        net.chakrajutsu.item.LegWeights.MATERIALS.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(ModGameRules::register));
