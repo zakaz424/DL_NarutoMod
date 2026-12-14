@@ -347,13 +347,8 @@ public final class Rhythm {
     static void crash(LocalPlayer p, Vec3 normal, double speed) {
         gain(speed);
         late = true;
-        window = false;
-        open(p);
-        if (!window) {
-            stop();
-            ClientMovement.slam(p, speed);
-            return;
-        }
+        // Окно есть всегда, даже когда разгон на исходе: урона без возможности оттолкнуться не бывает.
+        openNow(p);
         surface = normal;
         cling = AFTER_LATE;
         slam = speed;
@@ -547,6 +542,10 @@ public final class Rhythm {
             tempo = false; // разгон иссяк
             return;
         }
+        openNow(p);
+    }
+
+    private static void openNow(LocalPlayer p) {
         window = jumpLatch = true;
         p.playSound(SoundEvents.NOTE_BLOCK_HAT.value(), 0.35f, 1.5f);
     }

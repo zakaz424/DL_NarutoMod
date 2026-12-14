@@ -50,6 +50,9 @@ final class ShieldAura {
     private static final int TONGUES = 12, MORE = 32;
     private static final float FAR = 24f, GONE = 72f;
     private static final int CORE = 0xDDF6FF, GLOW = 0x46A6FF;
+    /** В белой пелене светлые языки не видны: там они густо-синие и во столько раз плотнее и шире. */
+    private static final int MIST_CORE = 0x1E7BFF, MIST_GLOW = 0x1560E0;
+    private static final float MIST_DENSE = 2.6f, MIST_WIDE = 1.6f;
 
     /** Голова, туловище, руки, ноги: {x0, y0, z0, x1, y1, z1} в пикселях модели; в PICK туловище чаще. */
     private static final float[][] BOX = {{-4, -8, -4, 4, 0, 4}, {-4, 0, -2, 4, 12, 2}, {-3, -2, -2, 1, 10, 2}, {-1, -2, -2, 3, 10, 2},
@@ -122,6 +125,7 @@ final class ShieldAura {
         private final Matrix4f[] parts = new Matrix4f[BOX.length];
         private final Vector3f at = new Vector3f(), normal = new Vector3f(), base = new Vector3f(), mid = new Vector3f(), tip = new Vector3f(),
                 side = new Vector3f(), drag = new Vector3f();
+        private boolean mist;
 
         Layer(RenderLayerParent<T, M> parent, Function<T, AbstractClientPlayer> owner) {
             super(parent);
@@ -137,7 +141,7 @@ final class ShieldAura {
             AbstractClientPlayer whose = owner.apply(p);
             float s = whose == null ? 0f : strength(whose);
             // В тумане тело тонет в пелене, а чакра в нём светится.
-            boolean mist = whose != null && MistClient.inMist(p);
+            mist = whose != null && MistClient.inMist(p);
             boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && has(whose, BodyStatePayload.LEGS);
             if (s <= 0f && !fist && !legs) return;
             M m = getParentModel();
@@ -189,6 +193,7 @@ final class ShieldAura {
             surface(id * 31 + i, life, 10, pick, from);
             float tall = (0.22f + 0.6f * s) * (0.55f + 0.85f * rnd(id * 31 + i, life, 20)) * (0.35f + 0.65f * grow);
             float wide = (0.05f + 0.05f * s) * (0.7f + 0.7f * rnd(id * 31 + i, life, 21));
+            if (mist) wide *= MIST_WIDE;
             base.set(at).fma(0.03f, normal).add(0, 0.3f * tall * phase, 0);
             tip.set(base).add(0, tall, 0).fma(0.12f, normal).fma(tall, drag);
             base.lerp(tip, 0.4f, mid);
@@ -199,7 +204,9 @@ final class ShieldAura {
             // Прямо перед телом языки бледнее, чтобы персонажа было видно.
             float front = Math.max(0f, -normal.dot(at) / Math.max(0.01f, at.length()));
             float alpha = grow * (0.45f + 0.35f * s) * (1f - 0.7f * front);
-            int low = SpeedLines.argb(alpha * 0.5f, GLOW), core = SpeedLines.argb(alpha, CORE), end = SpeedLines.argb(0f, GLOW);
+            if (mist) alpha = Math.min(1f, alpha * MIST_DENSE);
+            int glow = mist ? MIST_GLOW : GLOW;
+            int low = SpeedLines.argb(alpha * 0.5f, glow), core = SpeedLines.argb(alpha, mist ? MIST_CORE : CORE), end = SpeedLines.argb(0f, glow);
             for (int k = -1; k <= 1; k += 2) {
                 vertex(vc, base, 0f, low);
                 vertex(vc, base, k * 0.6f, end);
