@@ -20,6 +20,19 @@
 - Holding RMB with a kunai puts you in a guard stance; a throw pulls it in and then snaps the arm out.
 - Thrown kunai stick in blocks at different angles.
 - Weapons and tools are held in the teeth by the handle, and a kunai edge-on.
+- Bodily strength now hits: up to twice the damage in close combat, a second row of hearts and 15% less damage taken. It all grows gradually.
+- Leg weights: worn instead of leggings, crafted from leather and iron. They always slow you down, but up to Genin agility and speed train one and a half times faster in them; by Chunin the gain is gone.
+- You can meditate sitting on water. In the mountains and in rare biomes meditation works 20% better.
+- Looking down in meditation you see your torso too, and your legs sit closer.
+- Chakra in your torso lets you hold your breath much longer, and slowly runs out.
+- A kunai charged with chakra flies faster and hits harder because of its speed.
+- At high speed dust flies up behind you, or spray on water, unless you are braking with Shift.
+- Keeping speed in chakra jumps is now a skill: a beginner loses it through the whole jump, a Genin only while falling, a Chunin not at all.
+- Bouncing off a wall or a hold with a block right above no longer bumps your head: you fly out under it at full speed.
+- Jumping or dashing up flush against a wall takes you up along it, and block corners no longer catch your head.
+- Wall walking carries on to neighbouring blocks, around inner and outer corners.
+- Running up a wall, press Jump to dash farther up without leaving it.
+- For operators: `/chakrajutsu level` sets skill levels, all at once or one by one, by rank name or number.
 - Both the server and all players need 0.7.4; it does not connect to older versions.
 
 **RU**
@@ -40,6 +53,19 @@
 - Зажал ПКМ с кунаем — встаёшь в защитную стойку; при броске рука прижимает его к себе и резко разгибается.
 - Брошенные кунаи торчат из блоков под разными углами.
 - Оружие и инструменты в зубах держатся за рукоять, а кунай — ребром.
+- Телесная сила теперь бьёт: до двойного урона вблизи, второй ряд сердец и на 15% меньше получаемого урона. Всё растёт постепенно.
+- Утяжелители для ног: надеваются вместо штанов, делаются из кожи и железа. Замедляют всегда, зато до Генина ловкость и скорость растут в них в полтора раза быстрее; к Чунину прибавка сходит на нет.
+- Медитировать можно сидя на воде. В горах и редких биомах медитация работает на 20% лучше.
+- В медитации, опустив взгляд, видишь и своё туловище, а ноги стали ближе.
+- С чакрой в груди гораздо дольше хватает дыхания под водой, она при этом понемногу уходит.
+- Заряженный чакрой кунай летит быстрее и от скорости бьёт сильнее.
+- На большой скорости за тобой летит пыль, а по воде — брызги, если не тормозишь Shift.
+- Сохранять скорость в прыжках на чакре теперь надо уметь: новичок теряет её весь прыжок, Генин — только в падении, Чунин уже не теряет.
+- Отскок от стены или с зацепа, когда над тобой блок, больше не бьёт головой: вылетаешь из-под него с полной скоростью.
+- Прыжок и рывок вверх вплотную к стене идут вдоль неё, а углы блоков больше не цепляют голову.
+- По стенам можно переходить и на соседние блоки, через внутренние и наружные углы.
+- Бежишь вверх по стене и жмёшь прыжок — рывок дальше вверх, не отрываясь от неё.
+- Операторам: `/chakrajutsu level` задаёт уровни умений, все сразу или по одному, словом или числом.
 - 0.7.4 нужна и серверу, и всем игрокам: со старыми версиями она не соединяется.
 
 ## 0.7.3-alpha
