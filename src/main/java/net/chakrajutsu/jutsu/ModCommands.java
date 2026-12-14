@@ -131,7 +131,7 @@ public final class ModCommands {
     }
 
     /** После команд — сразу всё на клиент: HUD, вместимость конечностей, ранги в дневнике. */
-    private static void resyncAll(ServerPlayer p) {
+    static void resyncAll(ServerPlayer p) {
         CastState st = p.getData(ModAttachments.CAST);
         st.sentLegs = Float.NaN;
         p.getData(ModAttachments.CHAKRA).clearExhausted();

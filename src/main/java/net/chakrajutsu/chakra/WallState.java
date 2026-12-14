@@ -127,6 +127,19 @@ public final class WallState {
         return to == CEILING ? hit.getLocation().add(0, -0.001, 0) : hit.getLocation();
     }
 
+    /** Насколько клиент мог уйти за край дальше, чем уже знает сервер: шаг бега по стене с запасом. */
+    private static final double AHEAD = 0.3;
+
+    /** То же для сервера: последний шаг клиента за край до него мог ещё не дойти — пробует и чуть дальше по ходу. */
+    public static Vec3 overAhead(Entity e, Vec3 feet, int from, int to) {
+        Direction next = to < 0 ? Direction.DOWN : into(to);
+        for (double more = 0; more <= AHEAD; more += 0.05) {
+            Vec3 at = over(e, feet.add(-next.getStepX() * more, -next.getStepY() * more, -next.getStepZ() * more), from, to);
+            if (at != null && fits(e, at, to)) return at;
+        }
+        return null;
+    }
+
     /** Внутренний угол: со стены — на стену соседнего блока, в которую упёрся; тело по высоте не сдвигается. */
     private static Vec3 inner(Entity e, Vec3 feet, int from, int to) {
         if (from < 0 || to < 0 || from == CEILING || to == CEILING) return null;

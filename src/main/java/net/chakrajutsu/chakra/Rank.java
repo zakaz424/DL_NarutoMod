@@ -126,6 +126,43 @@ public enum Rank {
         return forControl(strength);
     }
 
+    // ---- Обратно: сколько нужно для места на шкале 0…5 (4 — метка Санина, 5 — самый предел). Для команды уровней.
+
+    private static float value(float scale, float start, float[] marks, float most) {
+        return along(scale, start, marks[0], marks[1], marks[2], marks[3], most);
+    }
+
+    /** Контроль, ловкость, скорость, телесная сила. */
+    public static float controlAt(float scale) {
+        return value(scale, 0f, CONTROL, 1f);
+    }
+
+    public static float volumeAt(float scale) {
+        return value(scale, ChakraData.DEFAULT_MAX, VOLUME, ChakraData.SPIRIT_CAP);
+    }
+
+    public static float meditationAt(float scale) {
+        return value(scale, 0f, MEDITATION, MEDITATION[3]);
+    }
+
+    public static int jutsuAt(float scale, int required) {
+        return (int) Math.ceil(value(scale, 0f, JUTSU, JUTSU[3]) * required - 1.0E-3f);
+    }
+
+    /** Столько раз сложенная печать уже у самого предела скорости. */
+    private static final int SEAL_MOST = 200;
+
+    public static int sealAt(float scale) {
+        if (scale >= 5f) return SEAL_MOST;
+        int uses = 0;
+        while (uses < SEAL_MOST && sealScale(uses) < scale - 1.0E-5f) uses++;
+        return uses;
+    }
+
+    public static float volumeScale(float spiritMax) {
+        return scale(spiritMax, VOLUME);
+    }
+
     public static Rank forVolume(float spiritMax) {
         return at(spiritMax, VOLUME);
     }
