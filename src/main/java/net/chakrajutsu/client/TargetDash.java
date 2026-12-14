@@ -193,7 +193,7 @@ final class TargetDash {
         paid = false;
         if (!eyes() || !Rhythm.handsFree() || Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
                 || p.isFallFlying() || p.isPassenger() || p.isUsingItem()) return null;
-        LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED * (ClientMovement.onChakra() ? ClientMovement.swift() : 1) ? near(p) : null;
+        LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED * (ClientMovement.onChakra() ? ClientMovement.threshold() : 1) ? near(p) : null;
         if (e == null) e = far(p);
         return e != null && MistClient.hinders(p, e) ? null : e;
     }

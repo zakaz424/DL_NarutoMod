@@ -137,7 +137,7 @@ public final class Limbs {
     }
 
     /** Доля скорости и дальности движений на чакре по скрытой «Скорости»: у новичка и на каждой метке ранга, между ними плавно. */
-    private static final float[] SWIFT = {0.5f, 0.67f, 0.83f, 1f, 1.1f};
+    private static final float[] SWIFT = {1f / 6, 0.42f, 0.72f, 1f, 1.1f};
 
     public static float swift(float speed) {
         return Rank.along(Rank.controlScale(speed), SWIFT);

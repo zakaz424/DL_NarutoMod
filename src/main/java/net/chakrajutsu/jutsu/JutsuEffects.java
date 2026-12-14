@@ -57,6 +57,8 @@ public final class JutsuEffects {
 
     /** Дальность мерцания (блоки): при минимуме чакры и при максимуме. */
     private static final float FLICKER_MIN = 4f, FLICKER_MAX = 10f;
+    /** Ближе не переносит, как бы ни был медлителен новичок. */
+    private static final double FLICKER_LEAST = 2;
 
     /** Сколько чакры нужно мерцанию на столько блоков. */
     static float flickerChakra(float reach) {
@@ -81,7 +83,7 @@ public final class JutsuEffects {
         dir = dir.lengthSqr() < 1.0e-4 ? fwd : dir.normalize();
         double dist = lerp(FLICKER_MIN, FLICKER_MAX, t);
         if (st.castReach > 0f) dist = Math.min(dist, st.castReach);
-        dist *= net.chakrajutsu.chakra.Limbs.swift(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA).speed()) * net.chakrajutsu.item.LegWeights.pace(p);
+        dist = Math.max(Math.min(dist, FLICKER_LEAST), dist * net.chakrajutsu.chakra.Limbs.swift(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA).speed()) * net.chakrajutsu.item.LegWeights.pace(p));
         if (st.castUp) {
             flickerUp(p, st, dist);
             return;

@@ -158,7 +158,7 @@ public final class Rhythm {
      * чем с простого падения: темп дают несколько прыжков подряд, а не первый же. Без чакры — как у всех, от скрытой скорости не зависит.
      */
     private static double impact() {
-        return ClientMovement.cruising() ? TEMPO_SPEED * ClientMovement.swift() : ClientMovement.onChakra() ? TEMPO_IMPACT * ClientMovement.swift() : TEMPO_IMPACT;
+        return ClientMovement.cruising() ? TEMPO_SPEED * ClientMovement.threshold() : ClientMovement.onChakra() ? TEMPO_IMPACT * ClientMovement.threshold() : TEMPO_IMPACT;
     }
 
     /** Длина рывка на чакре с учётом разгона: не короче прошлого, даже если чакры в ногах меньше. */

@@ -107,6 +107,16 @@ public final class ClientMovement {
         return Limbs.swift(ClientState.speed) * (p == null ? 1f : net.chakrajutsu.item.LegWeights.pace(p));
     }
 
+    /** Предел скорости полёта на чакре; новичка он не тормозит ниже обычного прыжка на бегу. */
+    private static double cruiseMax() {
+        return Math.max(CRUISE_LEAST, CRUISE_MAX * swift());
+    }
+
+    /** Для порогов темпа и удара по скорости: ниже этого скорость бывает и без чакры, от обычного прыжка. */
+    static float threshold() {
+        return Math.max(0.5f, swift());
+    }
+
     /** Этот полёт или разгон набран на чакре. */
     static boolean onChakra() {
         return chakraAir || chakraChain;
@@ -119,7 +129,7 @@ public final class ClientMovement {
 
     /** Горизонтальная скорость полёта на чакре (0 — летит как обычно), её предел; сколько прошёл по горизонтали за прошлый тик. */
     private static double cruise, strode;
-    private static final double CRUISE_MAX = 2.0;
+    private static final double CRUISE_MAX = 2.0, CRUISE_LEAST = 0.42;
     /** Такую скорость в воздухе держит и обычный прыжок на бегу. */
     private static final double PLAIN_AIR = 0.3;
 
@@ -148,7 +158,7 @@ public final class ClientMovement {
             return;
         }
         double keep = net.chakrajutsu.chakra.Access.airKeep(ClientState.speed, v.y > 0);
-        cruise = Math.min(CRUISE_MAX * swift(), cruise * grow() * keep);
+        cruise = Math.min(cruiseMax(), cruise * grow() * keep);
         Rhythm.lose(keep);
         if (keep < 1 && cruise < PLAIN_AIR) {
             cruise = 0; // растерял всё: дальше обычный полёт
@@ -1328,7 +1338,7 @@ public final class ClientMovement {
 
     /** Удар убил того, к кому летел: несёт дальше с остатком скорости v по пологой дуге, как после рывка. */
     static void flyOn(LocalPlayer p, Vec3 v) {
-        double h = v.horizontalDistance(), k = h < 1.0E-4 ? 0 : Math.min(CRUISE_MAX * swift(), h) / h;
+        double h = v.horizontalDistance(), k = h < 1.0E-4 ? 0 : Math.min(cruiseMax(), h) / h;
         dashLeft = 0;
         cruise = h * k;
         glide = jumped = true;
@@ -1467,7 +1477,7 @@ public final class ClientMovement {
             } else {
                 // Зажаты — несёт дальше по пологой дуге, скорость не падает (tickCruise).
                 double h = dashVelocity.horizontalDistance();
-                double k = h < 1.0E-4 ? 0 : Math.min(CRUISE_MAX * swift(), h) / h;
+                double k = h < 1.0E-4 ? 0 : Math.min(cruiseMax(), h) / h;
                 cruise = h * k;
                 p.setDeltaMovement(dashVelocity.x * k, Math.max(-1.2, Math.min(0.32, dashVelocity.y * 0.45)), dashVelocity.z * k);
                 glide = true;
@@ -2159,7 +2169,7 @@ public final class ClientMovement {
             Vec3 v = p.getDeltaMovement();
             // Прыжок с разбега держит скорость, с которой оттолкнулся: с прошлого прыжка подряд она не теряется.
             double h = v.horizontalDistance();
-            cruise = h < 0.05 || inForward == 0 && inStrafe == 0 ? 0 : Math.min(CRUISE_MAX * swift(), Math.max(h, strode));
+            cruise = h < 0.05 || inForward == 0 && inStrafe == 0 ? 0 : Math.min(cruiseMax(), Math.max(h, strode));
             double k = cruise > 0 ? cruise / h : 1;
             p.setDeltaMovement(v.x * k, v0, v.z * k);
         } else {
