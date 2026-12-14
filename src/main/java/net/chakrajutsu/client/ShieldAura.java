@@ -98,7 +98,7 @@ public final class ShieldAura {
 
     /** Воткнутый заряженный кунай: виден на такой доле радиуса и во столько раз тусклее конечностей; его свечение — вдоль оси X, в блоках. */
     private static final double KUNAI_RANGE = 0.5;
-    private static final float KUNAI_DIM = 0.85f, KUNAI_LONG = 0.5f, KUNAI_THICK = 0.1f;
+    private static final float KUNAI_DIM = 0.85f, KUNAI_LONG = 0.5f, KUNAI_THICK = 0.1f, KUNAI_AIMED = 2.2f;
 
     /** Остаток чакры в воткнутом кунае: с чакрой в глазах он слабо светится и сквозь блоки. */
     static void kunai(net.chakrajutsu.entity.ThrownKunai kunai, PoseStack ps, MultiBufferSource buffers) {
@@ -108,6 +108,7 @@ public final class ShieldAura {
         double radius = KUNAI_RANGE * Mobility.senseRadius(ClientState.eyes, ClientState.control, false, false, false);
         if (dist > radius) return;
         float alpha = SENSED_ALPHA * KUNAI_DIM * left * (1f - (1f - SENSED_FADE) * (float) (dist / radius)) * (0.85f + 0.15f * Mth.sin(seconds() * 4f));
+        if (AimJump.aimsAt(kunai)) alpha = Math.min(1f, alpha * KUNAI_AIMED); // к нему сейчас привёл бы рывок — видно и сквозь стену
         float out = KUNAI_THICK + SENSED_FAR * (float) dist / 16f;
         Matrix4f pose = ps.last().pose();
         for (int wall = 0; wall < 2; wall++) {

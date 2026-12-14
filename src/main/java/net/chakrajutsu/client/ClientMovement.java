@@ -904,8 +904,8 @@ public final class ClientMovement {
      */
     private static float startDash(LocalPlayer p, Vec3 dir, float legs, double power, boolean sameTick) {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
-        float enemy = dashToEnemy(p, legs, power);
-        if (enemy >= 0) return enemy;
+        float target = dashToTarget(p, legs, power);
+        if (target >= 0) return target;
         double distance = Rhythm.ramp(dashDistance(eff) * power);
         launch(p, dir, distance, Rhythm.rampTicks(distance, Limbs.dashTicks(eff)), sameTick);
         return legs;
@@ -924,13 +924,28 @@ public final class ClientMovement {
     private static final float PUSH_COST = 2f, PUSH_PITCH = 3f;
 
     private static float pushDash(LocalPlayer p, Vec3 dir, float legs) {
-        float enemy = dashToEnemy(p, legs, 1.0);
-        if (enemy >= 0) return enemy;
+        float target = dashToTarget(p, legs, 1.0);
+        if (target >= 0) return target;
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
         double distance = Rhythm.ramp(dashDistance(eff));
         int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
         launch(p, dir, Math.min(distance * PUSH, Rhythm.fastest() * ticks), ticks, false);
         return legs * PUSH_COST;
+    }
+
+    /** Рывок в воздухе: под прицелом противник — к нему, воткнутый кунай — к кунаю. −1 — ни того ни другого. */
+    private static float dashToTarget(LocalPlayer p, float legs, double power) {
+        float enemy = dashToEnemy(p, legs, power);
+        if (enemy >= 0) return enemy;
+        double distance = dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * power;
+        int ticks = Limbs.dashTicks(Limbs.dashLegs(legs, p.getArmorValue()));
+        float used = AimJump.start(p, AimJump.Kind.KUNAI, legs, distance, distance / ticks);
+        if (used < 0) return -1f;
+        dashLeft = 0;
+        glide = diving = false;
+        Rhythm.startAimed(distance, ticks);
+        airDashDelay = AFTER_DASH;
+        return used;
     }
 
     /**
@@ -1225,7 +1240,7 @@ public final class ClientMovement {
         // Рывок придётся к противнику: место, где встанет, искрит; уступ при этом не светится.
         boolean enemy = rush && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
         if (enemy && p.tickCount % 2 == 0) TargetDash.mark(p);
-        AimJump.preview(p, ready && !enemy, up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
+        AimJump.preview(p, (ready || rush) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
     }
 
     /** Дальность рывка с такой чакрой в ногах. */
@@ -2231,11 +2246,11 @@ public final class ClientMovement {
         if (spare) AirDash.spend();
         Vec3 look = p.getLookAngle();
         AirDash.puff(p, look);
-        // Смотришь вниз круче 45° — рывок вниз, чтобы быстрее приземлиться (приземление смягчается сильнее). Но внизу противник — к нему.
-        float enemy = down && spare ? dashToEnemy(p, legs, 1.0) : -1f;
+        // Смотришь вниз круче 45° — рывок вниз, чтобы быстрее приземлиться (приземление смягчается сильнее). Но внизу противник или воткнутый кунай — к нему.
+        float target = down && spare ? dashToTarget(p, legs, 1.0) : -1f;
         // Ниже горизонта — ещё быстрее, если в ногах хватает на двойную цену.
         boolean push = spare && !halt && p.getXRot() > PUSH_PITCH && legs() >= legs * PUSH_COST;
-        if (enemy >= 0) boost(p, MoveBoostPayload.DASH_DOWN, enemy);
+        if (target >= 0) boost(p, MoveBoostPayload.DASH_DOWN, target);
         else if (down) {
             startDive(p, look, legs, false, push ? PUSH : 1);
             boost(p, MoveBoostPayload.DASH_DOWN, push ? legs * PUSH_COST : legs);

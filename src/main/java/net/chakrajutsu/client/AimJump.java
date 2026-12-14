@@ -22,6 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.Access;
 import net.chakrajutsu.chakra.Limbs;
+import net.chakrajutsu.entity.ThrownKunai;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -30,7 +31,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 /**
  * Прыжок на цель: персонаж сам рассчитывает прыжок, рывок или отскок в ритме на уступ,
  * стену (достаточно смотреть на неё — запрыгнет на верх) или перекладину, на которую смотрит, и приземляется точно сверху, тратя столько чакры, сколько нужно. Путь просчитывается заранее
- * по тикам и проверяется на столкновения; не долететь или не пройти — прыжок обычный. Без навыка приземляется мимо:
+ * по тикам и проверяется на столкновения. Рывком и отскоком так же попадает к воткнутому кунаю (KunaiMark); не долететь или не пройти — прыжок обычный. Без навыка приземляется мимо:
  * промах тает с ловкостью и контролем (Access.miss).
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
@@ -42,14 +43,18 @@ final class AimJump {
     /** Медленнее обычного прыжка с разбега не летит и новичок. */
     private static final double JUMP_SPEED_MIN = 0.3;
 
-    /** Усиленный прыжок (Shift), рывок (Ctrl), отскок в ритме (ЛКМ). */
-    enum Kind { JUMP, DASH, HOP }
+    /** Усиленный прыжок (Shift), рывок (Ctrl), отскок в ритме (ЛКМ), рывок в воздухе — только к воткнутому кунаю. */
+    enum Kind { JUMP, DASH, HOP, KUNAI }
 
     /** Насколько мимо цели может смотреть прицел (градусы): тонкую перекладину трудно поймать точно. */
     private static final double[] AIM = {0, 1.5, 3};
 
-    /** Куда прыгаем: точка для ступней, верх блока (для подсветки), путь по тикам, чакра. */
-    private record Plan(AABB top, List<Vec3> path, float chakra) {}
+    /** Куда прыгаем: верх блока (для подсветки), путь по тикам до точки для ступней, чакра, дальность и скорость, с которыми считали; кунай, если цель — он. */
+    private record Plan(AABB top, List<Vec3> path, float chakra, double reach, double speed, ThrownKunai kunai) {
+        Plan at(AABB top, ThrownKunai kunai) {
+            return new Plan(top, path, chakra, reach, speed, kunai);
+        }
+    }
 
     private static Plan plan, shown;
     private static int step;
@@ -84,15 +89,15 @@ final class AimJump {
     }
 
     /** Промах неопытного: путь в точку рядом с целью. Туда не пролететь — ближе к цели, совсем никак — точно на неё. */
-    private static Plan astray(LocalPlayer p, Plan found, Kind kind, float legs, double reach, double speed) {
+    private static Plan astray(LocalPlayer p, Plan found, Kind kind, float legs) {
         double most = Access.miss(ClientState.agility, ClientState.control);
         if (most < 0.05) return found;
         Vec3 to = found.path.get(found.path.size() - 1);
         double angle = p.getRandom().nextDouble() * Math.PI * 2, off = most * Math.sqrt(p.getRandom().nextDouble());
         for (double part = 1; part > 0.2; part /= 2) {
             Vec3 near = to.add(Math.cos(angle) * off * part, 0, Math.sin(angle) * off * part);
-            Plan path = route(p, near, kind, legs, reach, high(kind, legs, reach), speed);
-            if (path != null) return new Plan(found.top, path.path, path.chakra);
+            Plan path = route(p, near, kind, legs, found.reach, high(kind, legs, found.reach), found.speed);
+            if (path != null) return path.at(found.top, found.kunai);
         }
         return found;
     }
@@ -109,7 +114,7 @@ final class AimJump {
     static float start(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
         Plan found = find(p, kind, legs, reach, speed);
         if (found == null) return -1f;
-        found = astray(p, found, kind, legs, reach, speed);
+        found = astray(p, found, kind, legs);
         plan = found;
         step = 0;
         rest = 0;
@@ -157,6 +162,10 @@ final class AimJump {
 
     private static Plan find(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
         if (!skilled() || kind != Kind.HOP && legs < Limbs.BOOST_MIN) return null;
+        if (kind != Kind.JUMP) {
+            Plan kunai = toKunai(p, kind, legs, reach, speed);
+            if (kunai != null || kind == Kind.KUNAI) return kunai;
+        }
         double high = high(kind, legs, reach);
         Vec3 eye = p.getEyePosition();
         List<BlockPos> tried = new ArrayList<>();
@@ -173,6 +182,23 @@ final class AimJump {
             }
         }
         return null;
+    }
+
+    /** Рывок к воткнутому кунаю под прицелом; остаток чакры в нём прибавляет и дальность, и немного скорости. */
+    private static Plan toKunai(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
+        for (ThrownKunai k : KunaiMark.aimed(p, reach)) {
+            double pull = KunaiMark.pull(k), far = reach * pull;
+            for (Vec3 to : KunaiMark.spots(p, k)) {
+                Plan path = route(p, to, kind, legs, far, high(kind, legs, far), speed * Math.sqrt(pull));
+                if (path != null) return path.at(new AABB(k.position(), k.position()).inflate(0.25, 0, 0.25).move(0, 0.12, 0), k);
+            }
+        }
+        return null;
+    }
+
+    /** К этому кунаю сейчас привёл бы рывок. */
+    static boolean aimsAt(ThrownKunai kunai) {
+        return shown != null && shown.kunai == kunai;
     }
 
     /** Где встать на блоке под прицелом: на его верх, если это уступ или перекладина и сверху есть место. Иначе null. */
@@ -267,7 +293,8 @@ final class AimJump {
                 // Подсветка — по видимому верху (у забора он на полблока ниже того, на чём стоят).
                 VoxelShape seen = p.level().getBlockState(at).getShape(p.level(), at);
                 AABB box = seen.isEmpty() ? new AABB(to, to).inflate(0.3, 0, 0.3) : seen.bounds().move(at);
-                return new Plan(new AABB(box.minX, box.maxY, box.minZ, box.maxX, box.maxY, box.maxZ), path, Math.max(Limbs.BOOST_MIN, Math.min(need, legs)));
+                return new Plan(new AABB(box.minX, box.maxY, box.minZ, box.maxX, box.maxY, box.maxZ), path,
+                        Math.max(Limbs.BOOST_MIN, Math.min(need, legs)), reach, speed, null);
             }
         }
         return null;

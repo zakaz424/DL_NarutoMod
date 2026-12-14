@@ -82,7 +82,8 @@ public final class Targeting {
         return null;
     }
 
-    private static boolean burns(Player p, Vec3 feet) {
+    /** Стоять здесь — гореть. */
+    public static boolean burns(Player p, Vec3 feet) {
         for (double dy : new double[]{0.1, -0.5}) {
             var state = p.level().getBlockState(BlockPos.containing(feet.x, feet.y + dy, feet.z));
             if (state.is(BlockTags.FIRE) || state.getFluidState().is(FluidTags.LAVA)) return true;
