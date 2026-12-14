@@ -7,12 +7,16 @@
 - Beginners move on chakra three times slower than before: jumps, dashes and Body Flicker start short and grow with speed. At the Jonin mark and above nothing changes.
 - First person: a weapon held in the teeth lies right under your face, seen from above, instead of hanging in front of you like a flat icon.
 - Kunai: hold RMB for the guard stance and press LMB in it to throw; the arm goes behind the head and whips forward in an arc. Releasing RMB just leaves the stance.
-- Kunai: the stance now deflects everything that flies at you from the front for as long as you hold it, not only in the first instant.
+- New hidden skill, Shurikenjutsu: it grows from kunai throws, hits and deflected projectiles. A beginner has to time the stance to deflect a projectile; the window grows with the skill, and at the Sannin mark the stance deflects for as long as you hold it. Throws also get faster and more accurate.
 - Opening the seal wheel ends the stance. Keep holding RMB and you form the concentration seal.
 - Kunai are flat textures again, not a 3D model. Anyone can pick up a stuck kunai, yours too.
-- A charged kunai stuck in a block keeps some chakra for about a minute: with chakra in your eyes you sense it, even through a wall.
+- A charged kunai can only be thrown while you are charging it: hold LMB to charge, press RMB to throw. Let go of LMB and its charge fades in half a second.
+- A charged kunai stuck in a block keeps some chakra for about a minute: with chakra in your eyes you sense it from afar, even through a wall.
+- You sense flying kunai: red strokes flash on the side it comes from, white ones if a clan member threw it. A plain kunai is sensed within 10 blocks, a charged one from much farther.
 - You can dash to a stuck kunai. If it still holds chakra, you reach it from up to three times farther away.
-- Weapons hold their own chakra, apart from your hand: form the hand seal with a weapon and the weapon is charged. Its icon fills with blue next to the body scheme. Put the weapon away and the charge is gone.
+- Weapons hold their own chakra, apart from your hand: form the hand seal with a weapon and the weapon is charged. Its icon fills with blue next to the body scheme, and the weapon stays in your hand instead of your teeth. Put the weapon away and the charge is gone.
+- Hanging on a wall or under a block: Space dashes away, letting go of Shift just drops you.
+- Flying at a wall so fast that it would hurt, the tempo vignette is red instead of blue: push off in time.
 - Clones wear your armour and sit down to meditate with you. Armour follows the bent legs in meditation instead of sinking into the ground.
 - Much more steam when a fireball burns over water.
 - If only chakra in the eyes is missing for a dash strike, the target gets a dim outline and a hint tells you so. You can turn it off in the mod settings.
@@ -22,12 +26,16 @@
 - Новичок движется на чакре втрое слабее прежнего: прыжки, рывки и Шуншин сначала короткие и растут со скоростью. С метки Джонина всё как было.
 - Вид от первого лица: оружие в зубах лежит под самым лицом, видно его сверху, а не висит перед тобой плоской иконкой.
 - Кунай: держишь ПКМ — защитная стойка, ЛКМ в ней — бросок: рука уходит за голову и по дуге хлещет вперёд. Отпустил ПКМ — просто вышел из стойки.
-- Кунай: стойка отбивает всё, что летит спереди, пока в ней стоишь, а не только в первый миг.
+- Новый скрытый навык, Сюрикендзюцу: растёт от бросков куная, попаданий и отбитых снарядов. Новичку надо поймать миг, чтобы отбить снаряд стойкой; с навыком окно растёт, а с метки Санина стойка отбивает всё время. Бросок тоже становится быстрее и точнее.
 - Меню печатей снимает стойку. Держишь ПКМ дальше — складываешь печать концентрации.
 - Кунай снова плоская текстура, а не 3D-модель. Воткнутый кунай может подобрать любой, твой тоже.
-- Заряженный кунай, воткнутый в блок, ещё около минуты хранит чакру: с чакрой в глазах его чувствуешь, и сквозь стену.
+- Заряженный кунай можно бросить, только пока заряжаешь: держишь ЛКМ — заряд, нажал ПКМ — бросок. Отпустил ЛКМ — заряд гаснет за полсекунды.
+- Заряженный кунай, воткнутый в блок, ещё около минуты хранит чакру: с чакрой в глазах его чувствуешь издалека, и сквозь стену.
+- Летящий кунай чувствуется: с той стороны, откуда он летит, вспыхивают красные полосы, а если бросил соклановец — белые. Простой — за 10 блоков, заряженный — намного дальше.
 - К воткнутому кунаю можно сделать рывок. Если в нём осталась чакра — до трёх раз дальше.
-- Заряд оружия теперь отдельный от руки: печать руки с оружием заряжает само оружие. Рядом со схемой тела его значок, он наполняется синим. Убрал оружие из рук — заряд пропал.
+- Заряд оружия теперь отдельный от руки: печать руки с оружием заряжает само оружие. Рядом со схемой тела его значок, он наполняется синим, а само оружие остаётся в руке, не в зубах. Убрал его из рук — заряд пропал.
+- Зацеп за стену или под блоком: пробел — рывок, отпустил Shift — просто падаешь.
+- Летишь в стену так быстро, что без отскока будет больно, — виньетка темпа красная, а не синяя: успей оттолкнуться.
 - На клонах твоя броня, и медитировать они садятся вместе с тобой. Броня в медитации лежит по согнутым ногам и не уходит под землю.
 - Пара от огненного шара над водой намного больше.
 - Если для рывка с ударом не хватает только чакры в глазах, цель обведена тускло и об этом говорит подсказка. Её можно выключить в настройках мода.

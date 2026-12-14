@@ -89,8 +89,11 @@ public final class Lotus {
         if (!active || mc.player == null || SealWheel.active() || mc.options.hideGui) return;
         float t = (Util.getMillis() - since) / 1000f - 1f;
         if (t <= 0) return;
-        int x = g.guiWidth() - EDGE, y = (g.guiHeight() - (ClientState.training != null ? 9 : 8) * ROW) / 2;
-        if (!ClientState.hudOff) text(g, mc, x, y - 16, t, 0, Component.translatable("screen.chakrajutsu.concentration"), 0x9FD8FF);
+        int x = g.guiWidth() - EDGE, rows = ClientState.training != null ? 9 : 8;
+        // Низкий экран: строки теснее, чтобы столбик с заголовком поместился.
+        row = Math.min(ROW, (g.guiHeight() - 2 * TITLE) / rows);
+        int y = Math.max(TITLE, (g.guiHeight() - rows * row) / 2);
+        if (!ClientState.hudOff) text(g, mc, x, y - TITLE, t, 0, Component.translatable("screen.chakrajutsu.concentration"), 0x9FD8FF);
         line(g, mc, x, y, t, 0, "journal.chakrajutsu.volume", Rank.forVolume(ClientState.spiritMax));
         line(g, mc, x, y, t, 1, "journal.chakrajutsu.control", Rank.forControl(ClientState.control));
         line(g, mc, x, y, t, 2, "journal.chakrajutsu.meditation", Rank.forMeditation(ClientState.meditation));
@@ -106,7 +109,8 @@ public final class Lotus {
     }
 
     /** Столбик у правого края, по центру высоты: отступ от края, высота строки (название и под ним ранг). */
-    private static final int EDGE = 8, ROW = 24;
+    private static final int EDGE = 8, ROW = 24, TITLE = 16;
+    private static int row = ROW;
 
     private static void line(GuiGraphics g, Minecraft mc, int right, int y, float t, int i, String key, Rank rank) {
         line(g, mc, right, y, t, i, Component.translatable(key), rank);
@@ -114,8 +118,8 @@ public final class Lotus {
 
     private static void line(GuiGraphics g, Minecraft mc, int right, int y, float t, int i, Component name, Rank rank) {
         Integer c = rank.color.getColor();
-        text(g, mc, right, y + i * ROW, t, i, name, 0xC8DCEB);
-        text(g, mc, right, y + i * ROW + 10, t, i, Component.translatable(rank.key()), c == null ? 0xFFFFFF : c);
+        text(g, mc, right, y + i * row, t, i, name, 0xC8DCEB);
+        text(g, mc, right, y + i * row + Math.min(10, row - 11), t, i, Component.translatable(rank.key()), c == null ? 0xFFFFFF : c);
     }
 
     /** Строки проступают одна за другой и чуть дышат; прижаты к правому краю. */
