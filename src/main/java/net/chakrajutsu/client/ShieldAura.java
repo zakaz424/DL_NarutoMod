@@ -36,9 +36,10 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 /**
- * Щит виден: пока туловище заряжено, от тела поднимаются языки чакры, как у Райкаге, и изредка проскакивают искры-разряды.
+ * Щит виден: пока туловище заряжено, от тела поднимаются языки чакры, как у Райкаге.
  * Чем больше чакры в туловище, тем языки гуще и выше. Это не частицы, а несколько десятков полосок прямо в модели: они
  * держатся тела в любой позе, а на рывке стелются назад. Двойники показывают такую же ауру, как у хозяина (CloneRenderer).
+ * В тумане покров виден сквозь пелену, а заодно и чакра, собранная в руке и ногах: такими же языками на них.
  * От первого лица — только слабый отсвет по краям экрана.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
@@ -48,18 +49,19 @@ final class ShieldAura {
     /** Языков у самого слабого щита и сколько ещё прибавляет полный; дальше FAR блоков — вдвое меньше, дальше GONE — ни одного. */
     private static final int TONGUES = 12, MORE = 32;
     private static final float FAR = 24f, GONE = 72f;
-    private static final int CORE = 0xDDF6FF, GLOW = 0x46A6FF, SPARK = 0xF0FCFF;
-    /** Искра живёт столько мс. */
-    private static final long SPARK_MS = 110;
+    private static final int CORE = 0xDDF6FF, GLOW = 0x46A6FF;
 
     /** Голова, туловище, руки, ноги: {x0, y0, z0, x1, y1, z1} в пикселях модели; в PICK туловище чаще. */
     private static final float[][] BOX = {{-4, -8, -4, 4, 0, 4}, {-4, 0, -2, 4, 12, 2}, {-3, -2, -2, 1, 10, 2}, {-1, -2, -2, 3, 10, 2},
             {-2, 0, -2, 2, 12, 2}, {-2, 0, -2, 2, 12, 2}};
-    private static final int[] PICK = {0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
+    private static final int[] PICK = {0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5}, FIST = {2}, LEGS = {4, 5};
+    /** Чакра руки и ног в тумане: языков и их сила; языки растут с нижней части — с кулака и голеней. */
+    private static final int LIMB_TONGUES = 9;
+    private static final float LIMB_POWER = 0.35f, LIMB_FROM = 0.6f;
 
-    /** Просвечивает и не пишет в глубину: языки не вырезают друг друга и то, что за ними. */
+    /** Просвечивает и не пишет в глубину: языки не вырезают друг друга и то, что за ними. Пелена их не гасит: шейдер без тумана. */
     private static final RenderType TYPE = RenderType.create("chakrajutsu_aura", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
-            false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.RENDERTYPE_LIGHTNING_SHADER)
+            false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.NO_CULL)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
 
@@ -91,6 +93,12 @@ final class ShieldAura {
             return 0f;
         }
         return now[0];
+    }
+
+    /** Есть ли чакра в руке или ногах (BodyStatePayload.HAND, LEGS): о себе клиент знает сам, о других говорит сервер. */
+    private static boolean has(AbstractClientPlayer p, int flag) {
+        if (p != Minecraft.getInstance().player) return (ClientState.body(p.getId()) & flag) != 0;
+        return flag == BodyStatePayload.HAND ? ClientState.hand >= 1f : ClientState.legs >= Limbs.WALL_MIN;
     }
 
     /** Секунды; начинаются заново раз в час, чтобы хватало точности. */
@@ -128,7 +136,10 @@ final class ShieldAura {
             if (p.isInvisible() || RenderSystem.getProjectionMatrix().m33() != 0f) return;
             AbstractClientPlayer whose = owner.apply(p);
             float s = whose == null ? 0f : strength(whose);
-            if (s <= 0f) return;
+            // В тумане тело тонет в пелене, а чакра в нём светится.
+            boolean mist = whose != null && MistClient.inMist(p);
+            boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && has(whose, BodyStatePayload.LEGS);
+            if (s <= 0f && !fist && !legs) return;
             M m = getParentModel();
             ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
             for (int i = 0; i < model.length; i++) {
@@ -139,22 +150,23 @@ final class ShieldAura {
             }
             float far = parts[1].getTranslation(at).length();
             if (far > GONE) return;
-            int n = Math.round(TONGUES + MORE * s);
+            int n = s <= 0f ? 0 : Math.round(TONGUES + MORE * s);
             if (far > FAR) n /= 2;
             // Рывок: языки стелются назад, но не дальше чем на блок.
             drag.set((float) (p.xo - p.getX()), (float) (p.yo - p.getY()), (float) (p.zo - p.getZ())).mul(1.2f);
             if (drag.length() > 1f) drag.normalize();
             float t = seconds();
             VertexConsumer vc = buffers.getBuffer(TYPE);
-            for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s);
-            if (far <= FAR) sparks(vc, p.getId(), s);
+            for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, PICK, 0f);
+            if (fist) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 3, i, t, LIMB_POWER, FIST, LIMB_FROM);
+            if (legs) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 5, i, t, LIMB_POWER, LEGS, LIMB_FROM);
         }
 
         /** Точка на поверхности тела — в at, куда она смотрит — в normal. */
-        private void surface(int a, int b, int c) {
-            int part = PICK[(int) (rnd(a, b, c) * PICK.length)];
+        private void surface(int a, int b, int c, int[] pick, float from) {
+            int part = pick[(int) (rnd(a, b, c) * pick.length)];
             float[] box = BOX[part];
-            float y = Mth.lerp(rnd(a, b, c + 1), box[1], box[4]), across = rnd(a, b, c + 2), where = rnd(a, b, c + 3) * 4;
+            float y = Mth.lerp(from + (1f - from) * rnd(a, b, c + 1), box[1], box[4]), across = rnd(a, b, c + 2), where = rnd(a, b, c + 3) * 4;
             // Бока чаще, чем грудь и спина: аура обводит тело, а не закрывает его.
             boolean flank = where < 2.6f, plus = flank ? where < 1.3f : where < 3.3f;
             if (flank) {
@@ -170,11 +182,11 @@ final class ShieldAura {
         }
 
         /** Язык чакры: вырастает из тела, тянется вверх, извивается и тает; потом рождается в другом месте. */
-        private void tongue(VertexConsumer vc, int id, int i, float t, float s) {
+        private void tongue(VertexConsumer vc, int id, int i, float t, float s, int[] pick, float from) {
             float clock = t * (1.1f + 0.9f * rnd(id, i, 1)) + rnd(id, i, 2) * 7f;
             int life = (int) clock;
             float phase = clock - life, grow = Mth.sin(Mth.PI * phase);
-            surface(id * 31 + i, life, 10);
+            surface(id * 31 + i, life, 10, pick, from);
             float tall = (0.22f + 0.6f * s) * (0.55f + 0.85f * rnd(id * 31 + i, life, 20)) * (0.35f + 0.65f * grow);
             float wide = (0.05f + 0.05f * s) * (0.7f + 0.7f * rnd(id * 31 + i, life, 21));
             base.set(at).fma(0.03f, normal).add(0, 0.3f * tall * phase, 0);
@@ -198,33 +210,6 @@ final class ShieldAura {
                 vertex(vc, tip, 0f, end);
                 vertex(vc, tip, 0f, end);
             }
-        }
-
-        /** Редкие разряды: ломаная в несколько сантиметров от тела, мелькнула — и нет. */
-        private void sparks(VertexConsumer vc, int id, float s) {
-            int slot = (int) (Util.getMillis() % 3_600_000L / SPARK_MS);
-            for (int i = 0; i < 2; i++) {
-                if (rnd(id, slot, i) > 0.05f + 0.12f * s) continue;
-                int seed = id * 17 + i;
-                surface(seed, slot, 40);
-                base.set(at).fma(0.04f, normal);
-                int color = SpeedLines.argb(0.95f, SPARK);
-                for (int k = 0; k < 4; k++) {
-                    tip.set(base).add(jump(seed, slot, 50 + k * 3), jump(seed, slot, 51 + k * 3), jump(seed, slot, 52 + k * 3)).fma(0.05f, normal);
-                    base.lerp(tip, 0.5f, mid);
-                    if (across(0.011f)) {
-                        vertex(vc, base, -1f, color);
-                        vertex(vc, base, 1f, color);
-                        vertex(vc, tip, 1f, color);
-                        vertex(vc, tip, -1f, color);
-                    }
-                    base.set(tip);
-                }
-            }
-        }
-
-        private static float jump(int a, int b, int c) {
-            return (rnd(a, b, c) - 0.5f) * 0.36f;
         }
 
         /** В side — поперёк полоски base…tip, лицом к камере, длиной wide. Камера в начале координат. */

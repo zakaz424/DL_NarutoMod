@@ -43,7 +43,7 @@ import org.joml.Vector3f;
 public final class BodyPose {
     private static final float WALL_TIME = 0.25f, RUN_TIME = 0.15f, SIT_TIME = 0.45f;
     /** Лотос: насколько ниже таз (модель) и глаза (камера), в блоках. */
-    private static final float SIT_DROP = 0.59f;
+    static final float SIT_DROP = 0.59f;
     private static final float LEAN = (float) Math.toRadians(25);
 
     /**

@@ -51,7 +51,8 @@ public final class TeethItem {
     private static boolean moves(AbstractClientPlayer p) {
         if (BodyPose.run(p) > 0.3f || HandAnimation.grabSide(p) >= 0 || BodyPose.onWall(p)) return true;
         return switch (MoveAnim.moveOf(p)) {
-            case MoveAnim.JUMP, MoveAnim.DASH, MoveAnim.HOP, MoveAnim.FLIP, MoveAnim.KICK, MoveAnim.DIVE, MoveAnim.PUSH -> true;
+            case MoveAnim.JUMP, MoveAnim.DASH, MoveAnim.HOP, MoveAnim.FLIP, MoveAnim.KICK, MoveAnim.DIVE,
+                    MoveAnim.PUSH, MoveAnim.PUSH + 1, MoveAnim.PUSH + 2, MoveAnim.PUSH + 3, MoveAnim.PUSH + 4 -> true;
             default -> false;
         };
     }

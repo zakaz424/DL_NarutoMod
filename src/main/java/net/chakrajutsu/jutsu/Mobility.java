@@ -216,7 +216,9 @@ public final class Mobility {
     private static int bodyFlags(ServerPlayer p, CastState st) {
         return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0)
                 | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT) | (st.lotus ? BodyStatePayload.LOTUS : 0)
-                | st.move << BodyStatePayload.MOVE_SHIFT | shield(st) << BodyStatePayload.SHIELD_SHIFT;
+                | st.move << BodyStatePayload.MOVE_SHIFT | shield(st) << BodyStatePayload.SHIELD_SHIFT
+                | (st.charging || st.infusing || st.handCharging || st.quickLegs > 0f ? BodyStatePayload.FILLING : 0)
+                | (st.hand >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0);
     }
 
     /** Щит виден и другим: сколько чакры в туловище, грубыми ступенями, чтобы не слать пакет на каждую каплю. */

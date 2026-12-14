@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** В тумане видны силуэты тех, кто вливает чакру (контур, как у ванильного свечения). */
+/** В тумане видны силуэты тех, кто копит чакру (контур, как у ванильного свечения). */
 @Mixin(Minecraft.class)
 public abstract class MistSilhouetteMixin {
     @Inject(method = "shouldEntityAppearGlowing", at = @At("RETURN"), cancellable = true)

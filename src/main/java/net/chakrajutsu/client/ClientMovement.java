@@ -2044,7 +2044,7 @@ public final class ClientMovement {
             boost(p, MoveBoostPayload.DASH_DOWN, push ? legs * PUSH_COST : legs);
         } else if (push) boost(p, MoveBoostPayload.AIR_DASH, pushDash(p, look, legs));
         else boost(p, MoveBoostPayload.AIR_DASH, startDash(p, look, legs, 1.0, false));
-        MoveAnim.instead(MoveAnim.PUSH);
+        MoveAnim.instead(MoveAnim.PUSH + AirDash.number() - 1);
     }
 
     private static void boost(Player p, int kind, float used) {

@@ -17,6 +17,11 @@
 - With chakra in your legs you walk on powder snow and even lava. Lava drains chakra twice as fast and sets you on fire; Fire Resistance helps.
 - Clones hold what you hold and swap items with you.
 - Wall walking no longer throws you over the block: at an edge you walk on to its next side, from wall to top, over to the opposite wall, underneath or around the corner. The camera turns only as much as the surface does and never ends up facing back.
+- You see your crossed legs when you look down in lotus meditation.
+- No more sparks in the shield aura.
+- Mist is a solid white dome from the outside. Inside it, the shield aura and chakra in a fist or legs shine through, and anyone gathering chakra shows as a silhouette to everyone.
+- After death both energies come back full.
+- Each R dash in a row in the air has its own animation, from the first to the fifth.
 
 **RU**
 - Скакать вокруг врага без конца больше нельзя: удар с налёта не прибавляет скорости, а отскок от врага сохраняет 80%. От земли и стен по-прежнему 95%.
@@ -33,6 +38,11 @@
 - С чакрой в ногах можно ходить по рыхлому снегу и даже по лаве. На лаве чакра уходит вдвое быстрее, и ты горишь; спасает огнестойкость.
 - Клоны держат в руках то же, что и ты, и меняют предмет вместе с тобой.
 - Ходьба по стене больше не перебрасывает через блок: у края идёшь дальше по следующей грани — со стены на верх, на противоположную стену, под блок или за угол. Камера поворачивается ровно на угол между гранями, а не назад.
+- В медитации, опустив взгляд, видишь свои скрещённые ноги.
+- В ауре щита больше нет молний.
+- Снаружи туман — глухой белый купол. Внутри сквозь пелену видны покров щита и чакра в кулаке и ногах, а силуэт того, кто копит чакру, видят все.
+- После смерти обе энергии полные.
+- У каждого рывка R подряд в воздухе своя анимация, от первого до пятого.
 
 ## 0.7.2-alpha
 

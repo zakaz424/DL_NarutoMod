@@ -513,10 +513,14 @@ public final class JutsuServer {
             st.charging = st.handCharging = false;
             st.weak = false;
             Exhaustion.wake(p, st);
-            // Умер от излишка — встаёт хотя бы с небольшим запасом телесной энергии.
+            // После смерти обе энергии полные. Из Края возвращаются живыми — там всё остаётся как было.
             ChakraData c = p.getData(ModAttachments.CHAKRA);
-            c.resetHealthShare();
-            if (c.body() < c.bodyMax() * 0.25f) c.setBody(c.bodyMax() * 0.25f);
+            if (!event.isEndConquered()) {
+                c.resetHealthShare();
+                c.setSpirit(c.spiritMax());
+                c.setBody(c.bodyMax());
+                c.clearExhausted();
+            }
             resync(p);
         }
     }

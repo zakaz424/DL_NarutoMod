@@ -28,6 +28,11 @@ final class AirDash {
         used++;
     }
 
+    /** Который рывок подряд без опоры только что сделан (1…5). */
+    static int number() {
+        return Math.max(1, Math.min(5, used));
+    }
+
     static void restore() {
         used = 0;
     }
