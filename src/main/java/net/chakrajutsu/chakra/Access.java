@@ -42,6 +42,23 @@ public final class Access {
         return SWAP_NEAR + (SWAP_FAR - SWAP_NEAR) * clamp((mastery - SWAP_FROM) / (SWAP_FULL - SWAP_FROM));
     }
 
+    // ---- Порция чакры на одно движение: от контроля.
+
+    /** С какой метки ею можно управлять и к какой размах полный; во сколько раз её уменьшает и увеличивает у первой и у второй. */
+    private static final float PORTION_FROM = 2f, PORTION_FULL = 4f, LESS_FROM = 0.75f, LESS_FULL = 0.5f, MORE_FROM = 1.25f, MORE_FULL = 2f;
+
+    public static boolean portions(float control) {
+        return Rank.controlScale(control) >= PORTION_FROM;
+    }
+
+    /** Во сколько раз порция больше обычной при настройке set (−1 — самая малая, 0 — обычная, 1 — самая большая). До метки Чунина — всегда обычная. */
+    public static float portion(float set, float control) {
+        if (!portions(control)) return 1f;
+        float t = clamp((Rank.controlScale(control) - PORTION_FROM) / (PORTION_FULL - PORTION_FROM));
+        float edge = set < 0 ? LESS_FROM + (LESS_FULL - LESS_FROM) * t : MORE_FROM + (MORE_FULL - MORE_FROM) * t;
+        return 1f + (edge - 1f) * clamp(Math.abs(set));
+    }
+
     // ---- Прыжок на цель: от худшего из ловкости и контроля.
 
     /** Цель видна с AIM_FROM, промах до AIM_MISS блоков сходит на нет к AIM_TRUE. */

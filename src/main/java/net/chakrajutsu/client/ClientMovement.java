@@ -171,7 +171,7 @@ public final class ClientMovement {
 
     /** Сколько чакры ног возьмёт следующее движение: порция, а не всё, что есть (Limbs.legPart). */
     static float part() {
-        return Limbs.legPart(legs(), ClientState.control);
+        return Limbs.legPart(legs(), ClientState.control, Portion.share());
     }
 
     /** Ступни держат на воде и стене: с печатью концентрации или от метки Генина в контроле. */
@@ -1017,7 +1017,7 @@ public final class ClientMovement {
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
             double strong = dashDistance(eff) * 1.3;
             double far = Math.max(last, strong);
-            int time = strong > last ? Limbs.dashTicks(eff) : ticks;
+            int time = strong > last ? Math.max(Limbs.dashTicks(eff), (int) Math.ceil(far / Rhythm.fastest())) : ticks;
             float need = aims ? AimJump.start(p, AimJump.Kind.HOP, legs, far, far / time) : -1f;
             if (need >= 0) {
                 Rhythm.startAimed(far, time);

@@ -45,10 +45,10 @@ public final class Limbs {
 
     /**
      * Порция одного движения: сколько бы ни было в ногах, берёт не больше неё. Растёт с контролем — с ней дальше рывок и выше
-     * прыжок. В ногах меньше порции — уходит остаток, движение слабее.
+     * прыжок. В ногах меньше порции — уходит остаток, движение слабее. share — во сколько раз игрок её изменил (Access.portion).
      */
-    public static float legPart(float legs, float control) {
-        return Math.min(legs, capacity(control));
+    public static float legPart(float legs, float control, float share) {
+        return Math.min(legs, capacity(control) * share);
     }
 
     /**

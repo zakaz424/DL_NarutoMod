@@ -211,7 +211,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
-        if (SealWheel.active()) event.setCanceled(true);
+        if (SealWheel.active() || Portion.scroll(event.getScrollDeltaY())) event.setCanceled(true);
     }
 
     @SubscribeEvent

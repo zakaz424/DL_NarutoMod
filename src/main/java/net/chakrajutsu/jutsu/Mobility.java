@@ -377,7 +377,7 @@ public final class Mobility {
             Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x, 0.9, v.z);
             p.hurtMarked = true;
-            st.legs -= Limbs.legPart(st.legs, control); // как любой прыжок
+            st.legs -= Limbs.legPart(st.legs, control, 1f); // как любой прыжок
             p.serverLevel().sendParticles(ParticleTypes.SPLASH, p.getX(), p.getY(), p.getZ(), 30, 0.4, 0.1, 0.4, 0.2);
             p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS, 0.6f, 1.4f);
         }
