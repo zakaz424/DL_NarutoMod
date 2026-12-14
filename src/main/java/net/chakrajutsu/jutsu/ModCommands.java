@@ -155,7 +155,7 @@ public final class ModCommands {
         p.setData(ModAttachments.SKILL, skill);
         CastState st = p.getData(ModAttachments.CAST);
         st.reset();
-        st.legs = st.torso = st.hand = 0f;
+        st.legs = st.torso = st.hand = st.eyes = 0f;
         resyncAll(p);
         ctx.getSource().sendSuccess(() -> Component.literal("Сброшено к стартовым значениям.").withStyle(ChatFormatting.GOLD), false);
         return 1;

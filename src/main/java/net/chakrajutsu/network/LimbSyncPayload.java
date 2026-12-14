@@ -8,10 +8,11 @@ import net.chakrajutsu.ChakraJutsuMod;
 
 /**
  * Сервер → клиент: чакра в ногах, туловище и ведущей руке (индикатор конечностей, ходьба по воде/стенам, усиленные движения),
+ * чакра в глазах, чакра своих по клану рядом (ally, 0…1), откуда давит чужая (from — курс в градусах, NaN — не чует),
  * контроль чакры, ловкость, скорость, напряжение (виньетка), ужас, действующая техника и состояние (слабость, обморок).
  */
 public record LimbSyncPayload(float legs, float torso, float hand, float control, float agility, float speed, float tension, boolean horror,
-                              boolean sustaining, int condition) implements CustomPacketPayload {
+                              boolean sustaining, int condition, float eyes, float ally, float from) implements CustomPacketPayload {
     /** Биты condition. */
     public static final int WEAK = 1, FAINT = 2,
             /** Сервер выключил индикатор чакры (jutsuHud). */
@@ -29,9 +30,13 @@ public record LimbSyncPayload(float legs, float torso, float hand, float control
                 buf.writeBoolean(p.horror());
                 buf.writeBoolean(p.sustaining());
                 buf.writeByte(p.condition());
+                buf.writeFloat(p.eyes());
+                buf.writeFloat(p.ally());
+                buf.writeFloat(p.from());
             },
             buf -> new LimbSyncPayload(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readBoolean(), buf.readByte()));
+                    buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readBoolean(), buf.readByte(),
+                    buf.readFloat(), buf.readFloat(), buf.readFloat()));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

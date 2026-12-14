@@ -46,7 +46,7 @@ public final class SpeedStrike {
         long now = level.getGameTime();
         if (st.faint || now < st.horrorUntil || p.isSpectator() || !p.isAlive() || now - st.struckAt < COOLDOWN) return;
         if (!(level.getEntity(id) instanceof LivingEntity e) || !Targeting.valid(p, e)) return;
-        if (e.getBoundingBox().distanceToSqr(p.getEyePosition()) > REACH * REACH || !Targeting.sees(p, e)) return;
+        if (e.getBoundingBox().distanceToSqr(p.getEyePosition()) > REACH * REACH || !Targeting.sees(p, e) || WorldEffects.hinders(p, e)) return;
         float speed = Float.isFinite(claimed) ? Math.min(claimed, st.recentSpeed * SPEED_SLACK) : 0f;
         st.struckAt = now;
         st.strikeMult = Mth.clamp(speed / SPEED_UNIT, 1f, MULT_MAX);

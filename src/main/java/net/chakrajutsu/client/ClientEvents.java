@@ -29,6 +29,8 @@ public final class ClientEvents {
      * shared — в настройках это одна и та же клавиша: куда течёт чакра, решает сложенная техника.
      */
     private static boolean bodyKey, techniqueKey, shared;
+    /** Чакра течёт в глаза: клавиша чакры нажата вместе с EYES. Пока её не отпустят, движений по ней нет. */
+    private static boolean eyesKey;
     /** Колесо уже открывалось с этого нажатия: пока клавишу не отпустят, второй раз не откроется. */
     private static boolean wheelLatch;
     private static int sentPose = -1;
@@ -55,7 +57,7 @@ public final class ClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
-            bodyKey = techniqueKey = wheelLatch = false;
+            bodyKey = techniqueKey = eyesKey = wheelLatch = false;
             Lotus.stop();
             ClientState.concentration = false;
             ClientState.handFocusing = false;
@@ -82,6 +84,9 @@ public final class ClientEvents {
             }
         }
         if (SealWheel.active() && (mc.screen != null || !ClientSetup.SEAL_MENU.isDown())) SealWheel.finish();
+        while (ClientSetup.CLAN.consumeClick()) {
+            if (mc.screen == null && !SealWheel.active()) ClanScreen.open();
+        }
         while (ClientSetup.DISPEL.consumeClick()) {
             PacketDistributor.sendToServer(DispelPayload.INSTANCE);
         }
@@ -95,6 +100,15 @@ public final class ClientEvents {
         boolean body = able && ClientSetup.CHAKRA_INFUSE.isDown(), technique = able && ClientSetup.CHAKRA_TECHNIQUE.isDown();
         if (!bodyKey && !techniqueKey) shared = ClientSetup.CHAKRA_INFUSE.getKey().equals(ClientSetup.CHAKRA_TECHNIQUE.getKey());
         if (shared) body = technique = body || technique;
+        boolean eyes = body && (eyesKey || !bodyKey && !(shared && ClientState.prepared != null) && ClientSetup.isHeld(ClientSetup.EYES));
+        if (eyes != eyesKey) {
+            eyesKey = eyes;
+            sendInfuse(ChakraInfusePayload.EYES, eyes);
+        }
+        if (eyes) {
+            body = false;
+            if (shared) technique = false;
+        }
         if (body != bodyKey) {
             bodyKey = body;
             if (!body && !ClientState.faint) ClientMovement.onChargeRelease(mc.player);
@@ -208,7 +222,10 @@ public final class ClientEvents {
         ClientState.clearPoses();
         ClientMovement.reset();
         BodyPose.reset();
-        bodyKey = techniqueKey = wheelLatch = false;
+        bodyKey = techniqueKey = eyesKey = wheelLatch = false;
+        ClientState.eyes = ClientState.ally = 0f;
+        ClientState.from = Float.NaN;
+        ClanScreen.reset();
         sentPose = -1;
     }
 

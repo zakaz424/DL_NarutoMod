@@ -25,6 +25,9 @@ public class CastState {
     /** Чакра в ведущей руке (печать концентрации чакры в руке) и складывается ли сейчас эта печать. */
     public float hand;
     public boolean handCharging;
+    /** Чакра в глазах (левый Alt + клавиша чакры) и течёт ли она туда сейчас. */
+    public float eyes;
+    public boolean eyesCharging;
 
     // Маркеры наполнения: порог техники пройден (звук уже был), упёрся в максимум по контролю.
     public boolean thresholdMarked, atMax;
@@ -71,6 +74,8 @@ public class CastState {
 
     // Распознавание силы.
     public float tension;
+    /** Чакра своих по клану рядом; курс, с которого давит чужая (градусы; NaN — в глазах нет чакры или давить некому). */
+    public float ally, from = Float.NaN;
     /** Отскок в ритме: до этого игрового времени бег не тратит чакру ног. */
     public long hopUntil;
     /** Высота, с которой начался последний отскок в ритме (NaN — последним был не он). */
@@ -94,7 +99,7 @@ public class CastState {
     public float sentSpirit = Float.NaN, sentSpiritMax, sentBody, sentBodyMax;
     public int sentPrepared = -2;
     public boolean sentInfusing;
-    public float sentLegs = Float.NaN, sentTorso, sentTension, sentControl, sentHand, sentAgility, sentSpeed;
+    public float sentLegs = Float.NaN, sentTorso, sentTension, sentControl, sentHand, sentAgility, sentSpeed, sentEyes, sentAlly, sentFrom;
     public boolean sentHorror, sentSustaining;
     public boolean skillDirty = true;
 

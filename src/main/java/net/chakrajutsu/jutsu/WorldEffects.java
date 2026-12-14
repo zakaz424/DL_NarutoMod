@@ -216,6 +216,20 @@ public final class WorldEffects {
         syncMists(level);
     }
 
+    /** Хоть один из них в чужом для p тумане: там только хозяин тумана заходит за спину и бьёт с налёта. */
+    public static boolean hinders(ServerPlayer p, net.minecraft.world.entity.Entity target) {
+        return foreignMist(p, p.position()) || foreignMist(p, target.position());
+    }
+
+    private static boolean foreignMist(ServerPlayer p, Vec3 at) {
+        long now = p.level().getGameTime();
+        for (Mist m : MISTS) {
+            double dy = at.y + 1 - m.center.y, dx = at.x - m.center.x, dz = at.z - m.center.z, r = m.radiusAt(now);
+            if (!m.owner.equals(p.getUUID()) && m.dim.equals(p.level().dimension()) && dy > -3 && dy < 5 && dx * dx + dz * dz < r * r) return true;
+        }
+        return false;
+    }
+
     /** Рассеивает весь туман, выпущенный игроком. */
     public static void removeMists(ServerLevel level, UUID owner) {
         if (MISTS.removeIf(m -> m.owner.equals(owner) && m.dim.equals(level.dimension()))) syncMists(level);

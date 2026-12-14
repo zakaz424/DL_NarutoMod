@@ -147,6 +147,10 @@ public final class JutsuServer {
      */
     public static void onInfuse(ServerPlayer player, int kind, boolean pressed, float forward, float strafe) {
         CastState st = player.getData(ModAttachments.CAST);
+        if (kind == ChakraInfusePayload.EYES) {
+            st.eyesCharging = pressed;
+            return;
+        }
         st.castForward = forward;
         st.castStrafe = strafe;
         boolean any = kind == ChakraInfusePayload.ANY, technique = any || kind == ChakraInfusePayload.TECHNIQUE;
@@ -473,6 +477,8 @@ public final class JutsuServer {
                 || Math.abs(c.control() - st.sentControl) >= 0.002f || Math.abs(c.agility() - st.sentAgility) >= 0.002f
                 || Math.abs(c.speed() - st.sentSpeed) >= 0.002f
                 || Math.abs(st.hand - st.sentHand) >= 0.25f || (st.hand == 0f) != (st.sentHand == 0f)
+                || Math.abs(st.eyes - st.sentEyes) >= 0.25f || (st.eyes == 0f) != (st.sentEyes == 0f) || Math.abs(st.ally - st.sentAlly) >= 0.02f
+                || Float.isNaN(st.from) != Float.isNaN(st.sentFrom) || Math.abs(net.minecraft.util.Mth.wrapDegrees(st.from - st.sentFrom)) >= 4f
                 || Math.abs(st.tension - st.sentTension) >= 0.02f || horror != st.sentHorror
                 || FireBreath.isActive(player) != st.sentSustaining || Exhaustion.flags(player, st) != st.sentCondition;
         if (limbs) {
@@ -484,9 +490,13 @@ public final class JutsuServer {
             st.sentHand = st.hand;
             st.sentTension = st.tension;
             st.sentHorror = horror;
+            st.sentEyes = st.eyes;
+            st.sentAlly = st.ally;
+            st.sentFrom = st.from;
             st.sentSustaining = FireBreath.isActive(player);
             st.sentCondition = Exhaustion.flags(player, st);
-            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, c.control(), c.agility(), c.speed(), st.tension, horror, st.sentSustaining, st.sentCondition));
+            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, c.control(), c.agility(), c.speed(), st.tension, horror, st.sentSustaining, st.sentCondition,
+                    st.eyes, st.ally, st.from));
         }
     }
 
@@ -509,8 +519,8 @@ public final class JutsuServer {
         if (event.getEntity() instanceof ServerPlayer p) {
             CastState st = p.getData(ModAttachments.CAST);
             st.reset();
-            st.legs = st.torso = st.hand = st.quickLegs = 0f;
-            st.charging = st.handCharging = false;
+            st.legs = st.torso = st.hand = st.eyes = st.quickLegs = 0f;
+            st.charging = st.handCharging = st.eyesCharging = false;
             st.weak = false;
             Exhaustion.wake(p, st);
             // После смерти обе энергии полные. Из Края возвращаются живыми — там всё остаётся как было.

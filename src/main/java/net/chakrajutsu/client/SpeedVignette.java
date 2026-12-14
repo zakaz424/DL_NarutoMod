@@ -19,7 +19,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
  * Зрение сужается от скорости: на земле мягко темнеют края экрана, а в прыжках и полёте на чакре сверху и снизу сходятся
- * чёрные полосы, как в кино, — чем быстрее, тем толще. От ужаса края темнеют толчками в такт сердцу. Темноту ужаса даёт ванильный эффект вардена (Mobility.sense), сердце — его же звук.
+ * чёрные полосы, как в кино, — чем быстрее, тем толще. От ужаса края краснеют, как у границы мира, и темнеют толчками в такт сердцу. Темноту ужаса даёт ванильный эффект вардена (Mobility.sense), сердце — его же звук.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class SpeedVignette {
@@ -98,21 +98,27 @@ public final class SpeedVignette {
         if (fear > 0.01f) {
             // Удар сердца: края резко сходятся и медленно отпускают.
             float t = (Util.getMillis() - beatAt) / 1000f, pulse = (float) Math.exp(-4f * t);
-            dim(g, FEAR_MAX * fear * (0.55f + 0.45f * pulse), 2);
-            int c = SpeedLines.argb(0.28f * fear * pulse, 0x000000);
+            // Красного вычитается меньше, чем прочих цветов, — край красный, как у границы мира; в темноте его держит заливка.
+            float k = FEAR_MAX * fear * (0.55f + 0.45f * pulse);
+            dim(g, k * 0.3f, k, 2);
+            int c = SpeedLines.argb((0.08f + 0.2f * pulse) * fear, 0x7A0000);
             g.fill(0, 0, g.guiWidth(), g.guiHeight(), c);
         }
     }
 
     /** Ванильная виньетка: картинка светлая у краёв, вычитается из кадра; times раз — темнее и ближе к центру. */
     private static void dim(GuiGraphics g, float k, int times) {
+        dim(g, k, k, times);
+    }
+
+    private static void dim(GuiGraphics g, float red, float k, int times) {
         g.flush();
         RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.enableBlend();
         RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ZERO);
-        g.setColor(k, k, k, 1f);
+        g.setColor(red, k, k, 1f);
         for (int i = 0; i < times; i++) {
             g.blit(VIGNETTE, 0, 0, 0, 0f, 0f, g.guiWidth(), g.guiHeight(), g.guiWidth(), g.guiHeight());
         }

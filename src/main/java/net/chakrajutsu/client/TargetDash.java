@@ -113,7 +113,7 @@ final class TargetDash {
         plan = null;
         LivingEntity e = Targeting.aimed(p, range + Targeting.GAP);
         Vec3 spot = e == null ? null : Targeting.spot(p, e, behind);
-        if (spot == null) return false;
+        if (spot == null || behind && MistClient.hinders(p, e)) return false;
         Vec3 from = p.position();
         double direct = spot.distanceTo(from);
         if (direct < THERE || direct > range + 2 * Targeting.gap(e)) return false;
@@ -186,7 +186,8 @@ final class TargetDash {
         if (!Rhythm.handsFree() || Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
                 || p.isFallFlying() || p.isPassenger() || p.isUsingItem()) return null;
         LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED * (ClientMovement.onChakra() ? ClientMovement.swift() : 1) ? near(p) : null;
-        return e != null ? e : far(p);
+        if (e == null) e = far(p);
+        return e != null && MistClient.hinders(p, e) ? null : e;
     }
 
     /** На чакре: противник под прицелом дальше вытянутой руки, но в дальности рывка, и путь к нему свободен. */

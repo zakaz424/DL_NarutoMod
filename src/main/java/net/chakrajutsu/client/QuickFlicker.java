@@ -66,7 +66,8 @@ final class QuickFlicker {
         boolean jump = reach > 0f && ClientMovement.legs() >= Jutsu.BODY_FLICKER.minChakra * Jutsu.BODY_FLICKER.legPrice(ClientState.control);
         if (!jump && ClientMovement.legs() >= Access.quickLegs(mastery, ClientState.control)) return;
         if (jump) ClientMovement.flickered(key == UP);
-        if (jump && key == 2 && Targeting.aimed(p, reach * ClientMovement.swift()) != null) TargetDash.latchBack();
+        var enemy = jump && key == 2 ? Targeting.aimed(p, reach * ClientMovement.swift()) : null;
+        if (enemy != null && !MistClient.hinders(p, enemy)) TargetDash.latchBack();
         PacketDistributor.sendToServer(new FlickerPayload(key == 0 ? 1 : key == 2 ? -1 : 0, key == 1 ? 1 : key == 3 ? -1 : 0, key == UP));
     }
 

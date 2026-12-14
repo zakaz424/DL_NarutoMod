@@ -12,19 +12,24 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.CastState;
 import net.chakrajutsu.chakra.ModAttachments;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
  * Удар с чакрой в руке (печать концентрации чакры в руке). Следующий удар ближнего боя тратит всю чакру руки.
  * <p>
  * Точка расширения: ударные техники (Расенган, Райкири) будут формироваться через эту печать — регистрируются
  * в {@link #TECHNIQUES}. Если игрок знает хоть одну, накопленная в руке чакра идёт в неё; если ни одной —
- * базовое усиление атаки: урон и отбрасывание пропорционально чакре.
+ * базовое усиление атаки: урон и отбрасывание пропорционально чакре. Что в руке, неважно: заряжается и меч, и топор.
+ * <p>
+ * Брошенный кунай или трезубец и стрела из лука или арбалета уносят эту чакру с собой: она добавляется к урону первого, в кого попали.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class HandStrike {
@@ -78,6 +83,41 @@ public final class HandStrike {
         level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), target.getX(), y, target.getZ(), 8 + (int) (chakra / 3), 0.25, 0.25, 0.25, 0.08);
         level.sendParticles(ParticleTypes.CRIT, target.getX(), y, target.getZ(), 6, 0.2, 0.2, 0.2, 0.3);
         level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1.0f, 0.8f);
+        level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.5f, 1.4f);
+    }
+
+    /** Сколько урона несёт снаряд сверх обычного — хранится на нём самом. */
+    private static final String CHARGE = "chakrajutsu_charge";
+
+    /** Бросил или выстрелил: вся чакра руки уходит в снаряд. Залп арбалета — в первую стрелу. */
+    @SubscribeEvent
+    public static void onShot(EntityJoinLevelEvent event) {
+        if (event.loadedFromDisk() || !(event.getEntity() instanceof AbstractArrow shot) || !(shot.getOwner() instanceof ServerPlayer p)
+                || !(event.getLevel() instanceof ServerLevel level)) return;
+        CastState st = p.getData(ModAttachments.CAST);
+        if (st.hand < MIN || shot.tickCount > 0) return;
+        float k = net.chakrajutsu.chakra.Limbs.controlPower(p.getData(ModAttachments.CHAKRA).controlNow());
+        shot.getPersistentData().putFloat(CHARGE, st.hand * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(level));
+        st.hand = 0f;
+        level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.4f, 1.7f);
+    }
+
+    /** Заряженный снаряд светится в полёте. */
+    @SubscribeEvent
+    public static void onFly(EntityTickEvent.Post event) {
+        if (!(event.getEntity() instanceof AbstractArrow shot) || !(shot.level() instanceof ServerLevel level)
+                || !shot.getPersistentData().contains(CHARGE) || shot.getDeltaMovement().lengthSqr() < 0.01) return;
+        level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), shot.getX(), shot.getY(), shot.getZ(), 4, 0.08, 0.08, 0.08, 0.01);
+    }
+
+    @SubscribeEvent
+    public static void onShotHit(LivingIncomingDamageEvent event) {
+        if (!(event.getSource().getDirectEntity() instanceof AbstractArrow shot) || !(shot.level() instanceof ServerLevel level)
+                || !shot.getPersistentData().contains(CHARGE)) return;
+        event.setAmount(event.getAmount() + shot.getPersistentData().getFloat(CHARGE));
+        shot.getPersistentData().remove(CHARGE);
+        LivingEntity target = event.getEntity();
+        level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 14, 0.25, 0.25, 0.25, 0.08);
         level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.5f, 1.4f);
     }
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.7.4-alpha
+
+**EN**
+- Clan menu (K), a first draft: create a clan, invite players, see who is in it. Your clan's chakra no longer scares or presses you, it shows as white strokes instead of black.
+- Fear also reddens the edges of the screen, like the world border.
+- In someone else's mist you cannot get behind an enemy or dash at them with a strike. Only the one who made the mist can.
+- Charge any weapon with the hand chakra seal: a sword, an axe, a kunai before throwing, a trident, a bow or a crossbow. The chakra leaves with the hit or the shot, and others sense you charging.
+- Left Alt + R sends chakra into your eyes: you sense chakra up to twice as far and the strokes gather on the side it comes from.
+- Hanging on a block and looking away from it, you let go with one hand and turn your body that way.
+
+**RU**
+- Меню клана (K), пока черновое: создать клан, позвать игроков, увидеть, кто в нём. Чакра своих больше не пугает и не давит, её видно белыми полосками вместо чёрных.
+- От ужаса края экрана ещё и краснеют, как у границы мира.
+- В чужом тумане нельзя зайти врагу за спину и рвануть к нему с ударом. Это может только хозяин тумана.
+- Печатью чакры в руке заряжается любое оружие: меч, топор, кунай перед броском, трезубец, лук и арбалет. Чакра уходит с ударом или выстрелом, а то, как ты её копишь, чувствуют другие.
+- Левый Alt + R — чакра в глаза: чужую чакру чуешь до двух раз дальше, а штрихи собираются с той стороны, откуда она давит.
+- Висишь на блоке и смотришь от него — персонаж отпускает одну руку и поворачивается туда боком.
+
 ## 0.7.3-alpha
 
 **EN**

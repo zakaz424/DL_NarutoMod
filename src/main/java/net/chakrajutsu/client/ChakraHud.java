@@ -34,7 +34,7 @@ public final class ChakraHud {
     private static final float MIN_ALPHA = 0.06f;
 
     /** Плавное изменение, чтобы индикаторы не «мигали» на синхронизациях. */
-    private static float shownSpirit = 1f, shownBody = 1f, shownLegs, shownTorso, shownArms;
+    private static float shownSpirit = 1f, shownBody = 1f, shownLegs, shownTorso, shownArms, shownEyes;
 
     @SubscribeEvent
     public static void registerLayers(RegisterGuiLayersEvent event) {
@@ -64,6 +64,8 @@ public final class ChakraHud {
         // Руки на схеме светятся от чакры в ладони (печать концентрации чакры в руке).
         shownArms += (ClientState.hand / Limbs.capacity(ClientState.control) - shownArms) * 0.2f;
 
+        shownEyes += (ClientState.eyes / Limbs.capacity(ClientState.control) - shownEyes) * 0.2f;
+
         int hotbarLeft = w / 2 - 91;
         int groupW = SIZE + GAP + FIG_W + 2;
         int x = Math.max(2, hotbarLeft / 2 - groupW / 2);
@@ -91,7 +93,7 @@ public final class ChakraHud {
         InfuseMarkers.renderOverflow(g, x + SIZE / 2f, y + SIZE / 2f, SIZE / 2f);
         RenderSystem.disableBlend();
 
-        drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownTorso, shownArms);
+        drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownTorso, shownArms, shownEyes);
 
         // Название сложенной техники держится, пока техника не применена.
         if (ClientState.concentration && !Lotus.active()) { // в лотосе надписи сбоку (Lotus)
@@ -104,7 +106,7 @@ public final class ChakraHud {
     }
 
     /** Стив спереди: голова 8×8, туловище 8×12, руки и ноги 4×12. Заряженные части светятся синим: туловище — защита. */
-    private static void drawFigure(GuiGraphics g, int ox, int oy, float legs, float torso, float arms) {
+    private static void drawFigure(GuiGraphics g, int ox, int oy, float legs, float torso, float arms, float eyes) {
         float[] fill = {0f, torso, arms, arms, legs, legs};
         int[][] parts = {
                 {4, 0, 8, 8},    // голова
@@ -134,9 +136,14 @@ public final class ChakraHud {
             int cx = x0 + p[2] / 2 - (i == 2 || i == 4 ? 0 : 1);
             g.fill(cx, y1 - fillH, cx + (i == 1 ? 2 : 1), y1, SpeedLines.argb(Math.min(1f, 0.4f + f), 0xBFEFFF));
         }
-        // Глаза — чтобы голова читалась как голова.
-        g.fill(ox + 6, oy + 4, ox + 7, oy + 5, 0xFF141418);
-        g.fill(ox + 9, oy + 4, ox + 10, oy + 5, 0xFF141418);
+        // Глаза — чтобы голова читалась как голова; с чакрой в них светятся.
+        for (int x : new int[]{ox + 6, ox + 9}) {
+            g.fill(x, oy + 4, x + 1, oy + 5, 0xFF141418);
+            if (eyes < 0.02f) continue;
+            float f = Math.min(1f, eyes);
+            g.fill(x - 1, oy + 3, x + 2, oy + 6, SpeedLines.argb(0.2f + 0.5f * f, 0x2F7FEF));
+            g.fill(x, oy + 4, x + 1, oy + 5, SpeedLines.argb(0.5f + 0.5f * f, 0xBFEFFF));
+        }
     }
 
     private static void draw(GuiGraphics g, ResourceLocation tex, int x, int y, float alpha) {

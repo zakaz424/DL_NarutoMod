@@ -36,6 +36,13 @@ public final class ClientSetup {
     public static final KeyMapping DISPEL = new KeyMapping("key.chakrajutsu.dispel",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
 
+    /** Зажата вместе с клавишей чакры — чакра течёт в глаза. */
+    public static final KeyMapping EYES = new KeyMapping("key.chakrajutsu.eyes",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY);
+    /** Меню клана. */
+    public static final KeyMapping CLAN = new KeyMapping("key.chakrajutsu.clan",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
+
     /** Печати с клавиатуры — работают внутри меню печатей (по умолчанию 1…9, 0, -, =). */
     public static final KeyMapping[] SEAL_KEYS = new KeyMapping[HandSeal.values().length];
     private static final int[] SEAL_DEFAULTS = {
@@ -55,6 +62,8 @@ public final class ClientSetup {
         event.register(CHAKRA_INFUSE);
         event.register(CHAKRA_TECHNIQUE);
         event.register(DISPEL);
+        event.register(EYES);
+        event.register(CLAN);
         for (KeyMapping k : SEAL_KEYS) event.register(k);
     }
 

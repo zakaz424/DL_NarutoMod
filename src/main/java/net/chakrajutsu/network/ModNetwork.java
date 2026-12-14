@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ModNetwork {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("6");
+        PayloadRegistrar registrar = event.registrar("7");
         registrar.playToServer(SealSequencePayload.TYPE, SealSequencePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals());
@@ -66,6 +66,14 @@ public final class ModNetwork {
                 if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.FireBreath.stop(player);
             });
         });
+        registrar.playToServer(ClanActionPayload.TYPE, ClanActionPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.Clans.onAction(player, payload.kind(), payload.text());
+            });
+        });
+        registrar.playToClient(ClanPayload.TYPE, ClanPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.ClanScreen.set(payload));
+        });
         registrar.playToClient(LimbSyncPayload.TYPE, LimbSyncPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 ClientState.legs = payload.legs();
@@ -77,6 +85,9 @@ public final class ModNetwork {
                 ClientState.tension = payload.tension();
                 ClientState.horror = payload.horror();
                 ClientState.sustaining = payload.sustaining();
+                ClientState.eyes = payload.eyes();
+                ClientState.ally = payload.ally();
+                ClientState.from = payload.from();
                 ClientState.weak = (payload.condition() & LimbSyncPayload.WEAK) != 0;
                 ClientState.hudOff = (payload.condition() & LimbSyncPayload.NO_HUD) != 0;
                 ClientState.faint = (payload.condition() & LimbSyncPayload.FAINT) != 0;

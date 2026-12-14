@@ -82,6 +82,17 @@ public final class MistClient {
         return false;
     }
 
+    /** Я или противник в чужом тумане: там за спину и рывком с ударом заходит только его хозяин (сервер — WorldEffects.hinders). */
+    static boolean hinders(Entity self, Entity target) {
+        return foreign(self) || foreign(target);
+    }
+
+    private static boolean foreign(Entity e) {
+        double now = e.level().getGameTime();
+        for (Cloud c : clouds) if (!c.own && depthAt(c, e.position().add(0, 1, 0), now) > 0) return true;
+        return false;
+    }
+
     private static double sq(double v) {
         return v * v;
     }

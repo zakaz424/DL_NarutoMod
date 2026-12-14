@@ -133,7 +133,11 @@ public final class HandAnimation {
         float dt = lastFrame == 0 ? 0f : Math.min(0.1f, (now - lastFrame) / 1000f);
         if (event.getHand() == InteractionHand.MAIN_HAND) {
             lastFrame = now;
-            raise += ((pose[0] != 0 ? 1f : 0f) - raise) * Math.min(1f, dt * 14f);
+            // На зацепе отвернулся от стены — держащей руки в кадре нет.
+            int grab = pose[0] == HandPosePayload.GRAB ? grabSide(player) : -1;
+            boolean away = grab >= 0 && grab != net.chakrajutsu.chakra.WallState.CEILING
+                    && Math.abs(grabTurn(player, net.minecraft.core.Direction.from2DDataValue(grab).toYRot())) > GRAB_TURN / 2;
+            raise += ((pose[0] != 0 && !away ? 1f : 0f) - raise) * Math.min(1f, dt * 14f);
             float[] target = POSES[poseIndex(pose[0], pose[1])];
             float k = Math.min(1f, dt * 25f); // ~0,1 с на смену позы
             for (int i = 0; i < shown.length; i++) shown[i] += (target[i] - shown[i]) * k;
@@ -247,6 +251,49 @@ public final class HandAnimation {
      * наклон назад (градусы) — лишь чтобы голова не уходила в блок.
      */
     private static final float GRAB_PRESS = 0.17f, GRAB_LEAN = 2.5f;
+    /**
+     * Взгляд на зацепе ушёл от стены дальше GRAB_AWAY градусов — персонаж отпускает руку с той стороны, куда повернулся, и
+     * разворачивает туда корпус на GRAB_TURN; вернул взгляд ближе GRAB_BACK — снова держится обеими. GRAB_SIDE — отступ модели
+     * от стены, когда она висит к ней боком: между ними рука.
+     */
+    private static final float GRAB_AWAY = 90f, GRAB_BACK = 70f, GRAB_TURN = 100f, GRAB_SIDE = -0.1f;
+
+    private static final class Turn {
+        /** Куда повёрнут: 1 — вправо, −1 — влево, 0 — лицом к стене; сколько градусов показано сейчас. */
+        float side, shown;
+        long at;
+    }
+
+    private static final java.util.Map<Integer, Turn> TURNS = new java.util.HashMap<>();
+
+    /** Поворот корпуса на зацепе в градусах от стены (плюс — вправо), плавный. */
+    private static float grabTurn(AbstractClientPlayer p, float wall) {
+        Turn t = TURNS.computeIfAbsent(p.getId(), id -> new Turn());
+        long now = Util.getMillis();
+        if (now - t.at > 400) t.side = t.shown = 0f; // зацепился заново
+        float dt = Math.min(0.1f, (now - t.at) / 1000f);
+        t.at = now;
+        float off = net.minecraft.util.Mth.wrapDegrees(p.getYHeadRot() - wall);
+        if (t.side == 0f) {
+            if (Math.abs(off) > GRAB_AWAY) t.side = Math.signum(off);
+        } else {
+            // Сколько от стены по ходу поворота: за спину взгляд может уйти чуть дальше, потом тело перехватывается другой рукой.
+            float along = off * t.side;
+            if (along < 0f) along += 360f;
+            if (along < GRAB_BACK || along > 360f - GRAB_BACK) t.side = 0f;
+            else if (along > 210f) t.side = -t.side;
+        }
+        boolean climbs = p == Minecraft.getInstance().player && ClientMovement.climb() > 0f;
+        t.shown += ((climbs ? 0f : t.side * GRAB_TURN) - t.shown) * Math.min(1f, dt * 9f);
+        return t.shown;
+    }
+
+    /** Доля поворота, показанная в этом кадре (−1…1). */
+    private static float turned(AbstractClientPlayer p) {
+        Turn t = TURNS.get(p.getId());
+        return t == null ? 0f : t.shown / GRAB_TURN;
+    }
+
     /** Зацеп: корпус лицом к стене; что вернуть после кадра. */
     private static float savedBody, savedBodyO;
     private static boolean leaned;
@@ -266,11 +313,12 @@ public final class HandAnimation {
             float yaw = net.minecraft.core.Direction.from2DDataValue(grab).toYRot();
             savedBody = player.yBodyRot;
             savedBodyO = player.yBodyRotO;
-            player.yBodyRot = player.yBodyRotO = yaw;
-            double r = Math.toRadians(yaw);
+            float turn = grabTurn(player, yaw), away = Math.abs(turn) / GRAB_TURN;
+            player.yBodyRot = player.yBodyRotO = yaw + turn;
+            double r = Math.toRadians(yaw), press = GRAB_PRESS + (GRAB_SIDE - GRAB_PRESS) * away;
             event.getPoseStack().pushPose();
-            event.getPoseStack().translate(-Math.sin(r) * GRAB_PRESS, 0, Math.cos(r) * GRAB_PRESS);
-            event.getPoseStack().mulPose(new Quaternionf().rotateAxis((float) Math.toRadians(GRAB_LEAN), (float) -Math.cos(r), 0f, (float) -Math.sin(r)));
+            event.getPoseStack().translate(-Math.sin(r) * press, 0, Math.cos(r) * press);
+            event.getPoseStack().mulPose(new Quaternionf().rotateAxis((float) Math.toRadians(GRAB_LEAN * (1f - away)), (float) -Math.cos(r), 0f, (float) -Math.sin(r)));
             leaned = true;
         }
     }
@@ -334,11 +382,13 @@ public final class HandAnimation {
                 }
                 float c = player == Minecraft.getInstance().player ? Math.max(0f, ClientMovement.climb()) : 0f;
                 float armX = lerp(-2.95f, -0.5f, c);
-                set(m.rightArm, armX, -0.12f, 0.12f);
-                set(m.leftArm, armX, 0.12f, -0.12f);
+                // Отвернулся от стены: ближняя к ней рука держится и тянется вбок, дальняя отпущена и висит.
+                float turn = turned(player), right = Math.max(0f, turn), left = Math.max(0f, -turn);
+                set(m.rightArm, lerp(armX, 0.1f, right), lerp(-0.12f, 0f, right), lerp(lerp(0.12f, 0.15f, right), -0.35f, left));
+                set(m.leftArm, lerp(armX, 0.1f, left), lerp(0.12f, 0f, left), lerp(lerp(-0.12f, -0.15f, left), 0.35f, right));
                 renderArms(ps, buffers, light, player, m);
-                set(m.rightLeg, 0.02f, 0.1f, 0.2f);
-                set(m.leftLeg, 0.1f, -0.1f, -0.07f);
+                set(m.rightLeg, 0.02f, 0.1f, lerp(0.2f, 0.12f, left));
+                set(m.leftLeg, 0.1f, -0.1f, lerp(-0.07f, -0.12f, right));
                 renderLegs(ps, buffers, light, player, m);
                 return;
             }

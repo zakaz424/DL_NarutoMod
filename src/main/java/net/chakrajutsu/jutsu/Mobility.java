@@ -41,8 +41,10 @@ import net.chakrajutsu.network.HandPosePayload;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class Mobility {
     private static final ResourceLocation SPRINT_ID = ChakraJutsuMod.id("chakra_sprint");
-    /** Радиус, в котором чувствуется чужая чакра. */
-    public static final double SENSE_RADIUS = 32;
+    /** Радиус, в котором чувствуется чужая чакра; полные чакры глаза прибавляют к нему столько же раз. */
+    public static final double SENSE_RADIUS = 32, EYES_RADIUS = 1;
+    /** С таким зарядом глаза уже видят, с какой стороны давит чужая чакра. */
+    private static final float EYES_MIN = 1f;
     /** Во сколько раз противник должен быть «мощнее», чтобы наблюдатель впал в ужас. */
     public static final float HORROR_RATIO = 3f;
     public static final int HORROR_TICKS = 60;
@@ -103,6 +105,7 @@ public final class Mobility {
         }
 
         tickHand(p, chakra, st, cap);
+        tickEyes(chakra, st, cap);
         // На стене и на зацепе не падают: высота спуска по стене не копится в урон.
         if (st.wallWalking || st.grabSide > 0) p.resetFallDistance();
 
@@ -200,8 +203,23 @@ public final class Mobility {
         if (st.hand > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
             Vec3 at = handPos(p, st.handCharging);
             int n = 1 + (int) (st.hand / 15f);
-            CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, 0.06, 0.06, 0.06, 0.004);
+            // Чакра стоит и в оружии: светится всё, что в руке, а не только ладонь.
+            double along = st.handCharging || p.getMainHandItem().isEmpty() ? 0.06 : 0.16;
+            CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, along, along, along, 0.004);
         }
+    }
+
+    /** Сколько чакры уходит из глаз за тик, когда её не доливают: полного заряда хватает примерно на минуту. */
+    private static final float EYES_FADE = 0.025f;
+
+    /** Чакра в глазах (левый Alt + клавиша чакры): пока держишь, течёт; отпустил — понемногу рассеивается. Нужна чутью (sense). */
+    private static void tickEyes(ChakraData chakra, CastState st, float cap) {
+        if (st.eyesCharging && !st.faint && !st.lotus && !st.infusing) {
+            st.eyes += chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - st.eyes)));
+        } else {
+            st.eyes -= EYES_FADE;
+        }
+        st.eyes = Math.max(0f, Math.min(cap, st.eyes));
     }
 
     /** Где ведущая (правая) рука: поднята перед грудью при печати, иначе опущена сбоку. */
@@ -217,7 +235,7 @@ public final class Mobility {
         return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0)
                 | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT) | (st.lotus ? BodyStatePayload.LOTUS : 0)
                 | st.move << BodyStatePayload.MOVE_SHIFT | shield(st) << BodyStatePayload.SHIELD_SHIFT
-                | (st.charging || st.infusing || st.handCharging || st.quickLegs > 0f ? BodyStatePayload.FILLING : 0)
+                | (st.charging || st.infusing || st.handCharging || st.eyesCharging || st.quickLegs > 0f ? BodyStatePayload.FILLING : 0)
                 | (st.hand >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0);
     }
 
@@ -441,24 +459,38 @@ public final class Mobility {
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.5f, 1.5f);
     }
 
-    /** Напряжение от чужой чакры поблизости и ужас перед намного более сильным. Раз в 4 тика. */
+    /**
+     * Напряжение от чужой чакры поблизости и ужас перед намного более сильным. Раз в 4 тика. Свои по клану не давят и не пугают:
+     * их чакра идёт отдельно (ally). Чакра в глазах (сенсорика) расширяет радиус и показывает, с какой стороны давит.
+     */
     public static void sense(ServerPlayer observer, ChakraData own, CastState st) {
-        float tension = 0f;
+        float tension = 0f, ally = 0f;
         boolean horror = false;
+        double radius = SENSE_RADIUS * (1 + EYES_RADIUS * Math.min(1f, st.eyes / Limbs.capacity(own.control()))), fromX = 0, fromZ = 0;
         float ownMight = Math.max(0.1f, own.might());
         for (ServerPlayer s : observer.serverLevel().players()) {
             if (s == observer || s.isSpectator()) continue;
             double dist = s.distanceTo(observer);
-            if (dist > SENSE_RADIUS) continue;
+            if (dist > radius) continue;
             CastState ss = s.getData(ModAttachments.CAST);
-            float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs / Limbs.LEG_MOVES + ss.torso : 0f);
+            float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs / Limbs.LEG_MOVES + ss.torso : 0f)
+                    + (ss.handCharging ? ss.hand : 0f);
             if (amount <= 0f) continue;
             // Чем больше объём и контроль противника относительно своих, тем сильнее давит его чакра.
             float ratio = s.getData(ModAttachments.CHAKRA).might() / ownMight;
-            tension += amount / 60f * ratio * (float) (1.0 - dist / SENSE_RADIUS);
+            float press = amount / 60f * ratio * (float) (1.0 - dist / radius);
+            if (Clans.same(observer, s)) {
+                ally += press;
+                continue;
+            }
+            tension += press;
+            fromX += (s.getX() - observer.getX()) / Math.max(0.1, dist) * press;
+            fromZ += (s.getZ() - observer.getZ()) / Math.max(0.1, dist) * press;
             if (ratio >= HORROR_RATIO && amount >= 40f) horror = true;
         }
         st.tension = Math.min(1f, tension);
+        st.ally = Math.min(1f, ally);
+        st.from = st.eyes < EYES_MIN || tension <= 0f ? Float.NaN : (float) Math.toDegrees(Math.atan2(-fromX, fromZ));
         long now = observer.level().getGameTime();
         if (horror && now >= st.horrorUntil) {
             st.horrorUntil = now + HORROR_TICKS;
@@ -508,8 +540,8 @@ public final class Mobility {
         FireBreath.stop(p);
         CastState st = p.getData(ModAttachments.CAST);
         // Чакра в теле (ноги, туловище, ладонь) и уже влитая в технику рассеивается и в запас не возвращается.
-        boolean hadLimbs = st.legs > 0.5f || st.torso > 0.5f || st.hand > 0.5f;
-        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.torso + st.hand + st.infused);
+        boolean hadLimbs = st.legs > 0.5f || st.torso > 0.5f || st.hand > 0.5f || st.eyes > 0.5f;
+        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.torso + st.hand + st.eyes + st.infused);
         boolean hadInfused = st.infused > 0.5f;
         // Видно, как рассеянная чакра улетает: из ног — снизу, из туловища и техники — от груди.
         if (st.legs > 0.5f) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) (st.legs / Limbs.LEG_MOVES / 2), 0.25);
@@ -518,7 +550,7 @@ public final class Mobility {
             Vec3 at = handPos(p, false);
             net.chakrajutsu.effect.ModParticles.scatter(level, at.x, at.y, at.z, 8 + (int) st.hand / 2, 0.1);
         }
-        st.legs = st.torso = st.hand = st.quickLegs = 0f;
+        st.legs = st.torso = st.hand = st.eyes = st.quickLegs = 0f;
         st.charging = false;
         if (st.prepared != null) {
             st.reset();

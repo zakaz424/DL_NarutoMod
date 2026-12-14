@@ -15,6 +15,8 @@ public final class ClientState {
     /** Чакра в ногах и туловище, контроль, напряжение от чужой чакры (0…1), ужас. */
     public static float legs, torso, control, tension;
     public static boolean horror;
+    /** Чакра в глазах; чакра своих по клану рядом (0…1); с какой стороны давит чужая: курс в градусах, NaN — глаза не чуют. */
+    public static float eyes, ally, from = Float.NaN;
     /** Чакра иссякла — слабость; телесная энергия почти кончилась — обморок. */
     public static boolean weak, faint;
     /** Сервер играет без индикатора чакры: состояние — только по ощущениям (звук, виньетки, частицы). */
