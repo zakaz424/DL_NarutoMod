@@ -204,24 +204,35 @@ public final class Mobility {
     /**
      * Печать концентрации чакры в руке: пока сложена (ЛКМ в колесе, зажата), чакра из синей половины течёт
      * в ведущую руку — быстрее с контролем и опытом печати, не больше вместимости руки. Отпустил — чакра остаётся
-     * в руке (медленно рассеивается), следующий удар её тратит (HandStrike). Рука светится.
+     * в руке (медленно рассеивается), следующий удар её тратит (HandStrike). Рука светится. С оружием в руке чакра идёт в него:
+     * это отдельный запас, и пропадает он, как только оружие убрали из рук.
      */
     private static void tickHand(ServerPlayer p, ChakraData chakra, CastState st, float cap) {
-        if (st.handCharging && !st.infusing && !st.charging) {
-            float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Rank.along(net.chakrajutsu.chakra.Rank.meditationScale(chakra.handFocus()), HAND_RATE);
-            float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, cap - st.hand)));
-            st.hand += got;
-            chakra.addHandFocus(got);
-        } else {
-            st.hand -= 0.005f;
+        HandStrike.checkWeapon(p, st);
+        net.minecraft.world.item.ItemStack weapon = HandStrike.weapon(p);
+        boolean pours = st.handCharging && !st.infusing && !st.charging, arms = pours && !weapon.isEmpty();
+        if (arms && st.weaponStack != weapon) { // взял заряжать другое, пока прежнее в другой руке
+            st.weapon = 0f;
+            st.weaponStack = weapon;
         }
+        if (pours) {
+            float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Rank.along(net.chakrajutsu.chakra.Rank.meditationScale(chakra.handFocus()), HAND_RATE);
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, cap - (arms ? st.weapon : st.hand))));
+            if (arms) st.weapon += got;
+            else st.hand += got;
+            chakra.addHandFocus(got);
+        }
+        if (!pours || arms) st.hand -= 0.005f;
+        if (!arms) st.weapon -= 0.005f;
         st.hand = Math.max(0f, Math.min(cap, st.hand));
+        st.weapon = Math.max(0f, Math.min(cap, st.weapon));
+        float held = Math.max(st.hand, st.weapon);
         long now = p.level().getGameTime();
-        if (st.hand > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
+        if (held > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
             Vec3 at = handPos(p, st.handCharging);
-            int n = 1 + (int) (st.hand / 15f);
-            // Чакра стоит и в оружии: светится всё, что в руке, а не только ладонь.
-            double along = st.handCharging || p.getMainHandItem().isEmpty() ? 0.06 : 0.16;
+            int n = 1 + (int) (held / 15f);
+            // Заряжено оружие — светится оно, а не только ладонь.
+            double along = st.handCharging || st.weapon < st.hand ? 0.06 : 0.16;
             CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, along, along, along, 0.004);
         }
     }
@@ -253,7 +264,7 @@ public final class Mobility {
                 | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT) | (st.lotus ? BodyStatePayload.LOTUS : 0)
                 | st.move << BodyStatePayload.MOVE_SHIFT | shield(st) << BodyStatePayload.SHIELD_SHIFT
                 | (st.charging || st.infusing || st.handCharging || st.eyesCharging || st.quickLegs > 0f ? BodyStatePayload.FILLING : 0)
-                | (st.hand >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0);
+                | (st.hand >= 1f || st.weapon >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0);
     }
 
     /** Щит виден и другим: сколько чакры в туловище, грубыми ступенями, чтобы не слать пакет на каждую каплю. */
@@ -516,10 +527,10 @@ public final class Mobility {
             if (s == observer || s.isSpectator()) continue;
             double dist = s.distanceTo(observer);
             CastState ss = s.getData(ModAttachments.CAST);
-            double radius = senseRadius(st.eyes, own.control(), ss.legs >= Limbs.WALL_MIN, ss.torso >= 1f, ss.hand >= 1f);
+            double radius = senseRadius(st.eyes, own.control(), ss.legs >= Limbs.WALL_MIN, ss.torso >= 1f, ss.hand >= 1f || ss.weapon >= 1f);
             if (dist > radius) continue;
             float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs / Limbs.LEG_MOVES + ss.torso : 0f)
-                    + (ss.handCharging ? ss.hand : 0f);
+                    + (ss.handCharging ? Math.max(ss.hand, ss.weapon) : 0f);
             if (amount <= 0f) continue;
             // Чем больше объём и контроль противника относительно своих, тем сильнее давит его чакра.
             float ratio = s.getData(ModAttachments.CHAKRA).might() / ownMight;
@@ -585,17 +596,17 @@ public final class Mobility {
         FireBreath.stop(p);
         CastState st = p.getData(ModAttachments.CAST);
         // Чакра в теле (ноги, туловище, ладонь) и уже влитая в технику рассеивается и в запас не возвращается.
-        boolean hadLimbs = st.legs > 0.5f || st.torso > 0.5f || st.hand > 0.5f || st.eyes > 0.5f;
-        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.torso + st.hand + st.eyes + st.infused);
+        boolean hadLimbs = st.legs > 0.5f || st.torso > 0.5f || st.hand > 0.5f || st.weapon > 0.5f || st.eyes > 0.5f;
+        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.torso + st.hand + st.weapon + st.eyes + st.infused);
         boolean hadInfused = st.infused > 0.5f;
         // Видно, как рассеянная чакра улетает: из ног — снизу, из туловища и техники — от груди.
         if (st.legs > 0.5f) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) (st.legs / Limbs.LEG_MOVES / 2), 0.25);
         if (st.torso > 0.5f || hadInfused) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 1.1, p.getZ(), 10 + (int) (st.torso + st.infused) / 2, 0.35);
-        if (st.hand > 0.5f) {
+        if (st.hand > 0.5f || st.weapon > 0.5f) {
             Vec3 at = handPos(p, false);
-            net.chakrajutsu.effect.ModParticles.scatter(level, at.x, at.y, at.z, 8 + (int) st.hand / 2, 0.1);
+            net.chakrajutsu.effect.ModParticles.scatter(level, at.x, at.y, at.z, 8 + (int) (st.hand + st.weapon) / 2, 0.1);
         }
-        st.legs = st.torso = st.hand = st.eyes = st.quickLegs = 0f;
+        st.legs = st.torso = st.hand = st.weapon = st.eyes = st.quickLegs = 0f;
         st.charging = false;
         if (st.prepared != null) {
             st.reset();

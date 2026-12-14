@@ -85,6 +85,7 @@ public final class ModNetwork {
                 ClientState.legs = payload.legs();
                 ClientState.torso = payload.torso();
                 ClientState.hand = payload.hand();
+                ClientState.weapon = payload.weapon();
                 ClientState.control = payload.control();
                 ClientState.agility = payload.agility();
                 ClientState.speed = payload.speed();

@@ -168,7 +168,7 @@ public final class ShieldAura {
     /** Есть ли чакра в руке или ногах (BodyStatePayload.HAND, LEGS): о себе клиент знает сам, о других говорит сервер. */
     private static boolean has(AbstractClientPlayer p, int flag) {
         if (p != Minecraft.getInstance().player) return (ClientState.body(p.getId()) & flag) != 0;
-        return flag == BodyStatePayload.HAND ? ClientState.hand >= 1f : ClientState.legs >= Limbs.WALL_MIN;
+        return flag == BodyStatePayload.HAND ? ClientState.hand >= 1f || ClientState.weapon >= 1f : ClientState.legs >= Limbs.WALL_MIN;
     }
 
     /** Секунды; начинаются заново раз в час, чтобы хватало точности. */

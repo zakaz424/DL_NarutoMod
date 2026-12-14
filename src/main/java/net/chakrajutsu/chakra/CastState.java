@@ -27,6 +27,9 @@ public class CastState {
     /** Чакра в ведущей руке (печать концентрации чакры в руке) и складывается ли сейчас эта печать. */
     public float hand;
     public boolean handCharging;
+    /** Чакра в оружии — отдельный запас: та же печать с оружием в руке наполняет его, а не ладонь. Убрал это оружие из рук — она пропала. */
+    public float weapon, sentWeapon;
+    public net.minecraft.world.item.ItemStack weaponStack = net.minecraft.world.item.ItemStack.EMPTY;
     /** Чакра в глазах (левый Alt + клавиша чакры) и течёт ли она туда сейчас. */
     public float eyes;
     public boolean eyesCharging;

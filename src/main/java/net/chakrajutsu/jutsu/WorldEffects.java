@@ -199,12 +199,12 @@ public final class WorldEffects {
         if (b == null) return;
         var st = p.getData(net.chakrajutsu.chakra.ModAttachments.CAST);
         float amount = (float) p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) * 0.5f;
-        if (st.hand >= HandStrike.MIN) {
-            amount += st.hand;
+        float chakra = HandStrike.take(p, st);
+        if (chakra > 0f) {
+            amount += chakra;
             Vec3 at = Vec3.atCenterOf(event.getPos());
-            p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, 8 + (int) st.hand / 3, 0.5, 0.5, 0.5, 0.08);
+            p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, 8 + (int) chakra / 3, 0.5, 0.5, 0.5, 0.08);
             p.serverLevel().playSound(null, at.x, at.y, at.z, SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.5f, 1.2f);
-            st.hand = 0f;
         }
         damageWall(p.serverLevel(), b.wall, amount);
     }

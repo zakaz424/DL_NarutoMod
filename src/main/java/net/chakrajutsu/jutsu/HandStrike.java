@@ -12,10 +12,21 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ThrownTrident;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.TridentItem;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.CastState;
 import net.chakrajutsu.chakra.ModAttachments;
+import net.chakrajutsu.entity.ThrownKunai;
+import net.chakrajutsu.item.KunaiItem;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -27,8 +38,10 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
  * <p>
  * Точка расширения: ударные техники (Расенган, Райкири) будут формироваться через эту печать — регистрируются
  * в {@link #TECHNIQUES}. Если игрок знает хоть одну, накопленная в руке чакра идёт в неё; если ни одной —
- * базовое усиление атаки: урон и отбрасывание пропорционально чакре. Что в руке, неважно: заряжается и меч, и топор.
+ * базовое усиление атаки: урон и отбрасывание пропорционально чакре.
  * <p>
+ * С оружием в руке печать наполняет само оружие: у него свой запас, отдельный от ладони, и тратит его удар или выстрел этим
+ * оружием. Убрал его из рук — сменил слот, выбросил — чакра рассеялась и не возвращается.
  * Брошенный трезубец и стрела из лука или арбалета уносят эту чакру с собой: она добавляется к урону первого, в кого попали.
  * Кунай от неё летит быстрее, а быстрый и ранит сильнее (ThrownKunai.hasten).
  */
@@ -58,18 +71,52 @@ public final class HandStrike {
     /** Меньше этого в руке — удар обычный. Урон за единицу чакры, отбрасывание: база + за единицу. */
     public static final float MIN = 1f, DAMAGE_PER_CHAKRA = 0.2f, KNOCKBACK_BASE = 0.3f, KNOCKBACK_PER_CHAKRA = 1f / 40f;
 
+    /** Оружие, которое заряжается само: мечи, топоры, булава, кунай, трезубец, лук, арбалет. */
+    public static boolean isWeapon(ItemStack stack) {
+        Item item = stack.getItem();
+        return item instanceof SwordItem || item instanceof AxeItem || item instanceof MaceItem || item instanceof KunaiItem || item instanceof TridentItem
+                || item instanceof ProjectileWeaponItem;
+    }
+
+    /** Оружие, в которое сейчас пойдёт чакра: в ведущей руке, а она пуста — во второй. Пусто — чакра идёт в ладонь. */
+    public static ItemStack weapon(Player p) {
+        ItemStack held = p.getMainHandItem().isEmpty() ? p.getOffhandItem() : p.getMainHandItem();
+        return isWeapon(held) ? held : ItemStack.EMPTY;
+    }
+
+    /** Заряженного оружия больше нет в руках: чакра рассеивается в воздух. */
+    static void checkWeapon(ServerPlayer p, CastState st) {
+        if (st.weaponStack.isEmpty() && st.weapon <= 0f) return;
+        if (!st.weaponStack.isEmpty() && (st.weaponStack == p.getMainHandItem() || st.weaponStack == p.getOffhandItem())) return;
+        if (st.weapon >= MIN) {
+            net.chakrajutsu.effect.ModParticles.scatter(p.serverLevel(), p.getX(), p.getY() + 0.9, p.getZ(), 6 + (int) st.weapon / 3, 0.2);
+            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.2f, 1.8f);
+        }
+        st.weapon = 0f;
+        st.weaponStack = ItemStack.EMPTY;
+    }
+
+    /** Чакра, с которой ударит ведущая рука: оружия, если она держит его, иначе ладони. Уходит вся; мало — 0. */
+    static float take(ServerPlayer p, CastState st) {
+        boolean armed = isWeapon(p.getMainHandItem());
+        float chakra = !armed ? st.hand : st.weaponStack == p.getMainHandItem() ? st.weapon : 0f;
+        if (chakra < MIN) return 0f;
+        if (armed) st.weapon = 0f;
+        else st.hand = 0f;
+        return chakra;
+    }
+
     @SubscribeEvent
     public static void onHit(LivingIncomingDamageEvent event) {
         DamageSource src = event.getSource();
         if (!(src.getDirectEntity() instanceof ServerPlayer p) || src.getEntity() != p) return;
         if (!src.is(DamageTypes.PLAYER_ATTACK) || src.is(DamageTypeTags.IS_PROJECTILE)) return;
         CastState st = p.getData(ModAttachments.CAST);
-        if (st.hand < MIN) return;
-        float chakra = st.hand;
-        st.hand = 0f;
+        float chakra = take(p, st);
+        if (chakra <= 0f) return;
         LivingEntity target = event.getEntity();
         for (Technique t : TECHNIQUES) {
-            if (t.available(p)) {
+            if (!isWeapon(p.getMainHandItem()) && t.available(p)) {
                 t.strike(p, target, chakra, event);
                 return;
             }
@@ -90,21 +137,28 @@ public final class HandStrike {
     /** Сколько урона несёт снаряд сверх обычного — хранится на нём самом. */
     private static final String CHARGE = "chakrajutsu_charge";
 
-    /** Бросил или выстрелил: вся чакра руки уходит в снаряд. Залп арбалета — в первую стрелу. */
+    /** Этим ли оружием пущен снаряд. */
+    private static boolean from(ItemStack weapon, AbstractArrow shot) {
+        if (shot instanceof ThrownKunai) return weapon.getItem() instanceof KunaiItem;
+        if (shot instanceof ThrownTrident) return weapon.getItem() instanceof TridentItem;
+        return weapon.getItem() instanceof ProjectileWeaponItem;
+    }
+
+    /** Бросил или выстрелил: вся чакра оружия уходит в снаряд. Залп арбалета — в первую стрелу. */
     @SubscribeEvent
     public static void onShot(EntityJoinLevelEvent event) {
         if (event.loadedFromDisk() || !(event.getEntity() instanceof AbstractArrow shot) || !(shot.getOwner() instanceof ServerPlayer p)
                 || !(event.getLevel() instanceof ServerLevel level)) return;
         CastState st = p.getData(ModAttachments.CAST);
-        if (st.hand < MIN || shot.tickCount > 0) return;
+        if (st.weapon < MIN || shot.tickCount > 0 || !from(st.weaponStack, shot)) return;
         float k = net.chakrajutsu.chakra.Limbs.controlPower(p.getData(ModAttachments.CHAKRA).controlNow());
-        float more = st.hand * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(level);
-        if (shot instanceof net.chakrajutsu.entity.ThrownKunai kunai) {
+        float more = st.weapon * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(level);
+        if (shot instanceof ThrownKunai kunai) {
             kunai.hasten(more);
             more = 0f;
         }
         shot.getPersistentData().putFloat(CHARGE, more);
-        st.hand = 0f;
+        st.weapon = 0f;
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.4f, 1.7f);
     }
 

@@ -409,7 +409,7 @@ public final class JutsuServer {
         } else if (st.charging) {
             full = Mobility.fillsTorso(player, st) ? st.torso >= cap - 0.01f : st.legs >= legCap - 0.01f;
         } else if (st.handCharging) {
-            full = st.hand >= cap - 0.01f;
+            full = (HandStrike.weapon(player).isEmpty() ? st.hand : st.weapon) >= cap - 0.01f;
         }
         if (full != st.atMax) {
             st.atMax = full;
@@ -489,6 +489,7 @@ public final class JutsuServer {
                 || Math.abs(c.control() - st.sentControl) >= 0.002f || Math.abs(c.agility() - st.sentAgility) >= 0.002f
                 || Math.abs(c.speed() - st.sentSpeed) >= 0.002f || Math.abs(c.strength() - st.sentStrength) >= 0.002f
                 || Math.abs(st.hand - st.sentHand) >= 0.25f || (st.hand == 0f) != (st.sentHand == 0f)
+                || Math.abs(st.weapon - st.sentWeapon) >= 0.25f || (st.weapon == 0f) != (st.sentWeapon == 0f)
                 || Math.abs(st.eyes - st.sentEyes) >= 0.25f || (st.eyes == 0f) != (st.sentEyes == 0f) || Math.abs(st.ally - st.sentAlly) >= 0.02f
                 || Float.isNaN(st.from) != Float.isNaN(st.sentFrom) || Math.abs(net.minecraft.util.Mth.wrapDegrees(st.from - st.sentFrom)) >= 4f
                 || Math.abs(st.tension - st.sentTension) >= 0.02f || horror != st.sentHorror
@@ -501,6 +502,7 @@ public final class JutsuServer {
             st.sentSpeed = c.speed();
             st.sentStrength = c.strength();
             st.sentHand = st.hand;
+            st.sentWeapon = st.weapon;
             st.sentTension = st.tension;
             st.sentHorror = horror;
             st.sentEyes = st.eyes;
@@ -508,7 +510,7 @@ public final class JutsuServer {
             st.sentFrom = st.from;
             st.sentSustaining = FireBreath.isActive(player);
             st.sentCondition = Exhaustion.flags(player, st);
-            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, c.control(), c.agility(), c.speed(), c.strength(), st.tension, horror, st.sentSustaining, st.sentCondition,
+            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, st.weapon, c.control(), c.agility(), c.speed(), c.strength(), st.tension, horror, st.sentSustaining, st.sentCondition,
                     st.eyes, st.ally, st.from));
         }
     }
@@ -532,7 +534,7 @@ public final class JutsuServer {
         if (event.getEntity() instanceof ServerPlayer p) {
             CastState st = p.getData(ModAttachments.CAST);
             st.reset();
-            st.legs = st.torso = st.hand = st.eyes = st.quickLegs = 0f;
+            st.legs = st.torso = st.hand = st.weapon = st.eyes = st.quickLegs = 0f;
             st.charging = st.handCharging = st.eyesCharging = false;
             st.weak = false;
             Exhaustion.wake(p, st);

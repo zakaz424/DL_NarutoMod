@@ -5,6 +5,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.Limbs;
 import net.neoforged.api.distmarker.Dist;
@@ -16,7 +17,8 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 /**
  * Индикатор духовной и телесной энергии — шар инь-ян в пиксельном стиле Minecraft на белой подложке.
  * Наполненность показывается только прозрачностью половин: ни чисел, ни полос.
- * Рядом — схема тела по Стиву: ноги и руки светятся синим по мере накопленной в них чакры.
+ * Рядом — схема тела по Стиву: ноги и руки светятся синим по мере накопленной в них чакры. Заряжено оружие в руке — рядом с
+ * ней его значок, он наполняется синим снизу вверх.
  * Стоит по центру между левым краем экрана и хотбаром.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
@@ -34,7 +36,7 @@ public final class ChakraHud {
     private static final float MIN_ALPHA = 0.06f;
 
     /** Плавное изменение, чтобы индикаторы не «мигали» на синхронизациях. */
-    private static float shownSpirit = 1f, shownBody = 1f, shownLegs, shownTorso, shownArms, shownEyes;
+    private static float shownSpirit = 1f, shownBody = 1f, shownLegs, shownTorso, shownArms, shownWeapon, shownEyes;
 
     @SubscribeEvent
     public static void registerLayers(RegisterGuiLayersEvent event) {
@@ -66,6 +68,7 @@ public final class ChakraHud {
         // Руки на схеме светятся от чакры в ладони (печать концентрации чакры в руке).
         shownArms += (ClientState.hand / Limbs.capacity(ClientState.control) - shownArms) * 0.2f;
 
+        shownWeapon += (ClientState.weapon / Limbs.capacity(ClientState.control) - shownWeapon) * 0.2f;
         shownEyes += (ClientState.eyes / Limbs.capacity(ClientState.control) - shownEyes) * 0.2f;
 
         int hotbarLeft = w / 2 - 91;
@@ -96,6 +99,7 @@ public final class ChakraHud {
         RenderSystem.disableBlend();
 
         drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownTorso, shownArms, shownEyes);
+        drawWeapon(g, net.chakrajutsu.jutsu.HandStrike.weapon(mc.player), x + SIZE + GAP + FIG_W + 5, y + SIZE - FIG_H + 4);
 
         // Название сложенной техники держится, пока техника не применена.
         if (ClientState.concentration && !Lotus.active()) { // в лотосе надписи сбоку (Lotus)
@@ -105,6 +109,23 @@ public final class ChakraHud {
             int color = ClientState.infusing ? 0xFF9FD8FF : 0xFFFFE0A0;
             g.drawCenteredString(mc.font, ClientState.prepared.displayName(), w / 2, h - 80, color);
         }
+    }
+
+    /** Значок заряженного оружия у руки схемы: тусклый, а снизу вверх, сколько в нём чакры, — синий и яркий. Не заряжено — его нет. */
+    private static void drawWeapon(GuiGraphics g, ItemStack weapon, int x, int y) {
+        float f = Math.min(1f, shownWeapon);
+        if (weapon.isEmpty() || f < 0.02f) return;
+        int top = y + 16 - Math.max(2, Math.round(16 * f));
+        g.fill(x - 1, top - 1, x + 17, y + 17, SpeedLines.argb(0.15f + 0.25f * f, 0x3FA9FF));
+        g.setColor(0.35f, 0.35f, 0.4f, 1f);
+        g.renderFakeItem(weapon, x, y);
+        g.flush();
+        g.enableScissor(x, top, x + 16, y + 16);
+        g.setColor(0.5f, 0.85f, 1.6f, 1f);
+        g.renderFakeItem(weapon, x, y);
+        g.flush();
+        g.disableScissor();
+        g.setColor(1f, 1f, 1f, 1f);
     }
 
     /** Стив спереди: голова 8×8, туловище 8×12, руки и ноги 4×12. Заряженные части светятся синим: туловище — защита. */
