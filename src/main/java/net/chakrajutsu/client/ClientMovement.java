@@ -1355,35 +1355,56 @@ public final class ClientMovement {
         return grabToward(p, d);
     }
 
-    /** Зацепиться за стену в стороне d, если она в пределах блока. */
+    /** За что держатся руки: настоящая грань блока (не всегда край клетки: забор, ствол, плита), где встать вдоль неё, низ и верх. */
+    private record Hold(BlockPos at, double face, double along, double low, double high) {}
+
+    /** Блок на высоте y в стороне d не дальше far от тела, или null. Сначала прямо перед грудью, потом у плеч. */
+    private static Hold hold(LocalPlayer p, Direction d, double y, double far) {
+        boolean xAxis = d.getAxis() == Direction.Axis.X;
+        int step = xAxis ? d.getStepX() : d.getStepZ();
+        for (double off : new double[]{0, -0.25, 0.25}) {
+            Vec3 from = new Vec3(p.getX() + (xAxis ? 0 : off), y, p.getZ() + (xAxis ? off : 0));
+            var hit = p.level().clip(new net.minecraft.world.level.ClipContext(from, from.add(d.getStepX() * (0.3 + far), 0, d.getStepZ() * (0.3 + far)),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+            if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.isInside() || hit.getDirection() != d.getOpposite()) continue;
+            double face = xAxis ? hit.getLocation().x : hit.getLocation().z;
+            if ((face - (xAxis ? p.getX() : p.getZ())) * step < 0.28) continue;
+            BlockPos at = hit.getBlockPos();
+            AABB box = p.level().getBlockState(at).getCollisionShape(p.level(), at).bounds().move(at);
+            double own = xAxis ? p.getZ() : p.getX();
+            return new Hold(at, face, off == 0 ? own : xAxis ? beside(own, box.minZ, box.maxZ) : beside(own, box.minX, box.maxX), box.minY, box.maxY);
+        }
+        return null;
+    }
+
+    /** Зацепиться за стену в стороне d, если она в пределах блока: тело вплотную к настоящей грани. */
     private static boolean grabToward(LocalPlayer p, Direction d) {
         boolean xAxis = d.getAxis() == Direction.Axis.X;
         int step = xAxis ? d.getStepX() : d.getStepZ();
-        double center = xAxis ? p.getX() : p.getZ();
-        double edge = center + step * 0.3;
-        int first = Mth.floor(edge + step * 0.001);
-        for (int k = 0; k <= 1; k++) {
-            int b = first + step * k;
-            double face = step > 0 ? b : b + 1;
-            double gap = (face - edge) * step;
-            if (gap < -0.01 || gap > 1.0) continue;
+        for (double far : new double[]{0.1, 1.0}) {
             for (double h : HANDS) {
                 // Ниже груди — только падая: прыгая на блок, за его край не хватаются.
-                if (h < 1 && p.getDeltaMovement().y > 0 || !solid(p, xAxis, b, p.getY() + h)) continue;
-                double shift = (face - step * 0.3001) - center;
-                int by = Mth.floor(p.getY() + h);
+                if (h < 1 && p.getDeltaMovement().y > 0) continue;
+                Hold k = hold(p, d, p.getY() + h, far);
+                if (k == null) continue;
                 // Уступ: над блоком свободно на два блока — сверху можно встать. Висим чуть ниже края.
-                boolean isLedge = !solid(p, xAxis, b, by + 1.5) && !solid(p, xAxis, b, by + 2.5);
-                double dy = (isLedge ? by + 1 - 1.55 : alignHands(p.getY(), by)) - p.getY();
-                Vec3 delta = xAxis ? new Vec3(shift, dy, 0) : new Vec3(0, dy, shift);
+                Vec3 top = xAxis ? new Vec3(k.face + step * 0.1, k.high, k.along) : new Vec3(k.along, k.high, k.face + step * 0.1);
+                boolean isLedge = empty(p, top.add(0, 0.5, 0)) && empty(p, top.add(0, 1.5, 0));
+                double y = isLedge ? k.high - 1.55 : alignHands(p.getY(), k.low, k.high), out = k.face - step * 0.3001;
+                Vec3 delta = (xAxis ? new Vec3(out, y, k.along) : new Vec3(k.along, y, out)).subtract(p.position());
                 if (!p.level().noCollision(p, p.getBoundingBox().move(delta).deflate(0.01))) continue;
                 ledge = isLedge;
-                ledgeTop = by + 1;
-                grabbed(p, d.get2DDataValue(), delta, xAxis ? BlockPos.containing(b + 0.5, by + 0.5, p.getZ()) : BlockPos.containing(p.getX(), by + 0.5, b + 0.5));
+                ledgeTop = k.high;
+                grabbed(p, d.get2DDataValue(), delta, k.at);
                 return true;
             }
         }
         return false;
+    }
+
+    private static boolean empty(LocalPlayer p, Vec3 at) {
+        BlockPos pos = BlockPos.containing(at);
+        return p.level().getBlockState(pos).getCollisionShape(p.level(), pos).isEmpty();
     }
 
     /** На какой высоте над ступнями руки находят блок: сначала перед грудью, потом выше и ниже. */
@@ -1391,7 +1412,11 @@ public final class ClientMovement {
 
     /** Высота ступней, при которой руки приходятся на блок с низом by. */
     private static double alignHands(double y, int by) {
-        return Mth.clamp(y, by + 0.05 - 1.1, by + 0.95 - 1.1);
+        return alignHands(y, by, by + 1);
+    }
+
+    private static double alignHands(double y, double low, double high) {
+        return high - low < 0.1 ? (low + high) / 2 - 1.1 : Mth.clamp(y, low + 0.05 - 1.1, high - 0.05 - 1.1);
     }
 
     private static void grabbed(LocalPlayer p, int side, Vec3 delta, BlockPos at) {
@@ -1694,7 +1719,7 @@ public final class ClientMovement {
         boolean xAxis = d.getAxis() == Direction.Axis.X;
         int step = xAxis ? d.getStepX() : d.getStepZ();
         int column = Mth.floor((xAxis ? p.getX() : p.getZ()) + step * 0.31);
-        boolean holds = under ? solidAbove(p, p.position().add(0, HANG, 0)) : solid(p, xAxis, column, ledge ? ledgeTop - 0.5 : p.getY() + 1.1);
+        boolean holds = under ? solidAbove(p, p.position().add(0, HANG, 0)) : solid(p, xAxis, column, ledge ? ledgeTop - 0.05 : p.getY() + 1.1);
         if (p.onGround() || water || p.isInWater() || !holds) {
             endGrab(p, p.getDeltaMovement());
             return;

@@ -242,7 +242,12 @@ public final class HandAnimation {
         return player == Minecraft.getInstance().player ? localPose() : ClientState.pose(player.getId());
     }
 
-    /** Зацеп: корпус лицом к стене и чуть отклонён от неё; что вернуть после кадра. */
+    /**
+     * Зацеп: тело вплотную к стене. Хитбокс шире модели, поэтому модель придвигается к стене на столько (блоки);
+     * наклон назад (градусы) — лишь чтобы голова не уходила в блок.
+     */
+    private static final float GRAB_PRESS = 0.17f, GRAB_LEAN = 4f;
+    /** Зацеп: корпус лицом к стене; что вернуть после кадра. */
     private static float savedBody, savedBodyO;
     private static boolean leaned;
 
@@ -264,7 +269,8 @@ public final class HandAnimation {
             player.yBodyRot = player.yBodyRotO = yaw;
             double r = Math.toRadians(yaw);
             event.getPoseStack().pushPose();
-            event.getPoseStack().mulPose(new Quaternionf().rotateAxis((float) Math.toRadians(14), (float) -Math.cos(r), 0f, (float) -Math.sin(r)));
+            event.getPoseStack().translate(-Math.sin(r) * GRAB_PRESS, 0, Math.cos(r) * GRAB_PRESS);
+            event.getPoseStack().mulPose(new Quaternionf().rotateAxis((float) Math.toRadians(GRAB_LEAN), (float) -Math.cos(r), 0f, (float) -Math.sin(r)));
             leaned = true;
         }
     }
@@ -317,7 +323,7 @@ public final class HandAnimation {
                 return;
             }
             if (pose[0] == HandPosePayload.GRAB) {
-                // Зацеп: руки вцепились в стену над головой, ноги согнуты и упёрты в стену.
+                // Зацеп: руки вцепились в стену над головой, тело и ноги прижаты к ней.
                 // Взбирается на уступ: руки опираются о край и выжимают тело наверх.
                 if (grabSide(player) == net.chakrajutsu.chakra.WallState.CEILING) {
                     // Висит под блоком: руки прямо вверх, ноги свободно свисают (их рисует модель).
@@ -327,12 +333,12 @@ public final class HandAnimation {
                     return;
                 }
                 float c = player == Minecraft.getInstance().player ? Math.max(0f, ClientMovement.climb()) : 0f;
-                float armX = lerp(-2.75f, -0.5f, c);
+                float armX = lerp(-2.95f, -0.5f, c);
                 set(m.rightArm, armX, -0.12f, 0.12f);
                 set(m.leftArm, armX, 0.12f, -0.12f);
                 renderArms(ps, buffers, light, player, m);
-                set(m.rightLeg, -0.75f, 0.1f, 0.06f);
-                set(m.leftLeg, -0.45f, -0.1f, -0.06f);
+                set(m.rightLeg, 0.02f, 0.1f, 0.2f);
+                set(m.leftLeg, 0.1f, -0.1f, -0.07f);
                 renderLegs(ps, buffers, light, player, m);
                 return;
             }

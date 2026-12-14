@@ -21,6 +21,7 @@
 - No more sparks in the shield aura.
 - Mist is a solid white dome from the outside. Inside it, the shield aura and chakra in a fist or legs shine through, and anyone gathering chakra shows as a silhouette to everyone.
 - After death both energies come back full.
+- Grabbing a block with Shift presses you tight against it, including fences, trunks and slabs.
 - Each R dash in a row in the air has its own animation, from the first to the fifth.
 
 **RU**
@@ -42,6 +43,7 @@
 - В ауре щита больше нет молний.
 - Снаружи туман — глухой белый купол. Внутри сквозь пелену видны покров щита и чакра в кулаке и ногах, а силуэт того, кто копит чакру, видят все.
 - После смерти обе энергии полные.
+- Зацеп на Shift прижимает вплотную к блоку, в том числе к забору, стволу и плите.
 - У каждого рывка R подряд в воздухе своя анимация, от первого до пятого.
 
 ## 0.7.2-alpha
