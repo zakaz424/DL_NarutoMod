@@ -38,9 +38,10 @@ public final class Elements {
     /** Сколько урона остаётся у огня в тумане. */
     private static final float FIRE_IN_MIST = 0.75f;
 
-    /** Пар: сколько мест в шаре проверяется за тик, раз в сколько тиков шипит и как громко. */
-    private static final int STEAM_TRIES = 30, MIST_PUFFS = 4, HISS_TICKS = 12;
+    /** Пар за тик: клубов с воды под шаром и в тумане; раз в сколько тиков шипит и как громко; с какой высоты жар достаёт воду (блоки). */
+    private static final int WATER_PUFFS = 8, MIST_PUFFS = 4, HISS_TICKS = 12;
     private static final float HISS_VOLUME = 0.25f;
+    private static final double STEAM_DEPTH = 1.5;
 
     /** Заряженная вода: радиус (блоки) и время (тики) при минимуме чакры и при максимуме. */
     private static final float ZONE_NEAR = 3f, ZONE_FAR = 6f, ZONE_SHORT = 60f, ZONE_LONG = 100f;
@@ -61,23 +62,32 @@ public final class Elements {
         return WorldEffects.inMist(level, at) ? FIRE_IN_MIST : 1f;
     }
 
-    /** Огненный шар касается воды или тумана: густые клубы пара и тихое шипение. */
+    /** Огненный шар проходит над водой или сквозь туман: густые клубы пара и тихое шипение. */
     static void steam(ServerLevel level, RandomSource rnd, Vec3 center, double radius, int age) {
         boolean any = false;
-        for (int i = 0; i < STEAM_TRIES; i++) {
-            Vec3 at = center.add(spread(rnd, radius), spread(rnd, radius), spread(rnd, radius));
-            BlockPos pos = BlockPos.containing(at);
-            double y = at.y;
-            if (level.getFluidState(pos).is(FluidTags.WATER)) {
-                if (level.getFluidState(pos.above()).is(FluidTags.WATER)) continue; // пар идёт с поверхности
-                y = pos.getY() + 1.05;
-            } else if (i >= MIST_PUFFS || !WorldEffects.inMist(level, at)) continue; // туман везде одинаков: хватит нескольких клубов
+        for (int i = 0; i < WATER_PUFFS + MIST_PUFFS; i++) {
+            boolean water = i < WATER_PUFFS;
+            Vec3 at = center.add(spread(rnd, water ? radius * 1.3 : radius), water ? radius : spread(rnd, radius), spread(rnd, water ? radius * 1.3 : radius));
+            double y = water ? surface(level, at, radius * 2 + STEAM_DEPTH) : WorldEffects.inMist(level, at) ? at.y : Double.NaN;
+            if (Double.isNaN(y)) continue;
             any = true;
             level.sendParticles(net.chakrajutsu.effect.ModParticles.STEAM.get(), at.x, y, at.z, 0, (rnd.nextDouble() - 0.5) * 0.06, 0.05 + 0.07 * rnd.nextDouble(), (rnd.nextDouble() - 0.5) * 0.06, 1);
         }
         if (any && age % HISS_TICKS == 0) {
             level.playSound(null, center.x, center.y, center.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, HISS_VOLUME, 1.4f);
         }
+    }
+
+    /** Поверхность воды под точкой не глубже depth; нет её или мешает блок — NaN. */
+    private static double surface(ServerLevel level, Vec3 from, double depth) {
+        BlockPos.MutableBlockPos pos = BlockPos.containing(from).mutable();
+        if (level.getFluidState(pos).is(FluidTags.WATER)) return Double.NaN; // шар целиком под водой
+        while (pos.getY() >= from.y - depth) {
+            if (level.getFluidState(pos).is(FluidTags.WATER)) return pos.getY() + 1.05;
+            if (level.getBlockState(pos).blocksMotion()) return Double.NaN;
+            pos.move(0, -1, 0);
+        }
+        return Double.NaN;
     }
 
     private static double spread(RandomSource rnd, double radius) {

@@ -6,11 +6,31 @@
 - Clones no longer stare at you: they watch your enemy, and when there is none they guard, each looking outward its own way. Right after they appear and while you form seals they look where you look.
 - Beginners move on chakra three times slower than before: jumps, dashes and Body Flicker start short and grow with speed. At the Jonin mark and above nothing changes.
 - First person: a weapon held in the teeth lies right under your face, seen from above, instead of hanging in front of you like a flat icon.
+- Kunai: hold RMB for the guard stance and press LMB in it to throw; the arm goes behind the head and whips forward in an arc. Releasing RMB just leaves the stance.
+- Kunai: the stance now deflects everything that flies at you from the front for as long as you hold it, not only in the first instant.
+- Opening the seal wheel ends the stance. Keep holding RMB and you form the concentration seal.
+- Kunai are flat textures again, not a 3D model. Anyone can pick up a stuck kunai, yours too.
+- A charged kunai stuck in a block keeps some chakra for about a minute: with chakra in your eyes you sense it, even through a wall.
+- You can dash to a stuck kunai. If it still holds chakra, you reach it from up to three times farther away.
+- Weapons hold their own chakra, apart from your hand: form the hand seal with a weapon and the weapon is charged. Its icon fills with blue next to the body scheme. Put the weapon away and the charge is gone.
+- Clones wear your armour and sit down to meditate with you. Armour follows the bent legs in meditation instead of sinking into the ground.
+- Much more steam when a fireball burns over water.
+- If only chakra in the eyes is missing for a dash strike, the target gets a dim outline and a hint tells you so. You can turn it off in the mod settings.
 
 **RU**
 - Клоны больше не пялятся на тебя: смотрят на твоего противника, а если его нет — сторожат, каждый глядит наружу в свою сторону. Сразу после появления и пока ты складываешь печати — туда же, куда ты.
 - Новичок движется на чакре втрое слабее прежнего: прыжки, рывки и Шуншин сначала короткие и растут со скоростью. С метки Джонина всё как было.
 - Вид от первого лица: оружие в зубах лежит под самым лицом, видно его сверху, а не висит перед тобой плоской иконкой.
+- Кунай: держишь ПКМ — защитная стойка, ЛКМ в ней — бросок: рука уходит за голову и по дуге хлещет вперёд. Отпустил ПКМ — просто вышел из стойки.
+- Кунай: стойка отбивает всё, что летит спереди, пока в ней стоишь, а не только в первый миг.
+- Меню печатей снимает стойку. Держишь ПКМ дальше — складываешь печать концентрации.
+- Кунай снова плоская текстура, а не 3D-модель. Воткнутый кунай может подобрать любой, твой тоже.
+- Заряженный кунай, воткнутый в блок, ещё около минуты хранит чакру: с чакрой в глазах его чувствуешь, и сквозь стену.
+- К воткнутому кунаю можно сделать рывок. Если в нём осталась чакра — до трёх раз дальше.
+- Заряд оружия теперь отдельный от руки: печать руки с оружием заряжает само оружие. Рядом со схемой тела его значок, он наполняется синим. Убрал оружие из рук — заряд пропал.
+- На клонах твоя броня, и медитировать они садятся вместе с тобой. Броня в медитации лежит по согнутым ногам и не уходит под землю.
+- Пара от огненного шара над водой намного больше.
+- Если для рывка с ударом не хватает только чакры в глазах, цель обведена тускло и об этом говорит подсказка. Её можно выключить в настройках мода.
 
 ## 0.7.4-alpha
 
