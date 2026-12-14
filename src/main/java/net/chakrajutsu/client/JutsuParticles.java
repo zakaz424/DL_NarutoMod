@@ -24,7 +24,10 @@ public final class JutsuParticles {
     public static void register(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.CHAKRA.get(), s -> provider(s, Chakra::new));
         event.registerSpriteSet(ModParticles.KATON.get(), s -> provider(s, Katon::new));
-        event.registerSpriteSet(ModParticles.MIST.get(), s -> provider(s, Mist::new));
+        event.registerSpriteSet(ModParticles.MIST.get(), s -> {
+            mistSprites = s;
+            return provider(s, Mist::new);
+        });
     }
 
     private interface Factory {
@@ -151,6 +154,7 @@ public final class JutsuParticles {
     /** Туман: огромный мягкий клуб, стелется и медленно дрейфует; у самой камеры тает, чтобы не бить в глаза. */
     private static final class Mist extends TextureSheetParticle {
         private final float size, dense, spin;
+        private boolean blown;
 
         Mist(ClientLevel level, double x, double y, double z, double vx, double vy, double vz, SpriteSet sprites) {
             super(level, x, y, z);
@@ -179,7 +183,23 @@ public final class JutsuParticles {
                 return;
             }
             roll += spin;
+            if (!blown && level.getGameTime() - blowAt <= 2 && blowFrom != null && Math.hypot(x - blowFrom.x, z - blowFrom.z) < blowRadius + 2) blow();
+            if (blown) {
+                xd *= SHRED_DRAG;
+                yd *= SHRED_DRAG;
+                zd *= SHRED_DRAG;
+            }
             move(xd, yd + Math.sin(age * 0.05) * 0.002, zd);
+        }
+
+        /** Туман разорвало: клуб срывает с места прочь от середины облака, и он быстро тает. */
+        private void blow() {
+            blown = true;
+            double dx = x - blowFrom.x, dz = z - blowFrom.z, d = Math.max(0.5, Math.hypot(dx, dz)), v = 0.2 + random.nextDouble() * 0.3;
+            xd = dx / d * v;
+            zd = dz / d * v;
+            yd = 0.03 + random.nextDouble() * 0.12;
+            lifetime = Math.min(lifetime, age + 16 + random.nextInt(16));
         }
 
         @Override
@@ -196,6 +216,80 @@ public final class JutsuParticles {
         @Override
         public float getQuadSize(float pt) {
             return size * (0.8f + 0.4f * (age + pt) / lifetime);
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+    }
+
+    private static SpriteSet mistSprites;
+    /** Где и когда разорвало туман: висящие там клубы сносит. */
+    private static net.minecraft.world.phys.Vec3 blowFrom;
+    private static double blowRadius;
+    private static long blowAt = Long.MIN_VALUE / 2;
+    private static final double SHRED_DRAG = 0.93;
+
+    static void blowMist(net.minecraft.world.phys.Vec3 center, double radius, long now) {
+        blowFrom = center;
+        blowRadius = radius;
+        blowAt = now;
+    }
+
+    /** Клочок разорванного тумана, летящий с такой скоростью; null — картинок ещё нет. */
+    static Particle shred(ClientLevel level, double x, double y, double z, double vx, double vy, double vz) {
+        return mistSprites == null ? null : new Shred(level, x, y, z, vx, vy, vz, mistSprites);
+    }
+
+    /** Клок тумана: рваный, вытянутый по ходу, сразу плотный; летит прочь, замедляется, крутится и тает. */
+    private static final class Shred extends TextureSheetParticle {
+        private final float size, dense, spin;
+
+        Shred(ClientLevel level, double x, double y, double z, double vx, double vy, double vz, SpriteSet sprites) {
+            super(level, x, y, z);
+            xd = vx;
+            yd = vy;
+            zd = vz;
+            lifetime = 22 + random.nextInt(22);
+            size = 0.45f + random.nextFloat() * 1.0f;
+            dense = 0.6f + random.nextFloat() * 0.3f;
+            spin = (random.nextFloat() - 0.5f) * 0.16f;
+            roll = oRoll = random.nextFloat() * Mth.TWO_PI;
+            quadSize = size;
+            hasPhysics = false;
+            pickSprite(sprites);
+        }
+
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            oRoll = roll;
+            if (age++ >= lifetime) {
+                remove();
+                return;
+            }
+            roll += spin;
+            xd *= SHRED_DRAG;
+            yd *= SHRED_DRAG;
+            zd *= SHRED_DRAG;
+            move(xd, yd, zd);
+        }
+
+        @Override
+        public void render(com.mojang.blaze3d.vertex.VertexConsumer buffer, Camera camera, float pt) {
+            float t = (age + pt) / lifetime;
+            double near = camera.getPosition().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z));
+            alpha = dense * Math.min(1f, (1f - t) / 0.7f) * (float) Mth.clamp((near - 0.6) / 1.5, 0.0, 1.0);
+            if (alpha > 0.01f) super.render(buffer, camera, pt);
+        }
+
+        /** Рвётся на ходу: клок мельчает. */
+        @Override
+        public float getQuadSize(float pt) {
+            return size * (1.1f - 0.6f * (age + pt) / lifetime);
         }
 
         @Override

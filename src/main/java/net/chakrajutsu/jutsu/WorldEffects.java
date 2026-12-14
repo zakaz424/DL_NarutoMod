@@ -73,7 +73,23 @@ public final class WorldEffects {
         }
     }
 
-    private record Mist(ResourceKey<Level> dim, Vec3 center, double radius, long from, long until, UUID owner) {
+    private static final class Mist {
+        final ResourceKey<Level> dim;
+        final Vec3 center;
+        final double radius;
+        final long from;
+        final UUID owner;
+        long until;
+
+        Mist(ResourceKey<Level> dim, Vec3 center, double radius, long from, long until, UUID owner) {
+            this.dim = dim;
+            this.center = center;
+            this.radius = radius;
+            this.from = from;
+            this.until = until;
+            this.owner = owner;
+        }
+
         /** Облако расползается от создателя первые секунды. */
         double radiusAt(long now) {
             return radius * mistGrowth(now - from);
@@ -235,6 +251,15 @@ public final class WorldEffects {
     static boolean inMist(Level level, Vec3 at) {
         for (Mist m : MISTS) if (m.covers(level, at)) return true;
         return false;
+    }
+
+    /** Какая доля оставшегося времени тумана выгорает от одного огненного шара. */
+    private static final float MIST_BURN = 0.3f;
+
+    /** Огненный шар в тумане: каждому облаку, которого он коснулся впервые (burnt — уже задетые), остаётся меньше времени. */
+    static void burnMists(ServerLevel level, Vec3 at, Set<Object> burnt) {
+        long now = level.getGameTime();
+        for (Mist m : MISTS) if (m.covers(level, at) && burnt.add(m)) m.until = now + Math.round((m.until - now) * (1f - MIST_BURN));
     }
 
     /** Рассеивает весь туман, выпущенный игроком. */

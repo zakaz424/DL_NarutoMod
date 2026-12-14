@@ -88,7 +88,7 @@ public final class Lotus {
         if (!active || mc.player == null || SealWheel.active() || mc.options.hideGui) return;
         float t = (Util.getMillis() - since) / 1000f - 1f;
         if (t <= 0) return;
-        int x = g.guiWidth() - EDGE, y = (g.guiHeight() - (ClientState.training != null ? 7 : 6) * ROW) / 2;
+        int x = g.guiWidth() - EDGE, y = (g.guiHeight() - (ClientState.training != null ? 8 : 7) * ROW) / 2;
         if (!ClientState.hudOff) text(g, mc, x, y - 16, t, 0, Component.translatable("screen.chakrajutsu.concentration"), 0x9FD8FF);
         line(g, mc, x, y, t, 0, "journal.chakrajutsu.volume", Rank.forVolume(ClientState.spiritMax));
         line(g, mc, x, y, t, 1, "journal.chakrajutsu.control", Rank.forControl(ClientState.control));
@@ -96,8 +96,9 @@ public final class Lotus {
         line(g, mc, x, y, t, 3, "journal.chakrajutsu.hand_focus", Rank.forHandFocus(ClientState.handFocus));
         line(g, mc, x, y, t, 4, "journal.chakrajutsu.agility", Rank.forAgility(ClientState.agility));
         line(g, mc, x, y, t, 5, "journal.chakrajutsu.speed", Rank.forSpeed(ClientState.speed));
+        line(g, mc, x, y, t, 6, "journal.chakrajutsu.strength", Rank.forStrength(ClientState.strength));
         if (ClientState.training != null) {
-            line(g, mc, x, y, t, 6, ClientState.training.displayName(),
+            line(g, mc, x, y, t, 7, ClientState.training.displayName(),
                     Rank.forJutsu(ClientState.count(ClientState.training), ClientState.training.requiredUses()));
         }
     }

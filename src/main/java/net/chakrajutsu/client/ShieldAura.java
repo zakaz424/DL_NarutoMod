@@ -27,6 +27,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.Limbs;
+import net.chakrajutsu.jutsu.Mobility;
 import net.chakrajutsu.network.BodyStatePayload;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -40,6 +41,7 @@ import org.joml.Vector3f;
  * Чем больше чакры в туловище, тем языки гуще и выше. Это не частицы, а несколько десятков полосок прямо в модели: они
  * держатся тела в любой позе, а на рывке стелются назад. Двойники показывают такую же ауру, как у хозяина (CloneRenderer).
  * В тумане покров виден сквозь пелену, а заодно и чакра, собранная в руке и ногах: такими же языками на них.
+ * Чакра в глазах (сенсорика) показывает у других сами заряженные части тела — светятся сквозь стены, и чем больше их, тем дальше видно.
  * От первого лица — только слабый отсвет по краям экрана.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
@@ -49,7 +51,7 @@ final class ShieldAura {
     /** Языков у самого слабого щита и сколько ещё прибавляет полный; дальше FAR блоков — вдвое меньше, дальше GONE — ни одного. */
     private static final int TONGUES = 12, MORE = 32;
     private static final float FAR = 24f, GONE = 72f;
-    private static final int CORE = 0xDDF6FF, GLOW = 0x46A6FF;
+    private static final int CORE = 0xDDF6FF, GLOW = 0x46A6FF, SENSED_CORE = 0x8AD0FF;
     /** В белой пелене светлые языки не видны: там они густо-синие и во столько раз плотнее и шире. */
     private static final int MIST_CORE = 0x1E7BFF, MIST_GLOW = 0x1560E0;
     private static final float MIST_DENSE = 2.6f, MIST_WIDE = 1.6f;
@@ -67,6 +69,28 @@ final class ShieldAura {
             false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.NO_CULL)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
+
+    /** Что видит сенсорика: свечение поверх всего, стены не мешают. */
+    private static final RenderType SENSED = RenderType.create("chakrajutsu_sensed", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
+            false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.CULL)
+                    .setDepthTestState(RenderStateShard.NO_DEPTH_TEST).setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
+    /** Свечение выступает над телом на столько пикселей, с расстоянием — больше, чтобы издалека не терялось; его плотность; к краю радиуса слабеет до этой доли. */
+    private static final float SENSED_OUT = 0.5f, SENSED_FAR = 0.045f, SENSED_ALPHA = 0.5f, SENSED_FADE = 0.45f;
+    private static final int[] ARMS = {2}, TORSO = {1};
+    /** Углы ящика (по биту на ось) для каждой из шести граней, снаружи — против часовой стрелки. */
+    private static final int[][] FACES = {{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}};
+
+    /** Насколько ярко сенсорика видит заряженные части тела игрока whose (тело стоит в стороне dist): 0 — никак. */
+    private static float sensed(AbstractClientPlayer whose, double dist) {
+        if (whose == Minecraft.getInstance().player || ClientState.eyes < Mobility.EYES_MIN) return 0f;
+        double radius = Mobility.senseRadius(ClientState.eyes, ClientState.control, has(whose, BodyStatePayload.LEGS), shielded(whose), has(whose, BodyStatePayload.HAND));
+        return dist > radius ? 0f : 1f - (1f - SENSED_FADE) * (float) (dist / radius);
+    }
+
+    private static boolean shielded(AbstractClientPlayer p) {
+        return (ClientState.body(p.getId()) >> BodyStatePayload.SHIELD_SHIFT & BodyStatePayload.SHIELD_MAX) > 0;
+    }
 
     @SubscribeEvent
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
@@ -143,7 +167,8 @@ final class ShieldAura {
             // В тумане тело тонет в пелене, а чакра в нём светится.
             mist = whose != null && MistClient.inMist(p);
             boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && has(whose, BodyStatePayload.LEGS);
-            if (s <= 0f && !fist && !legs) return;
+            float seen = whose == null ? 0f : sensed(whose, Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.position())));
+            if (s <= 0f && !fist && !legs && seen <= 0f) return;
             M m = getParentModel();
             ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
             for (int i = 0; i < model.length; i++) {
@@ -153,6 +178,13 @@ final class ShieldAura {
                 ps.popPose();
             }
             float far = parts[1].getTranslation(at).length();
+            if (seen > 0f) {
+                VertexConsumer glow = buffers.getBuffer(SENSED);
+                float out = SENSED_OUT + SENSED_FAR * far, alpha = SENSED_ALPHA * seen * (0.85f + 0.15f * Mth.sin(seconds() * 4f));
+                if (has(whose, BodyStatePayload.LEGS)) for (int i : LEGS) limb(glow, i, out, alpha);
+                if (has(whose, BodyStatePayload.HAND)) for (int i : ARMS) limb(glow, i, out, alpha);
+                if (shielded(whose)) for (int i : TORSO) limb(glow, i, out, alpha);
+            }
             if (far > GONE) return;
             int n = s <= 0f ? 0 : Math.round(TONGUES + MORE * s);
             if (far > FAR) n /= 2;
@@ -164,6 +196,20 @@ final class ShieldAura {
             for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, PICK, 0f);
             if (fist) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 3, i, t, LIMB_POWER, FIST, LIMB_FROM);
             if (legs) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 5, i, t, LIMB_POWER, LEGS, LIMB_FROM);
+        }
+
+        /** Часть тела, светящаяся чакрой: к концу (кулак, стопы) ярче. */
+        private void limb(VertexConsumer vc, int part, float out, float alpha) {
+            float[] box = BOX[part];
+            int dim = SpeedLines.argb(alpha * 0.55f, GLOW), full = SpeedLines.argb(alpha, SENSED_CORE);
+            for (int[] face : FACES) {
+                for (int corner : face) {
+                    boolean low = (corner & 2) != 0;
+                    at.set((corner & 1) != 0 ? box[3] + out : box[0] - out, low ? box[4] + out : box[1] - out, (corner & 4) != 0 ? box[5] + out : box[2] - out).div(16f);
+                    parts[part].transformPosition(at);
+                    vc.addVertex(at.x, at.y, at.z).setColor(low ? full : dim);
+                }
+            }
         }
 
         /** Точка на поверхности тела — в at, куда она смотрит — в normal. */

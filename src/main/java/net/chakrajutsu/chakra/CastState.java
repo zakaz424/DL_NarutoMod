@@ -99,7 +99,7 @@ public class CastState {
     public float sentSpirit = Float.NaN, sentSpiritMax, sentBody, sentBodyMax;
     public int sentPrepared = -2;
     public boolean sentInfusing;
-    public float sentLegs = Float.NaN, sentTorso, sentTension, sentControl, sentHand, sentAgility, sentSpeed, sentEyes, sentAlly, sentFrom;
+    public float sentLegs = Float.NaN, sentTorso, sentTension, sentControl, sentHand, sentAgility, sentSpeed, sentStrength, sentEyes, sentAlly, sentFrom;
     public boolean sentHorror, sentSustaining;
     public boolean skillDirty = true;
 

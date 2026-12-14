@@ -58,7 +58,34 @@ public final class MistClient {
         for (MistPayload.Cloud c : list) {
             next.add(new Cloud(new Vec3(c.x(), c.y(), c.z()), c.radius(), level.getGameTime() - c.age(), c.own()));
         }
+        // Облака больше нет (рассеяли или вышло время) — его разрывает на клочья. Сменился мир — старые облака просто остались там.
+        if (level == home) for (Cloud c : clouds) if (next.stream().noneMatch(n -> n.center.equals(c.center))) burst(level, c);
+        home = level;
         clouds = next;
+    }
+
+    private static ClientLevel home;
+    /** Клочья: сколько их на квадратный блок тумана и предел; скорость у середины и у края (блоков в тик). */
+    private static final double SHREDS = 0.9, SHRED_SLOW = 0.16, SHRED_FAST = 0.5;
+    private static final int SHREDS_MAX = 260;
+
+    /** Туман лопнул: куски летят от середины в разные стороны, а висящие клубы уносит тем же порывом. */
+    private static void burst(ClientLevel level, Cloud c) {
+        Minecraft mc = Minecraft.getInstance();
+        double now = level.getGameTime(), r = c.radiusAt(now);
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        if (cam.distanceTo(c.center) > r + 96) return;
+        JutsuParticles.blowMist(c.center, r, level.getGameTime());
+        RandomSource rnd = level.random;
+        int n = (int) Math.min(SHREDS_MAX, r * r * SHREDS) / (JutsuParticles.reduced() ? 3 : 1);
+        for (int i = 0; i < n; i++) {
+            double a = rnd.nextDouble() * Math.PI * 2, up = rnd.nextDouble(), far = Math.sqrt(rnd.nextDouble());
+            double d = r * profile(up) * far, speed = Mth.lerp(far, SHRED_SLOW, SHRED_FAST) * (0.7 + 0.6 * rnd.nextDouble());
+            double turn = a + (rnd.nextDouble() - 0.5) * 0.9, lift = 0.04 + 0.22 * rnd.nextDouble();
+            var shred = JutsuParticles.shred(level, c.center.x + Math.cos(a) * d, c.center.y + 0.2 + (TOP - 0.4) * up, c.center.z + Math.sin(a) * d,
+                    Math.cos(turn) * speed, lift, Math.sin(turn) * speed);
+            if (shred != null) mc.particleEngine.add(shred);
+        }
     }
 
     /** Глубина точки в облаке: 0 — снаружи, 1 — от полутора блоков вглубь. */
@@ -247,6 +274,7 @@ public final class MistClient {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         clouds = List.of();
+        home = null;
         depth = 0f;
     }
 

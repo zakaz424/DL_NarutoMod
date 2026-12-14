@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 /**
  * Команды из «Команды.md»:
  * /chakra full | clear | set &lt;объём&gt; | add &lt;±запас&gt; и /dev — скрытые значения.
- * /dev max | reset, /control [set &lt;0..1&gt;], /agility и /speed [set &lt;0..1&gt;].
+ * /dev max | reset, /control [set &lt;0..1&gt;], /agility, /speed и /strength [set &lt;0..1&gt;].
  * В игре чакра цифрами не показывается, поэтому обе команды — для отладки (уровень оператора 2).
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
@@ -61,6 +61,7 @@ public final class ModCommands {
                                 }))));
         d.register(agility());
         d.register(speed());
+        d.register(strength());
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> speed() {
@@ -81,6 +82,28 @@ public final class ModCommands {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         float v = p.getData(ModAttachments.CHAKRA).speed();
         ctx.getSource().sendSuccess(() -> Component.literal(String.format("Скорость: %.3f ", v)).append(rank(Rank.forSpeed(v)))
+                .withStyle(ChatFormatting.AQUA), false);
+        return 1;
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> strength() {
+        return Commands.literal("strength").requires(s -> s.hasPermission(2))
+                .executes(ModCommands::showStrength)
+                .then(Commands.literal("set")
+                        .then(Commands.argument("value", FloatArgumentType.floatArg(0f, 1f))
+                                .executes(ctx -> {
+                                    float v = FloatArgumentType.getFloat(ctx, "value");
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    p.getData(ModAttachments.CHAKRA).setStrength(v);
+                                    resyncAll(p);
+                                    return showStrength(ctx);
+                                })));
+    }
+
+    private static int showStrength(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        float v = p.getData(ModAttachments.CHAKRA).strength();
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format("Телесная сила: %.3f ", v)).append(rank(Rank.forStrength(v)))
                 .withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
@@ -135,6 +158,7 @@ public final class ModCommands {
         c.setHandFocus(15000f);
         c.setAgility(1f);
         c.setSpeed(1f);
+        c.setStrength(1f);
         JutsuSkill skill = p.getData(ModAttachments.SKILL);
         for (HandSeal s : HandSeal.values()) skill.setSealUses(s, 200); // складывание 0,15 с — Санин
         for (Jutsu j : Jutsu.values()) {
@@ -196,6 +220,7 @@ public final class ModCommands {
                 .append(rank(Rank.forHandFocus(c.handFocus())))
                 .append(String.format("   ловкость: %.3f ", c.agility())).append(rank(Rank.forAgility(c.agility())))
                 .append(String.format("   скорость: %.3f ", c.speed())).append(rank(Rank.forSpeed(c.speed())))
+                .append(String.format("   телесная сила: %.3f ", c.strength())).append(rank(Rank.forStrength(c.strength())))
                 .withStyle(ChatFormatting.AQUA), false);
         line(src, String.format("Ноги: %.1f   туловище: %.1f   ладонь: %.1f   концентрация: %s   вода: %s   стена: %s",
                 st.legs, st.torso, st.hand, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);

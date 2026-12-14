@@ -54,6 +54,8 @@ public final class FireBreath {
         Vec3 lastCenter;
         double lastRadius, lastDistance;
         double jitterX, jitterY, jitterZ;
+        /** Туман, который этот шар уже подпалил: выдох один — и время тумана сокращает один раз. */
+        final java.util.Set<Object> burntMists = new java.util.HashSet<>();
 
         Breath(UUID owner, int duration, float power, float scale, float chaos) {
             this.owner = owner;
@@ -122,6 +124,7 @@ public final class FireBreath {
         b.lastDistance = distance;
         spawnParticles(level, rnd, b, mouth, dir, center, radius, distance, exhaling);
         Elements.steam(level, rnd, center, radius, b.age);
+        WorldEffects.burnMists(level, center, b.burntMists);
         // Двойники «выдыхают» такой же шар туда, куда смотрят сами: он не жжёт и ничего не поджигает.
         for (net.chakrajutsu.entity.CloneEntity clone : net.chakrajutsu.entity.CloneEntity.of(p)) {
             Vec3 way = CloneEcho.look(clone).add(b.jitterX, b.jitterY, b.jitterZ).normalize(), lips = mouth(clone, way);

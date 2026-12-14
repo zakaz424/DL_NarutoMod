@@ -121,6 +121,11 @@ public enum Rank {
         return forControl(speed);
     }
 
+    /** Телесная сила 0…1 (пороги как у контроля). */
+    public static Rank forStrength(float strength) {
+        return forControl(strength);
+    }
+
     public static Rank forVolume(float spiritMax) {
         return at(spiritMax, VOLUME);
     }

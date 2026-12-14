@@ -475,7 +475,7 @@ public final class JutsuServer {
                 || Math.abs(st.legs - st.sentLegs) >= 0.25f || Math.abs(st.torso - st.sentTorso) >= 0.25f
                 || (st.legs == 0f) != (st.sentLegs == 0f) || (st.torso == 0f) != (st.sentTorso == 0f)
                 || Math.abs(c.control() - st.sentControl) >= 0.002f || Math.abs(c.agility() - st.sentAgility) >= 0.002f
-                || Math.abs(c.speed() - st.sentSpeed) >= 0.002f
+                || Math.abs(c.speed() - st.sentSpeed) >= 0.002f || Math.abs(c.strength() - st.sentStrength) >= 0.002f
                 || Math.abs(st.hand - st.sentHand) >= 0.25f || (st.hand == 0f) != (st.sentHand == 0f)
                 || Math.abs(st.eyes - st.sentEyes) >= 0.25f || (st.eyes == 0f) != (st.sentEyes == 0f) || Math.abs(st.ally - st.sentAlly) >= 0.02f
                 || Float.isNaN(st.from) != Float.isNaN(st.sentFrom) || Math.abs(net.minecraft.util.Mth.wrapDegrees(st.from - st.sentFrom)) >= 4f
@@ -487,6 +487,7 @@ public final class JutsuServer {
             st.sentControl = c.control();
             st.sentAgility = c.agility();
             st.sentSpeed = c.speed();
+            st.sentStrength = c.strength();
             st.sentHand = st.hand;
             st.sentTension = st.tension;
             st.sentHorror = horror;
@@ -495,7 +496,7 @@ public final class JutsuServer {
             st.sentFrom = st.from;
             st.sentSustaining = FireBreath.isActive(player);
             st.sentCondition = Exhaustion.flags(player, st);
-            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, c.control(), c.agility(), c.speed(), st.tension, horror, st.sentSustaining, st.sentCondition,
+            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, c.control(), c.agility(), c.speed(), c.strength(), st.tension, horror, st.sentSustaining, st.sentCondition,
                     st.eyes, st.ally, st.from));
         }
     }

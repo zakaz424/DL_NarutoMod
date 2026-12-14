@@ -82,6 +82,7 @@ public final class ModNetwork {
                 ClientState.control = payload.control();
                 ClientState.agility = payload.agility();
                 ClientState.speed = payload.speed();
+                ClientState.strength = payload.strength();
                 ClientState.tension = payload.tension();
                 ClientState.horror = payload.horror();
                 ClientState.sustaining = payload.sustaining();

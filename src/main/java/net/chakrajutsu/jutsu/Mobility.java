@@ -43,8 +43,10 @@ public final class Mobility {
     private static final ResourceLocation SPRINT_ID = ChakraJutsuMod.id("chakra_sprint");
     /** Радиус, в котором чувствуется чужая чакра; полные чакры глаза прибавляют к нему столько же раз. */
     public static final double SENSE_RADIUS = 32, EYES_RADIUS = 1;
+    /** Чакра в конечностях выдаёт издалека: ноги, туловище и рука — каждая прибавляет к радиусу такую долю. */
+    private static final double LIMB_RADIUS = 0.25;
     /** С таким зарядом глаза уже видят, с какой стороны давит чужая чакра. */
-    private static final float EYES_MIN = 1f;
+    public static final float EYES_MIN = 1f;
     /** Во сколько раз противник должен быть «мощнее», чтобы наблюдатель впал в ужас. */
     public static final float HORROR_RATIO = 3f;
     public static final int HORROR_TICKS = 60;
@@ -397,6 +399,7 @@ public final class Mobility {
             // Зацепился за стену в воздухе: падение прервано.
             p.resetFallDistance();
             chakra.trainAgility(AGILITY_GRAB);
+            chakra.trainStrength(BodyStrength.GRAB);
             return;
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.SLAM || kind == net.chakrajutsu.network.MoveBoostPayload.STOMP) {
@@ -459,6 +462,12 @@ public final class Mobility {
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.5f, 1.5f);
     }
 
+    /** С какого расстояния чует того, у кого заряжены эти конечности: чакра в глазах (eyes) удваивает радиус. Общее с клиентом (ShieldAura). */
+    public static double senseRadius(float eyes, float control, boolean legs, boolean torso, boolean hand) {
+        int limbs = (legs ? 1 : 0) + (torso ? 1 : 0) + (hand ? 1 : 0);
+        return SENSE_RADIUS * (1 + EYES_RADIUS * Math.min(1f, eyes / Limbs.capacity(control))) * (1 + LIMB_RADIUS * limbs);
+    }
+
     /**
      * Напряжение от чужой чакры поблизости и ужас перед намного более сильным. Раз в 4 тика. Свои по клану не давят и не пугают:
      * их чакра идёт отдельно (ally). Чакра в глазах (сенсорика) расширяет радиус и показывает, с какой стороны давит.
@@ -466,13 +475,14 @@ public final class Mobility {
     public static void sense(ServerPlayer observer, ChakraData own, CastState st) {
         float tension = 0f, ally = 0f;
         boolean horror = false;
-        double radius = SENSE_RADIUS * (1 + EYES_RADIUS * Math.min(1f, st.eyes / Limbs.capacity(own.control()))), fromX = 0, fromZ = 0;
+        double fromX = 0, fromZ = 0;
         float ownMight = Math.max(0.1f, own.might());
         for (ServerPlayer s : observer.serverLevel().players()) {
             if (s == observer || s.isSpectator()) continue;
             double dist = s.distanceTo(observer);
-            if (dist > radius) continue;
             CastState ss = s.getData(ModAttachments.CAST);
+            double radius = senseRadius(st.eyes, own.control(), ss.legs >= Limbs.WALL_MIN, ss.torso >= 1f, ss.hand >= 1f);
+            if (dist > radius) continue;
             float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs / Limbs.LEG_MOVES + ss.torso : 0f)
                     + (ss.handCharging ? ss.hand : 0f);
             if (amount <= 0f) continue;

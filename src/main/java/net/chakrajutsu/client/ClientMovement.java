@@ -1694,7 +1694,7 @@ public final class ClientMovement {
         p.resetFallDistance();
     }
 
-    /** Висит у стены до ~2,5 с (с ловкостью до 4 с), можно вертеть камерой и копить чакру. Отпустил Shift — рывок. */
+    /** Висит у стены от ~2,5 с у новичка до ~7,5 с (Access.hangTicks: ловкость и телесная сила), можно вертеть камерой и копить чакру. Отпустил Shift — рывок. */
     private static void tickGrab(LocalPlayer p) {
         Direction d = WallState.into(grabSide);
         Vec3 out = WallState.out(grabSide);
@@ -1725,7 +1725,7 @@ public final class ClientMovement {
             endGrab(p, p.getDeltaMovement());
             return;
         }
-        if (grabTicks > 50 + (legs() >= Limbs.WALL_MIN ? Math.round(30 * ClientState.agility) : 0)) {
+        if (grabTicks > net.chakrajutsu.chakra.Access.hangTicks(ClientState.agility, ClientState.strength)) {
             // Руки устали — соскальзывает (и сразу снова не цепляется).
             endGrab(p, new Vec3(0, -0.15, 0));
             wallCooldown = 30;

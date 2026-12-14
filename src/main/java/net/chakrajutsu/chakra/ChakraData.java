@@ -25,7 +25,8 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("meditation", 0f).forGetter(d -> d.meditation),
             Codec.FLOAT.optionalFieldOf("agility", 0f).forGetter(d -> d.agility),
             Codec.FLOAT.optionalFieldOf("hand_focus", 0f).forGetter(d -> d.handFocus),
-            Codec.FLOAT.optionalFieldOf("speed", -1f).forGetter(d -> d.speed)
+            Codec.FLOAT.optionalFieldOf("speed", -1f).forGetter(d -> d.speed),
+            Codec.FLOAT.optionalFieldOf("strength", 0f).forGetter(d -> d.strength)
     ).apply(i, ChakraData::new));
 
     private float spirit, spiritMax, body, bodyMax;
@@ -43,6 +44,8 @@ public class ChakraData {
     private float handFocus;
     /** Скорость 0…1 (скрытая): растёт от бега шиноби, серий отскоков и мерцания; от неё скорость и дальность движений на чакре. */
     private float speed;
+    /** Телесная сила 0…1 (скрытая): растёт в ближнем бою, под ударами и на зацепе; от неё дольше держат руки. */
+    private float strength;
     /** Доля здоровья 0…1: больше этой доли объёма тело не держит. Не сохраняется; меньше нуля — ещё не известна. */
     private float healthShare = -1f;
 
@@ -51,7 +54,7 @@ public class ChakraData {
     public static final int CYCLE_COOLDOWN = 6000;
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth,
-                      float meditation, float agility, float handFocus, float speed) {
+                      float meditation, float agility, float handFocus, float speed, float strength) {
         this(spirit, spiritMax, body, bodyMax, control);
         this.exhausted = exhausted;
         this.lastGrowth = lastGrowth;
@@ -60,7 +63,17 @@ public class ChakraData {
         this.handFocus = Math.max(0f, handFocus);
         // Миры до 0.7.3 скорости не знали: она начинается с нынешней ловкости, чтобы опытный не стал новичком.
         this.speed = speed < 0f ? this.agility : Math.min(1f, speed);
+        this.strength = Math.max(0f, Math.min(1f, strength));
     }
+
+    public float strength() { return strength; }
+
+    /** Прирост телесной силы замедляется к пределу (как у ловкости). */
+    public void trainStrength(float amount) {
+        strength = Math.min(1f, strength + amount * (1f - strength * 0.5f));
+    }
+
+    public void setStrength(float v) { strength = Math.max(0f, Math.min(1f, v)); }
 
     public float speed() { return speed; }
 

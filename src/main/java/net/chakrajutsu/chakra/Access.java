@@ -86,6 +86,17 @@ public final class Access {
         return clamp(Rank.controlScale(agility) / PULL_FULL);
     }
 
+    // ---- Зацеп за стену или под блоком: от ловкости и телесной силы.
+
+    /** Сколько тиков держится новичок и во сколько раз дольше тот, у кого и ловкость, и телесная сила у метки Санина. */
+    private static final float HANG_TICKS = 50f, HANG_MOST = 3f;
+
+    /** Сколько тиков провисит: ловкость и сила прибавляют поровну, каждая растёт плавно. */
+    public static int hangTicks(float agility, float strength) {
+        float fit = clamp((Rank.controlScale(agility) + Rank.controlScale(strength)) / 2f / Rank.SANNIN.ordinal());
+        return Math.round(HANG_TICKS * (1f + (HANG_MOST - 1f) * fit));
+    }
+
     // ---- Сложные техники: от контроля.
 
     /** Шанс срыва, когда контроля нет совсем; у метки, с которой техника даётся, — ноль. */
