@@ -246,7 +246,7 @@ public final class HandAnimation {
      * Зацеп: тело вплотную к стене. Хитбокс шире модели, поэтому модель придвигается к стене на столько (блоки);
      * наклон назад (градусы) — лишь чтобы голова не уходила в блок.
      */
-    private static final float GRAB_PRESS = 0.17f, GRAB_LEAN = 4f;
+    private static final float GRAB_PRESS = 0.17f, GRAB_LEAN = 2.5f;
     /** Зацеп: корпус лицом к стене; что вернуть после кадра. */
     private static float savedBody, savedBodyO;
     private static boolean leaned;
