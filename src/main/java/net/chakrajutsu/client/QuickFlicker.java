@@ -67,7 +67,7 @@ final class QuickFlicker {
         if (!jump && ClientMovement.legs() >= Access.quickLegs(mastery, ClientState.control)) return;
         if (jump) ClientMovement.flickered(key == UP);
         var enemy = jump && key == 2 ? Targeting.aimed(p, reach * ClientMovement.swift()) : null;
-        if (enemy != null && !MistClient.hinders(p, enemy)) TargetDash.latchBack();
+        if (enemy != null && TargetDash.eyes() && !MistClient.hinders(p, enemy)) TargetDash.latchBack();
         PacketDistributor.sendToServer(new FlickerPayload(key == 0 ? 1 : key == 2 ? -1 : 0, key == 1 ? 1 : key == 3 ? -1 : 0, key == UP));
     }
 

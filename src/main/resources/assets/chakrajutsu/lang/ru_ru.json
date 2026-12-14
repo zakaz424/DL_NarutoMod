@@ -65,7 +65,7 @@
   "msg.chakrajutsu.horror": "Чужая чакра давит так, что тело не слушается",
   "msg.chakrajutsu.need_concentration": "Не хватает контроля: сложи печать концентрации",
   "msg.chakrajutsu.chakra_slips": "Чакра утекает из ступней: печать концентрации её удержит",
-  "key.chakrajutsu.eyes": "Чакра в глаза: держать вместе с клавишей чакры",
+  "key.chakrajutsu.eyes": "Чакра в глаза (видеть чакру, бить рывком): держать вместе с клавишей чакры",
   "key.chakrajutsu.clan": "Меню клана",
   "msg.chakrajutsu.clan_invite": "%1$s зовёт тебя в клан «%2$s»: открой меню клана (%3$s)",
   "msg.chakrajutsu.clan_taken": "Клан с таким названием уже есть",

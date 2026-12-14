@@ -88,10 +88,12 @@ public final class JutsuEffects {
         }
         if (st.castStrafe == 0f) {
             LivingEntity enemy = Targeting.aimed(p, dist);
-            // В чужом тумане за спину не зайти: вместо этого обычный перенос назад.
-            if (enemy != null && st.castForward < 0f && WorldEffects.hinders(p, enemy)) enemy = null;
-            Vec3 spot = enemy == null ? null : Targeting.spot(p, enemy, st.castForward < 0f);
+            // В чужом тумане и без чакры в глазах за спину не зайти: вместо этого обычный перенос назад.
+            boolean behind = st.castForward < 0f;
+            if (enemy != null && behind && (st.eyes < Mobility.EYES_ATTACK || WorldEffects.hinders(p, enemy))) enemy = null;
+            Vec3 spot = enemy == null ? null : Targeting.spot(p, enemy, behind);
             if (spot != null && spot.distanceToSqr(p.position()) >= 0.25) {
+                if (behind) Mobility.spendEyes(st);
                 float[] face = Targeting.face(spot.add(0, p.getEyeHeight(), 0), enemy);
                 vanish(p, spot, face[0], face[1]);
                 return;

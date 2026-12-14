@@ -29,6 +29,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *       стены: темп не прерывается (Rhythm.struck). Урон считает сервер (SpeedStrike);</li>
  *   <li>рывок с ударом (ЛКМ по подсвеченному, темп не нужен) — летит на чакре из ног, бьёт и остаётся рядом.</li>
  * </ul>
+ * Удары и место за спиной видны только глазам с чакрой (eyes): без неё врага не подсвечивает и броска нет. Встать перед врагом можно и так.
  * Цель движется — полёт подправляется каждый тик.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
@@ -104,13 +105,19 @@ final class TargetDash {
 
     // ------------------------------------------------------------------ рывок
 
-    private record Plan(LivingEntity target, Vec3 spot, Vec3 via, double length) {}
+    /** Чакры в глазах хватит на бросок с ударом или за спину. Списывает её сервер. */
+    static boolean eyes() {
+        return ClientState.eyes >= net.chakrajutsu.jutsu.Mobility.EYES_ATTACK;
+    }
+
+    private record Plan(LivingEntity target, Vec3 spot, Vec3 via, double length, boolean behind) {}
 
     private static Plan plan;
 
     /** Есть ли противник под прицелом и свободный путь к месту рядом с ним не длиннее range. */
     static boolean find(LocalPlayer p, double range, boolean behind) {
         plan = null;
+        if (behind && !eyes()) return false;
         LivingEntity e = Targeting.aimed(p, range + Targeting.GAP);
         Vec3 spot = e == null ? null : Targeting.spot(p, e, behind);
         if (spot == null || behind && MistClient.hinders(p, e)) return false;
@@ -123,7 +130,7 @@ final class TargetDash {
             over = over(p, from, spot);
             if (over == null) return false;
         }
-        plan = new Plan(e, spot, over, over == null ? direct : over.distanceTo(from) + over.distanceTo(spot));
+        plan = new Plan(e, spot, over, over == null ? direct : over.distanceTo(from) + over.distanceTo(spot), behind);
         return true;
     }
 
@@ -147,6 +154,7 @@ final class TargetDash {
         left = Double.MAX_VALUE;
         turnTo(p, Targeting.face(plan.spot.add(0, p.getEyeHeight(Pose.STANDING), 0), target));
         MoveAnim.play(MoveAnim.DASH);
+        if (plan.behind) PacketDistributor.sendToServer(new net.chakrajutsu.network.MoveBoostPayload(net.chakrajutsu.network.MoveBoostPayload.BEHIND, 0f));
         step(p);
         return plan.length;
     }
@@ -183,7 +191,7 @@ final class TargetDash {
     /** Кого сейчас ударит ЛКМ: в темпе или на большой скорости — вблизи без чакры, иначе — на чакре ног. null — некого. */
     static LivingEntity prey(LocalPlayer p) {
         paid = false;
-        if (!Rhythm.handsFree() || Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
+        if (!eyes() || !Rhythm.handsFree() || Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
                 || p.isFallFlying() || p.isPassenger() || p.isUsingItem()) return null;
         LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED * (ClientMovement.onChakra() ? ClientMovement.swift() : 1) ? near(p) : null;
         if (e == null) e = far(p);

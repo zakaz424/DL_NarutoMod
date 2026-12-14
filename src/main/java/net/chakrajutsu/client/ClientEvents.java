@@ -29,7 +29,10 @@ public final class ClientEvents {
      * shared — в настройках это одна и та же клавиша: куда течёт чакра, решает сложенная техника.
      */
     private static boolean bodyKey, techniqueKey, shared;
-    /** Чакра течёт в глаза: клавиша чакры нажата вместе с EYES. Пока её не отпустят, движений по ней нет. */
+    /**
+     * Чакра течёт в глаза: клавиша чакры нажата вместе с EYES. Начал с EYES — только в глаза, пока клавишу чакры не отпустят, движений по ней
+     * нет. Добавил EYES, когда чакра уже течёт в тело, — она идёт и туда, и в глаза.
+     */
     private static boolean eyesKey;
     /** Колесо уже открывалось с этого нажатия: пока клавишу не отпустят, второй раз не откроется. */
     private static boolean wheelLatch;
@@ -100,12 +103,12 @@ public final class ClientEvents {
         boolean body = able && ClientSetup.CHAKRA_INFUSE.isDown(), technique = able && ClientSetup.CHAKRA_TECHNIQUE.isDown();
         if (!bodyKey && !techniqueKey) shared = ClientSetup.CHAKRA_INFUSE.getKey().equals(ClientSetup.CHAKRA_TECHNIQUE.getKey());
         if (shared) body = technique = body || technique;
-        boolean eyes = body && (eyesKey || !bodyKey && !(shared && ClientState.prepared != null) && ClientSetup.isHeld(ClientSetup.EYES));
+        boolean eyes = body && (eyesKey && !bodyKey || !(shared && ClientState.prepared != null) && ClientSetup.isHeld(ClientSetup.EYES));
         if (eyes != eyesKey) {
             eyesKey = eyes;
             sendInfuse(ChakraInfusePayload.EYES, eyes);
         }
-        if (eyes) {
+        if (eyes && !bodyKey) {
             body = false;
             if (shared) technique = false;
         }

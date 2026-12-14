@@ -65,7 +65,7 @@
   "msg.chakrajutsu.horror": "Their chakra is so heavy your body won't obey",
   "msg.chakrajutsu.need_concentration": "Not enough control: hold the concentration seal",
   "msg.chakrajutsu.chakra_slips": "Chakra slips out of your feet: the concentration seal will hold it",
-  "key.chakrajutsu.eyes": "Chakra into eyes: hold with the chakra key",
+  "key.chakrajutsu.eyes": "Chakra into eyes (see chakra, dash strikes): hold with the chakra key",
   "key.chakrajutsu.clan": "Clan menu",
   "msg.chakrajutsu.clan_invite": "%1$s invites you to the clan \"%2$s\": open the clan menu (%3$s)",
   "msg.chakrajutsu.clan_taken": "A clan with this name already exists",

@@ -47,6 +47,17 @@ public final class Mobility {
     private static final double LIMB_RADIUS = 0.25;
     /** С таким зарядом глаза уже видят, с какой стороны давит чужая чакра. */
     public static final float EYES_MIN = 1f;
+    /** Бросок с ударом или за спину: заметить такой миг может только глаз с чакрой, и столько её на это уходит (у новичка полный заряд — 30). */
+    public static final float EYES_ATTACK = 6f;
+    /** Пока летит, глаза чуть тускнеют, и клиент знает их заряд с задержкой: сервер прощает столько. */
+    private static final float EYES_SLACK = 1f;
+
+    /** Сервер: хватает ли чакры в глазах на бросок с ударом или за спину; хватает — она уходит. */
+    static boolean spendEyes(CastState st) {
+        if (st.eyes < EYES_ATTACK - EYES_SLACK) return false;
+        st.eyes = Math.max(0f, st.eyes - EYES_ATTACK);
+        return true;
+    }
     /** Во сколько раз противник должен быть «мощнее», чтобы наблюдатель впал в ужас. */
     public static final float HORROR_RATIO = 3f;
     public static final int HORROR_TICKS = 60;
@@ -400,6 +411,10 @@ public final class Mobility {
             p.resetFallDistance();
             chakra.trainAgility(AGILITY_GRAB);
             chakra.trainStrength(BodyStrength.GRAB);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.BEHIND) {
+            spendEyes(st);
             return;
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.SLAM || kind == net.chakrajutsu.network.MoveBoostPayload.STOMP) {

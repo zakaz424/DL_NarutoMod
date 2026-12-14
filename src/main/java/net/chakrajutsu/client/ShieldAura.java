@@ -41,11 +41,12 @@ import org.joml.Vector3f;
  * Чем больше чакры в туловище, тем языки гуще и выше. Это не частицы, а несколько десятков полосок прямо в модели: они
  * держатся тела в любой позе, а на рывке стелются назад. Двойники показывают такую же ауру, как у хозяина (CloneRenderer).
  * В тумане покров виден сквозь пелену, а заодно и чакра, собранная в руке и ногах: такими же языками на них.
- * Чакра в глазах (сенсорика) показывает у других сами заряженные части тела — светятся сквозь стены, и чем больше их, тем дальше видно.
+ * Чакра в глазах (сенсорика) показывает у других сами заряженные части тела, и чем больше их, тем дальше видно. За стеной они тусклее, а
+ * вблизи сквозь стену чуть брезжит и тот, у кого чакра в теле не собрана.
  * От первого лица — только слабый отсвет по краям экрана.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
-final class ShieldAura {
+public final class ShieldAura {
     /** Чакры в туловище, при которой аура в полную силу: вместимость при полном контроле. */
     private static final float FULL = Limbs.capacity(1f);
     /** Языков у самого слабого щита и сколько ещё прибавляет полный; дальше FAR блоков — вдвое меньше, дальше GONE — ни одного. */
@@ -70,14 +71,21 @@ final class ShieldAura {
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.NO_CULL)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
 
-    /** Что видит сенсорика: свечение поверх всего, стены не мешают. */
-    private static final RenderType SENSED = RenderType.create("chakrajutsu_sensed", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
-            false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
-                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.CULL)
-                    .setDepthTestState(RenderStateShard.NO_DEPTH_TEST).setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
+    /** Что видит сенсорика: на виду и отдельно то, что за стеной (рисуется только там, где заслонено). */
+    private static final RenderType SENSED = sensedType("chakrajutsu_sensed", RenderStateShard.LEQUAL_DEPTH_TEST),
+            SENSED_WALL = sensedType("chakrajutsu_sensed_wall", RenderStateShard.GREATER_DEPTH_TEST);
+
+    private static RenderType sensedType(String name, RenderStateShard.DepthTestStateShard depth) {
+        return RenderType.create(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
+                false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+                        .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.CULL)
+                        .setDepthTestState(depth).setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
+    }
+
     /** Свечение выступает над телом на столько пикселей, с расстоянием — больше, чтобы издалека не терялось; его плотность; к краю радиуса слабеет до этой доли. */
     private static final float SENSED_OUT = 0.5f, SENSED_FAR = 0.045f, SENSED_ALPHA = 0.5f, SENSED_FADE = 0.45f;
-    private static final int[] ARMS = {2}, TORSO = {1};
+    /** За стеной: какая доля этой плотности остаётся у заряженных частей и у спокойного тела; спокойное видно в такой доле радиуса. */
+    private static final float WALL_CHARGED = 0.5f, WALL_CALM = 0.16f, CALM_RANGE = 0.5f;
     /** Углы ящика (по биту на ось) для каждой из шести граней, снаружи — против часовой стрелки. */
     private static final int[][] FACES = {{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}};
 
@@ -86,6 +94,15 @@ final class ShieldAura {
         if (whose == Minecraft.getInstance().player || ClientState.eyes < Mobility.EYES_MIN) return 0f;
         double radius = Mobility.senseRadius(ClientState.eyes, ClientState.control, has(whose, BodyStatePayload.LEGS), shielded(whose), has(whose, BodyStatePayload.HAND));
         return dist > radius ? 0f : 1f - (1f - SENSED_FADE) * (float) (dist / radius);
+    }
+
+    /** Сенсорика видит дальше, чем игра обычно рисует игроков: этого рисовать и на таком расстоянии (SensedRangeMixin). */
+    public static boolean seenFar(net.minecraft.world.entity.Entity e, double distSqr) {
+        return ClientState.eyes >= Mobility.EYES_MIN && e instanceof AbstractClientPlayer p && charged(p) && sensed(p, Math.sqrt(distSqr)) > 0f;
+    }
+
+    private static boolean charged(AbstractClientPlayer p) {
+        return has(p, BodyStatePayload.LEGS) || has(p, BodyStatePayload.HAND) || shielded(p);
     }
 
     private static boolean shielded(AbstractClientPlayer p) {
@@ -179,11 +196,16 @@ final class ShieldAura {
             }
             float far = parts[1].getTranslation(at).length();
             if (seen > 0f) {
-                VertexConsumer glow = buffers.getBuffer(SENSED);
                 float out = SENSED_OUT + SENSED_FAR * far, alpha = SENSED_ALPHA * seen * (0.85f + 0.15f * Mth.sin(seconds() * 4f));
-                if (has(whose, BodyStatePayload.LEGS)) for (int i : LEGS) limb(glow, i, out, alpha);
-                if (has(whose, BodyStatePayload.HAND)) for (int i : ARMS) limb(glow, i, out, alpha);
-                if (shielded(whose)) for (int i : TORSO) limb(glow, i, out, alpha);
+                boolean feet = has(whose, BodyStatePayload.LEGS), hand = has(whose, BodyStatePayload.HAND), torso = shielded(whose);
+                boolean near = far <= CALM_RANGE * Mobility.senseRadius(ClientState.eyes, ClientState.control, false, false, false);
+                VertexConsumer glow = buffers.getBuffer(SENSED_WALL);
+                for (int i = 0; i < BOX.length; i++) {
+                    boolean full = i == 1 ? torso : i == 2 ? hand : i >= 4 && feet;
+                    if (full || near) limb(glow, i, out, alpha * (full ? WALL_CHARGED : WALL_CALM));
+                }
+                glow = buffers.getBuffer(SENSED);
+                for (int i = 0; i < BOX.length; i++) if (i == 1 ? torso : i == 2 ? hand : i >= 4 && feet) limb(glow, i, out, alpha);
             }
             if (far > GONE) return;
             int n = s <= 0f ? 0 : Math.round(TONGUES + MORE * s);

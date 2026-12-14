@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 /**
  * Удар с налёта: на скорости персонаж бьёт кулаком или тем, что в руке, и скорость умножает урон. Сам бросок и отскок
  * считает клиент (TargetDash), сервер проверяет, что противник рядом и что игрок и правда так быстро летел.
- * Чакра, собранная в руке, уходит в этот же удар (HandStrike) — её скорость не множит.
+ * Без чакры в глазах не выходит, она же на удар и уходит (Mobility.EYES_ATTACK). Чакра, собранная в руке, уходит в этот же удар (HandStrike) — её скорость не множит.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class SpeedStrike {
@@ -47,6 +47,7 @@ public final class SpeedStrike {
         if (st.faint || now < st.horrorUntil || p.isSpectator() || !p.isAlive() || now - st.struckAt < COOLDOWN) return;
         if (!(level.getEntity(id) instanceof LivingEntity e) || !Targeting.valid(p, e)) return;
         if (e.getBoundingBox().distanceToSqr(p.getEyePosition()) > REACH * REACH || !Targeting.sees(p, e) || WorldEffects.hinders(p, e)) return;
+        if (!Mobility.spendEyes(st)) return;
         float speed = Float.isFinite(claimed) ? Math.min(claimed, st.recentSpeed * SPEED_SLACK) : 0f;
         st.struckAt = now;
         st.strikeMult = Mth.clamp(speed / SPEED_UNIT, 1f, MULT_MAX);
