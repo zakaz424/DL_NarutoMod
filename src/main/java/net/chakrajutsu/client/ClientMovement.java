@@ -120,10 +120,18 @@ public final class ClientMovement {
     /** Горизонтальная скорость полёта на чакре (0 — летит как обычно), её предел; сколько прошёл по горизонтали за прошлый тик. */
     private static double cruise, strode;
     private static final double CRUISE_MAX = 2.0;
+    /** Такую скорость в воздухе держит и обычный прыжок на бегу. */
+    private static final double PLAIN_AIR = 0.3;
+
+    /** Во сколько раз полёт ускорился за тик: у неопытного сам не разгоняется (Access.airGrow). */
+    private static double grow() {
+        return Rhythm.grow(net.chakrajutsu.chakra.Access.airGrow(ClientState.speed));
+    }
 
     /**
-     * Полёт на чакре с зажатыми клавишами не тормозит: от взлёта до земли скорость понемногу растёт до следующей ступени
-     * разгона (Rhythm.grow), с неё и начнётся следующий прыжок. Отпустил клавиши, тянешь назад, задел стену — обычный полёт.
+     * Полёт на чакре с зажатыми клавишами у опытного не тормозит: от взлёта до земли скорость понемногу растёт до следующей ступени
+     * разгона (Rhythm.grow), с неё и начнётся следующий прыжок. Новичок теряет её весь прыжок, около метки Генина — только в падении,
+     * к метке Чунина — уже нет (Access.airKeep). Отпустил клавиши, тянешь назад, задел стену — обычный полёт.
      */
     private static void tickCruise(LocalPlayer p, boolean aimed) {
         if (aimed || AimJump.active() || TargetDash.active() || held() || p.onGround() || water || p.isInWater() || p.isInLava() || p.isFallFlying()
@@ -139,12 +147,22 @@ public final class ClientMovement {
             cruise = 0;
             return;
         }
-        cruise = Math.min(CRUISE_MAX * swift(), cruise * Rhythm.grow());
+        double keep = net.chakrajutsu.chakra.Access.airKeep(ClientState.speed, v.y > 0);
+        cruise = Math.min(CRUISE_MAX * swift(), cruise * grow() * keep);
+        Rhythm.lose(keep);
+        if (keep < 1 && cruise < PLAIN_AIR) {
+            cruise = 0; // растерял всё: дальше обычный полёт
+            return;
+        }
         p.setDeltaMovement(v.x * cruise / h, v.y, v.z * cruise / h);
     }
 
     static boolean onWater() {
         return water;
+    }
+
+    static boolean onLava() {
+        return water && lava;
     }
 
     static int wallSide() {
@@ -246,7 +264,7 @@ public final class ClientMovement {
         if (chasing) TargetDash.tick(p);
         else if (aimed) AimJump.tick(p);
         boolean grip = gripEdge(p);
-        Vec3 touch = aimed ? null : touched(p);
+        Vec3 touch = aimed || skim ? null : touched(p);
         Rhythm.tick(p, p.onGround() || water || grip, held(), dashLeft > 0 || AimJump.active() || TargetDash.active(),
                 planned.length(), touch);
         boolean on = p.onGround() || water;
@@ -383,7 +401,7 @@ public final class ClientMovement {
             }
             pos = next;
             double relief = magnet || glide ? 0 : Math.abs(v.y) < 0.15 ? 0.5 * a : v.y < 0 ? 0.2 * a : 0;
-            double air = cruise > 0 ? 1 : 0.91;
+            double air = cruise > 0 ? net.chakrajutsu.chakra.Access.airKeep(ClientState.speed, v.y > 0) : 0.91;
             v = new Vec3(v.x * air, Math.max(-3.9, (v.y - g * (Rhythm.pace() - relief)) * Limbs.DRAG), v.z * air);
         }
         return false;
@@ -593,6 +611,20 @@ public final class ClientMovement {
             detach(p, p.getDeltaMovement().add(out.scale(0.15)));
             return;
         }
+        if (wallDash > 0) {
+            dashUp(p, side, out);
+            return;
+        }
+        if (jump && !wasJump && !ceiling && legs >= Limbs.BOOST_MIN && Minecraft.getInstance().options.keySprint.isDown() && inForward > 0
+                && !p.input.shiftKeyDown && p.getLookAngle().y > WALL_DASH_LOOK) {
+            // Бежит вверх по стене: рывок дальше вверх, не отрываясь от неё.
+            float eff = Limbs.dashLegs(legs, p.getArmorValue());
+            wallDash = Limbs.dashTicks(eff);
+            wallDashSpeed = dashDistance(eff) / wallDash;
+            boost(p, MoveBoostPayload.WALL_JUMP, legs);
+            dashUp(p, side, out);
+            return;
+        }
         if (jump && !wasJump) {
             // Отскок от стены — по взгляду, с энергией рывка; взгляд в стену отражается наружу.
             if (legs >= Limbs.BOOST_MIN) {
@@ -602,7 +634,8 @@ public final class ClientMovement {
                 detach(p, Vec3.ZERO);
                 boost(p, MoveBoostPayload.WALL_JUMP, startDash(p, dir, legs, 1.0, true));
             } else {
-                detach(p, out.scale(0.3).add(0, ceiling ? 0 : 0.2, 0));
+                detach(p, out.scale(0.3));
+                if (!ceiling && headroom(p, 1) > 0.5) p.setDeltaMovement(out.scale(0.3).add(0, 0.2, 0));
             }
             wallCooldown = 10;
             return;
@@ -626,7 +659,7 @@ public final class ClientMovement {
                 Direction d = Direction.getNearest(move.x, 0, move.z);
                 int next = d.get2DDataValue();
                 Vec3 to = WallState.transition(p, p.position(), WallState.CEILING, next);
-                if (solidToward(p, d, p.getY() - 0.4) && solidToward(p, d, p.getY() - 1.4)
+                if (solidToward(p, d, p.getY() - 0.4)
                         && p.level().noCollision(p, WallState.box(to, next).move(WallState.out(next).scale(0.01)).deflate(0.01))) {
                     attach(p, next);
                     p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
@@ -648,6 +681,7 @@ public final class ClientMovement {
                 return;
             }
         }
+        if (turnInner(p, move)) return;
         if (!wallAt(p, side)) {
             if (turnEdge(p, wallSide, way(p, move))) return;
             // Дальше идти некуда (на новой грани не хватает места): наверху — запрыгнуть на край, иначе — падение.
@@ -666,6 +700,54 @@ public final class ClientMovement {
         p.resetFallDistance();
         wall = true;
         wallFeedback(p, side, move.length() > 0.01);
+    }
+
+    /** Рывок вверх по стене: сколько тиков осталось и скорость; насколько вверх надо смотреть (доля взгляда). */
+    private static int wallDash;
+    private static double wallDashSpeed;
+    private static final double WALL_DASH_LOOK = 0.6;
+
+    /** Пока длится рывок по стене, он от неё не отрывается и на другую грань не переходит: у края замирает. */
+    private static void dashUp(LocalPlayer p, Direction side, Vec3 out) {
+        wallDash--;
+        double step = wallDashSpeed;
+        while (step > 0 && !wallAt(p, side, step)) step -= 0.1;
+        p.setDeltaMovement(out.scale(-0.02).add(0, Math.max(0, step), 0));
+        p.resetFallDistance();
+        wall = true;
+        wallFeedback(p, side, true);
+    }
+
+    /** Упёрся на стене в соседний блок сбоку: переходит на его стену. */
+    private static boolean turnInner(LocalPlayer p, Vec3 move) {
+        Vec3 flat = new Vec3(move.x, 0, move.z);
+        if (flat.length() < 0.01) return false;
+        Direction d = Direction.getNearest(flat.x, 0, flat.z);
+        if (d.getAxis() == WallState.into(wallSide).getAxis() || p.level().noCollision(p, p.getBoundingBox().deflate(0.01).move(d.getStepX() * 0.06, 0, d.getStepZ() * 0.06))) return false;
+        int next = d.get2DDataValue();
+        Vec3 feet = WallState.over(p, p.position(), wallSide, next);
+        if (feet == null || !WallState.fits(p, feet, next)) return false;
+        stepOver(p, next, feet);
+        p.setDeltaMovement(Vec3.ZERO);
+        return true;
+    }
+
+    /** Переход на соседнюю грань: ступни — в feet, взгляд относительно тела прежний. */
+    private static void stepOver(LocalPlayer p, int side, Vec3 feet) {
+        Vec3 moved = p.position().subtract(feet);
+        edge = true;
+        wallSide = side;
+        wall = side >= 0;
+        crest = side < 0;
+        dashLeft = wallDash = 0;
+        glide = jumped = false;
+        if (side < 0) WallState.CLIENT.remove(p.getId());
+        else WallState.CLIENT.put(p.getId(), side);
+        p.setPose(net.minecraft.world.entity.Pose.STANDING);
+        shiftTo(p, feet);
+        p.resetFallDistance();
+        BodyPose.settle(p, moved);
+        p.playSound(SoundEvents.STONE_STEP, 0.3f, 1.2f);
     }
 
     /** Спустился по стене к воде: линия тела в GROUND_CLEAR над ней — пора вставать на воду. */
@@ -699,7 +781,7 @@ public final class ClientMovement {
     }
 
     /**
-     * Грань кончилась, а персонаж идёт дальше: переходит на соседнюю грань того же блока и продолжает движение по ней.
+     * Грань кончилась, а персонаж идёт дальше: переходит на соседнюю грань и продолжает движение по ней.
      * Взгляд относительно тела не меняется, поэтому «вперёд» остаётся «вперёд».
      */
     private static boolean turnEdge(LocalPlayer p, int from, Vec3 way) {
@@ -720,26 +802,13 @@ public final class ClientMovement {
             int side = to == Direction.UP ? -1 : to == Direction.DOWN ? WallState.CEILING : to.getOpposite().get2DDataValue();
             Vec3 feet = WallState.over(p, p.position(), from, side);
             if (feet == null || !WallState.fits(p, feet, side)) continue;
-            Vec3 moved = p.position().subtract(feet);
-            edge = true;
-            wallSide = side;
-            wall = side >= 0;
-            crest = side < 0;
-            dashLeft = 0;
-            glide = jumped = false;
-            if (side < 0) WallState.CLIENT.remove(p.getId());
-            else WallState.CLIENT.put(p.getId(), side);
-            p.setPose(net.minecraft.world.entity.Pose.STANDING);
-            shiftTo(p, feet);
+            stepOver(p, side, feet);
             // На верху блока — обычный шаг дальше от края, на стене скорость задаёт следующий тик.
             p.setDeltaMovement(side < 0 ? new Vec3(in.getStepX() * 0.1, -0.08, in.getStepZ() * 0.1) : Vec3.ZERO);
             if (side < 0) {
                 p.setOnGround(true);
                 wallCooldown = 10;
             }
-            p.resetFallDistance();
-            BodyPose.settle(p, moved);
-            p.playSound(SoundEvents.STONE_STEP, 0.3f, 1.2f);
             return true;
         }
         return false;
@@ -751,7 +820,7 @@ public final class ClientMovement {
         Vec3 to = WallState.transition(p, p.position(), wallSide, side);
         wallSide = side;
         water = false;
-        dashLeft = 0;
+        dashLeft = wallDash = 0;
         glide = false;
         WallState.CLIENT.put(p.getId(), side);
         p.setPose(net.minecraft.world.entity.Pose.STANDING);
@@ -953,7 +1022,89 @@ public final class ClientMovement {
         MoveAnim.play(sameTick ? MoveAnim.KICK : MoveAnim.DASH);
     }
 
+    /** Рывок вверх, начатый вплотную к стене: летит вдоль неё, а не бьётся. С какого подъёма (доля длины) рывок — вверх. */
+    private static boolean skim;
+    private static final double RISING = 0.2, STRAIGHT_UP = 0.65;
+
+    static boolean skimming() {
+        return skim && dashLeft > 0;
+    }
+
+    /** Стены вплотную, в которые направлен рывок вверх: скорость в них уходит в подъём. Над краем стены он снова летит вперёд. */
+    private static Vec3 alongWall(LocalPlayer p, Vec3 d) {
+        skim = false;
+        if (d.y < RISING) return d;
+        double into = 0;
+        for (Vec3 side : new Vec3[]{new Vec3(Math.signum(d.x), 0, 0), new Vec3(0, 0, Math.signum(d.z))}) {
+            double v = d.dot(side);
+            if (v < 0.01 || p.level().noCollision(p, p.getBoundingBox().deflate(0.001).move(side.scale(0.15)))) continue;
+            into += v * v;
+        }
+        if (into <= 0) return d;
+        skim = true;
+        return new Vec3(d.x, Math.max(d.y, Math.min(STRAIGHT_UP, Math.sqrt(d.y * d.y + into * STRAIGHT_UP * STRAIGHT_UP))), d.z);
+    }
+
+    /** Рывок вверх задел стену или потолок по пути: вдоль стены летит дальше вверх, под потолком — с той же скоростью вперёд. */
+    private static boolean skims(LocalPlayer p) {
+        if (Rhythm.tempo() && !skim || dashVelocity.y <= 0) return false;
+        if (p.verticalCollision && !p.verticalCollisionBelow) {
+            double h = dashVelocity.horizontalDistance();
+            if (h < 0.2 || p.horizontalCollision) return false;
+            dashVelocity = new Vec3(dashVelocity.x, 0, dashVelocity.z).scale(dashVelocity.length() / h);
+            return true;
+        }
+        return dashVelocity.y >= RISING * dashVelocity.length();
+    }
+
+    /** Сколько свободно над головой, но не больше most. */
+    private static double headroom(LocalPlayer p, double most) {
+        return net.minecraft.world.entity.Entity.collideBoundingBox(p, new Vec3(0, most, 0), p.getBoundingBox().deflate(0.001), p.level(), java.util.List.of()).y;
+    }
+
+    /** На сколько сдвинуться вбок, чтобы не зацепить головой угол блока; какой высоты проход над головой ищет. */
+    private static final double NUDGE = 0.35, NUDGE_UP = 1.5;
+
+    /** Прыгает вверх, а над краем макушки угол блока: чуть отступает из-под него. */
+    private static void clearCorner(LocalPlayer p) {
+        if (headroom(p, NUDGE_UP) > NUDGE_UP - 0.01) return;
+        for (double r = 0.05; r <= NUDGE; r += 0.05) {
+            for (int k = 0; k < 8; k++) {
+                Vec3 by = new Vec3(Math.signum(Math.round(Math.cos(k * Math.PI / 4) * 10)) * r, 0, Math.signum(Math.round(Math.sin(k * Math.PI / 4) * 10)) * r);
+                var at = p.getBoundingBox().deflate(0.001).move(by);
+                if (!clear(p, p.getBoundingBox(), by) || !p.level().noCollision(p, at.expandTowards(0, NUDGE_UP, 0))) continue;
+                p.setPos(p.position().add(by));
+                return;
+            }
+        }
+    }
+
+    /** По пути над головой блок: летит под ним — ниже, зато на ту же длину и с той же скоростью. */
+    private static Vec3 underRoof(LocalPlayer p, Vec3 d, double distance, int ticks) {
+        for (int pass = 0; pass < 3 && d.y > 0.01 && d.horizontalDistance() > 0.1; pass++) {
+            Vec3 step = d.scale(distance / ticks);
+            var start = p.getBoundingBox().deflate(0.001);
+            var at = start;
+            double rise = -1;
+            for (int k = 0; k < ticks; k++) {
+                double up = net.minecraft.world.entity.Entity.collideBoundingBox(p, new Vec3(0, step.y, 0), at, p.level(), java.util.List.of()).y;
+                at = at.move(0, up, 0);
+                if (up < step.y - 1.0E-4) {
+                    rise = Math.max(0, at.minY - start.minY - 0.05);
+                    break;
+                }
+                at = at.move(net.minecraft.world.entity.Entity.collideBoundingBox(p, new Vec3(step.x, 0, step.z), at, p.level(), java.util.List.of()));
+            }
+            if (rise < 0) return d;
+            double y = Math.min(d.y, rise / distance), h = Math.sqrt(Math.max(0, d.lengthSqr() - y * y)) / d.horizontalDistance();
+            d = new Vec3(d.x * h, y, d.z * h);
+        }
+        return d;
+    }
+
     private static void fly(LocalPlayer p, Vec3 d, double distance, int ticks, boolean sameTick) {
+        if (d.y >= RISING) clearCorner(p);
+        d = alongWall(p, underRoof(p, d, distance, ticks));
         dashVelocity = d.scale(distance / ticks);
         diving = false;
         dry = 0;
@@ -1281,6 +1432,7 @@ public final class ClientMovement {
     }
 
     private static void tickDash(LocalPlayer p) {
+        if (dashLeft <= 0) skim = false;
         if (wallSide >= 0 || grabSide >= 0 || reachTarget != null || water || p.isInWater() || p.isInLava() || ClientState.horror) {
             dashLeft = 0;
             glide = false;
@@ -1295,7 +1447,8 @@ public final class ClientMovement {
                 return;
             }
             boolean blocked = p.horizontalCollision || p.verticalCollision && Math.abs(dashVelocity.y) > 0.3;
-            if (!blocked) dashVelocity = dashVelocity.scale(Rhythm.grow());
+            if (blocked && skims(p)) blocked = false;
+            if (!blocked) dashVelocity = dashVelocity.scale(grow());
             if (--dashLeft > 0 && !blocked) {
                 p.setDeltaMovement(dashVelocity);
                 return;
@@ -1337,6 +1490,7 @@ public final class ClientMovement {
         int side = wallSide;
         edge = crest = false;
         wallSide = -1;
+        wallDash = 0;
         wall = false;
         jumped = true;
         if (WallState.CLIENT.remove(p.getId()) != null && side >= 0) shiftTo(p, WallState.transition(p, p.position(), side, -1));
@@ -1780,7 +1934,8 @@ public final class ClientMovement {
             dir = new Vec3(look.x, 0, look.z);
             dir = dir.add(out.scale(0.15 - Math.min(0, dir.dot(out)))).add(0, look.y, 0);
         } else if (pitch <= -50f) {
-            dir = new Vec3(0, 1, 0);
+            clearCorner(p);
+            dir = headroom(p, 1) < 0.6 ? out : new Vec3(0, 1, 0); // над головой блок: вверх некуда, отталкивается назад
         } else {
             double away = look.dot(out), hl = Math.max(1.0E-4, look.horizontalDistance());
             if (away / hl < -0.35) {
@@ -1792,7 +1947,7 @@ public final class ClientMovement {
         }
         dir = dir.normalize();
         if (legs < Limbs.BOOST_MIN) {
-            endGrab(p, dir.scale(0.5));
+            endGrab(p, underRoof(p, dir, 2, 4).scale(0.5));
             MoveAnim.play(MoveAnim.KICK);
             p.playSound(SoundEvents.BREEZE_JUMP, 0.3f, 1.5f);
             return;
@@ -1932,9 +2087,13 @@ public final class ClientMovement {
 
     /** Есть ли твёрдая стена с этой стороны (стоя — у ног или головы, на стене — под ступнями). */
     private static boolean wallAt(LocalPlayer p, Direction d) {
+        return wallAt(p, d, 0);
+    }
+
+    private static boolean wallAt(LocalPlayer p, Direction d, double up) {
         double[] heights = wallSide >= 0 ? new double[]{-0.25, 0.25} : new double[]{0.2, 1.2};
         for (double dy : heights) {
-            BlockPos pos = BlockPos.containing(p.getX() + d.getStepX() * 0.5, p.getY() + dy, p.getZ() + d.getStepZ() * 0.5);
+            BlockPos pos = BlockPos.containing(p.getX() + d.getStepX() * 0.5, p.getY() + up + dy, p.getZ() + d.getStepZ() * 0.5);
             if (!p.level().getBlockState(pos).getCollisionShape(p.level(), pos).isEmpty()) return true;
         }
         return false;
@@ -1988,6 +2147,7 @@ public final class ClientMovement {
         }
         if (up) {
             MoveAnim.play(MoveAnim.JUMP);
+            clearCorner(p);
             double pace = Rhythm.chain();
             float aimed = AimJump.start(p, AimJump.Kind.JUMP, legs, 0, 0);
             if (aimed >= 0) {

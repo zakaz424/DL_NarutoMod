@@ -48,6 +48,15 @@ public final class JutsuServer {
     public static final int HEAL_PERIOD = 20;
     public static final float LOTUS_HEAL_MULT = 2f;
 
+    /** Во сколько раз лучше идёт медитация в горах и редких биомах (тег strong_meditation). */
+    public static final float PLACE_MULT = 1.2f;
+    private static final net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome> STRONG_PLACES =
+            net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.BIOME, ChakraJutsuMod.id("strong_meditation"));
+
+    private static float place(ServerPlayer p) {
+        return p.level().getBiome(p.blockPosition()).is(STRONG_PLACES) ? PLACE_MULT : 1f;
+    }
+
     /** Частицы концентрации: с опытом гуще и спокойнее. */
     private static void concentrationAura(ServerPlayer player, ServerLevel level, float skill, long now) {
         if (now % 4 != 0) return;
@@ -58,12 +67,13 @@ public final class JutsuServer {
     }
 
     /** Лотос: тело тоже восстанавливается, чакра стекается к телу кольцом. */
-    private static void lotusAura(ServerPlayer player, ChakraData chakra, ServerLevel level, long now) {
-        chakra.regenBody(LOTUS_BODY);
+    private static void lotusAura(ServerPlayer player, ChakraData chakra, ServerLevel level, long now, float place) {
+        chakra.regenBody(LOTUS_BODY * place);
         if (now % 3 != 0 || chakra.spirit() >= chakra.spiritMax() && chakra.body() >= chakra.bodyCap()) return;
         double a = now * 0.21, r = 1.3;
-        for (int i = 0; i < 3; i++) {
-            double b = a + i * Math.PI * 2 / 3, cx = Math.cos(b), cz = Math.sin(b);
+        int streams = place > 1f ? 5 : 3; // сильное место видно: чакра стекается гуще
+        for (int i = 0; i < streams; i++) {
+            double b = a + i * Math.PI * 2 / streams, cx = Math.cos(b), cz = Math.sin(b);
             CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX() + cx * r, player.getY() + 0.15, player.getZ() + cz * r,
                     0, -cx * 0.09 - cz * 0.04, 0.035, -cz * 0.09 + cx * 0.04, 1.0);
         }
@@ -188,7 +198,7 @@ public final class JutsuServer {
         st.wallRun = st.wallWalking && (flags & MovementStatePayload.WALL_RUN) != 0;
         st.grabSide = (flags >> MovementStatePayload.GRAB_SHIFT) & 7;
         st.move = (flags >> MovementStatePayload.MOVE_SHIFT) & MovementStatePayload.MOVE_MASK;
-        boolean lotus = (flags & MovementStatePayload.LOTUS) != 0 && player.onGround() && !st.infusing;
+        boolean lotus = (flags & MovementStatePayload.LOTUS) != 0 && (player.onGround() || st.waterWalking && !st.lavaWalking) && !st.infusing;
         if (lotus && !st.lotus) st.charging = st.handCharging = false;
         st.lotus = lotus;
     }
@@ -293,13 +303,15 @@ public final class JutsuServer {
                     regen *= Rank.along(skill, CONCENTRATION_REGEN_MULT);
                     regen += Math.max(0f, SANNIN_REGEN - regen) * Math.max(0f, skill - Rank.JONIN.ordinal());
                     if (st.lotus) regen *= LOTUS_MULT;
+                    float place = place(player);
+                    regen *= place;
                     // Опыт концентрации — только реально восстановленная чакра (полный запас ничего не даёт).
                     chakra.addMeditation(chakra.regenSpirit(regen));
                     concentrationAura(player, level, skill, now);
                     if (now % HEAL_PERIOD == 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
-                        player.heal(Rank.along(skill, CONCENTRATION_HEAL) * (st.lotus ? LOTUS_HEAL_MULT : 1f));
+                        player.heal(Rank.along(skill, CONCENTRATION_HEAL) * (st.lotus ? LOTUS_HEAL_MULT : 1f) * place);
                     }
-                    if (st.lotus) lotusAura(player, chakra, level, now);
+                    if (st.lotus) lotusAura(player, chakra, level, now, place);
                 } else {
                     chakra.regenSpirit(regen);
                 }

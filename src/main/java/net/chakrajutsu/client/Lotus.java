@@ -42,7 +42,8 @@ public final class Lotus {
         useWas = use;
         attackWas = attack;
 
-        boolean can = p.onGround() && !p.isInWater() && !p.isPassenger() && ClientMovement.wallSide() < 0 && !ClientMovement.onWater()
+        // На воде сидят на той же чакре в ступнях, что и стоят; на лаве — нет.
+        boolean can = (ClientMovement.onWater() ? !ClientMovement.onLava() : p.onGround() && !p.isInWater()) && !p.isPassenger() && ClientMovement.wallSide() < 0
                 && !ClientState.horror;
         if (!active) {
             if (shiftPress && can && (ClientState.concentration || ClientState.faint)) {

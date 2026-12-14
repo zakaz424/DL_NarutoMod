@@ -129,12 +129,17 @@ public final class Rhythm {
         return combo == 0 ? 1.0 : STACK[Math.min(combo, STACK.length) - 1];
     }
 
-    /** Полёт на чакре разгоняется сам, понемногу, до следующей ступени. Возвращает, во сколько раз он ускорился за тик. */
-    static double grow() {
+    /** Неопытный в полёте теряет скорость (ClientMovement.tickCruise): с меньшей начнётся и следующий прыжок. */
+    static void lose(double keep) {
+        grown *= keep;
+    }
+
+    /** Полёт на чакре разгоняется сам, понемногу, до следующей ступени; share — с какой силой. Возвращает, во сколько раз он ускорился за тик. */
+    static double grow(double share) {
         if (!grows || combo == 0) return 1;
         double full = STACK[Math.min(combo + 1, STACK.length) - 1] / pace(), was = grown;
         if (was >= full) return 1;
-        grown = Math.min(full, was + (landing > 0 ? (full - was) / landing : (full - 1) / GROW_TICKS));
+        grown = Math.min(full, was + share * (landing > 0 ? (full - was) / landing : (full - 1) / GROW_TICKS));
         return grown / was;
     }
 
@@ -470,7 +475,7 @@ public final class Rhythm {
         }
         // Только что сошёл с края: задел его боком — темп ещё жив.
         boolean slipped = landed && !grounded && offEdge < ClientMovement.coyote();
-        if (combo > 0 && !slipped && !grounded && p.horizontalCollision && !p.minorHorizontalCollision) {
+        if (combo > 0 && !slipped && !grounded && p.horizontalCollision && !p.minorHorizontalCollision && !ClientMovement.skimming()) {
             stop();
             return;
         }

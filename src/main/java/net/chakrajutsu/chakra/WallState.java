@@ -112,7 +112,7 @@ public final class WallState {
     private static final double INSET = 0.1, PAST = 0.9;
 
     /**
-     * Дошёл до края грани и идёт дальше: точка ступней на соседней грани того же блока или null, если её там нет.
+     * Дошёл до края грани или упёрся в соседний блок и идёт дальше: точка ступней на следующей грани или null, если её там нет.
      * from, to — стороны (−1 — верх блока, обычная стойка). Считают и клиент, и сервер — с одной и той же позиции.
      */
     public static Vec3 over(Entity e, Vec3 feet, int from, int to) {
@@ -123,8 +123,18 @@ public final class WallState {
         Vec3 back = new Vec3(next.getStepX(), next.getStepY(), next.getStepZ());
         var hit = e.level().clip(new net.minecraft.world.level.ClipContext(deep.subtract(back.scale(0.05)), deep.add(back.scale(PAST)),
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
-        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.isInside() || hit.getDirection() != next.getOpposite()) return null;
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.isInside() || hit.getDirection() != next.getOpposite()) return inner(e, feet, from, to);
         return to == CEILING ? hit.getLocation().add(0, -0.001, 0) : hit.getLocation();
+    }
+
+    /** Внутренний угол: со стены — на стену соседнего блока, в которую упёрся; тело по высоте не сдвигается. */
+    private static Vec3 inner(Entity e, Vec3 feet, int from, int to) {
+        if (from < 0 || to < 0 || from == CEILING || to == CEILING) return null;
+        Direction next = into(to);
+        Vec3 start = feet.add(out(from).scale(HALF + 0.01));
+        var hit = e.level().clip(new net.minecraft.world.level.ClipContext(start, start.add(next.getStepX() * PAST, 0, next.getStepZ() * PAST),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && !hit.isInside() && hit.getDirection() == next.getOpposite() ? hit.getLocation() : null;
     }
 
     /** Поместится ли тело на этой грани. */
@@ -154,7 +164,16 @@ public final class WallState {
             return to < 0 ? pos.add(0, -LENGTH, 0) : pos.add(out(to).scale(-HALF)).add(0, -HALF - 0.01, 0);
         }
         Vec3 upright = from >= 0 ? offWall(pos, from) : pos;
-        return to >= 0 ? onWall(upright, to) : upright;
+        return to >= 0 ? onWall(upright, to) : from >= 0 ? headroom(e, upright) : upright;
+    }
+
+    /** Сходит со стены под самым потолком: встаёт ниже, чтобы голова не оказалась в блоке. */
+    private static Vec3 headroom(Entity e, Vec3 feet) {
+        for (double down = 0; down <= 1.0; down += 0.1) {
+            Vec3 at = feet.add(0, -down, 0);
+            if (e.level().noCollision(e, e.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at).deflate(0.01))) return at;
+        }
+        return feet;
     }
 
     private WallState() {}

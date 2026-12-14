@@ -92,7 +92,7 @@ final class Momentum {
         }
         steer(p);
         p.setDeltaMovement(dir.x * speed, v.y, dir.z * speed);
-        if (grounded) dust(p);
+        if (grounded && braking) dust(p); // без Shift пыль летит за ним сама (SpeedDust)
     }
 
     /** Клавишами можно чуть повернуть, но не развернуться и не остановиться. */
@@ -107,11 +107,11 @@ final class Momentum {
     private static void dust(LocalPlayer p) {
         BlockState ground = p.level().getBlockState(BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ()));
         if (ground.isAir() || !ground.getFluidState().isEmpty()) return;
-        for (int i = 0; i < (braking ? 6 : 2); i++) {
+        for (int i = 0; i < 6; i++) {
             p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.5,
                     p.getY() + 0.1, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.5, -dir.x * 0.1, 0.08, -dir.z * 0.1);
         }
-        if (p.tickCount % 4 == 0) p.playSound(ground.getSoundType().getStepSound(), braking ? 0.5f : 0.25f, 0.8f);
+        if (p.tickCount % 4 == 0) p.playSound(ground.getSoundType().getStepSound(), 0.5f, 0.8f);
     }
 
     private Momentum() {}
