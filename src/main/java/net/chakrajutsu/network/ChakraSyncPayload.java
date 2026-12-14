@@ -12,7 +12,7 @@ import net.chakrajutsu.ChakraJutsuMod;
  * prepared = -1, если ничего не сложено.
  */
 public record ChakraSyncPayload(float spirit, float spiritMax, float body, float bodyMax, int prepared, boolean infusing, float meditation,
-                                float handFocus)
+                                float handFocus, float shuriken)
         implements CustomPacketPayload {
     public static final Type<ChakraSyncPayload> TYPE = new Type<>(ChakraJutsuMod.id("chakra_sync"));
     public static final StreamCodec<ByteBuf, ChakraSyncPayload> STREAM_CODEC = StreamCodec.of(
@@ -25,9 +25,10 @@ public record ChakraSyncPayload(float spirit, float spiritMax, float body, float
                 buf.writeBoolean(p.infusing());
                 buf.writeFloat(p.meditation());
                 buf.writeFloat(p.handFocus());
+                buf.writeFloat(p.shuriken());
             },
             buf -> new ChakraSyncPayload(buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                    ByteBufCodecs.VAR_INT.decode(buf), buf.readBoolean(), buf.readFloat(), buf.readFloat()));
+                    ByteBufCodecs.VAR_INT.decode(buf), buf.readBoolean(), buf.readFloat(), buf.readFloat(), buf.readFloat()));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

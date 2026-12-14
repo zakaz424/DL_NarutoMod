@@ -5,6 +5,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
@@ -14,6 +16,7 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
@@ -25,7 +28,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.chakra.ModAttachments;
 import net.chakrajutsu.item.KunaiItem;
+import net.chakrajutsu.jutsu.KunaiSense;
 import net.chakrajutsu.item.ModItems;
 import net.neoforged.neoforge.event.EventHooks;
 import org.joml.Vector3f;
@@ -36,6 +41,8 @@ import org.joml.Vector3f;
  */
 public class ThrownKunai extends AbstractArrow {
     private static final float DAMAGE = 6f;
+    /** Сколько сюрикендзюцу даёт попадание. */
+    private static final float LEARN = 0.003f;
     /** Воткнутый лежит столько тиков (5 минут, как обычный предмет). */
     private static final int LIE_TICKS = 6000;
 
@@ -59,6 +66,9 @@ public class ThrownKunai extends AbstractArrow {
 
     /** Кого этим броском уже задел: второй раз не ранит. */
     private final IntOpenHashSet struck = new IntOpenHashSet();
+    /** Кто этот бросок уже почуял (KunaiSense) и чей он: отбили — хозяин другой, чуют заново. */
+    private final IntOpenHashSet noticed = new IntOpenHashSet();
+    private Entity thrower;
     private int lying;
     /** Грань блока, в которую воткнулся (знает только клиент, который видел удар) — чтобы наклон не вытащил остриё. */
     private net.minecraft.core.Direction face;
@@ -96,6 +106,25 @@ public class ThrownKunai extends AbstractArrow {
     /** Остаток чакры в воткнутом (0…1), его видит сенсорика: понемногу угасает. */
     public float residue() {
         return stuck() ? entityData.get(RESIDUE) * Mth.clamp((entityData.get(RESIDUE_END) - level().getGameTime()) / (float) RESIDUE_TICKS, 0f, 1f) : 0f;
+    }
+
+    /** Летит с чакрой. Только на сервере. */
+    public boolean charged() {
+        return charge > 0f;
+    }
+
+    /** Чакра, которую видно чакрой в глазах (0…1): в полёте вся, в воткнутом — остаток. */
+    public float trace() {
+        return stuck() ? residue() : hastened() ? 1f : 0f;
+    }
+
+    /** true — этот игрок почуял бросок впервые. */
+    public boolean noticedBy(Player p) {
+        if (thrower != getOwner()) {
+            thrower = getOwner();
+            noticed.clear();
+        }
+        return noticed.add(p.getId());
     }
 
     private boolean hastened() {
@@ -148,6 +177,7 @@ public class ThrownKunai extends AbstractArrow {
      */
     @Override
     public void tick() {
+        if (level() instanceof ServerLevel level && !inGround) KunaiSense.tick(level, this);
         if (!level().isClientSide && !inGround && !isNoPhysics()) strikeThrough();
         if (!isRemoved()) super.tick();
         if (!level().isClientSide) entityData.set(STUCK, inGround);
@@ -184,7 +214,9 @@ public class ThrownKunai extends AbstractArrow {
         DamageSource source = damageSources().trident(this, owner == null ? this : owner);
         boolean shield = target instanceof LivingEntity l && l.isDamageSourceBlocked(source);
         if (owner instanceof LivingEntity l) l.setLastHurtMob(target);
-        target.hurt(source, damage());
+        if (target.hurt(source, damage()) && target instanceof LivingEntity && !(target instanceof ArmorStand) && owner instanceof ServerPlayer p && p != target) {
+            p.getData(ModAttachments.CHAKRA).trainShuriken(LEARN);
+        }
         if (shield) {
             setDeltaMovement(getDeltaMovement().scale(-0.1));
             hasImpulse = true;

@@ -126,13 +126,18 @@ public enum Rank {
         return forControl(strength);
     }
 
+    /** Сюрикендзюцу 0…1 (пороги как у контроля). */
+    public static Rank forShuriken(float shuriken) {
+        return forControl(shuriken);
+    }
+
     // ---- Обратно: сколько нужно для места на шкале 0…5 (4 — метка Санина, 5 — самый предел). Для команды уровней.
 
     private static float value(float scale, float start, float[] marks, float most) {
         return along(scale, start, marks[0], marks[1], marks[2], marks[3], most);
     }
 
-    /** Контроль, ловкость, скорость, телесная сила. */
+    /** Контроль, ловкость, скорость, телесная сила, сюрикендзюцу. */
     public static float controlAt(float scale) {
         return value(scale, 0f, CONTROL, 1f);
     }

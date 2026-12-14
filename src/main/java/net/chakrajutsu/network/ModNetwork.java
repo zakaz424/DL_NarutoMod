@@ -64,6 +64,9 @@ public final class ModNetwork {
                 else net.chakrajutsu.client.KunaiStance.thrown(payload.entityId());
             });
         });
+        registrar.playToClient(KunaiSensePayload.TYPE, KunaiSensePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.TensionVignette.kunai(payload));
+        });
         registrar.playToClient(BodyStatePayload.TYPE, BodyStatePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.setBody(payload.entityId(), payload.flags()));
         });
@@ -111,6 +114,7 @@ public final class ModNetwork {
                 ClientState.infusing = payload.infusing();
                 ClientState.meditation = payload.meditation();
                 ClientState.handFocus = payload.handFocus();
+                ClientState.shuriken = payload.shuriken();
             });
         });
         registrar.playToClient(SnapPayload.TYPE, SnapPayload.STREAM_CODEC, (payload, ctx) -> {

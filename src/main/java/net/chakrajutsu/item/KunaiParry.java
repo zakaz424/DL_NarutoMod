@@ -29,13 +29,15 @@ import net.neoforged.neoforge.event.entity.ProjectileImpactEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
- * Отбивание кунаем: всё время, пока стоит в стойке (ПКМ), кунай, стрела, снежок или яйцо, летящие спереди, уходят туда,
+ * Отбивание кунаем в стойке (ПКМ): в своё окно после нажатия — у новичка миг, у мастера вся стойка (Access.parryTicks) — кунай, стрела, снежок или яйцо, летящие спереди, уходят туда,
  * куда смотрит игрок. Трезубец тяжёлый — просто падает, и хозяин у него остаётся прежний.
  * <p>
  * Путь снаряда за тик проверяется целиком и до его движения, поэтому даже быстрый заряженный кунай не проскочит.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class KunaiParry {
+    /** Сколько сюрикендзюцу даёт отбитый снаряд. */
+    private static final float LEARN = 0.005f;
     /** Доля скорости снаряда после отбивания и наименьшая скорость. */
     private static final double KEEP = 0.8, SLOWEST = 0.8;
     /** Отбивает то, что летит не дальше 45° от взгляда (по сторонам света); почти отвесно сверху — нет. */
@@ -83,7 +85,9 @@ public final class KunaiParry {
     /** В стойке и смотрит навстречу снаряду. Пока заносит руку для броска или складывает печати, отбить нечем. */
     private static boolean parries(ServerPlayer p, Vec3 way) {
         CastState st = p.getData(ModAttachments.CAST);
-        if (st.throwAt != 0 || st.handMode != HandPosePayload.NONE || hand(p) == null || !p.isUsingItem() && p.level().getGameTime() >= st.parryUntil) return false;
+        if (st.throwAt != 0 || st.handMode != HandPosePayload.NONE || hand(p) == null) return false;
+        long now = p.level().getGameTime();
+        if (now >= st.parryUntil || !p.isUsingItem() && now >= st.parryFrom + KunaiItem.PARRY_TICKS) return false;
         double flat = way.horizontalDistance();
         if (flat < FLAT * way.length() || flat < 1.0E-4) return false;
         Vec3 look = Vec3.directionFromRotation(0, p.getYRot());
@@ -116,6 +120,7 @@ public final class KunaiParry {
         p.serverLevel().sendParticles(ParticleTypes.CRIT, at.x, at.y - 0.3, at.z, 10, 0.15, 0.15, 0.15, 0.25);
         p.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y - 0.3, at.z, 12, 0.1, 0.1, 0.1, 0.35);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.35f, 2f);
+        p.getData(ModAttachments.CHAKRA).trainShuriken(LEARN);
         InteractionHand hand = hand(p);
         if (hand != null) p.swing(hand, true);
     }

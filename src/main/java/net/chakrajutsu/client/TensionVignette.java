@@ -17,6 +17,7 @@ import org.joml.Matrix4f;
  * они плотнее и тянутся ближе к центру. Штрихи статичные (фиксированный seed).
  * Чакра своих по клану — такие же штрихи, но белые. С чакрой в глазах (сенсорика) штрихи собираются с той стороны, откуда
  * давит чужая: сверху — спереди, снизу — сзади, по бокам — сбоку.
+ * Летящий кунай (KunaiSensePayload) — короткая вспышка красных штрихов оттуда, откуда он летит; бросил свой по клану — белых.
  * В ужасе — экран почти закрывается штриховкой и она едва заметно пульсирует.
  */
 public final class TensionVignette {
@@ -36,6 +37,26 @@ public final class TensionVignette {
     /** Сторона, откуда давит: насколько она сейчас проступает (0…1) и её курс. */
     private static float sided, course;
 
+    /** Вспышка от куная держится и потом тает (мс). */
+    private static final float ALARM_HOLD = 350f, ALARM_FADE = 550f;
+    private static final int RED = 0xD01414, WHITE = 0xF4F8FF;
+    /** Чужой кунай и кунай своего: {сила, курс} и когда почуял. */
+    private static final float[][] ALARM = new float[2][2];
+    private static final long[] ALARM_AT = new long[2];
+
+    /** Почуял летящий кунай. Прежняя вспышка сильнее — остаётся она. */
+    public static void kunai(net.chakrajutsu.network.KunaiSensePayload payload) {
+        int i = payload.ally() ? 1 : 0;
+        if (payload.strength() < alarm(i)) return;
+        ALARM[i][0] = payload.strength();
+        ALARM[i][1] = payload.from();
+        ALARM_AT[i] = Util.getMillis();
+    }
+
+    private static float alarm(int i) {
+        return ALARM[i][0] * Mth.clamp(1f - (Util.getMillis() - ALARM_AT[i] - ALARM_HOLD) / ALARM_FADE, 0f, 1f);
+    }
+
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
@@ -45,7 +66,11 @@ public final class TensionVignette {
         boolean knows = !Float.isNaN(ClientState.from) && !ClientState.horror;
         sided += ((knows ? 1f : 0f) - sided) * 0.1f;
         if (knows) course = sided < 0.15f ? ClientState.from : Mth.rotLerp(0.2f, course, ClientState.from);
-        if (shownAlly >= 0.01f) strokes(g, Math.min(1f, shownAlly), 0f, 0xF4F8FF, true, 0f, 0f);
+        if (shownAlly >= 0.01f) strokes(g, Math.min(1f, shownAlly), 0f, WHITE, true, 0f, 0f);
+        for (int i = 0; i < 2; i++) {
+            float a = alarm(i);
+            if (a >= 0.01f) strokes(g, a, 0f, i == 0 ? RED : WHITE, true, 1f, (float) Math.toRadians(ALARM[i][1] - mc.gameRenderer.getMainCamera().getYRot()));
+        }
         if (shown < 0.01f) return;
 
         float t = Math.min(1f, shown);

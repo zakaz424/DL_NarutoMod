@@ -109,8 +109,14 @@ public final class HandAnimation {
         if (ClientMovement.grabSide() >= 0) return new int[]{HandPosePayload.GRAB, -1};
         if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, -1};
         if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};
-        if (ClientState.handFocusing) return new int[]{HandPosePayload.HAND_FOCUS, -1};
+        if (ClientState.handFocusing && !charges(Minecraft.getInstance().player)) return new int[]{HandPosePayload.HAND_FOCUS, -1};
         return new int[]{HandPosePayload.NONE, -1};
+    }
+
+    /** Печать руки наполняет оружие: оно остаётся в руке, как обычно, а не в зубах, и ладонь печати не показывает. */
+    static boolean charges(AbstractClientPlayer p) {
+        boolean focus = p == Minecraft.getInstance().player ? ClientState.handFocusing : ClientState.pose(p.getId())[0] == HandPosePayload.HAND_FOCUS;
+        return focus && !net.chakrajutsu.jutsu.HandStrike.weapon(p).isEmpty();
     }
 
     private static int poseIndex(int mode, int seal) {
@@ -148,6 +154,15 @@ public final class HandAnimation {
             // Бьёт или пользуется предметом — он в руке сразу.
             if (!carried && (player.swinging || player.isUsingItem() || MoveAnim.hitting())) teeth = 0f;
         }
+        if (event.getHand() == InteractionHand.MAIN_HAND && charges(player) && player.getRandom().nextFloat() < 0.6f) {
+            // Чакра течёт в оружие: синие искры вдоль него.
+            Vec3 look = player.getViewVector(event.getPartialTick()), right = look.cross(new Vec3(0, 1, 0)).normalize();
+            boolean main = !player.getMainHandItem().isEmpty() == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT);
+            double up = player.getRandom().nextDouble();
+            Vec3 at = player.getEyePosition(event.getPartialTick()).add(look.scale(0.8)).add(right.scale((main ? 1 : -1) * (0.5 - 0.1 * up)))
+                    .add(right.cross(look).scale(-0.35 + 0.4 * up));
+            player.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, 0, 0.01, 0);
+        }
         if (raise < 0.02f) {
             if (KunaiStance.renderFirstPerson(event, player)) return;
             if (teeth > 0.05f && !TeethItem.stack(player).isEmpty()) {
@@ -159,7 +174,7 @@ public final class HandAnimation {
             }
             // Бег ниндзя: руки отведены за спину — в кадре их (и предмета) не видно.
             // Удар и использование предмета видно и на бегу.
-            if (BodyPose.run(player) > 0.5f && !MoveAnim.hitting() && !player.swinging && !player.isUsingItem()) event.setCanceled(true);
+            if (BodyPose.run(player) > 0.5f && !charges(player) && !MoveAnim.hitting() && !player.swinging && !player.isUsingItem()) event.setCanceled(true);
             return;
         }
         event.setCanceled(true);
@@ -244,7 +259,8 @@ public final class HandAnimation {
 
     static int[] poseOf(AbstractClientPlayer player) {
         if (player != Minecraft.getInstance().player && grabSide(player) >= 0) return new int[]{HandPosePayload.GRAB, -1};
-        return player == Minecraft.getInstance().player ? localPose() : ClientState.pose(player.getId());
+        return player == Minecraft.getInstance().player ? localPose()
+                : charges(player) ? new int[]{HandPosePayload.NONE, -1} : ClientState.pose(player.getId());
     }
 
     /**

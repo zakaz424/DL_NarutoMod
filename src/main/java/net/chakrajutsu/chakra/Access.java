@@ -114,6 +114,25 @@ public final class Access {
         return Math.round(HANG_TICKS * (1f + (HANG_MOST - 1f) * fit));
     }
 
+    /** Окно отбивания кунаем после нажатия ПКМ (тики) у новичка и на метках Генина, Чунина, Джонина; дальше растёт всё круче. */
+    private static final float[] PARRY = {5f, 10f, 18f, 30f};
+
+    /** Сколько тиков стойка с кунаем отбивает: новичку надо поймать миг, с метки Санина — всё время, пока в ней стоит. */
+    public static long parryTicks(float shuriken) {
+        float s = Rank.controlScale(shuriken), left = Rank.SANNIN.ordinal() - s;
+        if (left <= 1.0E-3f) return Integer.MAX_VALUE;
+        return Math.round(left >= 1f ? Rank.along(s, PARRY) : PARRY[PARRY.length - 1] / left);
+    }
+
+    /** Бросок куная: доля полной скорости и во сколько раз шире разброс; с метки Джонина — полная скорость и точно в прицел. */
+    public static float throwSpeed(float shuriken) {
+        return Rank.along(Rank.controlScale(shuriken), 0.85f, 0.9f, 0.95f, 1f);
+    }
+
+    public static float throwSpread(float shuriken) {
+        return Rank.along(Rank.controlScale(shuriken), 8f, 4f, 2f, 1f);
+    }
+
     /** Доля предела, которую уже даёт телесная сила: 1 — у метки Санина. От неё урон вблизи, сердца и стойкость (BodyStrength). */
     public static float bodyFit(float strength) {
         return clamp(Rank.controlScale(strength) / Rank.SANNIN.ordinal());

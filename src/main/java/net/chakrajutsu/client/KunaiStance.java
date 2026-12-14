@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.item.KunaiItem;
+import net.chakrajutsu.jutsu.HandStrike;
 import net.chakrajutsu.network.KunaiThrowPayload;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
@@ -106,6 +107,12 @@ public final class KunaiStance {
         var level = Minecraft.getInstance().level;
         if (level == null || !(level.getEntity(id) instanceof AbstractClientPlayer p)) return;
         State s = update(p);
+        if (!s.using) { // бросил, пока заряжал: стойки не было
+            boolean main = p.getMainHandItem().getItem() instanceof KunaiItem;
+            s.side = main ? p.getMainArm() : p.getMainArm().getOpposite();
+            ItemStack held = held(p, s.side);
+            if (!held.isEmpty()) s.stack = held.copy();
+        }
         s.thrown = s.last;
     }
 
@@ -120,16 +127,32 @@ public final class KunaiStance {
         if (mc.player != null && mc.gameMode != null && mc.player.isUsingItem() && mc.player.getUseItem().getItem() instanceof KunaiItem) mc.gameMode.releaseUsingItem(mc.player);
     }
 
-    /** ЛКМ в стойке — бросок. Вызывается до ванильной обработки клавиш: с занятой рукой ваниль это нажатие просто теряет. */
+    /**
+     * ЛКМ в стойке — бросок; пока ЛКМ заряжает кунай — бросок по ПКМ, только он и уносит чакру. Вызывается до ванильной обработки клавиш: с занятой рукой ваниль это нажатие просто теряет. */
     static void onClientTickPre(Minecraft mc) {
         if (!mc.options.keyUse.isDown()) useLatch = sealLatch = false;
         else if (SealWheel.active() || ClientState.concentration) sealLatch = true;
         var p = mc.player;
-        if (p == null || mc.screen != null || ClientState.faint || !p.isUsingItem() || !(p.getUseItem().getItem() instanceof KunaiItem kunai)) return;
+        if (p == null || mc.screen != null || ClientState.faint) return;
+        if (ClientState.handFocusing && HandStrike.weapon(p).getItem() instanceof KunaiItem kunai) {
+            if (!mc.options.keyUse.consumeClick()) return;
+            while (mc.options.keyUse.consumeClick()) { }
+            sealLatch = true; // ПКМ потрачена на бросок: стойки от неё не будет
+            if (p.getCooldowns().isOnCooldown(kunai)) return;
+            Rhythm.swallow(mc.options.keyAttack.isDown());
+            ClientState.handFocusing = false;
+            release(p, kunai);
+            return;
+        }
+        if (!p.isUsingItem() || !(p.getUseItem().getItem() instanceof KunaiItem kunai)) return;
         if (!mc.options.keyAttack.consumeClick()) return;
         while (mc.options.keyAttack.consumeClick()) { }
         Rhythm.swallow(mc.options.keyAttack.isDown());
         if (p.getCooldowns().isOnCooldown(kunai)) return;
+        release(p, kunai);
+    }
+
+    private static void release(AbstractClientPlayer p, KunaiItem kunai) {
         p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
         useLatch = true;
         thrown(p.getId());

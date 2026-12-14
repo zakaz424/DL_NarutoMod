@@ -71,10 +71,12 @@ public class CastState {
     public long boostUntil;
     public float boostSoften;
 
-    /** До этого игрового времени кунай в руке отбивает снаряды спереди, даже если ПКМ уже отпустили. */
-    public long parryUntil;
+    /** Когда нажал ПКМ с кунаем и до какого игрового времени тот отбивает снаряды спереди (Access.parryTicks). */
+    public long parryFrom, parryUntil;
     /** Замахнулся кунаем: в этот тик он вылетит из руки (0 — не бросает). */
     public long throwAt;
+    /** Бросает из-под печати заряда: чакра куная уходит с ним, а не гаснет. */
+    public boolean throwCharged;
     public net.minecraft.world.InteractionHand throwHand = net.minecraft.world.InteractionHand.MAIN_HAND;
 
     /** Тик последней проверки «сбили ли каст» (удар и отбрасывание — одна проверка). */

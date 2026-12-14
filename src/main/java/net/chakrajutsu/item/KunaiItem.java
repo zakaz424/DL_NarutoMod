@@ -12,14 +12,15 @@ import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.chakrajutsu.chakra.Access;
 import net.chakrajutsu.chakra.ModAttachments;
 
 /**
- * Кунай. ЛКМ — быстрый удар с уроном каменного меча. Пока ПКМ зажата — стойка: летящее спереди отбивается (KunaiParry),
+ * Кунай. ЛКМ — быстрый удар с уроном каменного меча. Пока ПКМ зажата — стойка: летящее спереди отбивается (KunaiParry) — сколько времени, решает сюрикендзюцу,
  * ЛКМ — бросок (KunaiThrow).
  */
 public class KunaiItem extends Item {
-    /** Отбивает всю стойку, а после короткого нажатия ПКМ — ещё столько тиков с него; вышел из стойки — столько отдыхает. */
+    /** После короткого нажатия ПКМ отбивает не дольше стольких тиков с него; вышел из стойки — столько отдыхает. */
     public static final int PARRY_TICKS = 8, PARRY_REST = 12;
     /** Рука столько тиков заносит кунай и идёт дугой вперёд, потом он летит (KunaiThrow); следующий бросок не раньше THROW_REST. */
     public static final int WINDUP_TICKS = 4, THROW_REST = 8;
@@ -50,7 +51,11 @@ public class KunaiItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         player.startUsingItem(hand);
-        if (!level.isClientSide) player.getData(ModAttachments.CAST).parryUntil = level.getGameTime() + PARRY_TICKS;
+        if (!level.isClientSide) {
+            var st = player.getData(ModAttachments.CAST);
+            st.parryFrom = level.getGameTime();
+            st.parryUntil = st.parryFrom + Access.parryTicks(player.getData(ModAttachments.CHAKRA).shuriken());
+        }
         return InteractionResultHolder.consume(player.getItemInHand(hand));
     }
 

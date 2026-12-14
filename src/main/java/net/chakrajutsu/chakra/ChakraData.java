@@ -26,7 +26,8 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("agility", 0f).forGetter(d -> d.agility),
             Codec.FLOAT.optionalFieldOf("hand_focus", 0f).forGetter(d -> d.handFocus),
             Codec.FLOAT.optionalFieldOf("speed", -1f).forGetter(d -> d.speed),
-            Codec.FLOAT.optionalFieldOf("strength", 0f).forGetter(d -> d.strength)
+            Codec.FLOAT.optionalFieldOf("strength", 0f).forGetter(d -> d.strength),
+            Codec.FLOAT.optionalFieldOf("shuriken", 0f).forGetter(d -> d.shuriken)
     ).apply(i, ChakraData::new));
 
     private float spirit, spiritMax, body, bodyMax;
@@ -46,6 +47,8 @@ public class ChakraData {
     private float speed;
     /** Телесная сила 0…1 (скрытая): растёт в ближнем бою, под ударами и на зацепе; от неё сильнее удар, больше сердец и дольше держат руки. */
     private float strength;
+    /** Сюрикендзюцу 0…1 (скрытое): растёт от бросков, попаданий и отбитых снарядов; от него окно отбивания кунаем, точность и скорость броска. */
+    private float shuriken;
     /** На ногах утяжелители: ловкость и скорость растут быстрее (Access.weightGain). Не сохраняется. */
     private boolean weighted;
     /** Доля здоровья 0…1: больше этой доли объёма тело не держит. Не сохраняется; меньше нуля — ещё не известна. */
@@ -56,7 +59,7 @@ public class ChakraData {
     public static final int CYCLE_COOLDOWN = 6000;
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth,
-                      float meditation, float agility, float handFocus, float speed, float strength) {
+                      float meditation, float agility, float handFocus, float speed, float strength, float shuriken) {
         this(spirit, spiritMax, body, bodyMax, control);
         this.exhausted = exhausted;
         this.lastGrowth = lastGrowth;
@@ -66,6 +69,7 @@ public class ChakraData {
         // Миры до 0.7.3 скорости не знали: она начинается с нынешней ловкости, чтобы опытный не стал новичком.
         this.speed = speed < 0f ? this.agility : Math.min(1f, speed);
         this.strength = Math.max(0f, Math.min(1f, strength));
+        this.shuriken = Math.max(0f, Math.min(1f, shuriken));
     }
 
     public void setWeighted(boolean on) { weighted = on; }
@@ -80,6 +84,15 @@ public class ChakraData {
     }
 
     public void setStrength(float v) { strength = Math.max(0f, Math.min(1f, v)); }
+
+    public float shuriken() { return shuriken; }
+
+    /** Прирост сюрикендзюцу замедляется к пределу (как у ловкости). */
+    public void trainShuriken(float amount) {
+        shuriken = Math.min(1f, shuriken + amount * (1f - shuriken * 0.5f));
+    }
+
+    public void setShuriken(float v) { shuriken = Math.max(0f, Math.min(1f, v)); }
 
     public float speed() { return speed; }
 

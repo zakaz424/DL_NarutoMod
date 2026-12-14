@@ -50,7 +50,8 @@ public final class LevelCommand {
             data("hand", "рука", "journal.chakrajutsu.hand_focus", (c, v) -> c.setHandFocus(Rank.meditationAt(v)), ChakraData::handFocus, Rank::forHandFocus),
             data("agility", "ловкость", "journal.chakrajutsu.agility", (c, v) -> c.setAgility(Rank.controlAt(v)), ChakraData::agility, Rank::forAgility),
             data("speed", "скорость", "journal.chakrajutsu.speed", (c, v) -> c.setSpeed(Rank.controlAt(v)), ChakraData::speed, Rank::forSpeed),
-            data("strength", "сила", "journal.chakrajutsu.strength", (c, v) -> c.setStrength(Rank.controlAt(v)), ChakraData::strength, Rank::forStrength));
+            data("strength", "сила", "journal.chakrajutsu.strength", (c, v) -> c.setStrength(Rank.controlAt(v)), ChakraData::strength, Rank::forStrength),
+            data("shuriken", "сюрикен", "journal.chakrajutsu.shuriken", (c, v) -> c.setShuriken(Rank.controlAt(v)), ChakraData::shuriken, Rank::forShuriken));
 
     private static Skill data(String en, String ru, String title, BiConsumer<ChakraData, Float> set, Function<ChakraData, Float> get, Function<Float, Rank> rank) {
         return new Skill(List.of(en, ru), Component.translatable(title), (p, v) -> set.accept(p.getData(ModAttachments.CHAKRA), v), p -> {

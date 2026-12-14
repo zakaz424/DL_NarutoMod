@@ -22,8 +22,8 @@ import net.chakrajutsu.network.HandPosePayload;
 
 /**
  * Предмет в зубах: пока обе руки (или ведущая) заняты печатью, предмет из руки зажат во рту, а руки свободны. Так же в
- * движении на чакре: бег, прыжки, рывки, отскоки, стена, зацеп. Бьёт, копает или пользуется предметом — он снова в руке.
- * Только картинка — в инвентаре предмет остаётся в руке. Блоки в зубы не берут: их сервер бросает перед игроком.
+ * движении на чакре: бег, прыжки, рывки, отскоки, стена, зацеп. Бьёт, копает или пользуется предметом — он снова в руке. Оружие, в которое
+ * течёт чакра (HandAnimation.charges), в зубы не берёт. Только картинка — в инвентаре предмет остаётся в руке. Блоки в зубы не берут: их сервер бросает перед игроком.
  */
 public final class TeethItem {
     /** Заняты ли руки печатью (зацеп за стену — не печать). */
@@ -42,7 +42,7 @@ public final class TeethItem {
     static boolean carries(AbstractClientPlayer p) {
         ItemStack s = stack(p);
         if (s.isEmpty() || s.getItem() instanceof BlockItem b && b.getBlock().defaultBlockState().blocksMotion()) return false;
-        if (KunaiStance.active(p)) return false;
+        if (KunaiStance.active(p) || HandAnimation.charges(p)) return false;
         long now = Util.getMillis();
         long[] until = UNTIL.computeIfAbsent(p.getId(), k -> new long[2]);
         if (p.swinging || p.isUsingItem() || p == Minecraft.getInstance().player && MoveAnim.hitting()) {

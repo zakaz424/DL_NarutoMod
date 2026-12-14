@@ -223,19 +223,23 @@ public final class Mobility {
             chakra.addHandFocus(got);
         }
         if (!pours || arms) st.hand -= 0.005f;
-        if (!arms) st.weapon -= 0.005f;
+        // Кунай держит чакру, только пока её льют (или уже бросают): отпустил печать — гаснет.
+        if (!arms) st.weapon -= st.weaponStack.getItem() instanceof net.chakrajutsu.item.KunaiItem ? st.throwCharged ? 0f : cap / KUNAI_FADE : 0.005f;
         st.hand = Math.max(0f, Math.min(cap, st.hand));
         st.weapon = Math.max(0f, Math.min(cap, st.weapon));
         float held = Math.max(st.hand, st.weapon);
         long now = p.level().getGameTime();
         if (held > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
-            Vec3 at = handPos(p, st.handCharging);
+            Vec3 at = handPos(p, st.handCharging && !arms);
             int n = 1 + (int) (held / 15f);
             // Заряжено оружие — светится оно, а не только ладонь.
-            double along = st.handCharging || st.weapon < st.hand ? 0.06 : 0.16;
+            double along = st.weapon < st.hand ? 0.06 : 0.16;
             CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, along, along, along, 0.004);
         }
     }
+
+    /** За столько тиков гаснет полный заряд куная, когда печать отпустили. */
+    private static final float KUNAI_FADE = 10f;
 
     /** Сколько чакры уходит из глаз за тик, когда её не доливают: полного заряда хватает примерно на минуту. */
     private static final float EYES_FADE = 0.025f;
