@@ -17,7 +17,7 @@ final class Momentum {
     /** 120% скорости, с которой начинается темп (блоков в тик). */
     static final double FROM = 1.2 * Rhythm.TEMPO_IMPACT;
     /** С какой скоростью несёт по земле; почти отвесное падение (меньше DRIFT вбок) не несёт. */
-    private static final double START_MIN = 0.75, START_MAX = 2.0, DRIFT = 0.2;
+    private static final double START_MIN = 0.75, START_MAX = 1.2, DRIFT = 0.2;
     /** Сколько скорости остаётся за тик: на земле, в воздухе (сорвался с края), когда тормозит Shift. Тише END — обычный шаг. */
     private static final double FRICTION = 0.94, AIR = 0.985, BRAKE = 0.7, END = 0.3;
     /** Как сильно клавиши поворачивают (за тик). */

@@ -111,6 +111,11 @@ public enum Rank {
         return forControl(agility);
     }
 
+    /** Скорость 0…1 (пороги как у контроля). */
+    public static Rank forSpeed(float speed) {
+        return forControl(speed);
+    }
+
     public static Rank forVolume(float spiritMax) {
         return at(spiritMax, VOLUME);
     }

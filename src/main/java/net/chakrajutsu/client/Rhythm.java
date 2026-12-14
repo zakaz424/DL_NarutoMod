@@ -18,8 +18,9 @@ import net.chakrajutsu.chakra.Limbs;
 import org.joml.Matrix4f;
 
 /**
- * Ритм. Разгон: прыжки и рывки на чакре подряд (Shift+прыжок, Ctrl+прыжок, R в воздухе) складываются — второй на 120%
- * скорости, третий на 130% и дальше понемногу; падает персонаж во столько же раз быстрее. Темп включает не счёт, а
+ * Ритм. Разгон: прыжки и рывки на чакре подряд (Shift+прыжок, Ctrl+прыжок, R в воздухе) складываются. Скорость растёт в самом
+ * полёте, от взлёта до земли: к концу первого прыжка 110%, второго 120% и дальше понемногу — с неё и начинается следующий;
+ * падает персонаж во столько же раз быстрее. Темп включает не счёт, а
  * скорость при приземлении: разогнался рывками, бросился вниз рывком или просто быстро упал. В темпе перед приземлением
  * (или когда коснулся стены или потолка) открывается окно, и ЛКМ в нём останавливает персонажа на треть секунды (ловит
  * концентрацию, игрок выбирает, куда дальше), после чего он отскакивает без чакры с 95% прошлой скорости (от противника — с 80%).
@@ -30,9 +31,11 @@ public final class Rhythm {
     static final double KEEP = 0.95;
     /** От противника отскок гасит темп сильнее, чем от опоры: вокруг него нельзя скакать без конца. */
     private static final double KEEP_STRUCK = 0.8;
-    /** Разгон: скорость каждого следующего прыжка или рывка на чакре подряд; дальше последнего не растёт. */
-    private static final double[] STACK = {1.0, 1.2, 1.3, 1.35, 1.38, 1.4};
-    /** Предел длины рывка (блоки) и скорости (блоков в тик). */
+    /** Разгон: с какой скоростью начинается каждый следующий прыжок или рывок на чакре подряд; дальше последнего не растёт. */
+    private static final double[] STACK = {1.0, 1.1, 1.2, 1.3, 1.35, 1.38, 1.4};
+    /** За сколько тиков полёт набирает следующую ступень, пока земля далеко; близко — успевает ровно к ней. */
+    private static final int GROW_TICKS = 14;
+    /** Предел длины рывка (блоки) и скорости (блоков в тик). Эти и пороги ниже — для метки Джонина в скорости, у других × ClientMovement.swift. */
     private static final double MAX_DISTANCE = 25, MAX_SPEED = 4.2;
     /** Темп: с такой скоростью (блоков в тик) летит рывок или ударился о землю. Отскок короче MIN_DISTANCE — разгон иссяк. */
     private static final double TEMPO_SPEED = 2.4;
@@ -67,6 +70,9 @@ public final class Rhythm {
     /** Который по счёту прыжок или рывок подряд (0 — разгона нет); длина последнего рывка (0 — были только прыжки) и за сколько тиков. */
     private static int combo;
     private static double distance;
+    /** Во сколько раз полёт уже быстрее, чем начался; растёт ли он (движения на чакре — да, бесплатный отскок — нет). */
+    private static double grown = 1;
+    private static boolean grows;
     private static int ticks = IMPACT_TICKS;
     private static int groundTicks, focus, cling;
     private static boolean tempo, landed, window, sprinting, aimed, late, dive, lapsed;
@@ -106,6 +112,8 @@ public final class Rhythm {
     /** Ещё один прыжок или рывок на чакре подряд. Возвращает, во сколько раз он быстрее обычного. */
     static double chain() {
         combo++;
+        grown = 1;
+        grows = true;
         groundTicks = focus = cling = pass = 0;
         queued = crashed = false;
         Momentum.stop();
@@ -121,18 +129,50 @@ public final class Rhythm {
         return combo == 0 ? 1.0 : STACK[Math.min(combo, STACK.length) - 1];
     }
 
+    /** Полёт на чакре разгоняется сам, понемногу, до следующей ступени. Возвращает, во сколько раз он ускорился за тик. */
+    static double grow() {
+        if (!grows || combo == 0) return 1;
+        double full = STACK[Math.min(combo + 1, STACK.length) - 1] / pace(), was = grown;
+        if (was >= full) return 1;
+        grown = Math.min(full, was + (landing > 0 ? (full - was) / landing : (full - 1) / GROW_TICKS));
+        return grown / was;
+    }
+
+    /** Отскок без чакры: летит с той скоростью, что есть. */
+    static void level() {
+        grows = false;
+    }
+
+    /** Отскок, который сохранит такую долю скорости, был бы уже слишком слабым: разгон иссяк. */
+    private static boolean spentOut(double keep) {
+        return distance * grown * keep < MIN_DISTANCE * ClientMovement.swift();
+    }
+
+    /**
+     * С какой скоростью надо прилететь, чтобы включился темп. Полёт на чакре скорости не теряет, поэтому с него нужно больше,
+     * чем с простого падения: темп дают несколько прыжков подряд, а не первый же. Без чакры — как у всех, от скрытой скорости не зависит.
+     */
+    private static double impact() {
+        return ClientMovement.cruising() ? TEMPO_SPEED * ClientMovement.swift() : ClientMovement.onChakra() ? TEMPO_IMPACT * ClientMovement.swift() : TEMPO_IMPACT;
+    }
+
     /** Длина рывка на чакре с учётом разгона: не короче прошлого, даже если чакры в ногах меньше. */
     static double ramp(double natural) {
         double last = distance, before = pace(), now = chain();
         double d = last > 0 ? Math.max(natural * now, last * now / before) : natural * now;
-        return Math.min(Math.max(natural, MAX_DISTANCE), d);
+        return Math.min(Math.max(natural, MAX_DISTANCE * ClientMovement.swift()), d);
     }
 
     /** За сколько тиков пролетает рывок длины d из ramp: скорость не ниже прошлой, но не выше предела. */
     static int rampTicks(double d, int natural) {
         int t = natural;
         if (combo > 1 && distance > 0) t = Math.min(t, (int) Math.floor(d / (distance / ticks) + 1.0E-6));
-        return Math.max(Math.max(3, t), (int) Math.ceil(d / MAX_SPEED));
+        return Math.max(Math.max(3, t), (int) Math.ceil(d / (MAX_SPEED * ClientMovement.swift()) - 1.0E-6));
+    }
+
+    /** Быстрее не летает ни один рывок (блоков в тик). */
+    static double fastest() {
+        return MAX_SPEED * ClientMovement.swift();
     }
 
     static boolean chained() {
@@ -143,8 +183,9 @@ public final class Rhythm {
     static void start(double dist, int dashTicks) {
         distance = dist;
         ticks = dashTicks;
+        grown = 1;
         if (combo == 0) combo = 1;
-        if (dist / dashTicks >= TEMPO_SPEED) tempo = true;
+        if (dist / dashTicks >= TEMPO_SPEED * ClientMovement.swift()) tempo = true;
         passed = surface != null;
         struck = null;
         groundTicks = focus = cling = pass = passAway = 0;
@@ -169,11 +210,11 @@ public final class Rhythm {
 
     /** Длина и скорость следующего бесплатного отскока — для подсветки цели. */
     static double nextDistance() {
-        return distance * keep();
+        return distance * grown * keep();
     }
 
     static double nextSpeed() {
-        return ticks > 0 ? distance * keep() / ticks : 0;
+        return ticks > 0 ? nextDistance() / ticks : 0;
     }
 
     /** Какую долю скорости сохранит следующий отскок. */
@@ -187,6 +228,8 @@ public final class Rhythm {
 
     static void stop() {
         distance = 0;
+        grown = 1;
+        grows = false;
         combo = focus = cling = pass = 0;
         queued = crashed = false;
         tempo = landed = window = late = dive = lapsed = false;
@@ -210,7 +253,7 @@ public final class Rhythm {
 
     /** Скорость прошлого рывка или отскока (блоков в тик), 0 — разгона нет. */
     static double speed() {
-        return distance > 0 && ticks > 0 ? distance / ticks : 0;
+        return distance > 0 && ticks > 0 ? distance * grown / ticks : 0;
     }
 
     /** Кого сейчас ударит с налёта ЛКМ (пересчитывается каждый тик, для значка) и кого ударил последним. */
@@ -230,8 +273,8 @@ public final class Rhythm {
      * (KEEP_STRUCK). Сам удар скорости не прибавляет: way — с какой летел до броска. Разгон иссяк — false, отскока нет.
      */
     static boolean struck(LocalPlayer p, LivingEntity e, Vec3 out, Vec3 way) {
-        if (way.length() >= TEMPO_IMPACT) gain(way.length()); // налетел в быстром падении — темп от него, как от приземления
-        if (distance * KEEP_STRUCK < MIN_DISTANCE) {
+        if (way.length() >= impact()) gain(way.length()); // налетел в быстром падении — темп от него, как от приземления
+        if (spentOut(KEEP_STRUCK)) {
             stop();
             return false;
         }
@@ -348,12 +391,12 @@ public final class Rhythm {
         passBy(p, grounded, held || TargetDash.active());
         prey = TargetDash.prey(p);
         enough = !grounded && !held && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && focus == 0
-                && (tempo ? distance * KEEP >= MIN_DISTANCE : (!dashing || dive) && ClientMovement.fallsFast(p, TEMPO_IMPACT));
+                && (tempo ? !spentOut(KEEP) : (!dashing || dive) && ClientMovement.fallsFast(p, impact()));
     }
 
     /** Окно отскока от стены, мимо которой пролетает: ничего не тормозит и само проходит. */
     private static void passBy(LocalPlayer p, boolean grounded, boolean held) {
-        if (grounded || held || !tempo || window || focus > 0 || cling > 0 || distance * KEEP < MIN_DISTANCE) {
+        if (grounded || held || !tempo || window || focus > 0 || cling > 0 || spentOut(KEEP)) {
             pass = 0;
             if (grounded || held) passed = false;
             return;
@@ -398,7 +441,7 @@ public final class Rhythm {
             if (--focus == 0) {
                 if (sprinting) p.setSprinting(true);
                 hopAt = Util.getMillis();
-                ClientMovement.hop(p, nextDistance(), ticks, struck != null ? nextDistance() : distance, surface(p));
+                ClientMovement.hop(p, nextDistance(), ticks, struck != null ? nextDistance() : distance * grown, surface(p));
             }
             return;
         }
@@ -454,7 +497,7 @@ public final class Rhythm {
                 if (offEdge > COYOTE) landed = late = false; // летит дальше: приземление будет новым
             }
             landing = p.getDeltaMovement().lengthSqr() > 0.01 && (p.getDeltaMovement().y < 0.15 || tempo) ? predict(p) : -1;
-            if (landing > 0 && landing <= BEFORE && landingNormal.y > 0.5 && landingSpeed >= TEMPO_IMPACT && (moving() || dive)) gain(landingSpeed);
+            if (landing > 0 && landing <= BEFORE && landingNormal.y > 0.5 && landingSpeed >= impact() && (moving() || dive)) gain(landingSpeed);
             boolean ground = landingNormal.y > 0.5;
             if (tempo && !dash && landing > 0 && landing <= (ground ? BEFORE : BEFORE_WALL)) {
                 open(p);
@@ -467,7 +510,7 @@ public final class Rhythm {
             landed = true;
             groundTicks = offEdge = 0;
             surface = null;
-            if (speed >= TEMPO_IMPACT && (moving() || dive)) gain(speed);
+            if (speed >= impact() && (moving() || dive)) gain(speed);
             if (combo == 0) return;
             if (!moving() && !dive) tempo = window = false; // остановился: темпа нет, но прыжки на месте ещё складываются
             late = !window;
@@ -490,15 +533,17 @@ public final class Rhythm {
     private static void gain(double speed) {
         if (combo == 0) combo = 1;
         tempo = true;
-        if (speed * IMPACT_TICKS > distance && (distance <= 0 || speed > distance / ticks)) {
+        if (speed * IMPACT_TICKS > distance * grown && (distance <= 0 || speed > speed())) {
+            double swift = ClientMovement.swift();
             ticks = IMPACT_TICKS;
-            distance = Math.min(MAX_DISTANCE, Math.min(MAX_SPEED, speed) * IMPACT_TICKS);
+            distance = Math.min(MAX_DISTANCE * swift, Math.min(MAX_SPEED * swift, speed) * IMPACT_TICKS);
+            grown = 1;
         }
     }
 
     private static void open(LocalPlayer p) {
         if (window) return;
-        if (distance * KEEP < MIN_DISTANCE) {
+        if (spentOut(KEEP)) {
             tempo = false; // разгон иссяк
             return;
         }

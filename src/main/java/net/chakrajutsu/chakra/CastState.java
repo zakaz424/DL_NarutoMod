@@ -76,6 +76,9 @@ public class CastState {
     /** Высота, с которой начался последний отскок в ритме (NaN — последним был не он). */
     public double hopY = Double.NaN;
     public long horrorUntil;
+    /** Сколько отскоков в темпе подряд и когда был последний: длинная серия лучше развивает скорость. */
+    public int hopStreak;
+    public long hopLast = -1000;
 
     // Для медитации: положение в прошлом тике.
     public double lastX = Double.NaN, lastY, lastZ = Double.NaN;
@@ -91,7 +94,7 @@ public class CastState {
     public float sentSpirit = Float.NaN, sentSpiritMax, sentBody, sentBodyMax;
     public int sentPrepared = -2;
     public boolean sentInfusing;
-    public float sentLegs = Float.NaN, sentTorso, sentTension, sentControl, sentHand, sentAgility;
+    public float sentLegs = Float.NaN, sentTorso, sentTension, sentControl, sentHand, sentAgility, sentSpeed;
     public boolean sentHorror, sentSustaining;
     public boolean skillDirty = true;
 

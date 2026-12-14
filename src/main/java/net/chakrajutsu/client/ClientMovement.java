@@ -98,6 +98,47 @@ public final class ClientMovement {
     /** Ввод движения, снятый до того, как его обнулили на стене (ваниль не должна двигать игрока по своему yaw). */
     private static float inForward, inStrafe;
 
+    /** Доля скорости и дальности движений на чакре, которую даёт скрытая «Скорость» (Limbs.swift). */
+    static float swift() {
+        return Limbs.swift(ClientState.speed);
+    }
+
+    /** Этот полёт или разгон набран на чакре. */
+    static boolean onChakra() {
+        return chakraAir || chakraChain;
+    }
+
+    /** Летит на чакре и держит горизонтальную скорость: воздух её не съедает. */
+    static boolean cruising() {
+        return cruise > 0;
+    }
+
+    /** Горизонтальная скорость полёта на чакре (0 — летит как обычно), её предел; сколько прошёл по горизонтали за прошлый тик. */
+    private static double cruise, strode;
+    private static final double CRUISE_MAX = 2.0;
+
+    /**
+     * Полёт на чакре с зажатыми клавишами не тормозит: от взлёта до земли скорость понемногу растёт до следующей ступени
+     * разгона (Rhythm.grow), с неё и начнётся следующий прыжок. Отпустил клавиши, тянешь назад, задел стену — обычный полёт.
+     */
+    private static void tickCruise(LocalPlayer p, boolean aimed) {
+        if (aimed || AimJump.active() || TargetDash.active() || held() || p.onGround() || water || p.isInWater() || p.isInLava() || p.isFallFlying()
+                || p.onClimbable() || p.horizontalCollision || magnet || Rhythm.focusing() || Rhythm.clinging()) {
+            cruise = 0;
+            return;
+        }
+        if (dashLeft > 0 || cruise <= 0) return;
+        Vec3 v = p.getDeltaMovement();
+        double h = v.horizontalDistance(), yaw = Math.toRadians(p.getYRot());
+        Vec3 want = new Vec3(inStrafe * Math.cos(yaw) - inForward * Math.sin(yaw), 0, inForward * Math.cos(yaw) + inStrafe * Math.sin(yaw));
+        if (h < 1.0E-3 || want.lengthSqr() < 1.0E-4 || want.normalize().dot(v) / h < -0.3) {
+            cruise = 0;
+            return;
+        }
+        cruise = Math.min(CRUISE_MAX * swift(), cruise * Rhythm.grow());
+        p.setDeltaMovement(v.x * cruise / h, v.y, v.z * cruise / h);
+    }
+
     static boolean onWater() {
         return water;
     }
@@ -179,6 +220,7 @@ public final class ClientMovement {
             return;
         }
         boolean jump = p.input.jumping;
+        strode = Math.hypot(p.getX() - p.xo, p.getZ() - p.zo);
         if (airDashDelay > 0) airDashDelay--;
         // Нырок — Shift, зажатый на самой воде: в полёте им цепляются, а с подсвеченной целью и пока копят чакру — готовят прыжок.
         if (!p.input.shiftKeyDown) shiftTicks = 0;
@@ -212,6 +254,7 @@ public final class ClientMovement {
         if (on) diving = false;
         MoveAnim.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || p.isInWater() && !water || p.isFallFlying() || Lotus.active(),
                 planned.length(), TargetDash.striking());
+        tickCruise(p, aimed);
         if (!aimed && !TargetDash.active()) {
             agilityAir(p);
             fallFaster(p);
@@ -336,7 +379,8 @@ public final class ClientMovement {
             }
             pos = next;
             double relief = magnet || glide ? 0 : Math.abs(v.y) < 0.15 ? 0.5 * a : v.y < 0 ? 0.2 * a : 0;
-            v = new Vec3(v.x * 0.91, Math.max(-3.9, (v.y - g * (Rhythm.pace() - relief)) * Limbs.DRAG), v.z * 0.91);
+            double air = cruise > 0 ? 1 : 0.91;
+            v = new Vec3(v.x * air, Math.max(-3.9, (v.y - g * (Rhythm.pace() - relief)) * Limbs.DRAG), v.z * air);
         }
         return false;
     }
@@ -680,9 +724,31 @@ public final class ClientMovement {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
         float enemy = dashToEnemy(p, legs, power);
         if (enemy >= 0) return enemy;
-        double distance = Rhythm.ramp(Limbs.dashDistance(eff) * power);
+        double distance = Rhythm.ramp(dashDistance(eff) * power);
         launch(p, dir, distance, Rhythm.rampTicks(distance, Limbs.dashTicks(eff)), sameTick);
         return legs;
+    }
+
+    /** Длина рывка с такой чакрой в ногах и нынешней скоростью. */
+    private static double dashDistance(float eff) {
+        return Limbs.dashDistance(eff) * swift();
+    }
+
+    /**
+     * Рывок в воздухе, глядя ниже горизонта: ещё на PUSH быстрее, сверх ступеней разгона, и этот прирост остаётся следующему
+     * прыжку. Стоит PUSH_COST порций — самый быстрый и самый дорогой способ разогнаться.
+     */
+    private static final double PUSH = 1.1;
+    private static final float PUSH_COST = 2f, PUSH_PITCH = 3f;
+
+    private static float pushDash(LocalPlayer p, Vec3 dir, float legs) {
+        float enemy = dashToEnemy(p, legs, 1.0);
+        if (enemy >= 0) return enemy;
+        float eff = Limbs.dashLegs(legs, p.getArmorValue());
+        double distance = Rhythm.ramp(dashDistance(eff));
+        int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
+        launch(p, dir, Math.min(distance * PUSH, Rhythm.fastest() * ticks), ticks, false);
+        return legs * PUSH_COST;
     }
 
     /**
@@ -691,7 +757,7 @@ public final class ClientMovement {
      */
     private static float dashToEnemy(LocalPlayer p, float legs, double power) {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
-        double natural = Limbs.dashDistance(eff) * power;
+        double natural = dashDistance(eff) * power;
         if (!TargetDash.find(p, natural, inForward < 0)) return -1f;
         double distance = Rhythm.ramp(natural);
         int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
@@ -717,11 +783,11 @@ public final class ClientMovement {
     }
 
     /** Рывок вниз: скорость растёт от влитой в ноги чакры; ею же, ударом о землю, набирают темп. */
-    private static void startDive(LocalPlayer p, Vec3 dir, float legs, boolean sameTick) {
+    private static void startDive(LocalPlayer p, Vec3 dir, float legs, boolean sameTick, double push) {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
         int ticks = Limbs.dashTicks(eff);
-        double speed = Limbs.dashDistance(eff) / ticks * Rhythm.chain() + DIVE_PER_LEGS * (eff - Limbs.BOOST_MIN);
-        dashVelocity = dir.scale(Math.min(DIVE_MAX, speed));
+        double speed = (Limbs.dashDistance(eff) / ticks * Rhythm.chain() + DIVE_PER_LEGS * (eff - Limbs.BOOST_MIN)) * push;
+        dashVelocity = dir.scale(Math.min(DIVE_MAX, speed) * swift());
         dashLeft = ticks;
         dashFresh = sameTick;
         glide = false;
@@ -842,10 +908,12 @@ public final class ClientMovement {
         water = false;
         grabDelay = GRAB_AFTER_HOP;
         boolean aims = hopAims() && !Rhythm.atStruck(p);
+        Rhythm.level();
+        cruise = 0;
         MoveAnim.playHop(dir, p.getYRot(), surface);
         if (ClientEvents.charging() && legs >= Limbs.BOOST_MIN) {
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
-            double strong = Limbs.dashDistance(eff) * 1.3;
+            double strong = dashDistance(eff) * 1.3;
             double far = Math.max(last, strong);
             int time = strong > last ? Limbs.dashTicks(eff) : ticks;
             float need = aims ? AimJump.start(p, AimJump.Kind.HOP, legs, far, far / time) : -1f;
@@ -898,7 +966,7 @@ public final class ClientMovement {
 
     /** Дальность рывка с такой чакрой в ногах. */
     static double dashReach(LocalPlayer p, float legs) {
-        return Limbs.dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * (p.isSprinting() ? 1.3 : 1.0);
+        return dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * (p.isSprinting() ? 1.3 : 1.0);
     }
 
     /** Скорость, с которой персонаж должен был пролететь следующий тик: удар о край её обнуляет. */
@@ -1006,8 +1074,9 @@ public final class ClientMovement {
 
     /** Удар убил того, к кому летел: несёт дальше с остатком скорости v по пологой дуге, как после рывка. */
     static void flyOn(LocalPlayer p, Vec3 v) {
-        double h = v.horizontalDistance(), k = h < 1.0E-4 ? 0 : Math.min(0.75, h) / h;
+        double h = v.horizontalDistance(), k = h < 1.0E-4 ? 0 : Math.min(CRUISE_MAX * swift(), h) / h;
         dashLeft = 0;
+        cruise = h * k;
         glide = jumped = true;
         glideTicks = 0;
         p.setDeltaMovement(v.x * k, Math.max(p.onGround() ? 0.2 : -1.2, Math.min(0.32, v.y * 0.45)), v.z * k);
@@ -1123,6 +1192,7 @@ public final class ClientMovement {
                 return;
             }
             boolean blocked = p.horizontalCollision || p.verticalCollision && Math.abs(dashVelocity.y) > 0.3;
+            if (!blocked) dashVelocity = dashVelocity.scale(Rhythm.grow());
             if (--dashLeft > 0 && !blocked) {
                 p.setDeltaMovement(dashVelocity);
                 return;
@@ -1139,9 +1209,10 @@ public final class ClientMovement {
                 // О стену и потолок в темпе не разбивается — от них отскакивают; на земле решает Rhythm.
                 if (!p.onGround() && !(blocked && Rhythm.tempo()) && (p.horizontalCollision || inForward == 0 && inStrafe == 0)) Rhythm.stop();
             } else {
-                // Зажаты — остаток инерции несёт по пологой дуге.
+                // Зажаты — несёт дальше по пологой дуге, скорость не падает (tickCruise).
                 double h = dashVelocity.horizontalDistance();
-                double k = h < 1.0E-4 ? 0 : Math.min(0.75, h) / h;
+                double k = h < 1.0E-4 ? 0 : Math.min(CRUISE_MAX * swift(), h) / h;
+                cruise = h * k;
                 p.setDeltaMovement(dashVelocity.x * k, Math.max(-1.2, Math.min(0.32, dashVelocity.y * 0.45)), dashVelocity.z * k);
                 glide = true;
                 glideTicks = 0;
@@ -1301,7 +1372,7 @@ public final class ClientMovement {
     /** Докуда достанет рывок к блоку, если отпустить R с зажатым Shift: не ближе притягивания и не дальше самого рывка. */
     private static double releaseRange(LocalPlayer p) {
         float legs = part();
-        return legs < Limbs.WALL_MIN ? 0 : Math.max(reachRange(), Limbs.dashDistance(Limbs.dashLegs(legs, p.getArmorValue())));
+        return legs < Limbs.WALL_MIN ? 0 : Math.max(reachRange(), dashDistance(Limbs.dashLegs(legs, p.getArmorValue())));
     }
 
     /** Пока копит чакру, смотрит на блок, к которому унесёт отпущенная R: за то, что сбоку, не хватается. */
@@ -1340,7 +1411,7 @@ public final class ClientMovement {
         float legs = part();
         if (legs < Limbs.WALL_MIN) return REACH_PLAIN;
         double fill = Math.min(1.0, (legs - Limbs.WALL_MIN) / Math.max(1.0, Limbs.capacity(ClientState.control) - Limbs.WALL_MIN));
-        return REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * fill;
+        return Math.max(REACH_PLAIN, (REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * fill) * swift());
     }
 
     /**
@@ -1488,7 +1559,7 @@ public final class ClientMovement {
             to = to.add(0, STAND_ABOVE, 0);
             dist = to.length();
         }
-        double speed = reachFast ? Math.min(2.0, dist) : Math.min(0.35, dist);
+        double speed = reachFast ? Math.min(2.0 * swift(), dist) : Math.min(0.35, dist);
         Vec3 v = to.scale(speed / dist);
         if (!reachFast) v = v.add(0, -0.03 * Math.min(1, reachTicks / 10.0), 0); // тянется: гравитация действует, но слабее
         p.setDeltaMovement(v);
@@ -1599,7 +1670,7 @@ public final class ClientMovement {
         }
         endGrab(p, Vec3.ZERO);
         float used = legs;
-        if (down) startDive(p, dir, legs, true);
+        if (down) startDive(p, dir, legs, true, 1);
         else used = startDash(p, dir, legs, 1.0, true);
         boost(p, down ? MoveBoostPayload.DASH_DOWN : MoveBoostPayload.WALL_JUMP, used);
     }
@@ -1794,9 +1865,13 @@ public final class ClientMovement {
                 boost(p, MoveBoostPayload.JUMP, aimed);
                 return;
             }
-            double v0 = Limbs.boostedJumpVelocity(legs) * pace;
+            double v0 = Limbs.boostedJumpVelocity(legs, swift()) * pace;
             Vec3 v = p.getDeltaMovement();
-            p.setDeltaMovement(v.x, v0, v.z);
+            // Прыжок с разбега держит скорость, с которой оттолкнулся: с прошлого прыжка подряд она не теряется.
+            double h = v.horizontalDistance();
+            cruise = h < 0.05 || inForward == 0 && inStrafe == 0 ? 0 : Math.min(CRUISE_MAX * swift(), Math.max(h, strode));
+            double k = cruise > 0 ? cruise / h : 1;
+            p.setDeltaMovement(v.x * k, v0, v.z * k);
         } else {
             boolean run = p.isSprinting();
             float enemy = dashToEnemy(p, legs, run ? 1.3 : 1.0);
@@ -1809,7 +1884,7 @@ public final class ClientMovement {
             Vec3 look = p.getLookAngle();
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
             // Рывки подряд после приземления разгоняют: каждый следующий быстрее.
-            double distance = Rhythm.ramp(Limbs.dashDistance(eff) * (run ? 1.3 : 1.0));
+            double distance = Rhythm.ramp(dashDistance(eff) * (run ? 1.3 : 1.0));
             int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
             float aimed = AimJump.start(p, AimJump.Kind.DASH, legs, distance, distance / ticks);
             if (aimed >= 0) {
@@ -1858,11 +1933,14 @@ public final class ClientMovement {
         AirDash.puff(p, look);
         // Смотришь вниз круче 45° — рывок вниз, чтобы быстрее приземлиться (приземление смягчается сильнее). Но внизу противник — к нему.
         float enemy = down && spare ? dashToEnemy(p, legs, 1.0) : -1f;
+        // Ниже горизонта — ещё быстрее, если в ногах хватает на двойную цену.
+        boolean push = spare && !halt && p.getXRot() > PUSH_PITCH && legs() >= legs * PUSH_COST;
         if (enemy >= 0) boost(p, MoveBoostPayload.DASH_DOWN, enemy);
         else if (down) {
-            startDive(p, look, legs, false);
-            boost(p, MoveBoostPayload.DASH_DOWN, legs);
-        } else boost(p, MoveBoostPayload.AIR_DASH, startDash(p, look, legs, 1.0, false));
+            startDive(p, look, legs, false, push ? PUSH : 1);
+            boost(p, MoveBoostPayload.DASH_DOWN, push ? legs * PUSH_COST : legs);
+        } else if (push) boost(p, MoveBoostPayload.AIR_DASH, pushDash(p, look, legs));
+        else boost(p, MoveBoostPayload.AIR_DASH, startDash(p, look, legs, 1.0, false));
         MoveAnim.instead(MoveAnim.PUSH);
     }
 
@@ -1907,6 +1985,7 @@ public final class ClientMovement {
         grabSide = -1;
         climbTicks = -1;
         jumped = magnet = chakraAir = chakraChain = false;
+        cruise = strode = 0;
         Rhythm.reset();
         Momentum.stop();
         dry = 0;

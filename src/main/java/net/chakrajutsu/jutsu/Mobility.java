@@ -99,7 +99,8 @@ public final class Mobility {
         AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
             if (p.isSprinting() && st.legs > 1f && !Exhaustion.tooTired(chakra)) {
-                double amount = 0.3 + 0.7 * Math.min(1f, st.legs / Limbs.BASE_CAP);
+                double amount = (0.3 + 0.7 * Math.min(1f, st.legs / Limbs.BASE_CAP)) * Limbs.swift(chakra.speed());
+                if (moving) chakra.trainSpeed(SPEED_RUN);
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 if (p.level().getGameTime() > st.hopUntil) {
                     st.legs -= 0.25f;
@@ -154,6 +155,20 @@ public final class Mobility {
     private static final float[] HAND_RATE = {1f, 1.25f, 1.5f, 2f, 2.5f};
     /** Рост ловкости: усиленный прыжок/рывок, зацеп за стену, отскок от стены, шаг по воде/стене (в тик). */
     public static final float AGILITY_JUMP = 0.002f, AGILITY_GRAB = 0.003f, AGILITY_WALL_JUMP = 0.004f, AGILITY_SURFACE = 0.00003f;
+    /**
+     * Рост скорости: бег шиноби (в тик); отскок в темпе — × номер в серии в степени STREAK_POWER, так что одна длинная серия
+     * даёт куда больше, чем столько же отскоков порознь; мерцание печатями и двойным нажатием.
+     */
+    public static final float SPEED_RUN = 0.00001f, SPEED_HOP = 0.0001f, SPEED_FLICKER = 0.003f, SPEED_QUICK_FLICKER = 0.001f;
+    private static final double STREAK_POWER = 1.5;
+    /** Длиннее серия уже не прибавляет больше; перерыв дольше STREAK_GAP тиков начинает новую. */
+    private static final int STREAK_MAX = 12, STREAK_GAP = 60;
+
+    private static void trainHop(ChakraData chakra, CastState st, long now) {
+        st.hopStreak = now - st.hopLast > STREAK_GAP ? 1 : Math.min(STREAK_MAX, st.hopStreak + 1);
+        st.hopLast = now;
+        chakra.trainSpeed(SPEED_HOP * (float) Math.pow(st.hopStreak, STREAK_POWER));
+    }
 
     /**
      * Печать концентрации чакры в руке: пока сложена (ЛКМ в колесе, зажата), чакра из синей половины течёт
@@ -363,6 +378,7 @@ public final class Mobility {
             return;
         }
         chakra.trainAgility(kind == net.chakrajutsu.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.HOP) trainHop(chakra, st, p.level().getGameTime());
         // Отскок в ритме бесплатный: пока летит, и бег чакру не тратит.
         st.hopUntil = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.level().getGameTime() + 45 : 0;
         st.hopY = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.getY() : Double.NaN;

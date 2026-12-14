@@ -46,7 +46,7 @@ final class TargetDash {
     /** Сколько тиков неуязвимости врага успеет пройти, пока до него летят. */
     private static final int HURT_LEFT = 1;
     /** Дольше этого (тиков) не гонится. */
-    private static final int TIMEOUT = 14;
+    private static final int TIMEOUT = 20;
     /** Уже стоит там, куда рывок поставил бы (блоки), — рывок обычный. */
     private static final double THERE = 0.8;
     /** За сколько миллисекунд камера поворачивается к противнику. */
@@ -142,7 +142,7 @@ final class TargetDash {
         offset = plan.spot.subtract(target.position());
         via = plan.via;
         strike = false;
-        speed = Math.min(MAX_SPEED, dashSpeed);
+        speed = Math.min(MAX_SPEED * ClientMovement.swift(), dashSpeed);
         ticks = 0;
         left = Double.MAX_VALUE;
         turnTo(p, Targeting.face(plan.spot.add(0, p.getEyeHeight(Pose.STANDING), 0), target));
@@ -185,7 +185,7 @@ final class TargetDash {
         paid = false;
         if (!Rhythm.handsFree() || Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
                 || p.isFallFlying() || p.isPassenger() || p.isUsingItem()) return null;
-        LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED ? near(p) : null;
+        LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED * (ClientMovement.onChakra() ? ClientMovement.swift() : 1) ? near(p) : null;
         return e != null ? e : far(p);
     }
 
@@ -201,7 +201,7 @@ final class TargetDash {
         if (e == null || e.getBoundingBox().distanceToSqr(p.getEyePosition()) <= p.entityInteractionRange() * p.entityInteractionRange()) return null;
         Vec3 from = p.position(), to = contact(p, e), lift = new Vec3(0, 0.1, 0);
         double length = to.distanceTo(from);
-        if (length > reach || e.hurtTime > Math.ceil(length / MAX_SPEED)) return null;
+        if (length > reach || e.hurtTime > Math.ceil(length / (MAX_SPEED * ClientMovement.swift()))) return null;
         preyVia = null;
         if (!clear(p, from.add(lift), to.add(lift))) {
             preyVia = over(p, from.add(lift), to.add(lift));
@@ -228,8 +228,9 @@ final class TargetDash {
         target = e;
         strike = true;
         via = paid ? preyVia : null;
-        speed = Mth.clamp(own, MIN_SPEED, MAX_SPEED);
-        brought = Math.min(own, MAX_SPEED);
+        double swift = ClientMovement.swift();
+        speed = Mth.clamp(own, MIN_SPEED * swift, MAX_SPEED * swift);
+        brought = Math.min(own, MAX_SPEED * swift);
         ticks = 0;
         left = Double.MAX_VALUE;
         AimJump.stop();

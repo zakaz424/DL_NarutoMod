@@ -119,9 +119,9 @@ public final class Limbs {
         return (lo + hi) / 2;
     }
 
-    /** Начальная скорость усиленного прыжка: высота обычного прыжка + прибавка. */
-    public static double boostedJumpVelocity(float legs) {
-        return velocityFor(apex(VANILLA_JUMP) + jumpExtra(legs));
+    /** Начальная скорость усиленного прыжка: высота обычного прыжка + прибавка (× swift). */
+    public static double boostedJumpVelocity(float legs, float swift) {
+        return velocityFor(apex(VANILLA_JUMP) + jumpExtra(legs) * swift);
     }
 
     // ---- Рывок: сродни телепорту — сразу полная скорость, она не падает до конца, и резкая остановка.
@@ -136,7 +136,14 @@ public final class Limbs {
         return 3 + (int) Math.max(0, Math.min(3, Math.round(2 * (distance - 4) / 5)));
     }
 
-    /** Длина рывка в блоках: от 4; ~9 при полных ногах новичка; до ~15 у мастера. */
+    /** Доля скорости и дальности движений на чакре по скрытой «Скорости»: у новичка и на каждой метке ранга, между ними плавно. */
+    private static final float[] SWIFT = {0.5f, 0.67f, 0.83f, 1f, 1.1f};
+
+    public static float swift(float speed) {
+        return Rank.along(Rank.controlScale(speed), SWIFT);
+    }
+
+    /** Длина рывка в блоках (× swift): от 4; ~9 при полных ногах новичка; до ~15 у мастера. */
     public static double dashDistance(float legs) {
         return 4 + 5 * dashFill(legs);
     }

@@ -47,6 +47,7 @@ public class JournalScreen extends Screen {
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.meditation"), Rank.forMeditation(ClientState.meditation)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.hand_focus"), Rank.forHandFocus(ClientState.handFocus)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.agility"), Rank.forAgility(ClientState.agility)));
+        chakra.add(new Line(Component.translatable("journal.chakrajutsu.speed"), Rank.forSpeed(ClientState.speed)));
         pages.add(chakra);
 
         List<Line> seals = new ArrayList<>();

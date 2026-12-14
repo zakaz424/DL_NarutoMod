@@ -39,6 +39,8 @@ final class AimJump {
     private static final double DROP = 6, LEDGE_JUMP = 0.9, LEDGE_DASH = 1.4;
     /** Сколько блоков по горизонтали пролетает усиленный прыжок за тик; с какой скоростью бежит дальше, приземлившись на широкий уступ. */
     private static final double JUMP_SPEED = 0.45, CARRY = 0.6;
+    /** Медленнее обычного прыжка с разбега не летит и новичок. */
+    private static final double JUMP_SPEED_MIN = 0.3;
 
     /** Усиленный прыжок (Shift), рывок (Ctrl), отскок в ритме (ЛКМ). */
     enum Kind { JUMP, DASH, HOP }
@@ -97,7 +99,7 @@ final class AimJump {
 
     /** На какую высоту можно запрыгнуть. */
     private static double high(Kind kind, float legs, double reach) {
-        return kind != Kind.JUMP ? reach * 0.65 : Limbs.apex(Limbs.boostedJumpVelocity(legs));
+        return kind != Kind.JUMP ? reach * 0.65 : Limbs.apex(Limbs.boostedJumpVelocity(legs, ClientMovement.swift()));
     }
 
     /**
@@ -126,7 +128,7 @@ final class AimJump {
         for (double d = 1; d <= 2; d++) {
             if (shape(p, BlockPos.containing(to.x + way.x * d, to.y - 0.1, to.z + way.z * d)).isEmpty()) return Vec3.ZERO;
         }
-        return way.scale(CARRY);
+        return way.scale(CARRY * ClientMovement.swift());
     }
 
     /** Ведёт по пути: скорость следующего тика — ровно до следующей точки. Вызывается после движения. */
@@ -241,7 +243,7 @@ final class AimJump {
         double far = Math.sqrt(h * h + Math.pow(Math.max(0, dy) / 0.65, 2));
         for (double apex = Math.max(dy, 0) + 0.2; apex <= high + 0.01; apex += 0.3) {
             double up = Math.sqrt(2 * apex / g), time = up + Math.sqrt(2 * (apex - dy) / g);
-            if (!dash && h > time * JUMP_SPEED) continue; // с такой высоты не долететь — выше
+            if (!dash && h > time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.swift())) continue; // с такой высоты не долететь — выше
             // Длина дуги — почти ломаная через верхнюю точку.
             double length = Math.hypot(h * up / time, apex) + Math.hypot(h * (1 - up / time), apex - dy);
             int n = (int) Math.ceil(dash ? Math.max(3, length / speed) : time);
@@ -257,7 +259,7 @@ final class AimJump {
                 }
                 if (!free(p, path)) continue;
                 float need = dash ? (float) (legs * Math.min(1, far / reach))
-                        : (float) (Limbs.BOOST_MIN + (apex - Limbs.apex(Limbs.VANILLA_JUMP) - Limbs.JUMP_EXTRA_MIN)
+                        : (float) (Limbs.BOOST_MIN + ((apex - Limbs.apex(Limbs.VANILLA_JUMP)) / ClientMovement.swift() - Limbs.JUMP_EXTRA_MIN)
                         / (Limbs.JUMP_EXTRA_FULL - Limbs.JUMP_EXTRA_MIN) * (Limbs.BASE_CAP - Limbs.BOOST_MIN));
                 BlockPos at = BlockPos.containing(to.x, to.y - 0.01, to.z);
                 VoxelShape shape = shape(p, at);

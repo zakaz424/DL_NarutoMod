@@ -24,7 +24,8 @@ public class ChakraData {
             Codec.LONG.optionalFieldOf("last_growth", Long.MIN_VALUE / 2).forGetter(d -> d.lastGrowth),
             Codec.FLOAT.optionalFieldOf("meditation", 0f).forGetter(d -> d.meditation),
             Codec.FLOAT.optionalFieldOf("agility", 0f).forGetter(d -> d.agility),
-            Codec.FLOAT.optionalFieldOf("hand_focus", 0f).forGetter(d -> d.handFocus)
+            Codec.FLOAT.optionalFieldOf("hand_focus", 0f).forGetter(d -> d.handFocus),
+            Codec.FLOAT.optionalFieldOf("speed", -1f).forGetter(d -> d.speed)
     ).apply(i, ChakraData::new));
 
     private float spirit, spiritMax, body, bodyMax;
@@ -40,6 +41,8 @@ public class ChakraData {
     private float agility;
     /** Опыт печати концентрации чакры в руке: сколько чакры собрано в руке. */
     private float handFocus;
+    /** Скорость 0…1 (скрытая): растёт от бега шиноби, серий отскоков и мерцания; от неё скорость и дальность движений на чакре. */
+    private float speed;
     /** Доля здоровья 0…1: больше этой доли объёма тело не держит. Не сохраняется; меньше нуля — ещё не известна. */
     private float healthShare = -1f;
 
@@ -48,14 +51,25 @@ public class ChakraData {
     public static final int CYCLE_COOLDOWN = 6000;
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth,
-                      float meditation, float agility, float handFocus) {
+                      float meditation, float agility, float handFocus, float speed) {
         this(spirit, spiritMax, body, bodyMax, control);
         this.exhausted = exhausted;
         this.lastGrowth = lastGrowth;
         this.meditation = meditation;
         this.agility = Math.max(0f, Math.min(1f, agility));
         this.handFocus = Math.max(0f, handFocus);
+        // Миры до 0.7.3 скорости не знали: она начинается с нынешней ловкости, чтобы опытный не стал новичком.
+        this.speed = speed < 0f ? this.agility : Math.min(1f, speed);
     }
+
+    public float speed() { return speed; }
+
+    /** Прирост скорости замедляется к пределу (как у контроля и ловкости). */
+    public void trainSpeed(float amount) {
+        speed = Math.min(1f, speed + amount * (1f - speed * 0.5f));
+    }
+
+    public void setSpeed(float v) { speed = Math.max(0f, Math.min(1f, v)); }
 
     public float agility() { return agility; }
 

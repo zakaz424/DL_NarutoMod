@@ -254,6 +254,7 @@ public final class JutsuServer {
         chakra.trainControl(CONTROL_PER_SUCCESS * jutsu.difficulty);
         // Каждая удачная техника (и уже выученная) понемногу растит объём.
         chakra.growSpiritMax(VOLUME_PER_SUCCESS * jutsu.difficulty * chakra.growthFactor());
+        if (jutsu == Jutsu.BODY_FLICKER) chakra.trainSpeed(seals.isEmpty() ? Mobility.SPEED_QUICK_FLICKER : Mobility.SPEED_FLICKER);
         skill.recordSuccess(jutsu, seals);
         st.skillDirty = true;
     }
@@ -467,6 +468,7 @@ public final class JutsuServer {
                 || Math.abs(st.legs - st.sentLegs) >= 0.25f || Math.abs(st.torso - st.sentTorso) >= 0.25f
                 || (st.legs == 0f) != (st.sentLegs == 0f) || (st.torso == 0f) != (st.sentTorso == 0f)
                 || Math.abs(c.control() - st.sentControl) >= 0.002f || Math.abs(c.agility() - st.sentAgility) >= 0.002f
+                || Math.abs(c.speed() - st.sentSpeed) >= 0.002f
                 || Math.abs(st.hand - st.sentHand) >= 0.25f || (st.hand == 0f) != (st.sentHand == 0f)
                 || Math.abs(st.tension - st.sentTension) >= 0.02f || horror != st.sentHorror
                 || FireBreath.isActive(player) != st.sentSustaining || Exhaustion.flags(player, st) != st.sentCondition;
@@ -475,12 +477,13 @@ public final class JutsuServer {
             st.sentTorso = st.torso;
             st.sentControl = c.control();
             st.sentAgility = c.agility();
+            st.sentSpeed = c.speed();
             st.sentHand = st.hand;
             st.sentTension = st.tension;
             st.sentHorror = horror;
             st.sentSustaining = FireBreath.isActive(player);
             st.sentCondition = Exhaustion.flags(player, st);
-            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, c.control(), c.agility(), st.tension, horror, st.sentSustaining, st.sentCondition));
+            PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, c.control(), c.agility(), c.speed(), st.tension, horror, st.sentSustaining, st.sentCondition));
         }
     }
 

@@ -19,8 +19,8 @@ public final class ClientState {
     public static boolean weak, faint;
     /** Сервер играет без индикатора чакры: состояние — только по ощущениям (звук, виньетки, частицы). */
     public static boolean hudOff;
-    /** Чакра в ведущей руке (печать концентрации чакры в руке), ловкость 0…1, опыт печати руки (ранг в дневнике). */
-    public static float hand, agility, handFocus;
+    /** Чакра в ведущей руке (печать концентрации чакры в руке), ловкость и скорость 0…1, опыт печати руки (ранг в дневнике). */
+    public static float hand, agility, speed, handFocus;
     /** Игрок держит печать концентрации чакры в руке (ЛКМ в меню печатей). */
     public static boolean handFocusing;
     /** Упёрся в максимум по контролю: чакра «вытекает» из индикатора. */

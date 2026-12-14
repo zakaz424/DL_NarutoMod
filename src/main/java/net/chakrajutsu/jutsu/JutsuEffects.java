@@ -81,6 +81,7 @@ public final class JutsuEffects {
         dir = dir.lengthSqr() < 1.0e-4 ? fwd : dir.normalize();
         double dist = lerp(FLICKER_MIN, FLICKER_MAX, t);
         if (st.castReach > 0f) dist = Math.min(dist, st.castReach);
+        dist *= net.chakrajutsu.chakra.Limbs.swift(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA).speed());
         if (st.castUp) {
             flickerUp(p, st, dist);
             return;

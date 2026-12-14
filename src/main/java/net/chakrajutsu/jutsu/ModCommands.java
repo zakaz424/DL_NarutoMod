@@ -21,7 +21,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 /**
  * Команды из «Команды.md»:
  * /chakra full | clear | set &lt;объём&gt; | add &lt;±запас&gt; и /dev — скрытые значения.
- * /dev max | reset, /control [set &lt;0..1&gt;], /agility [set &lt;0..1&gt;].
+ * /dev max | reset, /control [set &lt;0..1&gt;], /agility и /speed [set &lt;0..1&gt;].
  * В игре чакра цифрами не показывается, поэтому обе команды — для отладки (уровень оператора 2).
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
@@ -60,6 +60,29 @@ public final class ModCommands {
                                     return showControl(ctx);
                                 }))));
         d.register(agility());
+        d.register(speed());
+    }
+
+    private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> speed() {
+        return Commands.literal("speed").requires(s -> s.hasPermission(2))
+                .executes(ModCommands::showSpeed)
+                .then(Commands.literal("set")
+                        .then(Commands.argument("value", FloatArgumentType.floatArg(0f, 1f))
+                                .executes(ctx -> {
+                                    float v = FloatArgumentType.getFloat(ctx, "value");
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    p.getData(ModAttachments.CHAKRA).setSpeed(v);
+                                    resyncAll(p);
+                                    return showSpeed(ctx);
+                                })));
+    }
+
+    private static int showSpeed(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        float v = p.getData(ModAttachments.CHAKRA).speed();
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format("Скорость: %.3f ", v)).append(rank(Rank.forSpeed(v)))
+                .withStyle(ChatFormatting.AQUA), false);
+        return 1;
     }
 
     private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> agility() {
@@ -111,6 +134,7 @@ public final class ModCommands {
         c.setMeditation(15000f);
         c.setHandFocus(15000f);
         c.setAgility(1f);
+        c.setSpeed(1f);
         JutsuSkill skill = p.getData(ModAttachments.SKILL);
         for (HandSeal s : HandSeal.values()) skill.setSealUses(s, 200); // складывание 0,15 с — Санин
         for (Jutsu j : Jutsu.values()) {
@@ -171,6 +195,7 @@ public final class ModCommands {
         src.sendSuccess(() -> Component.literal(String.format("Печать чакры в руке: %.0f собрано ", c.handFocus()))
                 .append(rank(Rank.forHandFocus(c.handFocus())))
                 .append(String.format("   ловкость: %.3f ", c.agility())).append(rank(Rank.forAgility(c.agility())))
+                .append(String.format("   скорость: %.3f ", c.speed())).append(rank(Rank.forSpeed(c.speed())))
                 .withStyle(ChatFormatting.AQUA), false);
         line(src, String.format("Ноги: %.1f   туловище: %.1f   ладонь: %.1f   концентрация: %s   вода: %s   стена: %s",
                 st.legs, st.torso, st.hand, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
