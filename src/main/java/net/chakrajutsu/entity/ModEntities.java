@@ -23,6 +23,14 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .build("clone"));
 
+    public static final Supplier<EntityType<ThrownKunai>> KUNAI = ENTITIES.register("kunai",
+            () -> EntityType.Builder.<ThrownKunai>of(ThrownKunai::new, MobCategory.MISC)
+                    .sized(0.4f, 0.4f)
+                    .eyeHeight(0.13f)
+                    .clientTrackingRange(6)
+                    .updateInterval(20)
+                    .build("kunai"));
+
     @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(CLONE.get(), CloneEntity.createAttributes().build());

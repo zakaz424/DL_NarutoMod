@@ -66,6 +66,7 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.CLONE.get(), CloneRenderer::new);
+        event.registerEntityRenderer(ModEntities.KUNAI.get(), KunaiRenderer::new);
     }
 
     /** Нажата ли клавиша физически (KeyMapping.isDown не обновляется, пока открыт экран). */

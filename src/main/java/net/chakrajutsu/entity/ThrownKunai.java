@@ -1,0 +1,196 @@
+package net.chakrajutsu.entity;
+
+import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ProjectileDeflection;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.item.KunaiItem;
+import net.chakrajutsu.item.ModItems;
+import net.neoforged.neoforge.event.EventHooks;
+
+/**
+ * Брошенный кунай: летит быстро и почти прямо, врагов ранит и пролетает насквозь, не теряя скорости, втыкается в первый
+ * блок. Воткнутый подбирают только рукой: ПКМ по нему с пустой рукой.
+ */
+public class ThrownKunai extends AbstractArrow {
+    private static final float DAMAGE = 6f;
+    /** Воткнутый лежит столько тиков (5 минут, как обычный предмет). */
+    private static final int LIE_TICKS = 6000;
+
+    /** Какой именно кунай летит — для отрисовки (обычный, Кирико). */
+    private static final EntityDataAccessor<ItemStack> SHOWN = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.ITEM_STACK);
+
+    /** Кого этим броском уже задел: второй раз не ранит. */
+    private final IntOpenHashSet struck = new IntOpenHashSet();
+    private int lying;
+
+    public ThrownKunai(EntityType<? extends ThrownKunai> type, Level level) {
+        super(type, level);
+    }
+
+    public ThrownKunai(Level level, LivingEntity owner, ItemStack stack) {
+        super(ModEntities.KUNAI.get(), owner, level, stack, null);
+        pickup = owner instanceof Player p && p.hasInfiniteMaterials() ? Pickup.CREATIVE_ONLY : Pickup.ALLOWED;
+        entityData.set(SHOWN, getPickupItemStackOrigin().copy());
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SHOWN, new ItemStack(ModItems.KUNAI.get()));
+    }
+
+    @Override
+    public void readAdditionalSaveData(CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        entityData.set(SHOWN, getPickupItemStackOrigin().copy());
+    }
+
+    public ItemStack shown() {
+        return entityData.get(SHOWN);
+    }
+
+    /**
+     * Врагов на пути этого тика ищет сам, до стены: ванильная стрела, пробив кого-то, в тот же тик забывает про блок за ним
+     * и пролетает сквозь стену. Остальной полёт и блоки — ванильные (findHitEntity пуст).
+     */
+    @Override
+    public void tick() {
+        if (!level().isClientSide && !inGround && !isNoPhysics()) strikeThrough();
+        if (!isRemoved()) super.tick();
+    }
+
+    private void strikeThrough() {
+        Vec3 from = position(), way = getDeltaMovement(), to = from.add(way);
+        HitResult wall = level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
+        if (wall.getType() != HitResult.Type.MISS) to = wall.getLocation();
+        while (!isRemoved()) {
+            EntityHitResult hit = ProjectileUtil.getEntityHitResult(level(), this, from, to, getBoundingBox().expandTowards(way).inflate(1.0), this::canHitEntity);
+            if (hit == null) return;
+            // Отбили кунаем или отразило само существо — дальше летит уже в другую сторону.
+            if (EventHooks.onProjectileImpact(this, hit) || hitTargetOrDeflectSelf(hit) != ProjectileDeflection.NONE) return;
+            if (getDeltaMovement() != way && !getDeltaMovement().equals(way)) return; // щит остановил
+        }
+    }
+
+    @Override
+    protected EntityHitResult findHitEntity(Vec3 start, Vec3 end) {
+        return null;
+    }
+
+    @Override
+    protected boolean canHitEntity(Entity target) {
+        return super.canHitEntity(target) && !struck.contains(target.getId())
+                && !(target instanceof Player p && getOwner() instanceof Player owner && !owner.canHarmPlayer(p));
+    }
+
+    @Override
+    protected void onHitEntity(EntityHitResult result) {
+        Entity target = result.getEntity(), owner = getOwner();
+        struck.add(target.getId());
+        DamageSource source = damageSources().trident(this, owner == null ? this : owner);
+        boolean shield = target instanceof LivingEntity l && l.isDamageSourceBlocked(source);
+        if (owner instanceof LivingEntity l) l.setLastHurtMob(target);
+        target.hurt(source, DAMAGE);
+        if (shield) {
+            setDeltaMovement(getDeltaMovement().scale(-0.1));
+            hasImpulse = true;
+        } else {
+            playSound(SoundEvents.TRIDENT_HIT, 0.8f, 1.5f);
+        }
+    }
+
+    @Override
+    protected void onHitBlock(BlockHitResult result) {
+        super.onHitBlock(result);
+        struck.clear();
+    }
+
+    @Override
+    protected void tickDespawn() {
+        if (++lying >= LIE_TICKS) discard();
+    }
+
+    @Override
+    protected double getDefaultGravity() {
+        return 0.02;
+    }
+
+    @Override
+    protected float getWaterInertia() {
+        return 0.85f;
+    }
+
+    @Override
+    protected SoundEvent getDefaultHitGroundSoundEvent() {
+        return SoundEvents.TRIDENT_HIT_GROUND;
+    }
+
+    @Override
+    protected ItemStack getDefaultPickupItem() {
+        return new ItemStack(ModItems.KUNAI.get());
+    }
+
+    // ------------------------------------------------------------------ подобрать
+
+    /** Пробежал рядом — не подобрал: только рукой. */
+    @Override
+    public void playerTouch(Player player) {}
+
+    /** Воткнутый виден прицелу. */
+    @Override
+    public boolean isPickable() {
+        return inGround;
+    }
+
+    @Override
+    public float getPickRadius() {
+        return inGround ? 0.25f : 0f;
+    }
+
+    /** Удар по кунаю ничего не делает; «не атакуемую» стрелу сервер счёл бы взломом и отключил бы игрока. */
+    @Override
+    public boolean isAttackable() {
+        return true;
+    }
+
+    @Override
+    public boolean skipAttackInteraction(Entity attacker) {
+        return true;
+    }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand) {
+        if (!inGround || hand != InteractionHand.MAIN_HAND || pickup != Pickup.ALLOWED && !player.hasInfiniteMaterials()) return InteractionResult.PASS;
+        // В слоте один кунай: пустая рука берёт его в себя, рука с кунаем — в свободный слот; места нет — остаётся торчать.
+        ItemStack held = player.getMainHandItem();
+        int slot = held.isEmpty() ? player.getInventory().selected : held.getItem() instanceof KunaiItem ? player.getInventory().getFreeSlot() : -1;
+        if (slot < 0) return InteractionResult.PASS;
+        if (!level().isClientSide) {
+            player.getInventory().setItem(slot, getPickupItem());
+            playSound(SoundEvents.ITEM_PICKUP, 0.4f, 1.4f);
+            discard();
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide);
+    }
+}

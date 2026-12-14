@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "equipment",
+  "ingredients": [{ "item": "chakrajutsu:kunai" }, { "tag": "c:dyes/purple" }],
+  "result": { "id": "chakrajutsu:kiriko_kunai", "count": 1 }
+}

@@ -8,6 +8,9 @@
 - A strike that kills gives no rebound: you keep flying past on your momentum.
 - Legs take twice as long to fill.
 - An unrolled scroll must stay in your hotbar: put it away or drop it and the training stops.
+- Kunai: LMB is a quick stab, tapping RMB deflects incoming kunai, arrows and snowballs, holding and releasing RMB throws it.
+- A thrown kunai flies straight through enemies and sticks in the first block. Right-click it with an empty hand to take it back.
+- Kiriko's Kunai: the same kunai with its own look, crafted from a kunai and purple dye.
 
 **RU**
 - Скакать вокруг врага без конца больше нельзя: удар с налёта не прибавляет скорости, а отскок от врага сохраняет 80%. От земли и стен по-прежнему 95%.
@@ -15,6 +18,9 @@
 - Удар, который убил, не даёт отскока: летишь дальше по инерции.
 - Ноги заряжаются вдвое дольше.
 - Развёрнутый свиток должен лежать в хотбаре: убрал или выкинул — обучение прерывается.
+- Кунай: ЛКМ — быстрый удар, короткое ПКМ отбивает летящие кунаи, стрелы и снежки, подержать и отпустить ПКМ — бросок.
+- Брошенный кунай пролетает врагов насквозь и втыкается в первый блок. Забрать его — ПКМ пустой рукой.
+- Кунай Кирико: тот же кунай с другим видом, крафт — кунай и фиолетовый краситель.
 
 ## 0.7.2-alpha
 
@@ -65,6 +71,7 @@
 - Киношные полосы в прыжках и рывках на чакре. Надписи в медитации — у правого края экрана.
 - Чакра в технику — кнопка мыши 5. Если играл в 0.7.0, поменяй её в настройках управления сам.
 - 0.7.1 нужна и серверу, и всем игрокам: с 0.7.0 она не соединяется.
+
 ## 0.7.0-alpha
 
 **EN**
