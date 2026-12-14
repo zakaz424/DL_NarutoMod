@@ -31,7 +31,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * Движения на чакре ног — на стороне клиента (движение игрока в Minecraft считает клиент, сервер списывает чакру):
  * усиленный прыжок (только с зажатым шифтом; с направлением — под 45°), рывок в воздухе при отпускании R,
- * зацеп за стену в воздухе (Shift, смотришь на стену; отпустил Shift — рывок), хождение по воде и по стенам,
+ * зацеп за стену в воздухе (Shift, смотришь на стену; пробел — рывок, отпустил Shift — падает), хождение по воде и по стенам,
  * ловкость в полёте (дольше зависание в верхней точке, медленнее падение). Ужас: ввод движения обнуляется.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
@@ -1607,6 +1607,7 @@ public final class ClientMovement {
         grabSide = side;
         grabTicks = 0;
         grabCtrl = Minecraft.getInstance().options.keySprint.isDown();
+        grabJump = Minecraft.getInstance().options.keyJump.isDown();
         PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.WALL_GRAB, 0f));
         BlockState state = p.level().getBlockState(at);
         p.playSound(state.getSoundType(p.level(), at, p).getHitSound(), 0.8f, 0.8f);
@@ -1619,7 +1620,7 @@ public final class ClientMovement {
     }
 
     /** Ctrl был зажат ещё до зацепа — в ходьбу по стене переводит только новое нажатие. */
-    private static boolean grabCtrl;
+    private static boolean grabCtrl, grabJump;
     /**
      * Притягивание: Shift зажат, взгляд на стену дальше блока (угол с нормалью меньше 60°). С чакрой в ногах (≥6) —
      * рывок к стене до 6…8 блоков (чакра из ног пропорционально расстоянию), без неё — тянется до 3 блоков (мягко,
@@ -1874,7 +1875,7 @@ public final class ClientMovement {
         p.resetFallDistance();
     }
 
-    /** Висит у стены от ~2,5 с у новичка до ~7,5 с (Access.hangTicks: ловкость и телесная сила), можно вертеть камерой и копить чакру. Отпустил Shift — рывок. */
+    /** Висит у стены от ~2,5 с у новичка до ~7,5 с (Access.hangTicks: ловкость и телесная сила), можно вертеть камерой и копить чакру. Пробел — рывок, отпустил Shift — падает. */
     private static void tickGrab(LocalPlayer p) {
         Direction d = WallState.into(grabSide);
         Vec3 out = WallState.out(grabSide);
@@ -1915,6 +1916,13 @@ public final class ClientMovement {
         boolean ctrl = Minecraft.getInstance().options.keySprint.isDown();
         if (ctrl && !grabCtrl && walkFromGrab(p, d)) return;
         grabCtrl = ctrl;
+        // Пробел нажат заново (а не держится ещё с прыжка) — рывок, даже если Shift отпущен в этот же миг.
+        boolean jump = Minecraft.getInstance().options.keyJump.isDown();
+        if (jump && !grabJump) {
+            letGo(p, out, under);
+            return;
+        }
+        grabJump = jump;
         if (!inShift && ledge && lookingAtLedge(p, d)) {
             // Взгляд на уступ — взбирается наверх (чакра не тратится).
             boolean xAxisL = d.getAxis() == Direction.Axis.X;
@@ -1931,8 +1939,8 @@ public final class ClientMovement {
                 return;
             }
         }
-        if (!inShift) {
-            letGo(p, out, under);
+        if (!inShift) { // просто отцепился
+            endGrab(p, new Vec3(0, -0.1, 0));
             return;
         }
         p.setDeltaMovement(Vec3.ZERO);
@@ -1940,7 +1948,7 @@ public final class ClientMovement {
     }
 
     /**
-     * Отпустил Shift — рывок, без чакры слабый, с чакрой как Ctrl-рывок. Смотришь вверх — вертикально вверх вдоль стены;
+     * Пробел на зацепе — рывок, без чакры слабый, с чакрой как Ctrl-рывок. Смотришь вверх — вертикально вверх вдоль стены;
      * в стену — отталкивается вверх и в обратную сторону; вниз — только если смотришь вниз; иначе — по взгляду.
      */
     private static void letGo(LocalPlayer p, Vec3 out, boolean under) {
@@ -2338,7 +2346,7 @@ public final class ClientMovement {
             if (AimJump.resting() && (keys.keyShift.isDown() || keys.keySprint.isDown())) in.jumping = false;
             if (Rhythm.focusing() || Rhythm.clinging() || AimJump.active() || TargetDash.active() || edgeHeld) in.forwardImpulse = in.leftImpulse = 0;
             if (wallSide >= 0 || grabSide >= 0) {
-                if (grabSide >= 0) in.jumping = false; // на зацепе W/прыжок ничего не делают: рывок — отпусканием Shift
+                if (grabSide >= 0) in.jumping = false; // на зацепе W ничего не делает, а пробел — рывок (tickGrab)
                 in.forwardImpulse = 0;
                 in.leftImpulse = 0;
             }

@@ -636,6 +636,16 @@ public final class Rhythm {
         return swallow;
     }
 
+    /** Не оттолкнётся от этой стены — будет больно: уже бьётся о неё или подлетает быстрее Momentum.FROM. */
+    private static boolean threatens(LocalPlayer p) {
+        if (cling > 0) return crashed || slam >= Momentum.FROM;
+        return !landed && landing > 0 && Math.abs(landingNormal.y) < 0.5 && Math.max(p.getDeltaMovement().length(), speed()) >= Momentum.FROM;
+    }
+
+    private static final int CALM = 0x58B4FF, DANGER = 0xFF2A2A;
+    /** Цвет виньетки: красная, если без отскока ждёт урон; пока тает, цвет прежний. */
+    private static int tint = CALM;
+
     /** Виньетка, пока можно нажать и пока персонаж висит; стрелка подходит к прицелу к моменту приземления. */
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
@@ -647,11 +657,13 @@ public final class Rhythm {
         float left = open ? cling > 0 ? (cling - part) / AFTER_LATE : Math.max(0f, (ahead + after() - (landed ? groundTicks + part : 0f)) / (BEFORE + AFTER)) : 0f;
         float want = hang ? focus > 0 ? 0.6f + 0.4f * (1f - (focus - part) / FOCUS) : 0.6f : open ? 0.3f + 0.6f * left : 0f;
         shownVignette += (want - shownVignette) * (want > shownVignette ? 0.5f : 0.25f);
+        if (hang) tint = CALM;
+        else if (open) tint = threatens(mc.player) ? DANGER : CALM;
         int w = g.guiWidth(), h = g.guiHeight();
         Matrix4f m = g.pose().last().pose();
         if (shownVignette > 0.02f) {
             int band = (int) (Math.min(w, h) * (0.10f + 0.20f * shownVignette));
-            int edge = SpeedLines.argb(0.20f + 0.45f * shownVignette, 0x58B4FF), clear = SpeedLines.argb(0f, 0x58B4FF);
+            int edge = SpeedLines.argb(0.20f + 0.45f * shownVignette, tint), clear = SpeedLines.argb(0f, tint);
             VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
             InfuseMarkers.quad(vc, m, 0, 0, w, 0, w, band, 0, band, edge, edge, clear, clear);
             InfuseMarkers.quad(vc, m, 0, h - band, w, h - band, w, h, 0, h, clear, clear, edge, edge);
