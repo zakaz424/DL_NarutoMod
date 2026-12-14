@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.5-alpha
+
+**EN**
+- Clones no longer stare at you: they watch your enemy, and when there is none they guard, each looking outward its own way. Right after they appear and while you form seals they look where you look.
+
+**RU**
+- Клоны больше не пялятся на тебя: смотрят на твоего противника, а если его нет — сторожат, каждый глядит наружу в свою сторону. Сразу после появления и пока ты складываешь печати — туда же, куда ты.
+
 ## 0.7.4-alpha
 
 **EN**

@@ -15,7 +15,7 @@ import net.chakrajutsu.chakra.ModAttachments;
 
 /**
  * Двойник отвлекает: кружит вокруг ближайшего противника хозяина, подскакивает и замахивается (удара нет — он пустой),
- * сманивает на себя мобов, которые охотятся за хозяином. Противника нет — бегает возле хозяина.
+ * сманивает на себя мобов, которые охотятся за хозяином. Противника нет — обходит хозяина кругом и сторожит: смотрит наружу, каждый двойник в свою сторону, и никогда на самого хозяина.
  */
 final class DistractGoal extends Goal {
     /** Как далеко от хозяина ищет противника и как далеко сам от него отходит (блоки). */
@@ -27,12 +27,18 @@ final class DistractGoal extends Goal {
     /** Раз в секунду моб рядом, нацеленный на хозяина, с такой вероятностью переключается на двойника. */
     private static final float LURE = 0.2f;
     private static final double LURE_RANGE = 10;
+    /** Сторожит: насколько взгляд гуляет в стороны от «наружу» и ближе какого угла к хозяину не поворачивается (градусы). */
+    private static final float GLANCE = 60, OFF_OWNER = 60;
+    /** Появившись, столько тиков смотрит туда же, куда хозяин: не отличить, кто настоящий. */
+    private static final int SAME_LOOK = 25;
 
     private final CloneEntity clone;
     private Player owner;
     private LivingEntity enemy;
     private double angle;
-    private int turn = 1, seek, lure, step, swing, hop;
+    private double home;
+    private float glance, nod;
+    private int turn = 1, seek, lure, step, swing, hop, look, age;
 
     DistractGoal(CloneEntity clone) {
         this.clone = clone;
@@ -58,7 +64,10 @@ final class DistractGoal extends Goal {
     @Override
     public void start() {
         var random = clone.getRandom();
-        angle = random.nextDouble() * Math.PI * 2;
+        Vec3 from = clone.position().subtract(owner.position());
+        angle = from.horizontalDistance() < 0.3 ? random.nextDouble() * Math.PI * 2 : Math.atan2(from.z, from.x);
+        home = Mth.lerp(random.nextDouble(), HOME_MIN, HOME_MAX);
+        step = SAME_LOOK / 2 + random.nextInt(SAME_LOOK);
         turn = random.nextBoolean() ? 1 : -1;
         swing = 10 + random.nextInt(15);
         hop = 20 + random.nextInt(40);
@@ -85,13 +94,16 @@ final class DistractGoal extends Goal {
             lure();
         }
         LivingEntity around = enemy != null ? enemy : owner;
-        clone.getLookControl().setLookAt(enemy != null ? enemy : owner, 30f, 30f);
+        age++;
+        if (enemy != null) clone.getLookControl().setLookAt(enemy, 30f, 30f);
+        else watch();
         if (--step <= 0) {
             step = enemy != null ? 6 + random.nextInt(6) : 15 + random.nextInt(30);
             if (random.nextInt(5) == 0) turn = -turn;
-            angle += turn * (enemy != null ? 0.6 + random.nextDouble() * 0.5 : 0.8 + random.nextDouble() * 1.6);
-            double ring = (enemy != null ? Mth.lerp(random.nextDouble(), RING_MIN, RING_MAX) + enemy.getBbWidth() / 2
-                    : Mth.lerp(random.nextDouble(), HOME_MIN, HOME_MAX));
+            // Возле хозяина идёт по кругу, а не через середину: иначе бежал бы лицом к нему.
+            angle += turn * (enemy != null ? 0.6 + random.nextDouble() * 0.5 : 0.4 + random.nextDouble() * 0.6);
+            home = Mth.clamp(home + random.nextDouble() - 0.5, HOME_MIN, HOME_MAX);
+            double ring = enemy != null ? Mth.lerp(random.nextDouble(), RING_MIN, RING_MAX) + enemy.getBbWidth() / 2 : home;
             Vec3 to = around.position().add(Math.cos(angle) * ring, 0, Math.sin(angle) * ring);
             boolean far = clone.distanceToSqr(around) > 64;
             clone.getNavigation().moveTo(to.x, to.y, to.z, far ? 1.6 : enemy != null ? 1.35 : 1.1);
@@ -105,6 +117,27 @@ final class DistractGoal extends Goal {
             swing = 12 + random.nextInt(25);
             if (enemy != null && !ownerBusy() && clone.distanceTo(enemy) < enemy.getBbWidth() / 2 + 3.2) clone.swing(InteractionHand.MAIN_HAND);
         }
+    }
+
+    /** Противника нет: взгляд наружу, от хозяина. Только что появился или хозяин складывает печати — туда же, куда он. */
+    private void watch() {
+        var random = clone.getRandom();
+        if (--look <= 0) {
+            look = 30 + random.nextInt(60);
+            glance = (random.nextFloat() * 2 - 1) * GLANCE;
+            nod = (random.nextFloat() * 2 - 1) * 0.12f;
+        }
+        Vec3 his = Vec3.directionFromRotation(0, owner.getYHeadRot());
+        Vec3 out = new Vec3(clone.getX() - owner.getX(), 0, clone.getZ() - owner.getZ());
+        out = out.length() < 0.3 ? his : out.normalize();
+        boolean same = age < SAME_LOOK || ownerBusy();
+        Vec3 way = same ? his : out.yRot(glance * Mth.DEG_TO_RAD);
+        // Хозяин на пути взгляда — глаза уходят мимо него, в ту же сторону.
+        Vec3 to = out.scale(-1);
+        if (way.dot(to) > Math.cos(OFF_OWNER * Mth.DEG_TO_RAD)) way = to.yRot((to.z * way.x - to.x * way.z >= 0 ? 1 : -1) * OFF_OWNER * Mth.DEG_TO_RAD);
+        double up = same ? owner.getLookAngle().y : nod;
+        Vec3 eye = clone.getEyePosition();
+        clone.getLookControl().setLookAt(eye.x + way.x * 8, eye.y + up * 8, eye.z + way.z * 8, 12f, 20f);
     }
 
     private boolean ownerBusy() {

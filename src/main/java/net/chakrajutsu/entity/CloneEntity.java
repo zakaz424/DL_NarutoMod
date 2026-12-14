@@ -22,7 +22,6 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
@@ -92,8 +91,7 @@ public class CloneEntity extends PathfinderMob {
         goalSelector.addGoal(1, new DistractGoal(this));
         // Хозяин погиб или далеко — просто бродит.
         goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 1.0));
-        goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8f));
-        goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(3, new RandomLookAroundGoal(this));
     }
 
     /** Замахи: у обычных мобов взмах руки сам не идёт. */
