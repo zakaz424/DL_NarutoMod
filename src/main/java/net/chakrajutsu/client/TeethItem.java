@@ -13,6 +13,11 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MaceItem;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.TieredItem;
+import net.minecraft.world.item.TridentItem;
+import net.chakrajutsu.item.KunaiItem;
 import net.chakrajutsu.network.HandPosePayload;
 
 /**
@@ -37,6 +42,7 @@ public final class TeethItem {
     static boolean carries(AbstractClientPlayer p) {
         ItemStack s = stack(p);
         if (s.isEmpty() || s.getItem() instanceof BlockItem b && b.getBlock().defaultBlockState().blocksMotion()) return false;
+        if (KunaiStance.active(p)) return false;
         long now = Util.getMillis();
         long[] until = UNTIL.computeIfAbsent(p.getId(), k -> new long[2]);
         if (p.swinging || p.isUsingItem() || p == Minecraft.getInstance().player && MoveAnim.hitting()) {
@@ -74,13 +80,40 @@ public final class TeethItem {
         return p.getMainHandItem().isEmpty() ? p.getOffhandItem() : p.getMainHandItem();
     }
 
-    /** От третьего лица: поперёк рта, рукоятью вбок. */
+    /** Размер предмета в зубах от третьего и от первого лица. */
+    private static final float SIZE = 0.55f, SIZE_FIRST = 0.34f;
+
+    /**
+     * Где у оружия и инструмента рукоять: сколько пикселей от середины рисунка вдоль него, к нижнему левому углу; NaN — предмет без
+     * рукояти, его держат за середину.
+     */
+    private static float grip(ItemStack s) {
+        var item = s.getItem();
+        if (item instanceof KunaiItem) return 3.5f;
+        if (item instanceof SwordItem) return 7f;
+        if (item instanceof TridentItem) return 5f;
+        return item instanceof TieredItem || item instanceof MaceItem ? 6f : Float.NaN;
+    }
+
+    /** Кунай лежит ребром вперёд: зубы сжимают плоские стороны рукояти. Чуть довёрнут, чтобы клинок читался. */
+    private static final float EDGE = 75f;
+
+    /** Предмет лежит вдоль оси X, клинок — в сторону −X; сдвигает его так, чтобы у рта была рукоять. */
+    private static void hold(PoseStack ps, ItemStack s) {
+        float grip = grip(s);
+        if (Float.isNaN(grip)) return;
+        ps.translate(-grip / 16f, 0f, 0f);
+        if (s.getItem() instanceof KunaiItem) ps.mulPose(Axis.XP.rotationDegrees(EDGE));
+    }
+
+    /** От третьего лица: поперёк рта, рукоятью в зубах, клинком наружу. */
     static void renderOnHead(PoseStack ps, MultiBufferSource buffers, int light, net.minecraft.world.entity.LivingEntity p, ItemStack s, PlayerModel<?> m) {
         if (s.isEmpty()) return;
         ps.pushPose();
         m.head.translateAndRotate(ps);
         ps.translate(0f, -1.7f / 16f, -4.7f / 16f);
-        ps.scale(0.55f, -0.55f, -0.55f);
+        ps.scale(SIZE, -SIZE, -SIZE);
+        hold(ps, s);
         ps.mulPose(Axis.ZP.rotationDegrees(45f)); // рисунок предмета идёт по диагонали — кладём горизонтально
         Minecraft.getInstance().gameRenderer.itemInHandRenderer.renderItem(p, s, ItemDisplayContext.FIXED, false, ps, buffers, light);
         ps.popPose();
@@ -94,8 +127,9 @@ public final class TeethItem {
         ps.pushPose();
         ps.translate(0.42f * (1f - t), -0.5f + 0.3f * t, -0.45f + 0.03f * t);
         ps.mulPose(Axis.XP.rotationDegrees(-25f));
+        ps.scale(SIZE_FIRST, SIZE_FIRST, SIZE_FIRST);
+        hold(ps, s);
         ps.mulPose(Axis.ZP.rotationDegrees(45f * t));
-        ps.scale(0.34f, 0.34f, 0.34f);
         Minecraft.getInstance().gameRenderer.itemInHandRenderer.renderItem(p, s, ItemDisplayContext.FIXED, false, ps, buffers, light);
         ps.popPose();
     }

@@ -68,6 +68,9 @@ public class CastState {
 
     /** До этого игрового времени кунай в руке отбивает снаряды спереди. */
     public long parryUntil;
+    /** Замахнулся кунаем: в этот тик он вылетит из руки (0 — не бросает). */
+    public long throwAt;
+    public net.minecraft.world.InteractionHand throwHand = net.minecraft.world.InteractionHand.MAIN_HAND;
 
     /** Тик последней проверки «сбили ли каст» (удар и отбрасывание — одна проверка). */
     public long interruptRoll = -1;

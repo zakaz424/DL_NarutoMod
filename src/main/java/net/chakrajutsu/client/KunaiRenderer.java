@@ -13,9 +13,16 @@ import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.chakrajutsu.entity.ThrownKunai;
 
-/** Летящий и воткнутый кунай — модель самого предмета остриём вперёд. */
+/**
+ * Летящий и воткнутый кунай — модель самого предмета остриём вперёд. Воткнутые торчат каждый по-своему: повёрнуты вокруг себя
+ * как попало и чуть наклонены. Угол берётся из номера куная, поэтому у всех игроков и после перезахода он один и тот же.
+ */
 final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
     private static final float SIZE = 0.75f;
+    /** Остриё впереди точки удара на столько блоков: в блок уходит только оно. */
+    private static final float AHEAD = -0.3f;
+    /** Самый большой наклон воткнутого (градусы); положе STEEP к грани он от наклона не станет — остриё останется в блоке. */
+    private static final float TILT = 20f, STEEP = 35f;
 
     private final ItemRenderer items;
 
@@ -26,18 +33,42 @@ final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
 
     @Override
     public void render(ThrownKunai kunai, float yaw, float partial, PoseStack ps, MultiBufferSource buffers, int light) {
+        float turn = Mth.lerp(partial, kunai.yRotO, kunai.getYRot()), pitch = Mth.lerp(partial, kunai.xRotO, kunai.getXRot()), roll = 45f;
+        if (kunai.stuck()) {
+            long bits = kunai.getUUID().getLeastSignificantBits();
+            float a = (bits & 0x3FF) / 1023f * Mth.TWO_PI, much = (bits >> 10 & 0x3FF) / 1023f;
+            roll = (bits >> 20 & 0x3FF) / 1024f * 360f;
+            float tilt = TILT * Mth.sqrt(much) * room(kunai, turn, pitch, a);
+            turn += tilt * Mth.cos(a) / Math.max(0.3f, Mth.cos(pitch * Mth.DEG_TO_RAD));
+            pitch += tilt * Mth.sin(a);
+        }
         ps.pushPose();
-        ps.mulPose(Axis.YP.rotationDegrees(Mth.lerp(partial, kunai.yRotO, kunai.getYRot()) - 90f));
-        ps.mulPose(Axis.ZP.rotationDegrees(Mth.lerp(partial, kunai.xRotO, kunai.getXRot())));
+        ps.mulPose(Axis.YP.rotationDegrees(turn - 90f));
+        ps.mulPose(Axis.ZP.rotationDegrees(pitch));
         float shake = kunai.shakeTime - partial;
         if (shake > 0f) ps.mulPose(Axis.ZP.rotationDegrees(-Mth.sin(shake * 3f) * shake));
-        ps.mulPose(Axis.XP.rotationDegrees(45f));
-        ps.translate(-0.3f, 0f, 0f); // в блок уходит только остриё
+        ps.mulPose(Axis.XP.rotationDegrees(roll));
+        ps.translate(AHEAD, 0f, 0f);
         ps.scale(SIZE, SIZE, SIZE);
         ps.mulPose(Axis.ZP.rotationDegrees(-45f)); // на рисунке остриё смотрит вправо вверх
         items.renderStatic(kunai.shown(), ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, ps, buffers, kunai.level(), kunai.getId());
         ps.popPose();
         super.render(kunai, yaw, partial, ps, buffers, light);
+    }
+
+    /** Какую долю наклона в сторону a можно дать: вошёл почти вдоль грани — наклон от блока вытащил бы остриё. */
+    private static float room(ThrownKunai kunai, float turn, float pitch, float a) {
+        if (kunai.face() == null) return 0.5f;
+        float k = 1f;
+        for (int i = 0; i < 4; i++, k -= 0.25f) {
+            float y = turn + TILT * k * Mth.cos(a) / Math.max(0.3f, Mth.cos(pitch * Mth.DEG_TO_RAD)), x = pitch + TILT * k * Mth.sin(a);
+            float rx = x * Mth.DEG_TO_RAD, ry = y * Mth.DEG_TO_RAD;
+            var n = kunai.face().getNormal();
+            // Углы стрелы: yaw от +Z к +X, pitch вверх.
+            float into = -(n.getX() * Mth.sin(ry) * Mth.cos(rx) + n.getY() * Mth.sin(rx) + n.getZ() * Mth.cos(ry) * Mth.cos(rx));
+            if (into >= Mth.sin(STEEP * Mth.DEG_TO_RAD)) return k;
+        }
+        return 0f;
     }
 
     @Override

@@ -387,6 +387,11 @@ public final class MoveAnim {
         return s.weight > 0f || s.roll != 0f || Math.abs(s.leanX) + Math.abs(s.leanZ) > 0.01f || Math.abs(s.drop) > 0.01f;
     }
 
+    /** Сейчас рисуется модель этого игрока целиком (не рука от первого лица). */
+    static boolean drawing(Player p) {
+        return drawn == p;
+    }
+
     static void end() {
         drawn = null;
         upright = false;

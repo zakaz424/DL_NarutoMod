@@ -149,6 +149,7 @@ public final class HandAnimation {
             if (!carried && (player.swinging || player.isUsingItem() || MoveAnim.hitting())) teeth = 0f;
         }
         if (raise < 0.02f) {
+            if (KunaiStance.renderFirstPerson(event, player)) return;
             if (teeth > 0.05f && !TeethItem.stack(player).isEmpty()) {
                 event.setCanceled(true);
                 if (event.getHand() == InteractionHand.MAIN_HAND) {
@@ -221,7 +222,7 @@ public final class HandAnimation {
      * Ставит руку так, чтобы кисть оказалась в точке H перед камерой, а плечо — внизу сбоку экрана.
      * Модель руки: от плеча к кисти по +Y модели (12 пикселей), центр кисти — в pivot + (±1, 10, 0) px.
      */
-    private static void placeArm(PoseStack ps, int side, float[] p, float lift, boolean slim) {
+    static void placeArm(PoseStack ps, int side, float[] p, float lift, boolean slim) {
         Vector3f hand = new Vector3f(side * p[0], p[1] - lift, p[2]);
         Vector3f shoulder = new Vector3f(side * 0.42f, -0.85f - lift, -0.22f + p[4] * 0.004f);
         Vector3f dir = new Vector3f(hand).sub(shoulder).normalize();
@@ -360,6 +361,10 @@ public final class HandAnimation {
                         player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG));
             }
             if (TeethItem.inTeeth(player)) TeethItem.renderOnHead(ps, buffers, light, player, TeethItem.stack(player), m);
+            if (pose[0] == 0 && KunaiStance.active(player)) {
+                KunaiStance.render(ps, buffers, light, player, m);
+                return;
+            }
             if (pose[0] == 0) {
                 float run = BodyPose.run(player);
                 if (run <= 0.02f) return;

@@ -1,0 +1,317 @@
+package net.chakrajutsu.client;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.PlayerModel;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerModelPart;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.item.KunaiItem;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.RenderHandEvent;
+import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * Кунай в руке, пока держат ПКМ: защитная стойка. Рука согнута в локте, кулак перед грудью, остриё вперёд и вбок, вторая рука
+ * отведена назад, корпус развёрнут, колени чуть согнуты. Отпустил — рука сперва прижимает кунай к себе, потом резко разгибается, и он улетает
+ * (сервер бросает его в этот же момент, KunaiThrow). Стойку и бросок у других игроков клиент узнаёт сам: ваниль рассылает, чем занята рука.
+ */
+@EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
+public final class KunaiStance {
+    /** Бросок по времени (секунды): до PULL прижимает к себе, до OUT разгибает, до HOLD рука вытянута, к REST возвращается. */
+    private static final float PULL = 0.09f, OUT = 0.18f, HOLD = 0.32f, REST = 0.52f;
+    /** В этот миг броска кунай уже не в руке. */
+    private static final float GONE = KunaiItem.WINDUP_TICKS / 20f;
+    /** За сколько секунд встаёт в стойку и выходит из неё. */
+    private static final float ENTER = 0.13f, LEAVE = 0.2f;
+
+    /** Рука с кунаем: плечо x, y, z и сгиб локтя x, y, z (радианы, для правой; у левой y и z наоборот). */
+    private static final float[] GUARD = {-0.72f, -0.32f, 0.1f, -1.42f, -0.75f, 0f}, DRAWN = {-0.2f, 0.1f, 0.35f, -2.15f, -0.6f, 0f},
+            THROWN = {-1.5f, -0.12f, 0f, -0.06f, 0f, 0f};
+    /** Вторая рука: отведена назад; при броске чуть дальше. */
+    private static final float[] BACK = {0.75f, 0.1f, -0.42f, -0.55f, 0f, 0f}, BACK_THROW = {0.95f, 0.1f, -0.5f, -0.35f, 0f, 0f};
+    /** Куда смотрит остриё (для правой руки: вбок к середине, вверх, вперёд) в стойке, в замахе и в броске. */
+    private static final float[] BLADE_GUARD = {0.5f, 0.22f, 0.84f}, BLADE_DRAWN = {0.15f, 0.55f, 0.8f}, BLADE_THROWN = {0.05f, 0.05f, 1f};
+    /** Поворот корпуса плечом вперёд (радианы): стойка, замах, бросок. */
+    private static final float TWIST_GUARD = -0.35f, TWIST_DRAWN = 0.15f, TWIST_THROWN = -0.6f;
+    /** Колени согнуты: таз ниже на столько пикселей, стопы вперёд и назад от него. */
+    private static final float DROP = 1.4f, STEP = 3.4f, BONE = 6f;
+
+    /** Середина рукояти от середины модели куная вдоль него (пиксели) и размер в руке. */
+    private static final float GRIP = -3.5f, SIZE = 0.72f, SIZE_FIRST = 0.5f;
+
+    private static final class State {
+        float weight;
+        long last, since, thrown;
+        boolean using;
+        int ticks;
+        HumanoidArm side = HumanoidArm.RIGHT;
+        ItemStack stack = ItemStack.EMPTY;
+        /** Насколько тело (корпус и ноги) в стойке в этом кадре; углы ног {бедро, колено} правой и левой. */
+        float body;
+        boolean legs;
+        final float[][] knees = new float[2][2];
+    }
+
+    private static final Map<Integer, State> STATES = new HashMap<>();
+
+    private static State update(AbstractClientPlayer p) {
+        State s = STATES.computeIfAbsent(p.getId(), k -> new State());
+        long now = Util.getMillis();
+        if (now == s.last) return s;
+        float dt = s.last == 0 || now - s.last > 500 ? 1f : (now - s.last) / 1000f;
+        s.last = now;
+        boolean using = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
+        if (using) {
+            if (!s.using) s.since = now;
+            s.ticks = p.getTicksUsingItem();
+            s.side = p.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
+            s.stack = p.getUseItem().copy();
+        } else if (s.using && s.ticks >= KunaiItem.THROW_TICKS - 1 && p.isAlive() && held(p, s.side).getItem() instanceof KunaiItem) {
+            s.thrown = now;
+        }
+        s.using = using;
+        // Коротко нажал — отбивает: стойка держится всё окно отбивания, даже если кнопку уже отпустил.
+        boolean parry = now - s.since < KunaiItem.PARRY_TICKS * 50L && s.thrown < s.since;
+        if (!using && parry && !(held(p, s.side).getItem() instanceof KunaiItem)) parry = false;
+        s.weight = Mth.clamp(s.weight + (using || parry || time(s) < HOLD ? dt / ENTER : -dt / LEAVE), 0f, 1f);
+        return s;
+    }
+
+    private static ItemStack held(AbstractClientPlayer p, HumanoidArm side) {
+        return p.getMainArm() == side ? p.getMainHandItem() : p.getOffhandItem();
+    }
+
+    /** Секунд с начала броска. */
+    private static float time(State s) {
+        return s.thrown == 0 ? 1.0E6f : (s.last - s.thrown) / 1000f;
+    }
+
+    /** Рука с кунаем сейчас в стойке или бросает: остальные позы рук ждут. */
+    static boolean active(AbstractClientPlayer p) {
+        return HandAnimation.poseOf(p)[0] == 0 && BodyPose.sit(p) <= 0f && !p.isSleeping() && !p.isSwimming() && !p.isFallFlying() && update(p).weight > 0.01f;
+    }
+
+    /** Предмет в этой руке рисует стойка, а не ваниль. */
+    public static boolean holds(LivingEntity e, HumanoidArm arm) {
+        return e instanceof AbstractClientPlayer p && active(p) && STATES.get(p.getId()).side == arm;
+    }
+
+    private static boolean inHand(AbstractClientPlayer p, State s) {
+        float t = time(s);
+        return t >= GONE && t < REST ? false : held(p, s.side).getItem() instanceof KunaiItem;
+    }
+
+    static void reset() {
+        STATES.clear();
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        reset();
+    }
+
+    // ------------------------------------------------------------------ поза по времени
+
+    /** Значение в этом кадре из трёх: стойка, прижал к себе, выбросил. */
+    private static float at(State s, float guard, float drawn, float thrown) {
+        float t = time(s);
+        if (t < PULL) return Mth.lerp(ease(t / PULL), guard, drawn);
+        if (t < OUT) return Mth.lerp(ease((t - PULL) / (OUT - PULL)), drawn, thrown);
+        if (t < HOLD || !s.using && t < REST) return thrown;
+        return t < REST ? Mth.lerp(ease((t - HOLD) / (REST - HOLD)), thrown, guard) : guard;
+    }
+
+    private static float[] at(State s, float[] guard, float[] drawn, float[] thrown) {
+        float[] out = new float[guard.length];
+        for (int i = 0; i < out.length; i++) out[i] = at(s, guard[i], drawn[i], thrown[i]);
+        return out;
+    }
+
+    private static float ease(float t) {
+        return t * t * (3f - 2f * t);
+    }
+
+    // ------------------------------------------------------------------ от третьего лица
+
+    /** Руки, а если стоит на земле — и ноги рисует слой: ванильные прячутся. */
+    @SubscribeEvent(priority = EventPriority.LOW)
+    public static void onRenderPre(RenderPlayerEvent.Pre event) {
+        if (!(event.getEntity() instanceof AbstractClientPlayer p) || !active(p)) return;
+        State s = STATES.get(p.getId());
+        PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
+        m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
+        boolean free = !p.isPassenger() && !p.isInWater() && BodyPose.run(p) <= 0.02f;
+        s.body = free ? ease(s.weight) * (1f - MoveAnim.weight(p)) : 0f;
+        // Поножи и ботинки не сгибаются: в них ноги просто расставлены.
+        s.legs = s.body > 0.01f && p.getItemBySlot(EquipmentSlot.LEGS).isEmpty() && p.getItemBySlot(EquipmentSlot.FEET).isEmpty();
+        if (s.legs) m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = false;
+    }
+
+    /** Корпус, плечи и ноги модели после ванильной анимации (PlayerModelMixin, следом за MoveAnim). */
+    public static void pose(PlayerModel<?> m, Player player) {
+        if (!(player instanceof AbstractClientPlayer p) || !MoveAnim.drawing(p) || !active(p)) return;
+        State s = STATES.get(p.getId());
+        int right = s.side == HumanoidArm.RIGHT ? 1 : -1;
+        float b = s.body, twist = at(s, TWIST_GUARD, TWIST_DRAWN, TWIST_THROWN) * right * b;
+        m.body.yRot = Mth.lerp(b, m.body.yRot, twist);
+        for (int side = -1; side <= 1; side += 2) { // плечи идут за корпусом
+            ModelPart arm = side < 0 ? m.rightArm : m.leftArm;
+            arm.x = Mth.lerp(b, arm.x, side * 5f * Mth.cos(twist));
+            arm.z = Mth.lerp(b, arm.z, -side * 5f * Mth.sin(twist));
+        }
+        float walk = Math.min(1f, p.walkAnimation.speed() * 1.5f), drop = s.legs ? DROP * b : 0f;
+        m.head.y += drop;
+        m.body.y += drop;
+        m.rightArm.y += drop;
+        m.leftArm.y += drop;
+        for (int i = 0; i < 2; i++) {
+            ModelPart leg = i == 0 ? m.rightLeg : m.leftLeg;
+            boolean front = (i == 0) == (right > 0);
+            // Стопа: стоя — шаг вперёд или назад, на ходу — вслед за ванильным шагом.
+            float foot = Mth.lerp(walk, front ? -STEP : STEP, Mth.sin(leg.xRot) * 9f), tall = 2f * BONE - DROP;
+            float line = (float) Math.atan2(foot, tall), reach = Math.min(1f, (float) Math.hypot(foot, tall) / (2f * BONE)), knee = (float) Math.acos(reach);
+            if (s.legs) {
+                s.knees[i][0] = Mth.lerp(b, leg.xRot, line - knee);
+                s.knees[i][1] = 2f * knee * b;
+                leg.y += drop;
+            }
+            leg.xRot = Mth.lerp(b, leg.xRot, line);
+            leg.yRot = Mth.lerp(b, leg.yRot, (front ? 0.1f : 0.3f) * (i == 0 ? 1 : -1));
+            leg.zRot = Mth.lerp(b, leg.zRot, (i == 0 ? 1 : -1) * 0.06f);
+        }
+        m.hat.copyFrom(m.head);
+        m.jacket.copyFrom(m.body);
+        m.rightPants.copyFrom(m.rightLeg);
+        m.leftPants.copyFrom(m.leftLeg);
+        // Плечи: нагрудник сидит на них, поэтому их ставим уже здесь.
+        arm(m.rightArm, s, right > 0, 1, m.head.xRot);
+        arm(m.leftArm, s, right < 0, -1, m.head.xRot);
+        m.rightSleeve.copyFrom(m.rightArm);
+        m.leftSleeve.copyFrom(m.leftArm);
+    }
+
+    private static void arm(ModelPart part, State s, boolean blade, int side, float pitch) {
+        float[] a = blade ? at(s, GUARD, DRAWN, THROWN) : at(s, BACK, BACK, BACK_THROW);
+        float w = ease(s.weight), follow = blade ? pitch * at(s, 0.5f, 0.3f, 1f) : 0f;
+        part.xRot = Mth.lerp(w, part.xRot, a[0] + follow);
+        part.yRot = Mth.lerp(w, part.yRot, a[1] * side);
+        part.zRot = Mth.lerp(w, part.zRot, a[2] * side);
+    }
+
+    /** Руки, ноги и кунай — из слоя HandAnimation. */
+    static void render(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, PlayerModel<AbstractClientPlayer> m) {
+        State s = STATES.get(p.getId());
+        boolean slim = p.getSkin().model() == PlayerSkin.Model.SLIM;
+        ResourceLocation skin = p.getSkin().texture();
+        int overlay = LivingEntityRenderer.getOverlayCoords(p, 0f);
+        float w = ease(s.weight);
+        for (int side = 1; side >= -1; side -= 2) {
+            HumanoidArm which = side > 0 ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
+            boolean blade = which == s.side;
+            // Во второй руке что-то есть — она прямая: предмет в ней рисует ваниль.
+            float[] a = blade ? at(s, GUARD, DRAWN, THROWN) : at(s, BACK, BACK, BACK_THROW);
+            float bend = !blade && !held(p, which).isEmpty() ? 0f : w;
+            BentLimb arm = BentLimb.arm(side > 0, slim);
+            arm.pose(side > 0 ? m.rightArm : m.leftArm, a[3] * bend, a[4] * bend * side, a[5] * bend * side);
+            arm.render(ps, buffers, skin, light, overlay, p.isModelPartShown(side > 0 ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE));
+            if (blade && inHand(p, s)) {
+                float[] d = at(s, BLADE_GUARD, BLADE_DRAWN, BLADE_THROWN);
+                Vector3f to = new Vector3f(d[0] * side, -d[1], -d[2]).rotateX(m.head.xRot * at(s, 0.5f, 0.3f, 1f));
+                ps.pushPose();
+                Vector3f fist = arm.end();
+                ps.translate(fist.x, fist.y, fist.z);
+                blade(ps, buffers, light, p, to, new Vector3f(0.45f * side, -1f, 0f), SIZE);
+                ps.popPose();
+            }
+        }
+        if (!s.legs) return;
+        for (int i = 0; i < 2; i++) {
+            BentLimb leg = BentLimb.leg(i == 0);
+            leg.pose(i == 0 ? m.rightLeg : m.leftLeg, s.knees[i][1], 0f, 0f);
+            leg.lean(s.knees[i][0]);
+            leg.render(ps, buffers, skin, light, overlay, p.isModelPartShown(i == 0 ? PlayerModelPart.RIGHT_PANTS_LEG : PlayerModelPart.LEFT_PANTS_LEG));
+        }
+    }
+
+    /** Кунай в кулаке: остриё смотрит по to, плоская сторона — примерно по flat; начало координат — середина рукояти. */
+    private static void blade(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, Vector3f to, Vector3f flat, float size) {
+        ps.mulPose(along(to, flat));
+        ps.scale(size, size, size);
+        float off = -GRIP / 16f / Mth.SQRT_OF_TWO;
+        ps.translate(off, off, 0f);
+        ItemStack stack = STATES.get(p.getId()).stack;
+        Minecraft.getInstance().getItemRenderer().renderStatic(p, stack, ItemDisplayContext.NONE, false, ps, buffers, p.level(), light, OverlayTexture.NO_OVERLAY, p.getId());
+    }
+
+    /** Поворот, после которого диагональ рисунка предмета (рукоять слева внизу, остриё справа вверху) смотрит по to, а лицо рисунка — по flat. */
+    static Quaternionf along(Vector3f to, Vector3f flat) {
+        Vector3f d = new Vector3f(to).normalize(), f = new Vector3f(flat).sub(new Vector3f(d).mul(flat.dot(d))).normalize(), c = new Vector3f(d).cross(f);
+        float h = 1f / Mth.SQRT_OF_TWO;
+        // Столбцы — куда уходят оси x, y, z рисунка: x = (вдоль + поперёк) / √2, y = (вдоль − поперёк) / √2.
+        Vector3f x = new Vector3f(d).add(c).mul(h), y = new Vector3f(d).sub(c).mul(h);
+        return new Quaternionf().setFromNormalized(new Matrix3f(x, y, f));
+    }
+
+    // ------------------------------------------------------------------ от первого лица
+
+    /** Кулак перед камерой {вбок от середины, вверх, вперёд со знаком минус, разворот руки°, наклон°}: стойка, замах, бросок; где ждёт за кадром. */
+    private static final float[] EYE_GUARD = {0.17f, -0.2f, -0.52f, 15f, 0f}, EYE_DRAWN = {0.3f, -0.27f, -0.4f, 25f, 0f}, EYE_THROWN = {0.07f, -0.1f, -0.82f, 0f, 0f};
+    /** Куда смотрит остриё перед камерой: {к середине, вверх, вперёд}. */
+    private static final float[] EDGE_GUARD = {0.62f, 0.42f, 0.66f}, EDGE_DRAWN = {0.25f, 0.6f, 0.75f}, EDGE_THROWN = {0.05f, 0.06f, 1f};
+
+    /** true — эту руку нарисовала стойка. */
+    static boolean renderFirstPerson(RenderHandEvent event, AbstractClientPlayer p) {
+        if (!active(p)) return false;
+        State s = STATES.get(p.getId());
+        HumanoidArm which = event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
+        if (which != s.side) return false;
+        event.setCanceled(true);
+        int side = which == HumanoidArm.RIGHT ? 1 : -1;
+        boolean slim = p.getSkin().model() == PlayerSkin.Model.SLIM;
+        float[] at = at(s, EYE_GUARD, EYE_DRAWN, EYE_THROWN), d = at(s, EDGE_GUARD, EDGE_DRAWN, EDGE_THROWN);
+        float lift = (1f - ease(s.weight)) * 0.6f;
+        PoseStack ps = event.getPoseStack();
+        ps.pushPose();
+        HandAnimation.placeArm(ps, side, at, lift, slim);
+        SplitArms.Arm arm = SplitArms.get(side > 0, slim);
+        arm.reset(side > 0 ? -5f : 5f, slim ? 2.5f : 2f);
+        arm.wrist(0f, 0f, 0f);
+        arm.render(ps, event.getMultiBufferSource(), p.getSkin().texture(), event.getPackedLight(), OverlayTexture.NO_OVERLAY,
+                p.isModelPartShown(side > 0 ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE));
+        ps.popPose();
+        if (inHand(p, s)) {
+            ps.pushPose();
+            ps.translate(at[0] * side, at[1] - lift, at[2]);
+            blade(ps, event.getMultiBufferSource(), event.getPackedLight(), p, new Vector3f(-d[0] * side, d[1], -d[2]), new Vector3f(0.2f * side, 0.6f, 1f), SIZE_FIRST);
+            ps.popPose();
+        }
+        return true;
+    }
+
+    private KunaiStance() {}
+}

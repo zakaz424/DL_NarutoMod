@@ -1,4 +1,9 @@
 {
-  "parent": "minecraft:item/handheld",
-  "textures": { "layer0": "chakrajutsu:item/kiriko_kunai" }
+  "loader": "neoforge:separate_transforms",
+  "gui_light": "front",
+  "textures": { "particle": "chakrajutsu:item/kiriko_kunai" },
+  "base": { "parent": "chakrajutsu:item/kiriko_kunai_held" },
+  "perspectives": {
+    "gui": { "parent": "chakrajutsu:item/kiriko_kunai_icon" }
+  }
 }

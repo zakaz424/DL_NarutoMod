@@ -43,6 +43,8 @@ public class ThrownKunai extends AbstractArrow {
     /** Кого этим броском уже задел: второй раз не ранит. */
     private final IntOpenHashSet struck = new IntOpenHashSet();
     private int lying;
+    /** Грань блока, в которую воткнулся (знает только клиент, который видел удар) — чтобы наклон не вытащил остриё. */
+    private net.minecraft.core.Direction face;
 
     public ThrownKunai(EntityType<? extends ThrownKunai> type, Level level) {
         super(type, level);
@@ -123,6 +125,7 @@ public class ThrownKunai extends AbstractArrow {
     @Override
     protected void onHitBlock(BlockHitResult result) {
         super.onHitBlock(result);
+        face = result.getDirection();
         struck.clear();
     }
 
@@ -156,6 +159,15 @@ public class ThrownKunai extends AbstractArrow {
     /** Пробежал рядом — не подобрал: только рукой. */
     @Override
     public void playerTouch(Player player) {}
+
+    public boolean stuck() {
+        return inGround;
+    }
+
+    /** Грань, в которую он воткнут, или null. */
+    public net.minecraft.core.Direction face() {
+        return face;
+    }
 
     /** Воткнутый виден прицелу. */
     @Override

@@ -1,9 +1,7 @@
 package net.chakrajutsu.item;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.stats.Stats;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,7 +14,6 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.chakrajutsu.chakra.ModAttachments;
-import net.chakrajutsu.entity.ThrownKunai;
 
 /**
  * Кунай. ЛКМ — быстрый удар с уроном каменного меча. Нажатие ПКМ — отбить снаряд, который вот-вот попадёт (KunaiParry);
@@ -25,8 +22,10 @@ import net.chakrajutsu.entity.ThrownKunai;
 public class KunaiItem extends Item {
     /** Окно отбивания с нажатия ПКМ; сколько держать до броска; после короткого нажатия ПКМ столько отдыхает (тиков). */
     public static final int PARRY_TICKS = 8, THROW_TICKS = 6, PARRY_REST = 12;
+    /** Отпустил ПКМ — рука ещё столько тиков прижимает кунай к себе и разгибается, потом он летит (KunaiThrow). */
+    public static final int WINDUP_TICKS = 3;
     /** Скорость броска (блоков в тик) и разброс: быстро и почти точно в прицел. */
-    private static final float THROW_SPEED = 3.2f, THROW_SPREAD = 0.3f;
+    static final float THROW_SPEED = 3.2f, THROW_SPREAD = 0.3f;
 
     public KunaiItem(Properties properties) {
         // Урон удара как у каменного меча (5), бьёт чаще: 2 удара в секунду против 1,6.
@@ -40,7 +39,7 @@ public class KunaiItem extends Item {
 
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {
-        return UseAnim.SPEAR;
+        return UseAnim.NONE; // стойку и бросок рисует KunaiStance
     }
 
     @Override
@@ -60,17 +59,9 @@ public class KunaiItem extends Item {
         if (!(entity instanceof Player player)) return;
         if (getUseDuration(stack, entity) - timeLeft < THROW_TICKS) {
             player.getCooldowns().addCooldown(this, PARRY_REST);
-            player.swing(player.getUsedItemHand());
             return;
         }
-        if (!level.isClientSide) {
-            ThrownKunai kunai = new ThrownKunai(level, player, stack.copyWithCount(1));
-            kunai.shootFromRotation(player, player.getXRot(), player.getYRot(), 0f, THROW_SPEED, THROW_SPREAD);
-            level.addFreshEntity(kunai);
-            level.playSound(null, kunai, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.7f, 1.6f);
-            stack.consume(1, player);
-        }
-        player.swing(player.getUsedItemHand());
-        player.awardStat(Stats.ITEM_USED.get(this));
+        player.getCooldowns().addCooldown(this, WINDUP_TICKS + 1);
+        if (player instanceof ServerPlayer p) KunaiThrow.windUp(p, p.getUsedItemHand());
     }
 }
