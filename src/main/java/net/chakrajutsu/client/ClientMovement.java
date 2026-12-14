@@ -35,6 +35,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class ClientMovement {
+    /** Идёт по воде или лаве; lava — под ступнями лава. */
+    private static boolean lava;
     private static boolean water, wall, wasJump, sentAny;
     /** Сторона стены, на которой стоит игрок (Direction 2D), −1 — не на стене. */
     private static int wallSide = -1;
@@ -248,7 +250,7 @@ public final class ClientMovement {
         boolean on = p.onGround() || water;
         if (dashLeft > 0) Momentum.flying();
         else if (aimed || AimJump.active() || TargetDash.active() || held() || Rhythm.focusing() || Rhythm.clinging() || Rhythm.queued()
-                || p.isInWater() && !water || p.isInLava() || p.isFallFlying() || p.onClimbable() || ClientState.horror) Momentum.busy(on);
+                || !water && (p.isInWater() || p.isInLava()) || p.isFallFlying() || p.onClimbable() || ClientState.horror) Momentum.busy(on);
         else Momentum.tick(p, planned, pace, flew && !diving && !AimJump.resting(), on, legs());
         tickDry(p, on);
         if (on) diving = false;
@@ -392,8 +394,33 @@ public final class ClientMovement {
         p.displayClientMessage(Component.translatable(canSurf() ? "msg.chakrajutsu.chakra_slips" : "msg.chakrajutsu.need_concentration"), true);
     }
 
-    /** Хождение по воде: в ногах не меньше WATER_MIN; шифт — нырнуть. Под водой с зажатой R — всплываешь. */
+    /** Жидкость, по которой ходят на чакре: вода и лава. */
+    private static boolean liquid(FluidState f) {
+        return f.is(FluidTags.WATER) || f.is(FluidTags.LAVA);
+    }
+
+    /** Под ступнями, стоящими на высоте y, лава. */
+    private static boolean lavaAt(LocalPlayer p, double y) {
+        return p.level().getFluidState(BlockPos.containing(p.getX(), y - 0.05, p.getZ())).is(FluidTags.LAVA);
+    }
+
+    /** Рыхлый снег держит ступни на тех же условиях, что и вода (PowderSnowMixin); шифт — провалиться. */
+    private static void tickSnow(LocalPlayer p) {
+        boolean enough = legs() >= Limbs.WATER_MIN;
+        WallState.clientOnSnow = enough && canSurf();
+        if (!enough) return;
+        BlockPos under = BlockPos.containing(p.getX(), p.getY() - 0.05, p.getZ());
+        if (!p.level().getBlockState(under).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) return;
+        hintConcentration(p);
+        if (WallState.clientOnSnow && p.onGround()) chakraFeet(p, 0.15);
+    }
+
+    /**
+     * Хождение по воде и лаве: в ногах не меньше WATER_MIN; шифт — нырнуть. Под водой с зажатой R — всплываешь. Лава держит
+     * так же, но поджигает, а чакра уходит быстрее (Mobility).
+     */
     private static void tickWater(LocalPlayer p) {
+        tickSnow(p);
         if (wallSide >= 0 || grabSide >= 0 || reachTarget != null) {
             water = false; // держится за стену: ступни не на воде
             return;
@@ -407,14 +434,14 @@ public final class ClientMovement {
         double surface = Double.NaN;
         boolean deep = false;
         FluidState f = p.level().getFluidState(feet);
-        if (f.is(FluidTags.WATER)) {
+        if (liquid(f)) {
             BlockPos top = feet;
             // Поверхность — верх самого верхнего блока воды над ногами (до 2 блоков).
-            for (int i = 0; i < 2 && p.level().getFluidState(top.above()).is(FluidTags.WATER); i++) {
+            for (int i = 0; i < 2 && liquid(p.level().getFluidState(top.above())); i++) {
                 top = top.above();
                 deep = true;
             }
-            if (p.level().getFluidState(top.above()).is(FluidTags.WATER)) {
+            if (liquid(p.level().getFluidState(top.above()))) {
                 deep = true;
                 surface = Double.NaN; // слишком глубоко — только всплывать
             } else {
@@ -423,7 +450,7 @@ public final class ClientMovement {
         } else {
             BlockPos below = feet.below();
             FluidState fb = p.level().getFluidState(below);
-            if (fb.is(FluidTags.WATER) && p.level().getBlockState(feet).getCollisionShape(p.level(), feet).isEmpty()) {
+            if (liquid(fb) && p.level().getBlockState(feet).getCollisionShape(p.level(), feet).isEmpty()) {
                 surface = below.getY() + fb.getHeight(p.level(), below);
             }
         }
@@ -470,16 +497,17 @@ public final class ClientMovement {
             p.setOnGround(true);
             p.resetFallDistance();
             p.setSwimming(false);
+            lava = lavaAt(p, surface);
             if (!water) {
                 hintConcentration(p);
                 splash(p, 10);
-                p.playSound(SoundEvents.PLAYER_SPLASH, 0.35f, 1.6f);
+                p.playSound(lava ? SoundEvents.LAVA_POP : SoundEvents.PLAYER_SPLASH, 0.35f, lava ? 0.8f : 1.6f);
             }
             water = true;
             chakraFeet(p, 0.15);
             if (p.tickCount % 5 == 0 && p.getDeltaMovement().horizontalDistanceSqr() > 0.003) splash(p, 3);
             if (p.tickCount % 14 == 0 && p.getDeltaMovement().horizontalDistanceSqr() > 0.003) {
-                p.playSound(SoundEvents.GENERIC_SPLASH, 0.15f, 1.8f);
+                p.playSound(lava ? SoundEvents.FIRE_EXTINGUISH : SoundEvents.GENERIC_SPLASH, 0.15f, 1.8f);
             }
         } else if (gap >= 0.15 || vy > 0.3) {
             water = false; // прыгнул с воды
@@ -498,7 +526,7 @@ public final class ClientMovement {
         if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
         BlockPos at = hit.getBlockPos();
         FluidState f = p.level().getFluidState(at);
-        if (!f.is(FluidTags.WATER)) return null;
+        if (!liquid(f)) return null;
         double top = at.getY() + f.getHeight(p.level(), at);
         if (from.y < top || Math.abs(hit.getLocation().y - top) > 0.05) return null;
         Vec3 feet = new Vec3(hit.getLocation().x, top, hit.getLocation().z);
@@ -507,7 +535,7 @@ public final class ClientMovement {
 
     private static void sink(LocalPlayer p) {
         splash(p, 6);
-        p.playSound(SoundEvents.PLAYER_SPLASH, 0.3f, 0.8f);
+        p.playSound(lava ? SoundEvents.LAVA_POP : SoundEvents.PLAYER_SPLASH, 0.3f, 0.8f);
     }
 
     /**
@@ -640,7 +668,7 @@ public final class ClientMovement {
         Vec3 at = p.position().add(out.scale(WallState.HALF)).add(0, -WallState.GROUND_CLEAR, 0);
         BlockPos pos = BlockPos.containing(at);
         FluidState f = p.level().getFluidState(pos);
-        return f.is(FluidTags.WATER) && at.y <= pos.getY() + f.getHeight(p.level(), pos) && p.level().getFluidState(pos.above()).isEmpty();
+        return liquid(f) && at.y <= pos.getY() + f.getHeight(p.level(), pos) && p.level().getFluidState(pos.above()).isEmpty();
     }
 
     /** Встал на стену: «низ» — в стену, ступни на её поверхности, хитбокс повёрнут (WallState). */
@@ -1958,15 +1986,15 @@ public final class ClientMovement {
 
     private static void splash(Player p, int n) {
         for (int i = 0; i < n; i++) {
-            p.level().addParticle(ParticleTypes.SPLASH, p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.8, p.getY(),
-                    p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.8, 0, 0.1, 0);
+            p.level().addParticle(lava ? i % 3 == 0 ? ParticleTypes.LAVA : ParticleTypes.FLAME : ParticleTypes.SPLASH, p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.8, p.getY(),
+                    p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.8, 0, lava ? 0.03 : 0.1, 0);
         }
     }
 
     private static void sendState() {
         WallState.clientOnWater = water;
         int flags = (ClientState.concentration ? MovementStatePayload.CONCENTRATION : 0)
-                | (water ? MovementStatePayload.WATER : 0) | (wall ? MovementStatePayload.WALL : 0)
+                | (water ? MovementStatePayload.WATER : 0) | (water && lava ? MovementStatePayload.LAVA : 0) | (wall ? MovementStatePayload.WALL : 0)
                 | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0)
                 | (wall && wallRunning() ? MovementStatePayload.WALL_RUN : 0)
                 | (Lotus.active() ? MovementStatePayload.LOTUS : 0)

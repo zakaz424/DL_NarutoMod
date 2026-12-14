@@ -26,6 +26,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
 /**
@@ -105,7 +106,19 @@ public class CloneEntity extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (!level().isClientSide && --lifetime <= 0) poof();
+        if (level().isClientSide) return;
+        if (--lifetime <= 0) poof();
+        else copyHands();
+    }
+
+    /** Хозяин сменил предмет в руке — у двойника в руке тот же. Это только вид: предмет из двойника не выпадает. */
+    private void copyHands() {
+        Player owner = ownerId().map(level()::getPlayerByUUID).orElse(null);
+        if (owner == null) return;
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) {
+            ItemStack held = owner.getItemBySlot(slot);
+            if (!ItemStack.matches(held, getItemBySlot(slot))) setItemSlot(slot, held.copy());
+        }
     }
 
     @Override

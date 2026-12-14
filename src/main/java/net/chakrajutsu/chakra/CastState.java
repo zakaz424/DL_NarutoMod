@@ -39,7 +39,7 @@ public class CastState {
     public long maxSince;
 
     // Что сообщает клиент о своём движении.
-    public boolean concentration, waterWalking, wallWalking;
+    public boolean concentration, waterWalking, lavaWalking, wallWalking;
     /** Медитирует в позе лотоса (печать концентрации держится сама). */
     public boolean lotus;
 

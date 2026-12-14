@@ -166,6 +166,7 @@ public final class JutsuServer {
         CastState st = player.getData(ModAttachments.CAST);
         st.concentration = (flags & MovementStatePayload.CONCENTRATION) != 0;
         st.waterWalking = (flags & MovementStatePayload.WATER) != 0;
+        st.lavaWalking = st.waterWalking && (flags & MovementStatePayload.LAVA) != 0;
         st.wallWalking = (flags & MovementStatePayload.WALL) != 0;
         int side = st.wallWalking ? (flags >> MovementStatePayload.SIDE_SHIFT) & 7 : 0;
         if (side > net.chakrajutsu.chakra.WallState.CEILING + 1) side = 0;

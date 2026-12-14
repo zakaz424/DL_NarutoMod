@@ -3,7 +3,7 @@
   "minVersion": "0.8",
   "package": "net.chakrajutsu.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["EntityWallMixin", "PlayerWallFitMixin"],
+  "mixins": ["EntityWallMixin", "PlayerWallFitMixin", "PowderSnowMixin"],
   "client": ["CameraWallMixin", "LocalPlayerWallMixin", "HitboxDebugWallMixin", "MistSilhouetteMixin", "HandItemLayerMixin", "PlayerModelMixin", "PlayerNameMixin", "MinecraftGlowMixin", "EntityGlowColorMixin"],
   "injectors": { "defaultRequire": 1 }
 }

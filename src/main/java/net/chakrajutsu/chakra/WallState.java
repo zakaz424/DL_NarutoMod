@@ -33,7 +33,19 @@ public final class WallState {
     /** Клиент: свой игрок стоит на воде. */
     public static boolean clientOnWater;
 
-    /** Стоит на воде на чакре: на клиенте — свой игрок, на сервере — по его сообщению. */
+    /** Клиент: чакры и контроля своего игрока хватает, чтобы рыхлый снег его держал. */
+    public static boolean clientOnSnow;
+
+    /** Держит ли игрока рыхлый снег — на тех же условиях, что и вода. Клиент знает это только о себе. */
+    public static boolean holdsSnow(Player p) {
+        if (p.level() == null || p.isSpectator()) return false;
+        if (p.level().isClientSide()) return clientOnSnow && p.isLocalPlayer();
+        if (!p.hasData(ModAttachments.CAST) || !p.hasData(ModAttachments.CHAKRA)) return false;
+        CastState st = p.getData(ModAttachments.CAST);
+        return st.legs >= Limbs.WATER_MIN && Access.walksSurfaces(p.getData(ModAttachments.CHAKRA).control(), st.concentration);
+    }
+
+    /** Стоит на воде или лаве на чакре: на клиенте — свой игрок, на сервере — по его сообщению. */
     public static boolean onWater(Player p) {
         if (p.level().isClientSide()) return clientOnWater && p.isLocalPlayer();
         return p.hasData(ModAttachments.CAST) && p.getData(ModAttachments.CAST).waterWalking;

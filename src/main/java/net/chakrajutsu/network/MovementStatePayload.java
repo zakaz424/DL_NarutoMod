@@ -8,10 +8,10 @@ import net.chakrajutsu.ChakraJutsuMod;
 
 /**
  * Клиент → сервер: состояние движения, которое видно только клиенту.
- * flags: 1 — сложена печать экономной концентрации (ПКМ в колесе), 2 — идёт по воде, 4 — идёт по стене.
+ * flags: 1 — сложена печать экономной концентрации (ПКМ в колесе), 2 — идёт по воде, 4 — идёт по стене, 8 — под ступнями не вода, а лава.
  */
 public record MovementStatePayload(int flags) implements CustomPacketPayload {
-    public static final int CONCENTRATION = 1, WATER = 2, WALL = 4;
+    public static final int CONCENTRATION = 1, WATER = 2, WALL = 4, LAVA = 8;
     /** Биты 4–6: сторона стены (0 — нет, 1…4 — Direction.get2DDataValue() + 1). */
     public static final int SIDE_SHIFT = 4;
     /** Бит 7: бежит по стене (ванильный спринт на стене не держится). */

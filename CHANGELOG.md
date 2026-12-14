@@ -11,6 +11,11 @@
 - Kunai: LMB is a quick stab, tapping RMB deflects incoming kunai, arrows and snowballs, holding and releasing RMB throws it.
 - A thrown kunai flies straight through enemies and sticks in the first block. Right-click it with an empty hand to take it back.
 - Kiriko's Kunai: the same kunai with its own look, crafted from a kunai and purple dye.
+- New hidden skill, Speed: it grows from chakra running, rhythm rebounds (longer streaks give more) and Body Flicker. A beginner moves at half the speed and distance, a Jonin as everyone did before, a Sannin 10% faster. In old worlds it starts at your agility.
+- Chained chakra jumps speed up in flight: 110% by the end of the first, 120% by the end of the second and so on. Falling no longer eats your speed while you hold a direction.
+- An R dash in the air below the horizon is 10% faster on top of that, for two portions of chakra.
+- With chakra in your legs you walk on powder snow and even lava. Lava drains chakra twice as fast and sets you on fire; Fire Resistance helps.
+- Clones hold what you hold and swap items with you.
 
 **RU**
 - Скакать вокруг врага без конца больше нельзя: удар с налёта не прибавляет скорости, а отскок от врага сохраняет 80%. От земли и стен по-прежнему 95%.
@@ -21,6 +26,11 @@
 - Кунай: ЛКМ — быстрый удар, короткое ПКМ отбивает летящие кунаи, стрелы и снежки, подержать и отпустить ПКМ — бросок.
 - Брошенный кунай пролетает врагов насквозь и втыкается в первый блок. Забрать его — ПКМ пустой рукой.
 - Кунай Кирико: тот же кунай с другим видом, крафт — кунай и фиолетовый краситель.
+- Новое скрытое умение — скорость: растёт от бега на чакре, отскоков в темпе (длинная серия даёт больше) и Шуншина. У новичка скорость и дальность вдвое меньше, у Джонина — как раньше у всех, у Санина на 10% больше. В старых мирах начинается с твоей ловкости.
+- Прыжки на чакре подряд разгоняют прямо в полёте: к концу первого 110%, второго 120% и так далее. Пока держишь направление, падение скорость не съедает.
+- Рывок R в воздухе, глядя ниже горизонта, ещё на 10% быстрее, но стоит двух порций чакры.
+- С чакрой в ногах можно ходить по рыхлому снегу и даже по лаве. На лаве чакра уходит вдвое быстрее, и ты горишь; спасает огнестойкость.
+- Клоны держат в руках то же, что и ты, и меняют предмет вместе с тобой.
 
 ## 0.7.2-alpha
 

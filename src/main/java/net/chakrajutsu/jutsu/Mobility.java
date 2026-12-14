@@ -49,6 +49,14 @@ public final class Mobility {
 
     /** Расход чакры ног в тик на воде и на стене с печатью концентрации (× 1,2 − контроль с ней); без печати — ещё × Access.surfaceDrain. */
     private static final float WATER_DRAIN = 0.12f, WALL_DRAIN = 0.2f;
+    /** На лаве чакра уходит во столько раз быстрее, чем на воде; сколько секунд ещё горит, сойдя с неё. */
+    private static final float LAVA_DRAIN = 2f, LAVA_BURN = 3f;
+
+    /** Стоит на рыхлом снегу, который держит его чакрой. */
+    private static boolean onSnow(ServerPlayer p) {
+        return p.onGround() && net.chakrajutsu.chakra.WallState.holdsSnow(p)
+                && p.level().getBlockState(net.minecraft.core.BlockPos.containing(p.getX(), p.getY() - 0.05, p.getZ())).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW);
+    }
 
     public static void tick(ServerPlayer p, ChakraData chakra, CastState st, boolean moving) {
         float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
@@ -56,7 +64,10 @@ public final class Mobility {
 
         tickQuickCharge(p, chakra, st);
         // Вода и стены: при слабом контроле чакра утекает из ступней быстрее — и пока её доливаешь, тоже.
-        float surface = (st.waterWalking ? WATER_DRAIN : 0f) + (st.wallWalking ? WALL_DRAIN : 0f);
+        boolean snow = onSnow(p);
+        float surface = (st.waterWalking || snow ? WATER_DRAIN * (st.lavaWalking ? LAVA_DRAIN : 1f) : 0f) + (st.wallWalking ? WALL_DRAIN : 0f);
+        // Лава держит, но жжёт: персонаж горит, пока идёт по ней, и ещё немного после. Огнестойкость спасает, как обычно.
+        if (st.lavaWalking && !p.fireImmune()) p.igniteForSeconds(LAVA_BURN);
         if (surface > 0f) {
             float more = net.chakrajutsu.chakra.Access.surfaceDrain(chakra.controlNow(), st.concentration) - (st.charging ? 1f : 0f);
             st.legs -= surface * (1.2f - Limbs.effectiveControl(chakra.controlNow(), true)) * more;
@@ -73,7 +84,7 @@ public final class Mobility {
                 CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), y, p.getZ(), 2, 0.25, 0.1, 0.25, 0.003);
             }
         } else {
-            if (st.waterWalking) {
+            if (st.waterWalking || snow) {
                 chakra.trainControl(0.0001f);
                 if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
