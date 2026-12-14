@@ -5,10 +5,12 @@
 **EN**
 - Clones no longer stare at you: they watch your enemy, and when there is none they guard, each looking outward its own way. Right after they appear and while you form seals they look where you look.
 - Beginners move on chakra three times slower than before: jumps, dashes and Body Flicker start short and grow with speed. At the Jonin mark and above nothing changes.
+- First person: a weapon held in the teeth lies right under your face, seen from above, instead of hanging in front of you like a flat icon.
 
 **RU**
 - Клоны больше не пялятся на тебя: смотрят на твоего противника, а если его нет — сторожат, каждый глядит наружу в свою сторону. Сразу после появления и пока ты складываешь печати — туда же, куда ты.
 - Новичок движется на чакре втрое слабее прежнего: прыжки, рывки и Шуншин сначала короткие и растут со скоростью. С метки Джонина всё как было.
+- Вид от первого лица: оружие в зубах лежит под самым лицом, видно его сверху, а не висит перед тобой плоской иконкой.
 
 ## 0.7.4-alpha
 
