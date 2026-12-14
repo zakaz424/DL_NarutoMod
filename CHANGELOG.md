@@ -8,6 +8,18 @@
 - A fireball that touches water or mist gives off a bit of steam.
 - Lightning Strike that hits water or mist electrifies the area for a few seconds: everyone inside is hurt, you too.
 - Clones with high mastery: you slip a step or two aside with the usual clone puff, and a clone quietly takes your place, so it looks like you never moved.
+- The more agile and the stronger your body, the longer you hang on a block: about 2.5 seconds for a beginner, up to three times that. Bodily strength is a new hidden skill that grows from close combat, wounds and hanging.
+- Dispelled or expired mist tears into shreds that fly apart.
+- A fireball blown into mist burns away part of the time it has left.
+- Chakra in your legs, fist or torso is sensed from farther away. With chakra in your own eyes you see exactly which limbs an enemy has charged.
+- With chakra in your eyes you also see enemy chakra through walls, dimmer than in plain sight. Someone with no charged limbs barely glimmers, and only up close.
+- Dash strikes and getting behind an enemy (dash or Body Flicker with S) now need chakra in your eyes and use some of it. Without it the target is not outlined. Dashing up to an enemy's front still works without it.
+- Hold the chakra key and add Left Alt to fill your legs and eyes at the same time.
+- From the Chunin mark of control, the mouse wheel changes how much chakra one move takes while you hold the chakra key: more for stronger and faster jumps and dashes, less to make the chakra last. The range widens with control.
+- Kunai: a new look with a real 3D model, the same for Kiriko's.
+- Holding RMB with a kunai puts you in a guard stance; a throw pulls it in and then snaps the arm out.
+- Thrown kunai stick in blocks at different angles.
+- Weapons and tools are held in the teeth by the handle, and a kunai edge-on.
 - Both the server and all players need 0.7.4; it does not connect to older versions.
 
 **RU**
@@ -16,6 +28,18 @@
 - Огненный шар, коснувшись воды или тумана, даёт немного пара.
 - Удар молнии по воде или туману на несколько секунд создаёт зону, где бьёт током всех внутри, и тебя тоже.
 - Клоны при высоком владении: ты сам смещаешься на шаг-другой в сторону с обычным дымком появления, а на твоём месте без эффектов встаёт клон, и кажется, что ты не двигался.
+- Чем выше ловкость и телесная сила, тем дольше висишь на блоке: у новичка около 2,5 секунды, на пределе втрое дольше. Телесная сила — новый скрытый навык, растёт от ближнего боя, ран и виса.
+- Рассеянный или выдохшийся туман рвётся на клочья, они разлетаются в стороны.
+- Огненный шар, выдохнутый в туман, выжигает часть оставшегося ему времени.
+- Чакру в ногах, кулаке и туловище чуют издалека. С чакрой в своих глазах видно, какие именно части тела зарядил противник.
+- С чакрой в глазах чакра противника видна и сквозь стены, тусклее, чем на виду. Тот, у кого ничего не заряжено, едва брезжит, и только вблизи.
+- Рывок с ударом и заход за спину (рывок или Шуншин с S) теперь требуют чакры в глазах и тратят её. Без неё цель не подсвечивается. Рывок, который ставит перед врагом, работает и так.
+- Держишь клавишу чакры и добавляешь левый Alt — чакра идёт сразу и в ноги, и в глаза.
+- С метки Чунина в контроле колесо мыши при зажатой клавише чакры меняет, сколько её уходит на одно движение: больше — прыжок и рывок сильнее и быстрее, меньше — чакры хватит надолго. Размах растёт с контролем.
+- Кунай: новый вид и настоящая объёмная модель, у Куная Кирико тоже.
+- Зажал ПКМ с кунаем — встаёшь в защитную стойку; при броске рука прижимает его к себе и резко разгибается.
+- Брошенные кунаи торчат из блоков под разными углами.
+- Оружие и инструменты в зубах держатся за рукоять, а кунай — ребром.
 - 0.7.4 нужна и серверу, и всем игрокам: со старыми версиями она не соединяется.
 
 ## 0.7.3-alpha
