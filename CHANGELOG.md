@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.4-alpha (planned)
+
+**EN**
+- In meditation the seal wheel shows how well you know each seal instead of forming them.
+- Fireball is a little weaker in mist: mist is water.
+- A fireball that touches water or mist gives off a bit of steam.
+- Lightning Strike that hits water or mist electrifies the area: everyone inside is hurt.
+- Clones with high mastery: you slip a step or two aside with the usual clone puff, and a clone quietly takes your place, so it looks like you never moved.
+
+**RU**
+- В медитации колесо печатей показывает, насколько ты владеешь каждой печатью, а не складывает их.
+- Огненный шар в тумане немного слабее: туман — это вода.
+- Огненный шар, коснувшись воды или тумана, даёт немного пара.
+- Удар молнии по воде или туману создаёт зону, где бьёт током всех внутри.
+- Клоны при высоком владении: ты сам смещаешься на шаг-другой в сторону с обычным дымком появления, а на твоём месте без эффектов встаёт клон, и кажется, что ты не двигался.
+
 ## 0.7.3-alpha
 
 **EN**
