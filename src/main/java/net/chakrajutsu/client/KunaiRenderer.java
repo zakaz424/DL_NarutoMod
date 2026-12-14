@@ -14,7 +14,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.chakrajutsu.entity.ThrownKunai;
 
 /**
- * Летящий и воткнутый кунай — модель самого предмета остриём вперёд. Воткнутые торчат каждый по-своему: повёрнуты вокруг себя
+ * Летящий и воткнутый кунай — сам предмет остриём вперёд. Воткнутые торчат каждый по-своему: повёрнуты вокруг себя
  * как попало и чуть наклонены. Угол берётся из номера куная, поэтому у всех игроков и после перезахода он один и тот же.
  */
 final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
@@ -49,6 +49,7 @@ final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
         if (shake > 0f) ps.mulPose(Axis.ZP.rotationDegrees(-Mth.sin(shake * 3f) * shake));
         ps.mulPose(Axis.XP.rotationDegrees(roll));
         ps.translate(AHEAD, 0f, 0f);
+        ShieldAura.kunai(kunai, ps, buffers);
         ps.scale(SIZE, SIZE, SIZE);
         ps.mulPose(Axis.ZP.rotationDegrees(-45f)); // на рисунке остриё смотрит вправо вверх
         items.renderStatic(kunai.shown(), ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, ps, buffers, kunai.level(), kunai.getId());

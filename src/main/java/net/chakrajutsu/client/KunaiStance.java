@@ -24,6 +24,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.item.KunaiItem;
+import net.chakrajutsu.network.KunaiThrowPayload;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -31,35 +32,37 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Кунай в руке, пока держат ПКМ: защитная стойка. Рука согнута в локте, кулак перед грудью, остриё вперёд и вбок, вторая рука
- * отведена назад, корпус развёрнут, колени чуть согнуты. Отпустил — рука сперва прижимает кунай к себе, потом резко разгибается, и он улетает
- * (сервер бросает его в этот же момент, KunaiThrow). Стойку и бросок у других игроков клиент узнаёт сам: ваниль рассылает, чем занята рука.
+ * Кунай в руке, пока держат ПКМ: защитная стойка. Рука согнута, кулак вытянут вперёд на уровне груди, кольцо к противнику, клинок
+ * наружу и чуть вниз; вторая рука согнута у бока, кулак назад; ноги широко, колени согнуты. ЛКМ в стойке — бросок: рука уходит
+ * назад и вверх, за голову, и хлёстом идёт дугой вперёд; кунай улетает в конце дуги (сервер бросает его в этот же момент, KunaiThrow).
+ * Стойку у других игроков клиент узнаёт сам (ваниль рассылает, чем занята рука), о броске говорит сервер.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class KunaiStance {
-    /** Бросок по времени (секунды): до PULL прижимает к себе, до OUT разгибает, до HOLD рука вытянута, к REST возвращается. */
-    private static final float PULL = 0.09f, OUT = 0.18f, HOLD = 0.32f, REST = 0.52f;
+    /** Бросок по времени (секунды): до PULL заносит за голову, до OUT проходит дугой вперёд, до HOLD рука вытянута, к REST возвращается. */
+    private static final float PULL = 0.11f, OUT = 0.22f, HOLD = 0.34f, REST = 0.56f;
     /** В этот миг броска кунай уже не в руке. */
     private static final float GONE = KunaiItem.WINDUP_TICKS / 20f;
     /** За сколько секунд встаёт в стойку и выходит из неё. */
     private static final float ENTER = 0.13f, LEAVE = 0.2f;
 
     /** Рука с кунаем: плечо x, y, z и сгиб локтя x, y, z (радианы, для правой; у левой y и z наоборот). */
-    private static final float[] GUARD = {-0.72f, -0.32f, 0.1f, -1.42f, -0.75f, 0f}, DRAWN = {-0.2f, 0.1f, 0.35f, -2.15f, -0.6f, 0f},
-            THROWN = {-1.5f, -0.12f, 0f, -0.06f, 0f, 0f};
-    /** Вторая рука: отведена назад; при броске чуть дальше. */
-    private static final float[] BACK = {0.75f, 0.1f, -0.42f, -0.55f, 0f, 0f}, BACK_THROW = {0.95f, 0.1f, -0.5f, -0.35f, 0f, 0f};
+    private static final float[] GUARD = {-0.85f, -0.2f, 0.1f, -0.9f, -0.35f, 0f}, DRAWN = {-2.75f, 0.1f, 0.3f, -1.35f, 0f, 0f},
+            THROWN = {-1.2f, -0.25f, 0f, -0.06f, 0f, 0f};
+    /** Вторая рука: согнута у бока, кулак назад; при броске локоть уходит дальше. */
+    private static final float[] BACK = {0.7f, 0f, 0.2f, -1.6f, 0f, 0f}, BACK_THROW = {0.95f, 0f, 0.25f, -1.5f, 0f, 0f};
     /** Куда смотрит остриё (для правой руки: вбок к середине, вверх, вперёд) в стойке, в замахе и в броске. */
-    private static final float[] BLADE_GUARD = {0.5f, 0.22f, 0.84f}, BLADE_DRAWN = {0.15f, 0.55f, 0.8f}, BLADE_THROWN = {0.05f, 0.05f, 1f};
+    private static final float[] BLADE_GUARD = {-0.85f, -0.3f, -0.35f}, BLADE_DRAWN = {0f, 0.8f, -0.6f}, BLADE_THROWN = {0.05f, 0.05f, 1f};
     /** Поворот корпуса плечом вперёд (радианы): стойка, замах, бросок. */
-    private static final float TWIST_GUARD = -0.35f, TWIST_DRAWN = 0.15f, TWIST_THROWN = -0.6f;
+    private static final float TWIST_GUARD = -0.35f, TWIST_DRAWN = 0.3f, TWIST_THROWN = -0.6f;
     /** Колени согнуты: таз ниже на столько пикселей, стопы вперёд и назад от него. */
-    private static final float DROP = 1.4f, STEP = 3.4f, BONE = 6f;
+    private static final float DROP = 2.3f, STEP = 4.6f, WIDE = 0.15f, BONE = 6f;
 
     /** Середина рукояти от середины модели куная вдоль него (пиксели) и размер в руке. */
     private static final float GRIP = -3.5f, SIZE = 0.72f, SIZE_FIRST = 0.5f;
@@ -68,7 +71,6 @@ public final class KunaiStance {
         float weight;
         long last, since, thrown;
         boolean using;
-        int ticks;
         HumanoidArm side = HumanoidArm.RIGHT;
         ItemStack stack = ItemStack.EMPTY;
         /** Насколько тело (корпус и ноги) в стойке в этом кадре; углы ног {бедро, колено} правой и левой. */
@@ -88,11 +90,8 @@ public final class KunaiStance {
         boolean using = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
         if (using) {
             if (!s.using) s.since = now;
-            s.ticks = p.getTicksUsingItem();
             s.side = p.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
             s.stack = p.getUseItem().copy();
-        } else if (s.using && s.ticks >= KunaiItem.THROW_TICKS - 1 && p.isAlive() && held(p, s.side).getItem() instanceof KunaiItem) {
-            s.thrown = now;
         }
         s.using = using;
         // Коротко нажал — отбивает: стойка держится всё окно отбивания, даже если кнопку уже отпустил.
@@ -100,6 +99,47 @@ public final class KunaiStance {
         if (!using && parry && !(held(p, s.side).getItem() instanceof KunaiItem)) parry = false;
         s.weight = Mth.clamp(s.weight + (using || parry || time(s) < HOLD ? dt / ENTER : -dt / LEAVE), 0f, 1f);
         return s;
+    }
+
+    /** Игрок с этим номером бросает кунай. */
+    public static void thrown(int id) {
+        var level = Minecraft.getInstance().level;
+        if (level == null || !(level.getEntity(id) instanceof AbstractClientPlayer p)) return;
+        State s = update(p);
+        s.thrown = s.last;
+    }
+
+    /** ПКМ после броска ещё зажата: пока в руке нет другого куная, она ничего не открывает и не ставит. */
+    private static boolean useLatch;
+
+    /** Колесо или печать концентрации открыты с зажатой ПКМ: пока её не нажмут заново, стойка сама не вернётся. */
+    private static boolean sealLatch;
+
+    /** Открыл меню печатей: стойка снимается, кунай берёт в зубы. ПКМ зажата — дальше она складывает печать концентрации, как обычно в колесе. */
+    static void leave(Minecraft mc) {
+        if (mc.player != null && mc.gameMode != null && mc.player.isUsingItem() && mc.player.getUseItem().getItem() instanceof KunaiItem) mc.gameMode.releaseUsingItem(mc.player);
+    }
+
+    /** ЛКМ в стойке — бросок. Вызывается до ванильной обработки клавиш: с занятой рукой ваниль это нажатие просто теряет. */
+    static void onClientTickPre(Minecraft mc) {
+        if (!mc.options.keyUse.isDown()) useLatch = sealLatch = false;
+        else if (SealWheel.active() || ClientState.concentration) sealLatch = true;
+        var p = mc.player;
+        if (p == null || mc.screen != null || ClientState.faint || !p.isUsingItem() || !(p.getUseItem().getItem() instanceof KunaiItem kunai)) return;
+        if (!mc.options.keyAttack.consumeClick()) return;
+        while (mc.options.keyAttack.consumeClick()) { }
+        Rhythm.swallow(mc.options.keyAttack.isDown());
+        if (p.getCooldowns().isOnCooldown(kunai)) return;
+        p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
+        useLatch = true;
+        thrown(p.getId());
+        PacketDistributor.sendToServer(new KunaiThrowPayload(p.getId()));
+    }
+
+    /** ПКМ зажата с прошлого дела и пока ничего не делает. */
+    static boolean useLatched(AbstractClientPlayer p) {
+        boolean kunai = p.getMainHandItem().getItem() instanceof KunaiItem || p.getOffhandItem().getItem() instanceof KunaiItem;
+        return kunai ? sealLatch : useLatch;
     }
 
     private static ItemStack held(AbstractClientPlayer p, HumanoidArm side) {
@@ -137,11 +177,11 @@ public final class KunaiStance {
 
     // ------------------------------------------------------------------ поза по времени
 
-    /** Значение в этом кадре из трёх: стойка, прижал к себе, выбросил. */
+    /** Значение в этом кадре из трёх: стойка, занёс за голову, выбросил. Вперёд рука идёт хлёстом — всё быстрее. */
     private static float at(State s, float guard, float drawn, float thrown) {
         float t = time(s);
         if (t < PULL) return Mth.lerp(ease(t / PULL), guard, drawn);
-        if (t < OUT) return Mth.lerp(ease((t - PULL) / (OUT - PULL)), drawn, thrown);
+        if (t < OUT) return Mth.lerp(Mth.square((t - PULL) / (OUT - PULL)), drawn, thrown);
         if (t < HOLD || !s.using && t < REST) return thrown;
         return t < REST ? Mth.lerp(ease((t - HOLD) / (REST - HOLD)), thrown, guard) : guard;
     }
@@ -202,7 +242,7 @@ public final class KunaiStance {
             }
             leg.xRot = Mth.lerp(b, leg.xRot, line);
             leg.yRot = Mth.lerp(b, leg.yRot, (front ? 0.1f : 0.3f) * (i == 0 ? 1 : -1));
-            leg.zRot = Mth.lerp(b, leg.zRot, (i == 0 ? 1 : -1) * 0.06f);
+            leg.zRot = Mth.lerp(b, leg.zRot, (i == 0 ? 1 : -1) * WIDE);
         }
         m.hat.copyFrom(m.head);
         m.jacket.copyFrom(m.body);
@@ -280,9 +320,9 @@ public final class KunaiStance {
     // ------------------------------------------------------------------ от первого лица
 
     /** Кулак перед камерой {вбок от середины, вверх, вперёд со знаком минус, разворот руки°, наклон°}: стойка, замах, бросок; где ждёт за кадром. */
-    private static final float[] EYE_GUARD = {0.17f, -0.2f, -0.52f, 15f, 0f}, EYE_DRAWN = {0.3f, -0.27f, -0.4f, 25f, 0f}, EYE_THROWN = {0.07f, -0.1f, -0.82f, 0f, 0f};
+    private static final float[] EYE_GUARD = {0.17f, -0.2f, -0.52f, 15f, 0f}, EYE_DRAWN = {0.36f, 0.12f, -0.55f, 25f, 0f}, EYE_THROWN = {0.05f, -0.16f, -0.82f, 0f, 0f};
     /** Куда смотрит остриё перед камерой: {к середине, вверх, вперёд}. */
-    private static final float[] EDGE_GUARD = {0.62f, 0.42f, 0.66f}, EDGE_DRAWN = {0.25f, 0.6f, 0.75f}, EDGE_THROWN = {0.05f, 0.06f, 1f};
+    private static final float[] EDGE_GUARD = {-0.85f, -0.1f, -0.35f}, EDGE_DRAWN = {0.1f, 0.8f, -0.5f}, EDGE_THROWN = {0.05f, 0.06f, 1f};
 
     /** true — эту руку нарисовала стойка. */
     static boolean renderFirstPerson(RenderHandEvent event, AbstractClientPlayer p) {

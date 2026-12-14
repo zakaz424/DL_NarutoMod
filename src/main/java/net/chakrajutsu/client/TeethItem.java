@@ -95,15 +95,11 @@ public final class TeethItem {
         return item instanceof TieredItem || item instanceof MaceItem ? 6f : Float.NaN;
     }
 
-    /** Кунай лежит ребром вперёд: зубы сжимают плоские стороны рукояти. Чуть довёрнут, чтобы клинок читался. */
-    private static final float EDGE = 75f;
-
     /** Предмет лежит вдоль оси X, клинок — в сторону −X; сдвигает его так, чтобы у рта была рукоять. */
     private static void hold(PoseStack ps, ItemStack s) {
         float grip = grip(s);
         if (Float.isNaN(grip)) return;
         ps.translate(-grip / 16f, 0f, 0f);
-        if (s.getItem() instanceof KunaiItem) ps.mulPose(Axis.XP.rotationDegrees(EDGE));
     }
 
     /** От третьего лица: поперёк рта, рукоятью в зубах, клинком наружу. */

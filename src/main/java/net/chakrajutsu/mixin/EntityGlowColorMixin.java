@@ -12,6 +12,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class EntityGlowColorMixin {
     @Inject(method = "getTeamColor", at = @At("HEAD"), cancellable = true)
     private void chakrajutsu$enemy(CallbackInfoReturnable<Integer> cir) {
-        if (EnemyGlow.lit((Entity) (Object) this)) cir.setReturnValue(EnemyGlow.COLOR);
+        if (EnemyGlow.lit((Entity) (Object) this)) cir.setReturnValue(EnemyGlow.color((Entity) (Object) this));
     }
 }

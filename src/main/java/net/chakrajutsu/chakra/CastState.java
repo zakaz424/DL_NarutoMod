@@ -68,7 +68,7 @@ public class CastState {
     public long boostUntil;
     public float boostSoften;
 
-    /** До этого игрового времени кунай в руке отбивает снаряды спереди. */
+    /** До этого игрового времени кунай в руке отбивает снаряды спереди, даже если ПКМ уже отпустили. */
     public long parryUntil;
     /** Замахнулся кунаем: в этот тик он вылетит из руки (0 — не бросает). */
     public long throwAt;

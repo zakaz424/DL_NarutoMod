@@ -1,12 +1,16 @@
 package net.chakrajutsu.entity;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -14,6 +18,8 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -22,20 +28,30 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.material.FluidState;
+import net.chakrajutsu.chakra.ModAttachments;
 
 /**
  * Двойник из Бушин но Дзюцу: выглядит как хозяин (скин и имя), отвлекает противника (DistractGoal), складывает печати
  * вместе с хозяином и повторяет вид его чакры (CloneRenderer, CloneEcho): самой чакры в нём нет, сенсорика его не чувствует. Исчезает в облаке дыма
- * от любого удара или по истечении времени.
+ * от любого удара или по истечении времени. Хозяин медитирует — двойники сидят в той же позе.
  */
 public class CloneEntity extends PathfinderMob {
     private static final EntityDataAccessor<Optional<UUID>> OWNER =
             SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+
+    /** Сидит в позе лотоса: хозяин медитирует. */
+    private static final EntityDataAccessor<Boolean> SITS = SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.BOOLEAN);
+    /** За сколько тиков садится и встаёт; как у самого игрока (BodyPose.SIT_TIME). */
+    private static final float SIT_TICKS = 9f;
+    /** Насколько сел (0…1) в этом тике и в прошлом — только на клиенте. */
+    private float sit, sitO;
 
     /** Живые двойники по хозяевам, только на сервере: чтобы каждый тик не искать их по миру. */
     private static final Map<UUID, List<CloneEntity>> BY_OWNER = new HashMap<>();
@@ -56,13 +72,13 @@ public class CloneEntity extends PathfinderMob {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(OWNER, Optional.empty());
+        builder.define(SITS, false);
     }
 
     public void setup(Player owner, int lifetime) {
         entityData.set(OWNER, Optional.of(owner.getUUID()));
         setCustomName(owner.getName());
-        setItemSlot(EquipmentSlot.MAINHAND, owner.getMainHandItem().copy());
-        setItemSlot(EquipmentSlot.OFFHAND, owner.getOffhandItem().copy());
+        copyLook(owner);
         for (EquipmentSlot slot : EquipmentSlot.values()) setDropChance(slot, 0f);
         this.lifetime = lifetime;
         BY_OWNER.values().removeIf(list -> {
@@ -87,11 +103,72 @@ public class CloneEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
-        goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new DistractGoal(this));
+        goalSelector.addGoal(0, new SitGoal());
+        goalSelector.addGoal(1, new FloatGoal(this));
+        goalSelector.addGoal(2, new DistractGoal(this));
         // Хозяин погиб или далеко — просто бродит.
-        goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 1.0));
-        goalSelector.addGoal(3, new RandomLookAroundGoal(this));
+        goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0));
+        goalSelector.addGoal(4, new RandomLookAroundGoal(this));
+    }
+
+    /** Хозяин медитирует — двойник садится на своём месте так же (на воде — на её поверхности) и встаёт вместе с ним. Это только вид. */
+    private final class SitGoal extends Goal {
+        SitGoal() {
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK, Flag.JUMP));
+        }
+
+        @Override
+        public boolean canUse() {
+            return ownerId().map(level()::getPlayerByUUID).orElse(null) instanceof ServerPlayer owner && owner.getData(ModAttachments.CAST).lotus;
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
+            return true;
+        }
+
+        @Override
+        public void start() {
+            getNavigation().stop();
+            setTarget(null);
+        }
+
+        @Override
+        public void tick() {
+            double surface = surface();
+            boolean water = !Double.isNaN(surface);
+            setNoGravity(water);
+            if (water) setPos(getX(), getY() + Mth.clamp(surface - getY(), -0.15, 0.15), getZ());
+            if (water || onGround()) setDeltaMovement(0, Math.min(0, water ? 0 : getDeltaMovement().y), 0);
+            setYBodyRot(getYRot());
+            setYHeadRot(getYRot());
+            setXRot(0f);
+            entityData.set(SITS, water ? Math.abs(surface - getY()) < 0.2 : onGround() || entityData.get(SITS));
+        }
+
+        @Override
+        public void stop() {
+            setNoGravity(false);
+            entityData.set(SITS, false);
+        }
+
+        /** Поверхность воды, в которой или над самой которой он стоит, или NaN. */
+        private double surface() {
+            BlockPos at = BlockPos.containing(getX(), getY() - 0.1, getZ());
+            double top = Double.NaN;
+            for (int up = 0; up < 4; up++, at = at.above()) {
+                FluidState fluid = level().getFluidState(at);
+                if (!fluid.is(FluidTags.WATER)) break;
+                top = at.getY() + fluid.getHeight(level(), at);
+            }
+            return top;
+        }
+    }
+
+    /** Насколько сел, плавно (0…1). */
+    public float sit(float partialTick) {
+        float t = Mth.lerp(partialTick, sitO, sit);
+        return t * t * (3f - 2f * t);
     }
 
     /** Замахи: у обычных мобов взмах руки сам не идёт. */
@@ -104,18 +181,37 @@ public class CloneEntity extends PathfinderMob {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide) return;
+        if (level().isClientSide) {
+            sitO = sit;
+            sit = Mth.clamp(sit + (entityData.get(SITS) ? 1f : -1f) / SIT_TICKS, 0f, 1f);
+            return;
+        }
         if (--lifetime <= 0) poof();
-        else copyHands();
+        else ownerId().map(level()::getPlayerByUUID).ifPresent(this::copyLook);
     }
 
-    /** Хозяин сменил предмет в руке — у двойника в руке тот же. Это только вид: предмет из двойника не выпадает. */
-    private void copyHands() {
-        Player owner = ownerId().map(level()::getPlayerByUUID).orElse(null);
-        if (owner == null) return;
-        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) {
-            ItemStack held = owner.getItemBySlot(slot);
-            if (!ItemStack.matches(held, getItemBySlot(slot))) setItemSlot(slot, held.copy());
+    private static final EquipmentSlot[] LOOK = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+            EquipmentSlot.LEGS, EquipmentSlot.FEET};
+    /** Что из этого у хозяина уже повторено (его предметы, а не наши копии). */
+    private final Map<EquipmentSlot, ItemStack> copied = new EnumMap<>(EquipmentSlot.class);
+
+    /**
+     * Хозяин сменил предмет в руке или броню — у двойника то же. Это только вид: предмет из двойника не выпадает, а чары
+     * на броне лишь блестят, но не работают.
+     */
+    private void copyLook(Player owner) {
+        for (EquipmentSlot slot : LOOK) {
+            ItemStack worn = owner.getItemBySlot(slot);
+            if (ItemStack.matches(worn, copied.getOrDefault(slot, ItemStack.EMPTY))) continue;
+            copied.put(slot, worn.copy());
+            ItemStack look = worn.copy();
+            if (slot.isArmor() && look.hasFoil()) {
+                look.remove(DataComponents.ENCHANTMENTS);
+                look.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+            }
+            setSilent(true); // без звука надевания
+            setItemSlot(slot, look);
+            setSilent(false);
         }
     }
 

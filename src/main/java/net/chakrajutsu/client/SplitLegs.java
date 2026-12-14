@@ -15,12 +15,17 @@ import net.minecraft.resources.ResourceLocation;
 /** Ноги, согнутые в колене, для позы лотоса: бедро и голень по 6 пикселей, текстура — ноги и штанины скина. */
 final class SplitLegs {
     private record Leg(ModelPart thigh, ModelPart shin) {
-        void pose(int side, float lift) {
-            // Бедро вперёд и в сторону, голень подвёрнута внутрь — ноги скрещены перед телом.
-            thigh.setPos(-1.9f * side, 12f, 0f);
-            thigh.setRotation(-1.45f - lift, 0.95f * side, 0f);
-            shin.setRotation(0f, 0f, -2.1f * side);
+        void pose(boolean right) {
+            SplitLegs.pose(thigh, shin, right);
         }
+    }
+
+    /** Бедро вперёд и в сторону, голень подвёрнута внутрь — ноги скрещены перед телом, правая голень поверх левой. */
+    static void pose(ModelPart thigh, ModelPart shin, boolean right) {
+        int side = right ? 1 : -1; // правая нога — при отрицательном X модели
+        thigh.setPos(-1.9f * side, 12f, 0f);
+        thigh.setRotation(right ? -1.57f : -1.45f, 0.95f * side, 0f);
+        shin.setRotation(0f, 0f, -2.1f * side);
     }
 
     private static Leg[] legs, pants;
@@ -42,12 +47,10 @@ final class SplitLegs {
     static void render(PoseStack ps, MultiBufferSource buffers, ResourceLocation skin, int light, int overlay, boolean showPants) {
         if (legs == null) build();
         for (int i = 0; i < 2; i++) {
-            int side = i == 0 ? 1 : -1; // правая нога — при отрицательном X модели
-            float lift = i == 0 ? 0.12f : 0f; // одна голень поверх другой
-            legs[i].pose(side, lift);
+            legs[i].pose(i == 0);
             legs[i].thigh.render(ps, buffers.getBuffer(RenderType.entitySolid(skin)), light, overlay);
             if (!showPants) continue;
-            pants[i].pose(side, lift);
+            pants[i].pose(i == 0);
             pants[i].thigh.render(ps, buffers.getBuffer(RenderType.entityTranslucent(skin)), light, overlay);
         }
     }

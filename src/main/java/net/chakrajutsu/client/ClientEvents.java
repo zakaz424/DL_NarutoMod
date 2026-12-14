@@ -41,6 +41,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onClientTickPre(ClientTickEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
+        KunaiStance.onClientTickPre(mc);
         Rhythm.onClientTickPre(mc);
         if (mc.player == null || !SealWheel.active()) return;
         // Цифры 1…= в колесе — печати, а не слоты хотбара.
@@ -83,6 +84,7 @@ public final class ClientEvents {
         while (ClientSetup.SEAL_MENU.consumeClick()) {
             if (mc.screen == null && !ClientState.faint && !SealWheel.active() && !wheelLatch) {
                 SealWheel.open();
+                KunaiStance.leave(mc);
                 wheelLatch = true;
             }
         }
@@ -174,6 +176,11 @@ public final class ClientEvents {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onInteract(InputEvent.InteractionKeyMappingTriggered event) {
         if (ClientState.faint || Lotus.active() && !SealWheel.active()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (event.isUseItem() && !SealWheel.active() && KunaiStance.useLatched(Minecraft.getInstance().player)) {
             event.setCanceled(true);
             event.setSwingHand(false);
             return;

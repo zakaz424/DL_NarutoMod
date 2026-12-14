@@ -4,6 +4,7 @@ import java.util.UUID;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.HumanoidArmorModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.multiplayer.ClientPacketListener;
@@ -12,6 +13,7 @@ import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.resources.DefaultPlayerSkin;
@@ -24,7 +26,7 @@ import net.chakrajutsu.network.HandPosePayload;
 /**
  * Двойник рисуется моделью игрока со скином хозяина и его именем над головой. Хозяин складывает печати или вливает
  * чакру — руки двойника делают то же в тот же миг, заряжен щитом — вокруг двойника такая же аура (искры шлёт сервер, CloneEcho).
- * Это только вид: чакры в нём нет.
+ * Хозяин сел в лотос — двойник сидит так же. Это только вид: чакры в нём нет.
  */
 public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel<CloneEntity>> {
     private static final int[] FREE = {HandPosePayload.NONE, -1};
@@ -34,6 +36,8 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
         super(ctx, new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
         wide = model;
         slim = new PlayerModel<>(ctx.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+        addLayer(new HumanoidArmorLayer<>(this, new HumanoidArmorModel<>(ctx.bakeLayer(ModelLayers.PLAYER_INNER_ARMOR)),
+                new HumanoidArmorModel<>(ctx.bakeLayer(ModelLayers.PLAYER_OUTER_ARMOR)), ctx.getModelManager()));
         addLayer(new ItemInHandLayer<>(this, ctx.getItemInHandRenderer()) {
             @Override
             public void render(PoseStack ps, MultiBufferSource buffers, int light, CloneEntity clone, float limbSwing, float limbSwingAmount,
@@ -45,6 +49,9 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
             @Override
             public void render(PoseStack ps, MultiBufferSource buffers, int light, CloneEntity clone, float limbSwing, float limbSwingAmount,
                                float partialTick, float age, float headYaw, float headPitch) {
+                if (clone.sit(partialTick) > 0.5f && !clone.isInvisible()) {
+                    SplitLegs.render(ps, buffers, skin(clone).texture(), light, getOverlayCoords(clone, 0f), true);
+                }
                 int[] pose = pose(clone);
                 if (pose[0] == HandPosePayload.NONE || clone.isInvisible()) return;
                 ItemStack held = clone.getMainHandItem().isEmpty() ? clone.getOffhandItem() : clone.getMainHandItem();
@@ -83,7 +90,13 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
         // Руки в печати рисует слой, ванильные на это время спрятаны.
         boolean arms = pose(clone)[0] == HandPosePayload.NONE;
         model.leftArm.visible = model.rightArm.visible = model.leftSleeve.visible = model.rightSleeve.visible = arms;
+        // Лотос: таз опускается, прямые ноги спрятаны, скрещённые рисует слой.
+        float sit = clone.sit(partialTick);
+        model.leftLeg.visible = model.rightLeg.visible = model.leftPants.visible = model.rightPants.visible = sit <= 0.5f;
+        ps.pushPose();
+        ps.translate(0f, -BodyPose.SIT_DROP * sit, 0f);
         super.render(clone, yaw, partialTick, ps, buffers, light);
+        ps.popPose();
     }
 
     @Override

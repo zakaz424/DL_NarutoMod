@@ -246,7 +246,7 @@ public final class Rhythm {
 
     static void reset() {
         stop();
-        prey = null;
+        prey = unseen = null;
         enough = false;
         jumpLatch = swallow = false;
     }
@@ -263,6 +263,8 @@ public final class Rhythm {
 
     /** Кого сейчас ударит с налёта ЛКМ (пересчитывается каждый тик, для значка) и кого ударил последним. */
     private static LivingEntity prey, struck;
+    /** До кого достал бы удар с налёта, но в глазах нет чакры. */
+    private static LivingEntity unseen;
     /** С какой скоростью налетел на того, кого ударил: убил — летит с ней дальше, сквозь него. */
     private static Vec3 flight = Vec3.ZERO;
     /** От противника отскакивает чуть вверх, как от наклонной стены. */
@@ -271,6 +273,10 @@ public final class Rhythm {
     /** Противник, к которому ЛКМ сейчас бросит с ударом, — его видно по контуру (EnemyGlow). */
     static LivingEntity prey() {
         return prey;
+    }
+
+    static LivingEntity unseen() {
+        return unseen;
     }
 
     /**
@@ -390,6 +396,7 @@ public final class Rhythm {
         step(p, grounded, held, dashing, speed, touch);
         passBy(p, grounded, held || TargetDash.active());
         prey = TargetDash.prey(p);
+        unseen = TargetDash.unseen(p);
         enough = !grounded && !held && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && focus == 0
                 && (tempo ? !spentOut(KEEP) : (!dashing || dive) && ClientMovement.fallsFast(p, impact()));
     }
@@ -618,6 +625,11 @@ public final class Rhythm {
             queuedTicks = 0;
         }
         mc.player.playSound(SoundEvents.BREEZE_INHALE, 0.25f, 1.6f);
+    }
+
+    /** ЛКМ уже сделала своё дело: пока её не отпустят, она не бьёт и не копает. */
+    static void swallow(boolean down) {
+        swallow = down;
     }
 
     static boolean swallowing() {

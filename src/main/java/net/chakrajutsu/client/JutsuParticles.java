@@ -24,10 +24,63 @@ public final class JutsuParticles {
     public static void register(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.CHAKRA.get(), s -> provider(s, Chakra::new));
         event.registerSpriteSet(ModParticles.KATON.get(), s -> provider(s, Katon::new));
+        event.registerSpriteSet(ModParticles.STEAM.get(), s -> provider(s, Steam::new));
         event.registerSpriteSet(ModParticles.MIST.get(), s -> {
             mistSprites = s;
             return provider(s, Mist::new);
         });
+    }
+
+    /** Пар от огня над водой: мягкий белый клуб, быстро поднимается, растёт и тает. */
+    private static final class Steam extends TextureSheetParticle {
+        private final float size;
+
+        Steam(ClientLevel level, double x, double y, double z, double vx, double vy, double vz, SpriteSet sprites) {
+            super(level, x, y, z);
+            xd = vx;
+            yd = vy;
+            zd = vz;
+            lifetime = 26 + random.nextInt(22);
+            size = 0.45f + random.nextFloat() * 0.45f;
+            roll = oRoll = random.nextFloat() * Mth.TWO_PI;
+            quadSize = size;
+            hasPhysics = false;
+            alpha = 0f;
+            pickSprite(sprites);
+        }
+
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            oRoll = roll;
+            if (age++ >= lifetime) {
+                remove();
+                return;
+            }
+            roll += 0.015f;
+            move(xd, yd, zd);
+            xd *= 0.97;
+            zd *= 0.97;
+        }
+
+        @Override
+        public void render(com.mojang.blaze3d.vertex.VertexConsumer buffer, Camera camera, float pt) {
+            float t = (age + pt) / lifetime;
+            alpha = 0.75f * Math.min(1f, Math.min(t / 0.12f, (1f - t) / 0.6f));
+            if (alpha > 0.01f) super.render(buffer, camera, pt);
+        }
+
+        @Override
+        public float getQuadSize(float pt) {
+            return size * (0.7f + 1.3f * (age + pt) / lifetime);
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
     }
 
     private interface Factory {

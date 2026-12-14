@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ModNetwork {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("8");
+        PayloadRegistrar registrar = event.registrar("9");
         registrar.playToServer(SealSequencePayload.TYPE, SealSequencePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals());
@@ -56,6 +56,12 @@ public final class ModNetwork {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) Mobility.onHandPose(player, payload.mode(), payload.seal());
                 else ClientState.setPose(payload.entityId(), payload.mode(), payload.seal());
+            });
+        });
+        registrar.playBidirectional(KunaiThrowPayload.TYPE, KunaiThrowPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.item.KunaiThrow.start(player);
+                else net.chakrajutsu.client.KunaiStance.thrown(payload.entityId());
             });
         });
         registrar.playToClient(BodyStatePayload.TYPE, BodyStatePayload.STREAM_CODEC, (payload, ctx) -> {

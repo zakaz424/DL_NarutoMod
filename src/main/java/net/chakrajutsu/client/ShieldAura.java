@@ -96,6 +96,31 @@ public final class ShieldAura {
         return dist > radius ? 0f : 1f - (1f - SENSED_FADE) * (float) (dist / radius);
     }
 
+    /** Воткнутый заряженный кунай: виден на такой доле радиуса и во столько раз тусклее конечностей; его свечение — вдоль оси X, в блоках. */
+    private static final double KUNAI_RANGE = 0.5;
+    private static final float KUNAI_DIM = 0.85f, KUNAI_LONG = 0.5f, KUNAI_THICK = 0.1f;
+
+    /** Остаток чакры в воткнутом кунае: с чакрой в глазах он слабо светится и сквозь блоки. */
+    static void kunai(net.chakrajutsu.entity.ThrownKunai kunai, PoseStack ps, MultiBufferSource buffers) {
+        float left = kunai.residue();
+        if (left <= 0f || ClientState.eyes < Mobility.EYES_MIN) return;
+        double dist = Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(kunai.position()));
+        double radius = KUNAI_RANGE * Mobility.senseRadius(ClientState.eyes, ClientState.control, false, false, false);
+        if (dist > radius) return;
+        float alpha = SENSED_ALPHA * KUNAI_DIM * left * (1f - (1f - SENSED_FADE) * (float) (dist / radius)) * (0.85f + 0.15f * Mth.sin(seconds() * 4f));
+        float out = KUNAI_THICK + SENSED_FAR * (float) dist / 16f;
+        Matrix4f pose = ps.last().pose();
+        for (int wall = 0; wall < 2; wall++) {
+            VertexConsumer glow = buffers.getBuffer(wall == 0 ? SENSED : SENSED_WALL);
+            int color = SpeedLines.argb(wall == 0 ? alpha : alpha * WALL_CHARGED, SENSED_CORE);
+            for (int[] face : FACES) {
+                for (int corner : face) {
+                    glow.addVertex(pose, (corner & 1) != 0 ? KUNAI_LONG : -KUNAI_LONG, (corner & 2) != 0 ? out : -out, (corner & 4) != 0 ? out : -out).setColor(color);
+                }
+            }
+        }
+    }
+
     /** Сенсорика видит дальше, чем игра обычно рисует игроков: этого рисовать и на таком расстоянии (SensedRangeMixin). */
     public static boolean seenFar(net.minecraft.world.entity.Entity e, double distSqr) {
         return ClientState.eyes >= Mobility.EYES_MIN && e instanceof AbstractClientPlayer p && charged(p) && sensed(p, Math.sqrt(distSqr)) > 0f;

@@ -10,13 +10,14 @@ import net.minecraft.util.RandomSource;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
-/** Свои частицы мода: чакра (синий язычок света), огонь Катона, туман. */
+/** Свои частицы мода: чакра (синий язычок света), огонь Катона, туман, пар. */
 public final class ModParticles {
     public static final DeferredRegister<ParticleType<?>> PARTICLES = DeferredRegister.create(Registries.PARTICLE_TYPE, ChakraJutsuMod.MODID);
 
     public static final Supplier<SimpleParticleType> CHAKRA = PARTICLES.register("chakra", () -> new SimpleParticleType(false));
     public static final Supplier<SimpleParticleType> KATON = PARTICLES.register("katon", () -> new SimpleParticleType(false));
     public static final Supplier<SimpleParticleType> MIST = PARTICLES.register("mist", () -> new SimpleParticleType(true));
+    public static final Supplier<SimpleParticleType> STEAM = PARTICLES.register("steam", () -> new SimpleParticleType(false));
 
     /** Рассеянная чакра улетает: язычки расходятся в стороны и вверх. */
     public static void scatter(ServerLevel level, double x, double y, double z, int count, double radius) {

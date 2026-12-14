@@ -190,8 +190,17 @@ final class TargetDash {
 
     /** Кого сейчас ударит ЛКМ: в темпе или на большой скорости — вблизи без чакры, иначе — на чакре ног. null — некого. */
     static LivingEntity prey(LocalPlayer p) {
+        return eyes() ? reachable(p) : null;
+    }
+
+    /** Кого ударила бы ЛКМ, будь в глазах чакра: ему тусклый контур и подсказка у прицела. */
+    static LivingEntity unseen(LocalPlayer p) {
+        return eyes() || !ClientConfig.eyesHint() ? null : reachable(p);
+    }
+
+    private static LivingEntity reachable(LocalPlayer p) {
         paid = false;
-        if (!eyes() || !Rhythm.handsFree() || Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
+        if (!Rhythm.handsFree() || Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
                 || p.isFallFlying() || p.isPassenger() || p.isUsingItem()) return null;
         LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED * (ClientMovement.onChakra() ? ClientMovement.threshold() : 1) ? near(p) : null;
         if (e == null) e = far(p);

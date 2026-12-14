@@ -7,6 +7,7 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
@@ -31,7 +32,7 @@ import org.joml.Vector3f;
 
 /**
  * Брошенный кунай: летит быстро и почти прямо, врагов ранит и пролетает насквозь, не теряя скорости, втыкается в первый
- * блок. Воткнутый подбирают только рукой: ПКМ по нему с пустой рукой.
+ * блок. Брошенный заряженным хранит там остаток чакры (residue). Воткнутый подбирают только рукой: ПКМ по нему с пустой рукой. Забрать может кто угодно, не только хозяин.
  */
 public class ThrownKunai extends AbstractArrow {
     private static final float DAMAGE = 6f;
@@ -43,6 +44,18 @@ public class ThrownKunai extends AbstractArrow {
 
     /** Скорость, с которой вылетел заряженный чакрой (ноль — обычный бросок): ванильный пакет быстрее 3,9 по оси не передаёт. */
     private static final EntityDataAccessor<Vector3f> LAUNCH = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.VECTOR3);
+
+    /** Воткнулся. Клиент, который удара не видел, сам этого не поймёт — и не даст подобрать. */
+    private static final EntityDataAccessor<Boolean> STUCK = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.BOOLEAN);
+
+    /** Сколько тиков после удара в блок остаток чакры заряженного куная ещё чуется; сколько прибавки к урону даёт самый яркий след. */
+    private static final int RESIDUE_TICKS = 1200;
+    private static final float RESIDUE_FULL = 12f;
+    /** Яркость этого следа (0…1) в миг удара и игровое время, когда он угаснет совсем. */
+    private static final EntityDataAccessor<Float> RESIDUE = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Long> RESIDUE_END = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.LONG);
+    /** Чакра, с которой он летит: воткнётся — останется следом. */
+    private float charge;
 
     /** Кого этим броском уже задел: второй раз не ранит. */
     private final IntOpenHashSet struck = new IntOpenHashSet();
@@ -56,7 +69,7 @@ public class ThrownKunai extends AbstractArrow {
 
     public ThrownKunai(Level level, LivingEntity owner, ItemStack stack) {
         super(ModEntities.KUNAI.get(), owner, level, stack, null);
-        pickup = owner instanceof Player p && p.hasInfiniteMaterials() ? Pickup.CREATIVE_ONLY : Pickup.ALLOWED;
+        pickup = Pickup.ALLOWED;
         entityData.set(SHOWN, getPickupItemStackOrigin().copy());
     }
 
@@ -65,6 +78,9 @@ public class ThrownKunai extends AbstractArrow {
         super.defineSynchedData(builder);
         builder.define(SHOWN, new ItemStack(ModItems.KUNAI.get()));
         builder.define(LAUNCH, new Vector3f());
+        builder.define(STUCK, false);
+        builder.define(RESIDUE, 0f);
+        builder.define(RESIDUE_END, 0L);
     }
 
     /**
@@ -72,8 +88,14 @@ public class ThrownKunai extends AbstractArrow {
      */
     public void hasten(float more) {
         if (more <= 0f) return;
+        charge = 0.5f + 0.5f * Math.min(1f, more / RESIDUE_FULL);
         setDeltaMovement(getDeltaMovement().scale(Math.sqrt(1 + more / DAMAGE)));
         entityData.set(LAUNCH, getDeltaMovement().toVector3f());
+    }
+
+    /** Остаток чакры в воткнутом (0…1), его видит сенсорика: понемногу угасает. */
+    public float residue() {
+        return stuck() ? entityData.get(RESIDUE) * Mth.clamp((entityData.get(RESIDUE_END) - level().getGameTime()) / (float) RESIDUE_TICKS, 0f, 1f) : 0f;
     }
 
     private boolean hastened() {
@@ -100,8 +122,19 @@ public class ThrownKunai extends AbstractArrow {
     }
 
     @Override
+    public void addAdditionalSaveData(CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putFloat("Charge", charge);
+        tag.putFloat("Residue", entityData.get(RESIDUE));
+        tag.putLong("ResidueEnd", entityData.get(RESIDUE_END));
+    }
+
+    @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        charge = tag.getFloat("Charge");
+        entityData.set(RESIDUE, tag.getFloat("Residue"));
+        entityData.set(RESIDUE_END, tag.getLong("ResidueEnd"));
         entityData.set(SHOWN, getPickupItemStackOrigin().copy());
     }
 
@@ -117,6 +150,7 @@ public class ThrownKunai extends AbstractArrow {
     public void tick() {
         if (!level().isClientSide && !inGround && !isNoPhysics()) strikeThrough();
         if (!isRemoved()) super.tick();
+        if (!level().isClientSide) entityData.set(STUCK, inGround);
     }
 
     private void strikeThrough() {
@@ -164,7 +198,12 @@ public class ThrownKunai extends AbstractArrow {
         super.onHitBlock(result);
         face = result.getDirection();
         struck.clear();
-        if (!level().isClientSide) entityData.set(LAUNCH, new Vector3f());
+        if (level().isClientSide) return;
+        entityData.set(LAUNCH, new Vector3f());
+        if (charge <= 0f) return;
+        entityData.set(RESIDUE, charge);
+        entityData.set(RESIDUE_END, level().getGameTime() + RESIDUE_TICKS);
+        charge = 0f;
     }
 
     @Override
@@ -199,7 +238,7 @@ public class ThrownKunai extends AbstractArrow {
     public void playerTouch(Player player) {}
 
     public boolean stuck() {
-        return inGround;
+        return inGround || level().isClientSide && entityData.get(STUCK);
     }
 
     /** Грань, в которую он воткнут, или null. */
@@ -210,12 +249,12 @@ public class ThrownKunai extends AbstractArrow {
     /** Воткнутый виден прицелу. */
     @Override
     public boolean isPickable() {
-        return inGround;
+        return stuck();
     }
 
     @Override
     public float getPickRadius() {
-        return inGround ? 0.25f : 0f;
+        return stuck() ? 0.25f : 0f;
     }
 
     /** Удар по кунаю ничего не делает; «не атакуемую» стрелу сервер счёл бы взломом и отключил бы игрока. */
@@ -231,7 +270,7 @@ public class ThrownKunai extends AbstractArrow {
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand) {
-        if (!inGround || hand != InteractionHand.MAIN_HAND || pickup != Pickup.ALLOWED && !player.hasInfiniteMaterials()) return InteractionResult.PASS;
+        if (!stuck() || hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
         // В слоте один кунай: пустая рука берёт его в себя, рука с кунаем — в свободный слот; места нет — остаётся торчать.
         ItemStack held = player.getMainHandItem();
         int slot = held.isEmpty() ? player.getInventory().selected : held.getItem() instanceof KunaiItem ? player.getInventory().getFreeSlot() : -1;

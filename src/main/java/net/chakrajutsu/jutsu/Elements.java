@@ -39,7 +39,7 @@ public final class Elements {
     private static final float FIRE_IN_MIST = 0.75f;
 
     /** Пар: сколько мест в шаре проверяется за тик, раз в сколько тиков шипит и как громко. */
-    private static final int STEAM_TRIES = 8, HISS_TICKS = 12;
+    private static final int STEAM_TRIES = 30, MIST_PUFFS = 4, HISS_TICKS = 12;
     private static final float HISS_VOLUME = 0.25f;
 
     /** Заряженная вода: радиус (блоки) и время (тики) при минимуме чакры и при максимуме. */
@@ -61,7 +61,7 @@ public final class Elements {
         return WorldEffects.inMist(level, at) ? FIRE_IN_MIST : 1f;
     }
 
-    /** Огненный шар касается воды или тумана: немного пара и тихое шипение. */
+    /** Огненный шар касается воды или тумана: густые клубы пара и тихое шипение. */
     static void steam(ServerLevel level, RandomSource rnd, Vec3 center, double radius, int age) {
         boolean any = false;
         for (int i = 0; i < STEAM_TRIES; i++) {
@@ -71,9 +71,9 @@ public final class Elements {
             if (level.getFluidState(pos).is(FluidTags.WATER)) {
                 if (level.getFluidState(pos.above()).is(FluidTags.WATER)) continue; // пар идёт с поверхности
                 y = pos.getY() + 1.05;
-            } else if (i > 0 || !WorldEffects.inMist(level, at)) continue; // туман везде одинаков: хватит одного клуба
+            } else if (i >= MIST_PUFFS || !WorldEffects.inMist(level, at)) continue; // туман везде одинаков: хватит нескольких клубов
             any = true;
-            level.sendParticles(ParticleTypes.CLOUD, at.x, y, at.z, 0, 0, 1, 0, 0.06 + 0.06 * rnd.nextDouble());
+            level.sendParticles(net.chakrajutsu.effect.ModParticles.STEAM.get(), at.x, y, at.z, 0, (rnd.nextDouble() - 0.5) * 0.06, 0.05 + 0.07 * rnd.nextDouble(), (rnd.nextDouble() - 0.5) * 0.06, 1);
         }
         if (any && age % HISS_TICKS == 0) {
             level.playSound(null, center.x, center.y, center.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, HISS_VOLUME, 1.4f);

@@ -1,9 +1,4 @@
 {
-  "loader": "neoforge:separate_transforms",
-  "gui_light": "front",
-  "textures": { "particle": "chakrajutsu:item/kunai" },
-  "base": { "parent": "chakrajutsu:item/kunai_held" },
-  "perspectives": {
-    "gui": { "parent": "chakrajutsu:item/kunai_icon" }
-  }
+  "parent": "minecraft:item/handheld",
+  "textures": { "layer0": "chakrajutsu:item/kunai" }
 }
