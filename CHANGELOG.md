@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.7.3-alpha
+
+**EN**
+- You can no longer bounce around an enemy forever: a flying strike adds no speed, and the rebound off an enemy keeps 80% of it. Rebounds off the ground and walls still keep 95%.
+- Legs fill three times slower in the air than on the ground, water or a wall.
+- A strike that kills gives no rebound: you keep flying past on your momentum.
+
+**RU**
+- Скакать вокруг врага без конца больше нельзя: удар с налёта не прибавляет скорости, а отскок от врага сохраняет 80%. От земли и стен по-прежнему 95%.
+- В воздухе ноги заряжаются втрое медленнее, чем на земле, воде или стене.
+- Удар, который убил, не даёт отскока: летишь дальше по инерции.
+
 ## 0.7.2-alpha
 
 **EN**

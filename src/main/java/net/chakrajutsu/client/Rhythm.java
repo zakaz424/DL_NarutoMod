@@ -22,12 +22,14 @@ import org.joml.Matrix4f;
  * скорости, третий на 130% и дальше понемногу; падает персонаж во столько же раз быстрее. Темп включает не счёт, а
  * скорость при приземлении: разогнался рывками, бросился вниз рывком или просто быстро упал. В темпе перед приземлением
  * (или когда коснулся стены или потолка) открывается окно, и ЛКМ в нём останавливает персонажа на треть секунды (ловит
- * концентрацию, игрок выбирает, куда дальше), после чего он отскакивает без чакры с 95% прошлой скорости.
+ * концентрацию, игрок выбирает, куда дальше), после чего он отскакивает без чакры с 95% прошлой скорости (от противника — с 80%).
  * Зажаты R, Ctrl, прыжок и движение — игрок хочет рывок на чакре: окна нет, разгон продолжается. Отпустил R — ловит
  * темп, и в окне прыжок с рывком не срабатывают. С одной R (без Ctrl+прыжка) отскок идёт на чакре, не слабее прошлого.
  */
 public final class Rhythm {
     static final double KEEP = 0.95;
+    /** От противника отскок гасит темп сильнее, чем от опоры: вокруг него нельзя скакать без конца. */
+    private static final double KEEP_STRUCK = 0.8;
     /** Разгон: скорость каждого следующего прыжка или рывка на чакре подряд; дальше последнего не растёт. */
     private static final double[] STACK = {1.0, 1.2, 1.3, 1.35, 1.38, 1.4};
     /** Предел длины рывка (блоки) и скорости (блоков в тик). */
@@ -167,11 +169,16 @@ public final class Rhythm {
 
     /** Длина и скорость следующего бесплатного отскока — для подсветки цели. */
     static double nextDistance() {
-        return distance * KEEP;
+        return distance * keep();
     }
 
     static double nextSpeed() {
-        return ticks > 0 ? distance * KEEP / ticks : 0;
+        return ticks > 0 ? distance * keep() / ticks : 0;
+    }
+
+    /** Какую долю скорости сохранит следующий отскок. */
+    private static double keep() {
+        return struck != null ? KEEP_STRUCK : KEEP;
     }
 
     private static int after() {
@@ -186,11 +193,12 @@ public final class Rhythm {
         offEdge = 0;
         landing = -1;
         surface = null;
+        struck = null;
     }
 
     static void reset() {
         stop();
-        prey = struck = null;
+        prey = null;
         enough = false;
         jumpLatch = swallow = false;
     }
@@ -207,6 +215,8 @@ public final class Rhythm {
 
     /** Кого сейчас ударит с налёта ЛКМ (пересчитывается каждый тик, для значка) и кого ударил последним. */
     private static LivingEntity prey, struck;
+    /** С какой скоростью налетел на того, кого ударил: убил — летит с ней дальше, сквозь него. */
+    private static Vec3 flight = Vec3.ZERO;
     /** От противника отскакивает чуть вверх, как от наклонной стены. */
     private static final double STRIKE_LIFT = 0.3;
 
@@ -215,9 +225,17 @@ public final class Rhythm {
         return prey;
     }
 
-    /** Ударил с налёта: замирает, как перед отскоком от стены, и отталкивается от противника; темп идёт дальше. */
-    static void struck(LocalPlayer p, LivingEntity e, Vec3 out, double speed) {
-        if (distance <= 0 || speed > speed()) gain(speed);
+    /**
+     * Ударил с налёта: замирает, как перед отскоком от стены, и отталкивается от противника; темп идёт дальше, но слабеет
+     * (KEEP_STRUCK). Сам удар скорости не прибавляет: way — с какой летел до броска. Разгон иссяк — false, отскока нет.
+     */
+    static boolean struck(LocalPlayer p, LivingEntity e, Vec3 out, Vec3 way) {
+        if (way.length() >= TEMPO_IMPACT) gain(way.length()); // налетел в быстром падении — темп от него, как от приземления
+        if (distance * KEEP_STRUCK < MIN_DISTANCE) {
+            stop();
+            return false;
+        }
+        flight = way;
         if (combo == 0) combo = 1;
         tempo = true;
         struck = e;
@@ -229,6 +247,7 @@ public final class Rhythm {
         focus = FOCUS;
         sprinting = p.isSprinting() || ClientMovement.inputForward() > 0 && Minecraft.getInstance().options.keySprint.isDown();
         ClientMovement.hover(p);
+        return true;
     }
 
     /** Отталкивается от противника и всё ещё смотрит на него: уступ за ним отскок не притягивает. */
@@ -276,6 +295,7 @@ public final class Rhythm {
     /** Замирает у опоры перед отскоком. */
     private static void hang(LocalPlayer p, int time) {
         queued = crashed = false;
+        struck = null;
         focus = time;
         ClientMovement.hover(p);
     }
@@ -366,10 +386,19 @@ public final class Rhythm {
             return;
         }
         if (focus > 0) {
+            if (struck != null && (struck.isDeadOrDying() || struck.isRemoved())) {
+                // Удар убил: отталкиваться не от кого — летит дальше, куда летел, темп прежний.
+                focus = 0;
+                surface = null;
+                struck = null;
+                if (sprinting) p.setSprinting(true);
+                ClientMovement.flyOn(p, flight);
+                return;
+            }
             if (--focus == 0) {
                 if (sprinting) p.setSprinting(true);
                 hopAt = Util.getMillis();
-                ClientMovement.hop(p, distance * KEEP, ticks, distance, surface(p));
+                ClientMovement.hop(p, nextDistance(), ticks, struck != null ? nextDistance() : distance, surface(p));
             }
             return;
         }

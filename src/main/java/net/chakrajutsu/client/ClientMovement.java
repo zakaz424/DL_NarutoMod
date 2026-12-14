@@ -1004,6 +1004,15 @@ public final class ClientMovement {
         p.resetFallDistance();
     }
 
+    /** Удар убил того, к кому летел: несёт дальше с остатком скорости v по пологой дуге, как после рывка. */
+    static void flyOn(LocalPlayer p, Vec3 v) {
+        double h = v.horizontalDistance(), k = h < 1.0E-4 ? 0 : Math.min(0.75, h) / h;
+        dashLeft = 0;
+        glide = jumped = true;
+        glideTicks = 0;
+        p.setDeltaMovement(v.x * k, Math.max(p.onGround() ? 0.2 : -1.2, Math.min(0.32, v.y * 0.45)), v.z * k);
+    }
+
     /** Летит рывком, в темпе или бежит на чакре: блок высотой в один не помеха. */
     private static boolean fast(LocalPlayer p) {
         return wallSide < 0 && grabSide < 0 && reachTarget == null && (Rhythm.tempo() || Momentum.active() || dashLeft > 0 || glide || chakraRunning(p));

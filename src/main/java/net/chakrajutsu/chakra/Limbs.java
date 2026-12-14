@@ -30,6 +30,9 @@ public final class Limbs {
     /** Во сколько раз дольше, чем рука или туловище, наполняются ноги от нуля до предела. */
     private static final float LEG_FILL_TIME = 1.1f;
 
+    /** В воздухе чакра идёт в ноги втрое медленнее, чем на опоре: запас набирают до боя, а не посреди прыжков. */
+    public static final float LEG_AIR_FILL = 1f / 3f;
+
     /** Вместимость ног: запас на LEG_MOVES движений. */
     public static float legCapacity(float control) {
         return capacity(control) * LEG_MOVES;

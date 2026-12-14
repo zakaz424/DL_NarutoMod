@@ -176,6 +176,9 @@ final class TargetDash {
     private static boolean paid;
     private static Vec3 preyVia;
     private static double preyLength;
+    /** Скорость до броска: он бывает быстрее (MIN_SPEED), но темпа не прибавляет. way — куда летел. */
+    private static double brought;
+    private static Vec3 way = Vec3.ZERO;
 
     /** Кого сейчас ударит ЛКМ: в темпе или на большой скорости — вблизи без чакры, иначе — на чакре ног. null — некого. */
     static LivingEntity prey(LocalPlayer p) {
@@ -226,6 +229,7 @@ final class TargetDash {
         strike = true;
         via = paid ? preyVia : null;
         speed = Mth.clamp(own, MIN_SPEED, MAX_SPEED);
+        brought = Math.min(own, MAX_SPEED);
         ticks = 0;
         left = Double.MAX_VALUE;
         AimJump.stop();
@@ -274,6 +278,7 @@ final class TargetDash {
             return;
         }
         left = dist;
+        way = to.scale(1 / dist);
         p.setDeltaMovement(to.scale(Math.min(speed, dist) / dist));
     }
 
@@ -287,12 +292,9 @@ final class TargetDash {
             p.resetAttackStrengthTicker();
             p.playSound(SoundEvents.PLAYER_ATTACK_STRONG, 0.8f, 0.8f);
             MoveAnim.play(MoveAnim.HIT);
-            if (!bounce) {
-                stand(p, e);
-                return;
-            }
             Vec3 out = new Vec3(p.getX() - e.getX(), 0, p.getZ() - e.getZ());
-            Rhythm.struck(p, e, out.lengthSqr() < 1.0E-3 ? p.getLookAngle().multiply(-1, 0, -1).normalize() : out.normalize(), speed);
+            out = out.lengthSqr() < 1.0E-3 ? p.getLookAngle().multiply(-1, 0, -1).normalize() : out.normalize();
+            if (!bounce || !Rhythm.struck(p, e, out, way.scale(brought))) stand(p, e); // темпа нет или он иссяк
             return;
         }
         stand(p, e);

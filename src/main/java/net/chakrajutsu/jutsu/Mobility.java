@@ -63,7 +63,7 @@ public final class Mobility {
         }
         if (st.charging) {
             boolean torso = fillsTorso(p, st);
-            float room = torso ? cap - st.torso : legCap - st.legs, rate = torso ? Limbs.fillRate(chakra.controlNow()) : Limbs.legFillRate(chakra.controlNow());
+            float room = torso ? cap - st.torso : legCap - st.legs, rate = torso ? Limbs.fillRate(chakra.controlNow()) : legFill(p, chakra, st);
             // Ноги стоят дешевле: движение не должно съедать запас за несколько прыжков.
             float cost = torso ? 1f : Limbs.LEG_COST;
             float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, room)) * cost) / cost;
@@ -132,11 +132,17 @@ public final class Mobility {
             st.quickLegs = 0f;
             return;
         }
-        float want = Math.max(0f, Math.min(Limbs.legFillRate(chakra.controlNow()), st.quickLegs - st.legs));
+        float want = Math.max(0f, Math.min(legFill(p, chakra, st), st.quickLegs - st.legs));
         float got = chakra.drainSpirit(want * Limbs.LEG_COST) / Limbs.LEG_COST;
         st.legs += got;
         if (got > 0f) CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.15, p.getZ(), 4, 0.25, 0.1, 0.25, 0.01);
         if (st.legs >= st.quickLegs - 0.01f || got < want - 0.01f) st.quickLegs = 0f;
+    }
+
+    /** Как быстро чакра сейчас идёт в ноги: на земле, воде, стене, зацепе и лестнице — в полную силу, в воздухе — втрое медленнее. */
+    private static float legFill(ServerPlayer p, ChakraData chakra, CastState st) {
+        boolean stands = p.onGround() || st.waterWalking || st.wallWalking || st.grabSide > 0 || p.isInWater() || p.onClimbable() || p.isPassenger();
+        return Limbs.legFillRate(chakra.controlNow()) * (stands ? 1f : Limbs.LEG_AIR_FILL);
     }
 
     /** Куда копится чакра: стоит с зажатым Shift — в туловище (защита), иначе — в ноги. На стене, в воздухе и на воде Shift занят. */
