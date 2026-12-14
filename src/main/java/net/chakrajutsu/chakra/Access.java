@@ -31,6 +31,17 @@ public final class Access {
         return most * (1f - clamp((mastery - FLICKER_FROM) / (QUICK_GONE - FLICKER_FROM)));
     }
 
+    // ---- Клон на месте хозяина: от владения техникой клонов.
+
+    /** С какой метки хозяин сам отходит в сторону, а на его месте встаёт клон; к SWAP_FULL отходит дальше всего (блоки). */
+    private static final float SWAP_FROM = 2.5f, SWAP_FULL = 3.5f, SWAP_NEAR = 1f, SWAP_FAR = 2f;
+
+    /** На сколько блоков в сторону уходит хозяин; 0 — ещё никак. */
+    public static float cloneSwap(float mastery) {
+        if (mastery < SWAP_FROM) return 0f;
+        return SWAP_NEAR + (SWAP_FAR - SWAP_NEAR) * clamp((mastery - SWAP_FROM) / (SWAP_FULL - SWAP_FROM));
+    }
+
     // ---- Прыжок на цель: от худшего из ловкости и контроля.
 
     /** Цель видна с AIM_FROM, промах до AIM_MISS блоков сходит на нет к AIM_TRUE. */

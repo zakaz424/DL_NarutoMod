@@ -121,10 +121,13 @@ public final class FireBreath {
         b.lastRadius = radius;
         b.lastDistance = distance;
         spawnParticles(level, rnd, b, mouth, dir, center, radius, distance, exhaling);
+        Elements.steam(level, rnd, center, radius, b.age);
         // Двойники «выдыхают» такой же шар туда, куда смотрят сами: он не жжёт и ничего не поджигает.
         for (net.chakrajutsu.entity.CloneEntity clone : net.chakrajutsu.entity.CloneEntity.of(p)) {
             Vec3 way = CloneEcho.look(clone).add(b.jitterX, b.jitterY, b.jitterZ).normalize(), lips = mouth(clone, way);
-            spawnParticles(level, rnd, b, lips, way, lips.add(way.scale(distance)), radius, distance, exhaling);
+            Vec3 at = lips.add(way.scale(distance));
+            spawnParticles(level, rnd, b, lips, way, at, radius, distance, exhaling);
+            Elements.steam(level, rnd, at, radius, b.age);
         }
 
         if (b.age % 6 == 0) {
@@ -132,7 +135,7 @@ public final class FireBreath {
         }
         if (b.age % HIT_INTERVAL == 0) {
             int hits = Math.max(1, (b.duration + HIT_INTERVAL - 1) / HIT_INTERVAL);
-            damage(level, p, b, mouth, dir, center, radius, exhaling ? distance : 0, b.totalDamage / hits);
+            damage(level, p, b, mouth, dir, center, radius, exhaling ? distance : 0, b.totalDamage / hits * Elements.fire(level, center));
             if (net.chakrajutsu.ModGameRules.griefing(level)) ignite(level, rnd, center, radius);
             WorldEffects.damageWalls(level, center, radius, b.totalDamage / hits);
         }

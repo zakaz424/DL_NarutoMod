@@ -90,6 +90,11 @@ public enum Rank {
         return at((float) (1.0 - Math.exp(-uses / 40.0)), SEAL);
     }
 
+    /** Место печати на шкале: то же, что у forSeal, но плавно. */
+    public static float sealScale(int uses) {
+        return scale((float) (1.0 - Math.exp(-uses / 40.0)), SEAL);
+    }
+
     /** Контроль чакры 0…1. */
     public static Rank forControl(float control) {
         return at(control, CONTROL);

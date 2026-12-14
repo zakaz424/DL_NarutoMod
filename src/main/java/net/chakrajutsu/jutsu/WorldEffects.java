@@ -78,6 +78,11 @@ public final class WorldEffects {
         double radiusAt(long now) {
             return radius * mistGrowth(now - from);
         }
+
+        boolean covers(Level level, Vec3 at) {
+            double dy = at.y + 1 - center.y, dx = at.x - center.x, dz = at.z - center.z, r = radiusAt(level.getGameTime());
+            return dim.equals(level.dimension()) && dy > -3 && dy < 5 && dx * dx + dz * dz < r * r;
+        }
     }
 
     /** Доля полного радиуса тумана через age тиков (общая для клиента и сервера). */
@@ -222,11 +227,13 @@ public final class WorldEffects {
     }
 
     private static boolean foreignMist(ServerPlayer p, Vec3 at) {
-        long now = p.level().getGameTime();
-        for (Mist m : MISTS) {
-            double dy = at.y + 1 - m.center.y, dx = at.x - m.center.x, dz = at.z - m.center.z, r = m.radiusAt(now);
-            if (!m.owner.equals(p.getUUID()) && m.dim.equals(p.level().dimension()) && dy > -3 && dy < 5 && dx * dx + dz * dz < r * r) return true;
-        }
+        for (Mist m : MISTS) if (!m.owner.equals(p.getUUID()) && m.covers(p.level(), at)) return true;
+        return false;
+    }
+
+    /** Есть ли в этом месте туман, чей угодно. */
+    static boolean inMist(Level level, Vec3 at) {
+        for (Mist m : MISTS) if (m.covers(level, at)) return true;
         return false;
     }
 

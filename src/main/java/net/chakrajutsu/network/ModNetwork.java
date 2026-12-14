@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ModNetwork {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("7");
+        PayloadRegistrar registrar = event.registrar("8");
         registrar.playToServer(SealSequencePayload.TYPE, SealSequencePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals());
@@ -104,6 +104,9 @@ public final class ModNetwork {
                 ClientState.meditation = payload.meditation();
                 ClientState.handFocus = payload.handFocus();
             });
+        });
+        registrar.playToClient(SnapPayload.TYPE, SnapPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> payload.apply(ctx.player().level()));
         });
         registrar.playToClient(MistPayload.TYPE, MistPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.MistClient.set(payload.clouds()));

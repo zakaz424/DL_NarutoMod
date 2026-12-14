@@ -185,22 +185,23 @@ public final class JutsuEffects {
         Vec3 fwd = flatLook(p);
         Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
         List<CloneEntity> clones = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            Vec3 off = switch (i) {
-                case 0 -> side.scale(1.5);
-                case 1 -> side.scale(-1.5);
-                default -> fwd.scale(-1.5);
-            };
+        List<Vec3> ways = new ArrayList<>(List.of(side, side.scale(-1), fwd.scale(-1)));
+        // Умелый хозяин отходит сам, а на его месте уже стоит двойник: со стороны видно только, что рядом появились клоны.
+        Vec3 aside = swap(p, ways, lifetime, clones);
+        for (int i = 0; i < count - (aside == null ? 0 : 1); i++) {
+            Vec3 off = ways.get(i).scale(1.5);
             CloneEntity clone = ModEntities.CLONE.get().create(level);
             if (clone == null) continue;
             Vec3 pos = p.position().add(off);
             clone.moveTo(pos.x, p.getY(), pos.z, p.getYRot(), 0f);
             if (!level.noCollision(clone)) clone.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0f);
+            face(clone, p);
             clone.setup(p, lifetime);
             level.addFreshEntity(clone);
             clones.add(clone);
-            level.sendParticles(ParticleTypes.CLOUD, clone.getX(), clone.getY() + 1, clone.getZ(), 15, 0.3, 0.6, 0.3, 0.02);
+            clonePuff(level, clone.position());
         }
+        if (aside != null) stepAside(p, aside);
         // Мобы, которые охотились за игроком, отвлекаются на двойников — не все: остальных сманивают сами двойники (DistractGoal).
         if (!clones.isEmpty()) {
             for (Mob mob : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(20))) {
@@ -208,6 +209,49 @@ public final class JutsuEffects {
             }
         }
         sound(p, SoundEvents.ILLUSIONER_MIRROR_MOVE, 1.0f, 1.0f);
+    }
+
+    private static void face(CloneEntity clone, ServerPlayer p) {
+        clone.setYHeadRot(p.getYHeadRot());
+        clone.setYBodyRot(p.yBodyRot);
+    }
+
+    private static void clonePuff(ServerLevel level, Vec3 at) {
+        level.sendParticles(ParticleTypes.CLOUD, at.x, at.y + 1, at.z, 15, 0.3, 0.6, 0.3, 0.02);
+    }
+
+    /**
+     * Ставит двойника точно на место хозяина, без дыма и в той же позе, и возвращает, куда хозяину отойти. null — владения мало
+     * или рядом нет ровного свободного места. Занятая сторона уходит из ways: там клон не появится.
+     */
+    private static Vec3 swap(ServerPlayer p, List<Vec3> ways, int lifetime, List<CloneEntity> clones) {
+        int uses = p.getData(net.chakrajutsu.chakra.ModAttachments.SKILL).count(Jutsu.CLONE);
+        double far = net.chakrajutsu.chakra.Access.cloneSwap(net.chakrajutsu.chakra.Rank.jutsuScale(uses, Jutsu.CLONE.requiredUses()));
+        if (far <= 0 || !p.onGround() || p.isPassenger()) return null;
+        ServerLevel level = p.serverLevel();
+        int first = level.random.nextInt(2);
+        for (int way : new int[]{first, 1 - first, 2}) {
+            Vec3 off = ways.get(way).scale(far);
+            AABB at = p.getBoundingBox().move(off);
+            if (!level.noCollision(p, p.getBoundingBox().expandTowards(off)) || level.noCollision(p, at.move(0, -0.6, 0)) || hazard(level, at)) continue;
+            CloneEntity clone = ModEntities.CLONE.get().create(level);
+            if (clone == null) return null;
+            clone.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot());
+            face(clone, p);
+            clone.setup(p, lifetime);
+            level.addFreshEntity(clone);
+            clones.add(clone);
+            ways.remove(way);
+            return p.position().add(off);
+        }
+        return null;
+    }
+
+    /** Хозяин появляется сбоку так же, как появляется клон. Другим игрокам — сразу на месте, без скольжения. */
+    private static void stepAside(ServerPlayer p, Vec3 to) {
+        p.connection.teleport(to.x, to.y, to.z, p.getYRot(), p.getXRot());
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(p, new net.chakrajutsu.network.SnapPayload(p.getId(), to.x, to.y, to.z));
+        clonePuff(p.serverLevel(), to);
     }
 
     // ---------------------------------------------------------------- Киригакуре
@@ -342,7 +386,9 @@ public final class JutsuEffects {
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getLookAngle();
         Vec3 end = eye.add(look.scale(range));
-        Vec3 blockEnd = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getLocation();
+        // Сверху разряд не проходит сквозь воду: он расходится по ней (Elements).
+        ClipContext.Fluid water = p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? ClipContext.Fluid.NONE : ClipContext.Fluid.WATER;
+        Vec3 blockEnd = level.clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, water, p)).getLocation();
         EntityHitResult eh = ProjectileUtil.getEntityHitResult(p, eye, blockEnd,
                 p.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0),
                 e -> e instanceof LivingEntity && e.isPickable() && !e.isSpectator(), eye.distanceToSqr(blockEnd));
@@ -364,6 +410,7 @@ public final class JutsuEffects {
             e.hurtMarked = true;
             if (e instanceof Mob mob) mob.getNavigation().stop();
         }
+        Elements.electrify(level, p, target, t, damage);
         WorldEffects.damageWalls(level, target, 1.2, damage * 2.5f);
         arc(level, eye.add(0, -0.4, 0), target);
         // Разряд тянется и от рук двойников, к тому же месту: откуда ударило на самом деле, не видно.

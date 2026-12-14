@@ -40,7 +40,7 @@ public final class SealWheel {
 
     private static boolean active;
     private static final List<HandSeal> sequence = new ArrayList<>();
-    private static int hovered = -1, locked = -1, errorSeal = -1, inspected = -1;
+    private static int hovered = -1, locked = -1, errorSeal = -1;
     private static long hoverStart, errorAt;
     private static SpeedLines speedLines;
     /** Положение мыши (в пикселях окна) в момент, принятый за центр колеса. */
@@ -112,7 +112,7 @@ public final class SealWheel {
 
     private static int sealAtCursor() {
         double r = Math.sqrt(vx * vx + vy * vy);
-        int current = ClientState.concentration ? inspected : hovered;
+        int current = hovered;
         if (r < (current >= 0 ? INNER - 0.04 : INNER)) return -1; // круг в центре — ничего не выбрано
         double step = Math.PI * 2 / SEALS;
         double angle = Math.atan2(vy, vx) + Math.PI / 2 + step / 2; // 0 = верх
@@ -133,15 +133,14 @@ public final class SealWheel {
 
     private static Set<HandSeal> expected() {
         Jutsu training = ClientState.training;
-        if (training == null) return null;
+        if (training == null || ClientState.concentration) return null;
         List<Set<HandSeal>> seq = training.sequence();
         return sequence.size() < seq.size() ? seq.get(sequence.size()) : Set.of();
     }
 
     private static void updateHover(Minecraft mc) {
         int key = keyboardSeal();
-        // Пока руки сложены в печать концентрации (медитация), печати не складываются — наведение показывает их ранг.
-        inspected = ClientState.concentration ? (key >= 0 ? key : sealAtCursor()) : -1;
+        // Пока руки сложены в печать концентрации (медитация), печати не складываются: колесо показывает владение ими.
         int now = ClientState.concentration ? -1 : key >= 0 ? key : sealAtCursor();
         long time = Util.getMillis();
         if (now != hovered) {
@@ -184,7 +183,7 @@ public final class SealWheel {
         for (int i = 0; i < SEALS; i++) {
             HandSeal seal = HandSeal.values()[i];
             double angle = -Math.PI / 2 + i * Math.PI * 2 / SEALS;
-            boolean isHover = i == hovered || i == inspected;
+            boolean isHover = i == hovered;
             boolean isHint = expected != null && expected.contains(seal);
             boolean isError = i == errorSeal && time - errorAt < ERROR_FLASH_MS;
 
@@ -192,6 +191,14 @@ public final class SealWheel {
             int bg = isError ? 0x90A01818 : isHover ? 0x58C87828 : 0x48000000;
             if (isHint && !isHover && !isError) bg = ((0x40 + (int) (0x38 * pulse)) << 24) | 0x1C6A30;
             focusSector(g, cx, cy, rx, ry, angle, OUTER, bg, true);
+            if (ClientState.concentration) {
+                // Медитация: сектор налит цветом ранга настолько, насколько печать уже своя.
+                float own = net.chakrajutsu.chakra.Rank.sealScale(uses(i)) / net.chakrajutsu.chakra.Rank.SANNIN.ordinal();
+                int color = rankColor(uses(i)), edge = 0xD0000000 | color;
+                float end = INNER + (OUTER - INNER) * own;
+                focusSector(g, cx, cy, rx, ry, angle, end, 0x80000000 | color, false);
+                sector(g, cx, cy, rx, ry, angle, Math.max(INNER, end - 0.02f), end, edge);
+            }
             if (isHover && i == hovered && i != locked) {
                 // Печать складывается: сектор наливается от центра к краю.
                 float p = Math.min(1f, (time - hoverStart) / (float) ClientState.holdMs(seal));
@@ -206,26 +213,23 @@ public final class SealWheel {
         for (int i = 0; i < SEALS; i++) {
             double angle = -Math.PI / 2 + i * Math.PI * 2 / SEALS;
             g.drawCenteredString(font, HandSeal.values()[i].displayName(), cx + (int) Math.round(Math.cos(angle) * rx * LABEL),
-                    cy + (int) Math.round(Math.sin(angle) * ry * LABEL) - 4, 0xFFFFFFFF);
+                    cy + (int) Math.round(Math.sin(angle) * ry * LABEL) - (ClientState.concentration ? 9 : 4), 0xFFFFFFFF);
+            if (ClientState.concentration) {
+                g.drawCenteredString(font, net.chakrajutsu.chakra.Rank.forSeal(uses(i)).text(), cx + (int) Math.round(Math.cos(angle) * rx * LABEL),
+                        cy + (int) Math.round(Math.sin(angle) * ry * LABEL) + 2, 0xFF000000 | rankColor(uses(i)));
+            }
         }
 
         // Виртуальный курсор.
-        int mx = cx + (int) (vx * rx), my = cy + (int) (vy * ry);
-        g.fill(mx - 3, my, mx + 4, my + 1, 0xC0FFFFFF);
-        g.fill(mx, my - 3, mx + 1, my + 4, 0xC0FFFFFF);
+        if (!ClientState.concentration) {
+            int mx = cx + (int) (vx * rx), my = cy + (int) (vy * ry);
+            g.fill(mx - 3, my, mx + 4, my + 1, 0xC0FFFFFF);
+            g.fill(mx, my - 3, mx + 1, my + 4, 0xC0FFFFFF);
+        }
 
         // От первого лица подписи в центре колеса; от третьего в центре лицо персонажа — они уходят в левый верхний угол.
         boolean first = mc.options.getCameraType().isFirstPerson();
-        if (inspected >= 0) {
-            // Медитация: ранг печати под курсором словом.
-            HandSeal s = HandSeal.values()[inspected];
-            int uses = inspected < ClientState.sealUses.length ? ClientState.sealUses[inspected] : 0;
-            net.chakrajutsu.chakra.Rank rank = net.chakrajutsu.chakra.Rank.forSeal(uses);
-            Component label = Component.empty().append(s.displayName()).append(" — ")
-                    .append(rank.text().withStyle(rank.color));
-            label(g, font, label, cx, cy - 27, first, 0, 0xC0001030, 0xFFFFFFFF);
-        }
-        if (ClientState.training != null) {
+        if (ClientState.training != null && !ClientState.concentration) {
             label(g, font, ClientState.training.displayName(), cx, cy - 11, first, 1, 0xB0000000, 0xFF9FE8A0);
         }
         if (first && !sequence.isEmpty()) {
@@ -239,6 +243,15 @@ public final class SealWheel {
             // Столбиком: длинная цепочка не дотягивается до колеса.
             for (int i = 0; i < sequence.size(); i++) label(g, font, sequence.get(i).displayName(), cx, 0, false, 2 + i, 0xB0000000, 0xFFFFE0A0);
         }
+    }
+
+    private static int uses(int seal) {
+        return seal < ClientState.sealUses.length ? ClientState.sealUses[seal] : 0;
+    }
+
+    private static int rankColor(int uses) {
+        Integer color = net.chakrajutsu.chakra.Rank.forSeal(uses).color.getColor();
+        return color == null ? 0xFFFFFF : color;
     }
 
     /** Подпись на тёмной плашке: по центру (cx, y) или строкой row в левом верхнем углу. */
