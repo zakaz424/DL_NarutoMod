@@ -28,7 +28,7 @@ public final class Limbs {
     /** На сколько сильных движений (рывок, прыжок, шуншин) хватает полных ног. */
     public static final float LEG_MOVES = 10f;
     /** Во сколько раз дольше, чем рука или туловище, наполняются ноги от нуля до предела. */
-    private static final float LEG_FILL_TIME = 1.1f;
+    private static final float LEG_FILL_TIME = 2.2f;
 
     /** В воздухе чакра идёт в ноги втрое медленнее, чем на опоре: запас набирают до боя, а не посреди прыжков. */
     public static final float LEG_AIR_FILL = 1f / 3f;

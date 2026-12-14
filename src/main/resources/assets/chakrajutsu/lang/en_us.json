@@ -47,6 +47,7 @@
   "msg.chakrajutsu.no_earth": "No earth here for the wall to rise from",
   "msg.chakrajutsu.training_start": "You unroll the scroll: %s",
   "msg.chakrajutsu.training_stop": "You roll the scroll up",
+  "msg.chakrajutsu.training_lost": "The scroll is out of reach and rolls itself up",
   "msg.chakrajutsu.overflow": "Spirit chakra is gone - the technique draws on your body",
   "gamerule.jutsuCost": "Chakra & Jutsu: jutsu chakra cost, %",
   "gamerule.jutsuCost.description": "100 is normal, 50 is half price, 0 is free",

@@ -47,6 +47,7 @@
   "msg.chakrajutsu.no_earth": "Здесь нет земли, стене не из чего подняться",
   "msg.chakrajutsu.training_start": "Ты разворачиваешь свиток: %s",
   "msg.chakrajutsu.training_stop": "Ты сворачиваешь свиток",
+  "msg.chakrajutsu.training_lost": "Свитка нет под рукой — он свернулся",
   "msg.chakrajutsu.overflow": "Духовная чакра иссякла — техника тянет силы из тела",
   "gamerule.jutsuCost": "Chakra & Jutsu: цена техник в чакре, %",
   "gamerule.jutsuCost.description": "100 — обычная, 50 — вдвое дешевле, 0 — бесплатно",

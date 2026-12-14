@@ -96,6 +96,25 @@ public final class JutsuServer {
         player.getData(ModAttachments.CAST).skillDirty = true;
     }
 
+    /**
+     * Развёрнутый свиток лежит под рукой: в хотбаре (или во второй руке; пока его перекладывают мышью — тоже считается).
+     * Выкинул, убрал в рюкзак или сундук — свиток сворачивается, обучение прерывается.
+     */
+    private static void tickTraining(ServerPlayer player, CastState st) {
+        JutsuSkill skill = player.getData(ModAttachments.SKILL);
+        Jutsu jutsu = skill.training();
+        if (jutsu == null) return;
+        net.minecraft.world.item.Item scroll = net.chakrajutsu.item.ModItems.SCROLLS.get(jutsu).get();
+        if (player.getOffhandItem().is(scroll) || player.containerMenu.getCarried().is(scroll)) return;
+        for (int i = 0; i < net.minecraft.world.entity.player.Inventory.getSelectionSize(); i++) {
+            if (player.getInventory().getItem(i).is(scroll)) return;
+        }
+        skill.setTraining(null);
+        st.skillDirty = true;
+        player.displayClientMessage(Component.translatable("msg.chakrajutsu.training_lost"), true);
+        player.playNotifySound(SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 0.8f);
+    }
+
     public static void onSeals(ServerPlayer player, List<HandSeal> seals) {
         CastState st = player.getData(ModAttachments.CAST);
         st.reset();
@@ -287,6 +306,7 @@ public final class JutsuServer {
 
         Mobility.tick(player, chakra, st, moving);
         markMax(player, chakra, st, level, now);
+        if (now % 10 == 0) tickTraining(player, st);
         if (now % 20 == 0) Interruption.tick(player, chakra, st);
         if (now % 4 == 0) Mobility.sense(player, chakra, st);
         sync(player, chakra, st, now % 40 == 0);
