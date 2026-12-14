@@ -108,6 +108,32 @@ public final class WallState {
         return pos.add(out(side).scale(HALF)).add(0, -0.3, 0);
     }
 
+    /** На столько от края ступни встают на новой грани; насколько далеко за край можно зайти. */
+    private static final double INSET = 0.1, PAST = 0.9;
+
+    /**
+     * Дошёл до края грани и идёт дальше: точка ступней на соседней грани того же блока или null, если её там нет.
+     * from, to — стороны (−1 — верх блока, обычная стойка). Считают и клиент, и сервер — с одной и той же позиции.
+     */
+    public static Vec3 over(Entity e, Vec3 feet, int from, int to) {
+        Direction in = from < 0 ? Direction.DOWN : into(from), next = to < 0 ? Direction.DOWN : into(to);
+        if (in.getAxis() == next.getAxis()) return null;
+        // Чуть вглубь блока и обратно через край: луч упирается в новую грань.
+        Vec3 deep = feet.add(in.getStepX() * INSET, in.getStepY() * INSET, in.getStepZ() * INSET);
+        Vec3 back = new Vec3(next.getStepX(), next.getStepY(), next.getStepZ());
+        var hit = e.level().clip(new net.minecraft.world.level.ClipContext(deep.subtract(back.scale(0.05)), deep.add(back.scale(PAST)),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.isInside() || hit.getDirection() != next.getOpposite()) return null;
+        return to == CEILING ? hit.getLocation().add(0, -0.001, 0) : hit.getLocation();
+    }
+
+    /** Поместится ли тело на этой грани. */
+    public static boolean fits(Entity e, Vec3 feet, int side) {
+        if (side < 0) return e.level().noCollision(e, e.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(feet).deflate(0.01));
+        if (side == CEILING) return e.level().noCollision(e, box(feet, side).deflate(0.01));
+        return e.level().noCollision(e, box(feet, side).move(out(side).scale(0.01)).deflate(0.01)) && e.level().noCollision(e, below(feet, side));
+    }
+
     /**
      * Перенос ступней при смене опоры (−1 — обычная стойка). Клиент и сервер вызывают его с одной и той же позицией,
      * поэтому приходят в одну точку и сервер не «отдёргивает» игрока.

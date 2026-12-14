@@ -172,7 +172,9 @@ public final class JutsuServer {
         if (side > net.chakrajutsu.chakra.WallState.CEILING + 1) side = 0;
         if (side != st.wallSide) {
             // Тот же перенос ступней, что сделал клиент: на стену, на потолок и обратно (хитбокс поворачивается).
-            net.minecraft.world.phys.Vec3 to = net.chakrajutsu.chakra.WallState.transition(player, player.position(), st.wallSide - 1, side - 1);
+            net.minecraft.world.phys.Vec3 to = (flags & MovementStatePayload.EDGE) == 0 ? null
+                    : net.chakrajutsu.chakra.WallState.over(player, player.position(), st.wallSide - 1, side - 1);
+            if (to == null) to = net.chakrajutsu.chakra.WallState.transition(player, player.position(), st.wallSide - 1, side - 1);
             st.wallSide = side;
             player.setPos(to);
             // Шаг клиента считается уже от новой точки, иначе сервер прибавит перенос дважды и отдёрнет назад.

@@ -16,6 +16,7 @@
 - An R dash in the air below the horizon is 10% faster on top of that, for two portions of chakra.
 - With chakra in your legs you walk on powder snow and even lava. Lava drains chakra twice as fast and sets you on fire; Fire Resistance helps.
 - Clones hold what you hold and swap items with you.
+- Wall walking no longer throws you over the block: at an edge you walk on to its next side, from wall to top, over to the opposite wall, underneath or around the corner. The camera turns only as much as the surface does and never ends up facing back.
 
 **RU**
 - Скакать вокруг врага без конца больше нельзя: удар с налёта не прибавляет скорости, а отскок от врага сохраняет 80%. От земли и стен по-прежнему 95%.
@@ -31,6 +32,7 @@
 - Рывок R в воздухе, глядя ниже горизонта, ещё на 10% быстрее, но стоит двух порций чакры.
 - С чакрой в ногах можно ходить по рыхлому снегу и даже по лаве. На лаве чакра уходит вдвое быстрее, и ты горишь; спасает огнестойкость.
 - Клоны держат в руках то же, что и ты, и меняют предмет вместе с тобой.
+- Ходьба по стене больше не перебрасывает через блок: у края идёшь дальше по следующей грани — со стены на верх, на противоположную стену, под блок или за угол. Камера поворачивается ровно на угол между гранями, а не назад.
 
 ## 0.7.2-alpha
 

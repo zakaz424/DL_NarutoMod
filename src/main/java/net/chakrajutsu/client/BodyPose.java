@@ -33,8 +33,8 @@ import org.joml.Vector3f;
  *   <li>Бег ниндзя: при спринте с чакрой в ногах корпус наклонён вперёд, руки отведены назад (руки рисует
  *       HandAnimation). Переход ~0,15 с. Печати и стена главнее бега.</li>
  * </ul>
- * Ориентация на стене — кватернион F(t): поворот на 90°·t вокруг оси up × n (n — нормаль стены наружу),
- * он переводит «верх» в n, а направление «в стену» — в мировой верх. Взгляд игрока хранится в локальных
+ * Ориентация — кватернион F(t): кратчайший поворот от прежнего «верха» тела к нормали новой опоры (пол, стена, потолок,
+ * соседняя грань блока). С пола на стену он переводит направление «в стену» в мировой верх, с верха стены на блок — обратно. Взгляд игрока хранится в локальных
  * углах (до поворота), мировые yRot/xRot выставляются из F · локальное направление — по ним работают
  * прицел, удары и техники. Сошёл с опоры — мировые углы сразу равны локальным (settle): камера доворачивается
  * ровно на угол опоры, а шаг и поправки сервера в переходе уже смотрят туда, куда она придёт.
@@ -47,28 +47,35 @@ public final class BodyPose {
     private static final float LEAN = (float) Math.toRadians(25);
 
     /**
-     * Плавные состояния по игрокам. Ориентация — поворот на angle вокруг горизонтальной оси axis: 0 — стоя,
-     * 90° — на стене (ось up × n), 180° — на потолке. shift — откуда «приехала» опора модели (в блоках от новой),
+     * Плавные состояния по игрокам. Ориентация — поворот от base вокруг оси axis на total, пройдено t (0…1). Стоя в конце
+     * поворота всегда единичная. shift — откуда «приехала» опора модели (в блоках от новой),
      * сходит к нулю вместе с поворотом.
      */
     private static final class Blend {
-        float angle, run, sit, total = 1f;
+        float run, sit, total, t = 1f;
         int side = -1;
+        Quaternionf base = new Quaternionf();
         Vector3f axis = new Vector3f(1, 0, 0);
         Vector3f shift = new Vector3f();
         long last;
 
-        float target() {
-            return side < 0 ? 0f : side == WallState.CEILING ? PI : PI / 2;
+        Quaternionf frame() {
+            return new Quaternionf().rotationAxis(total * t, axis).mul(base);
         }
 
-        Quaternionf frame() {
-            return new Quaternionf().rotationAxis(angle, axis);
+        /** Чем поворот кончится. */
+        Quaternionf goal() {
+            return new Quaternionf().rotationAxis(total, axis).mul(base);
+        }
+
+        /** Стоит на полу, и поворот закончен. */
+        boolean upright() {
+            return side < 0 && t >= 1f;
         }
 
         /** Сколько перехода осталось: 1 — только начался, 0 — закончился. */
         float left() {
-            return total < 1.0E-4f ? 0f : Math.min(1f, Math.abs(target() - angle) / total);
+            return 1f - t;
         }
     }
 
@@ -140,7 +147,7 @@ public final class BodyPose {
      */
     static net.minecraft.world.phys.Vec3 wallMove(LocalPlayer p, int side, float forward, float strafe) {
         Blend b = BLENDS.get(p.getId());
-        Quaternionf f = b == null || b.side != side ? frame(side) : new Quaternionf().rotationAxis(b.target(), b.axis);
+        Quaternionf f = b == null || b.side != side ? frame(side) : b.goal();
         double yaw = Math.toRadians(camActive ? localYaw : p.getYRot());
         double sin = Math.sin(yaw), cos = Math.cos(yaw);
         Vector3f m = new Vector3f((float) (strafe * cos - forward * sin), 0, (float) (forward * cos + strafe * sin));
@@ -185,35 +192,44 @@ public final class BodyPose {
         int[] t = target(p);
         if (t[0] != b.side) change(p, b, t[0]);
         float rate = PI / 2 / WALL_TIME * (b.total > PI * 0.6f ? 1.5f : 1f); // переворот на 180° — чуть быстрее
-        b.angle = approach(b.angle, b.target(), dt * rate);
+        b.t = b.total < 1.0E-3f ? 1f : Math.min(1f, b.t + dt * rate / b.total);
         b.run = approach(b.run, MoveAnim.weight(p) > 0.3f && b.side < 0 ? 0 : t[1], dt / RUN_TIME); // в полёте — поза движения
         b.sit = approach(b.sit, Lotus.sitting(p) ? 1f : 0f, dt / SIT_TIME);
         return b;
     }
 
-    /** Смена опоры (пол ↔ стена ↔ потолок): выбирает ось, вокруг которой тело повернётся, взгляд в мире не прыгает. */
+    /**
+     * Смена опоры (пол ↔ стена ↔ потолок ↔ соседняя грань): тело поворачивается кратчайшим путём, взгляд относительно тела
+     * не меняется — камера поворачивается ровно на угол между гранями, и «вперёд» остаётся «вперёд».
+     */
     private static void change(Player p, Blend b, int to) {
         int from = b.side;
-        Vector3f axis = b.axis;
-        if (to == WallState.CEILING) {
-            // Со стены — дальше вокруг той же оси; с пола — кувырок через бок: вперёд остаётся впереди.
-            if (b.angle < 0.05f) axis = heading(p, b.axis);
-        } else if (to >= 0) {
-            axis = wallAxis(to);
-        } else if (from == WallState.CEILING) {
-            axis = heading(p, b.axis);
-        }
-        boolean self = p == Minecraft.getInstance().player && camActive;
-        Vector3f look = self ? b.frame().transform(dir(localYaw, localPitch)) : null;
-        b.axis = axis;
+        Quaternionf now = b.frame();
+        Vector3f up = now.transform(new Vector3f(0, 1, 0)), next = to < 0 ? new Vector3f(0, 1, 0) : outward(to);
+        b.total = (float) Math.acos(Math.max(-1f, Math.min(1f, up.dot(next))));
+        // Пол ↔ потолок — кувырок через бок: вперёд остаётся впереди.
+        if (b.total > PI - 0.05f) b.axis = heading(p, new Vector3f(1, 0, 0));
+        else if (b.total > 1.0E-3f) b.axis = up.cross(next, new Vector3f()).normalize();
+        b.base = now;
+        b.t = 0f;
         b.side = to;
-        b.total = Math.abs(b.target() - b.angle);
-        if (self) {
-            Vector3f local = b.frame().conjugate().transform(look);
-            localYaw = yawOf(local);
-            localPitch = pitchOf(local);
+        boolean self = p == Minecraft.getInstance().player;
+        if (to < 0) {
+            // Обошёл блок по нескольким граням — тело вышло повёрнутым вокруг вертикали: этот поворот уходит во взгляд.
+            Quaternionf turn = b.goal();
+            b.base.mul(new Quaternionf(turn).conjugate());
+            if (self && camActive) localYaw = yawOf(turn.transform(dir(localYaw, 0f)));
         }
-        if (to == WallState.CEILING) {
+        if (self) {
+            // Чтобы лезть по стене, на неё смотрят снизу вверх: эта часть поворота уже сделана взглядом, камера доворачивает
+            // только остаток — до «вверх по стене», а не дальше, назад.
+            float pitch = camActive ? localPitch : p.getXRot();
+            lift = from < 0 && to >= 0 && to != WallState.CEILING ? Math.max(0f, -pitch) : 0f;
+            lifted = 0f;
+        }
+        if (from >= 0 && to >= 0 && from != WallState.CEILING && to != WallState.CEILING) {
+            b.shift = new Vector3f();
+        } else if (to == WallState.CEILING) {
             b.shift = from < 0 ? new Vector3f(0, -1.8f, 0) : outward(from).mul(-0.31f).add(0, -0.3f, 0);
         } else if (from == WallState.CEILING) {
             b.shift = to < 0 ? new Vector3f(0, 1.8f, 0) : outward(to).mul(0.3f).add(0, 0.31f, 0);
@@ -230,7 +246,13 @@ public final class BodyPose {
      * поправка места не вернёт взгляд со стены (он мог смотреть назад).
      */
     static void settle(LocalPlayer p) {
+        settle(p, null);
+    }
+
+    /** То же; moved — насколько прежние ступни были в стороне от новых (переход через край блока). */
+    static void settle(LocalPlayer p, net.minecraft.world.phys.Vec3 moved) {
         Blend b = update(p);
+        if (moved != null) b.shift = moved.toVector3f();
         if (b.side >= 0 || !camActive) return;
         face(p, localYaw, localPitch);
         p.yBodyRot = p.yBodyRotO = localYaw;
@@ -256,6 +278,9 @@ public final class BodyPose {
         d.y = 0;
         return d.length() < 0.05f ? fallback : d.normalize();
     }
+
+    /** Сколько градусов взгляда вверх снять за поворот на стену и какая доля уже снята. */
+    private static float lift, lifted;
 
     private static float approach(float v, float target, float step) {
         return v < target ? Math.min(target, v + step) : Math.max(target, v - step);
@@ -330,7 +355,7 @@ public final class BodyPose {
         LocalPlayer p = mc.player;
         if (p == null) return;
         Blend b = update(p);
-        if (b.side < 0 && b.angle <= 0f) {
+        if (b.upright()) {
             camActive = false;
             lastMouseX = Double.NaN;
             return;
@@ -342,6 +367,10 @@ public final class BodyPose {
             localPitch = p.getXRot();
         }
         turnByMouse(mc);
+        if (lift > 0f && b.t > lifted) {
+            localPitch = Math.min(90f, localPitch + lift * (b.t - lifted));
+            lifted = b.t;
+        }
         Quaternionf f = b.frame();
         Vector3f look = f.transform(dir(localYaw, localPitch));
         float yaw = yawOf(look), pitch = pitchOf(look);
@@ -398,7 +427,7 @@ public final class BodyPose {
     public static void onRenderPre(RenderPlayerEvent.Pre event) {
         if (event.isCanceled() || !(event.getEntity() instanceof AbstractClientPlayer p)) return;
         Blend b = update(p);
-        boolean wall = b.side >= 0 || b.angle > 0f;
+        boolean wall = !b.upright();
         boolean moves = !wall && b.sit <= 0f && MoveAnim.begin(p);
         if (!wall && b.run <= 0f && b.sit <= 0f && !moves) return;
         PoseStack ps = event.getPoseStack();

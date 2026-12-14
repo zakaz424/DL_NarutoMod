@@ -541,8 +541,8 @@ public final class ClientMovement {
     /**
      * Хождение по стене: упрись в стену (иди в неё) — персонаж встаёт на стену ногами, горизонтально
      * (поворот модели и камеры — BodyPose). На стене W/S/A/D двигают по стене относительно взгляда,
-     * шифт — висеть, прыжок — оттолкнуться от стены. Кончилась чакра или стена — падаешь;
-     * дошёл до верхнего края — запрыгиваешь наверх.
+     * шифт — висеть, прыжок — оттолкнуться от стены. Кончилась чакра — падаешь; дошёл до края грани —
+     * идёшь дальше по соседней: стена → верх блока → противоположная стена, стена → низ блока, за угол (turnEdge).
      */
     private static void tickWall(LocalPlayer p, boolean jump) {
         float legs = part();
@@ -552,6 +552,7 @@ public final class ClientMovement {
         if (!inShift || !air) airPress = 0;
         else if (!airShift) airPress = AIR_PRESS;
         airShift = inShift;
+        if (wallSide < 0 && tickCrest(p, jump, legs)) return;
         if (wallSide < 0) {
             wall = false;
             // На стену встают только шагом: подбежал спринтом — просто упёрся. На стене бежать можно.
@@ -613,6 +614,7 @@ public final class ClientMovement {
 
         if (ceiling) {
             if (!ceilingAt(p)) {
+                if (turnEdge(p, wallSide, way(p, move))) return;
                 detach(p, move.scale(0.6)); // потолок кончился — падение
                 wallCooldown = 10;
                 return;
@@ -645,7 +647,8 @@ public final class ClientMovement {
             }
         }
         if (!wallAt(p, side)) {
-            // Стена кончилась: наверху — запрыгнуть на край, иначе — падение.
+            if (turnEdge(p, wallSide, way(p, move))) return;
+            // Дальше идти некуда (на новой грани не хватает места): наверху — запрыгнуть на край, иначе — падение.
             detach(p, move.y > 0.01 ? out.scale(-0.25).add(0, 0.45, 0) : p.getDeltaMovement());
             wallCooldown = 10;
             return;
@@ -671,8 +674,78 @@ public final class ClientMovement {
         return liquid(f) && at.y <= pos.getY() + f.getHeight(p.level(), pos) && p.level().getFluidState(pos.above()).isEmpty();
     }
 
+    /** Последняя смена опоры — переход через край (сервер повторит его так же). */
+    private static boolean edge;
+    /** Вышел со стены на верх блока и идёт по нему шагом: у другого края не упадёт, а пойдёт вниз по стене. */
+    private static boolean crest;
+
+    /** Куда идёт; клавиши уже отпущены — куда его пронесло за прошлый тик. */
+    private static Vec3 way(LocalPlayer p, Vec3 move) {
+        return move.lengthSqr() > 1.0E-4 ? move : new Vec3(p.getX() - p.xo, p.getY() - p.yo, p.getZ() - p.zo);
+    }
+
+    /** Идёт по верху блока после стены. true — перешёл через край на другую стену. */
+    private static boolean tickCrest(LocalPlayer p, boolean jump, float legs) {
+        if (!crest) return false;
+        if (jump || inShift || p.isSprinting() || held() || dashLeft > 0 || water || p.isInWater() || p.isInLava() || legs < Limbs.WALL_MIN || !canSurf()) {
+            crest = false;
+            return false;
+        }
+        if (p.onGround()) return false;
+        crest = false;
+        return p.getDeltaMovement().y > -0.3 && turnEdge(p, -1, new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo));
+    }
+
+    /**
+     * Грань кончилась, а персонаж идёт дальше: переходит на соседнюю грань того же блока и продолжает движение по ней.
+     * Взгляд относительно тела не меняется, поэтому «вперёд» остаётся «вперёд».
+     */
+    private static boolean turnEdge(LocalPlayer p, int from, Vec3 way) {
+        Direction in = from < 0 ? Direction.DOWN : WallState.into(from);
+        double best = 2;
+        for (int i = 0; i < 2; i++) {
+            // Сначала сторона, куда идёт быстрее, потом другая (у угла блока).
+            Direction to = null;
+            double most = 0.01;
+            for (Direction d : Direction.values()) {
+                double v = way.x * d.getStepX() + way.y * d.getStepY() + way.z * d.getStepZ();
+                if (d.getAxis() == in.getAxis() || v <= most || v >= best) continue;
+                to = d;
+                most = v;
+            }
+            if (to == null) return false;
+            best = most;
+            int side = to == Direction.UP ? -1 : to == Direction.DOWN ? WallState.CEILING : to.getOpposite().get2DDataValue();
+            Vec3 feet = WallState.over(p, p.position(), from, side);
+            if (feet == null || !WallState.fits(p, feet, side)) continue;
+            Vec3 moved = p.position().subtract(feet);
+            edge = true;
+            wallSide = side;
+            wall = side >= 0;
+            crest = side < 0;
+            dashLeft = 0;
+            glide = jumped = false;
+            if (side < 0) WallState.CLIENT.remove(p.getId());
+            else WallState.CLIENT.put(p.getId(), side);
+            p.setPose(net.minecraft.world.entity.Pose.STANDING);
+            shiftTo(p, feet);
+            // На верху блока — обычный шаг дальше от края, на стене скорость задаёт следующий тик.
+            p.setDeltaMovement(side < 0 ? new Vec3(in.getStepX() * 0.1, -0.08, in.getStepZ() * 0.1) : Vec3.ZERO);
+            if (side < 0) {
+                p.setOnGround(true);
+                wallCooldown = 10;
+            }
+            p.resetFallDistance();
+            BodyPose.settle(p, moved);
+            p.playSound(SoundEvents.STONE_STEP, 0.3f, 1.2f);
+            return true;
+        }
+        return false;
+    }
+
     /** Встал на стену: «низ» — в стену, ступни на её поверхности, хитбокс повёрнут (WallState). */
     private static void attach(LocalPlayer p, int side) {
+        edge = crest = false;
         Vec3 to = WallState.transition(p, p.position(), wallSide, side);
         wallSide = side;
         water = false;
@@ -1260,6 +1333,7 @@ public final class ClientMovement {
 
     private static void detach(LocalPlayer p, Vec3 v) {
         int side = wallSide;
+        edge = crest = false;
         wallSide = -1;
         wall = false;
         jumped = true;
@@ -1875,6 +1949,7 @@ public final class ClientMovement {
     public static void onJump(LivingEvent.LivingJumpEvent event) {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player || wallSide >= 0) return;
         jumped = true;
+        crest = false;
         airDashDelay = AFTER_JUMP;
         grabDelay = GRAB_AFTER_JUMP;
         var options = Minecraft.getInstance().options;
@@ -1997,6 +2072,7 @@ public final class ClientMovement {
                 | (water ? MovementStatePayload.WATER : 0) | (water && lava ? MovementStatePayload.LAVA : 0) | (wall ? MovementStatePayload.WALL : 0)
                 | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0)
                 | (wall && wallRunning() ? MovementStatePayload.WALL_RUN : 0)
+                | (edge ? MovementStatePayload.EDGE : 0)
                 | (Lotus.active() ? MovementStatePayload.LOTUS : 0)
                 | (grabSide >= 0 ? (grabSide + 1) << MovementStatePayload.GRAB_SHIFT : 0)
                 | MoveAnim.flags() << MovementStatePayload.MOVE_SHIFT;
@@ -2008,7 +2084,7 @@ public final class ClientMovement {
     }
 
     static void reset() {
-        water = wall = false;
+        water = wall = edge = crest = false;
         wallSide = -1;
         grabSide = -1;
         climbTicks = -1;
