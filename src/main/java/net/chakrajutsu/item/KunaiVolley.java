@@ -59,6 +59,9 @@ public final class KunaiVolley {
         return 1 + (int) ((AIR_MOST - 1) * Mth.clamp(Rank.controlScale(shuriken) - FROM, 0f, 1f) + 1e-4f);
     }
 
+    /** С этого места шкалы (Санин) прицел сводится без приседа, одной стойкой. */
+    private static final float AIM_FREE = 4f;
+
     static float chance(float shuriken) {
         float s = Rank.controlScale(shuriken);
         return s < FROM ? 0f : Mth.lerp(Mth.clamp(s - FROM, 0f, 1f), CHANCE_LOW, CHANCE_HIGH);
@@ -69,8 +72,10 @@ public final class KunaiVolley {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
         if (st.airThrows > 0 && (p.onGround() || p.isInWater()) && st.throwAt == 0) st.airThrows = 0;
-        // Сводит прицел, только когда целится (стойка и присед): просто защитная стойка никого не пугает красными штрихами.
-        boolean aiming = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem && p.isShiftKeyDown() && chance(p.getData(ModAttachments.CHAKRA).shuriken()) > 0f;
+        // Сводит прицел, когда целится: до Санина — стойка и присед (просто защитная стойка никого не пугает красными штрихами), Санин — сама стойка.
+        float shuriken = p.getData(ModAttachments.CHAKRA).shuriken();
+        boolean aiming = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem && chance(shuriken) > 0f
+                && (p.isShiftKeyDown() || Rank.controlScale(shuriken) >= AIM_FREE);
         if (!aiming && st.locks.isEmpty()) return;
         List<LivingEntity> seen = aiming ? inCone(p) : List.of();
         for (LivingEntity e : seen) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
