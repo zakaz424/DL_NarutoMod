@@ -85,13 +85,15 @@ public final class KunaiThrow {
         return style(shuriken, pitch, false);
     }
 
-    /** fan — в руке несколько кунаев, а Санин в воздухе или с прицелом на целях: веер из скрещённых рук (3). */
+    /**
+     * Санин и выше бросают всегда как Итачи: руки скрещены перед лицом, разводит их в стороны (3), и на земле, и в воздухе, куда бы ни целился.
+     * Джонин, целясь вверх, — из-за головы, как Асума (1); иначе и до Джонина — хлёст тыльной стороной (0). fan оставлен для вызовов.
+     */
     public static int style(float shuriken, float pitch, boolean fan) {
         int most = styleMost(shuriken);
+        if (most == 3) return 3;
         if (most == 0) return 0;
-        if (most == 3 && fan) return 3;
-        if (pitch < -10f) return 1;
-        return most == 3 ? 2 : 0;
+        return pitch < -10f ? 1 : 0;
     }
 
     private KunaiThrow() {}

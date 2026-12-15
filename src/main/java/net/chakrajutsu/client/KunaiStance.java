@@ -85,6 +85,8 @@ public final class KunaiStance {
         long last, since, thrown;
         boolean using, behind;
         int style;
+        /** Последний бросок был в воздухе. */
+        boolean air;
         /** Приземлился после веера: когда (мс), и насколько сейчас в приседе на одном колене (0…1). */
         long kneelAt;
         float kneel;
@@ -123,7 +125,7 @@ public final class KunaiStance {
         if (!using && parry && !(held(p, s.side).getItem() instanceof KunaiItem)) parry = false;
         s.weight = Mth.clamp(s.weight + (using || parry || time(s) < HOLD ? dt / ENTER : -dt / LEAVE), 0f, 1f);
         // После веера в воздухе — приземление в низкий присед на одно колено, рука касается земли.
-        if (s.style == 3 && s.thrown > s.kneelAt && now - s.thrown < KNEEL_WAIT && p.onGround() && time(s) > HOLD) s.kneelAt = now;
+        if (s.style == 3 && s.air && s.thrown > s.kneelAt && now - s.thrown < KNEEL_WAIT && p.onGround() && time(s) > HOLD) s.kneelAt = now;
         float since = (now - s.kneelAt) / 1000f;
         s.kneel = s.kneelAt == 0 || since > KNEEL_HOLD + KNEEL_OUT ? 0f : since < KNEEL_IN ? since / KNEEL_IN : since < KNEEL_HOLD ? 1f : 1f - (since - KNEEL_HOLD) / KNEEL_OUT;
         if (using) s.kneel = 0f;
@@ -146,6 +148,7 @@ public final class KunaiStance {
             if (!held.isEmpty()) s.stack = held.copy();
         }
         s.thrown = s.last;
+        s.air = !p.onGround(); // присед на колено — только после веера в прыжке
         s.behind = false;
         s.style = Mth.clamp(style, 0, DRAWN.length - 1);
     }

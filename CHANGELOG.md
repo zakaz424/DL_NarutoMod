@@ -16,6 +16,7 @@
 - A missed attack turns red and lands 0.5 s later. If you leave the fight in that time, it misses. A line that hits gives the camera a light push (can be turned off in the mod settings).
 - Threat vignette: someone holding the kunai stance and looking your way (within 18°) gives a faint red vignette; locking onto you makes it stronger; a throw at you flares it fully with black ragged streaks and a sound. You feel it up to 24 blocks, 36 with chakra in the eyes; locking reaches 32 blocks, 48 with chakra in the eyes. Clanmates show white streaks.
 - Charging a kunai with chakra puts you in the throwing stance: the pose, locking onto targets, the threat vignette for others, the parry window and no dashes, as with RMB. The throw is as before.
+- Sannin and above always throw like Itachi: arms crossed in front of the face, then flung apart, on the ground and in the air. Before, aiming up they used Jonin's overhead throw and otherwise a plain overhead throw; the crossed-arm fan was only in the air or with locks. The kneel after the fan is only after a throw in a jump.
 - Tempo: the free bounce has its own key, "Tempo bounce" (LMB by default). Pressing jump in the tempo window instead bounces on leg chakra, no weaker than the last one; with no leg chakra it is the usual 95% bounce.
 
 **RU**
@@ -32,6 +33,7 @@
 - Пропущенная атака краснеет, а урон приходит через 0,5 с. Вышел за это время из боя — удар мимо. Попавшая линия слегка толкает камеру (отключается в настройках мода).
 - Виньетка угрозы: кто-то держит стойку с кунаем и смотрит в твою сторону (до 18°) — слабая красная виньетка; свёл на тебя прицел — сильнее; бросил в тебя — вспышка во всю силу, чёрные рваные полосы и звук. Чуешь это до 24 блоков, с чакрой в глазах до 36; прицел сводится до 32 блоков, с чакрой в глазах до 48. Свои по клану — белые штрихи.
 - Зарядка куная чакрой ставит в стойку для броска: поза, сведение прицела, виньетка угрозы у других, окно отбивания и запрет рывков — как от ПКМ. Бросок — как раньше.
+- Санин и выше всегда бросают как Итачи: руки скрещены перед лицом и резко разводятся, на земле и в воздухе. Раньше, целясь вверх, они бросали как Джонин, иначе — просто сверху вниз, а веер из скрещённых рук был только в воздухе или при сведении. Присед на колено — только после броска в прыжке.
 - Темп: у бесплатного отскока своя клавиша «Отскок в темпе» (по умолчанию ЛКМ). Прыжок в окне темпа — отскок на чакре ног, не слабее прошлого; чакры в ногах нет — обычный отскок на 95%.
 ## 0.8.1-alpha
 
