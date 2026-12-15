@@ -197,7 +197,8 @@ public class ThrownKunai extends AbstractArrow {
     /** Тайдзюцу: долетел до противника по бою — повисает перед ним, пока тот не отобьёт или не пропустит. */
     public void duelHold(Entity target) {
         struck.add(target.getId());
-        held = Math.max(0.5, getDeltaMovement().length());
+        if (held > 0) return; // уже висит: второе касание не должно затереть скорость, с которой он прилетел
+        held = Math.max(KunaiItem.THROW_SPEED, getDeltaMovement().length());
         heldWay = getDeltaMovement();
         setNoGravity(true);
         setDeltaMovement(Vec3.ZERO);
@@ -209,7 +210,8 @@ public class ThrownKunai extends AbstractArrow {
         struck.clear();
         struck.add(by.getId());
         setNoGravity(false);
-        Vec3 v = dir.normalize().scale(held * 0.8);
+        Vec3 v = dir.normalize().scale(held * net.chakrajutsu.item.KunaiParry.KEEP);
+        held = 0;
         setDeltaMovement(v);
         setYRot((float) Math.toDegrees(Math.atan2(v.x, v.z)));
         setXRot((float) Math.toDegrees(Math.atan2(v.y, v.horizontalDistance())));

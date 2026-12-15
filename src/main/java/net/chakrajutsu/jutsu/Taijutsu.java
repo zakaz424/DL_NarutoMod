@@ -404,7 +404,7 @@ public final class Taijutsu {
 
     private static void heal(ServerPlayer p, CastState st) {
         float total = 0f;
-        float rate = 1f / HEAL_TICKS * (st.concentration ? HEAL_CONCENTRATION : 1f);
+        float rate = 1f / HEAL_TICKS * (st.concentration || JutsuServer.meditating(p, st) ? HEAL_CONCENTRATION : 1f);
         boolean changed = false;
         for (int i = 0; i < 6; i++) {
             if (st.wounds[i] <= 0f) continue;

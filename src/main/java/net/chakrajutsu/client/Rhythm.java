@@ -612,7 +612,7 @@ public final class Rhythm {
         boolean jump = mc.options.keyJump.isDown(), jumpPressed = jump && !jumpWas;
         jumpWas = jump;
         LivingEntity enemy = prey == null ? null : TargetDash.prey(mc.player);
-        if (enemy != null && mc.options.keyAttack.consumeClick()) {
+        if (enemy != null && !KunaiStance.guards(mc.player) && mc.options.keyAttack.consumeClick()) {
             while (mc.options.keyAttack.consumeClick()) { }
             swallow = mc.options.keyAttack.isDown();
             window = false;

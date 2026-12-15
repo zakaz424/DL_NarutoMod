@@ -2221,7 +2221,7 @@ public final class ClientMovement {
         var options = Minecraft.getInstance().options;
         boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
         float legs = part();
-        if (!up && !dash || legs < Limbs.BOOST_MIN) {
+        if (!up && !dash || legs < Limbs.BOOST_MIN || !up && KunaiStance.guards(p)) { // в стойке с кунаем Ctrl+прыжок — обычный прыжок
             Rhythm.stop();
             return;
         }
@@ -2275,7 +2275,7 @@ public final class ClientMovement {
     /** Отпустил клавишу чакры движения (R) в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
         // Копил чакру с зажатым Shift — рывок к блоку, на который смотрит; не достать — обычный.
-        if (reachTarget != null || TargetDash.active()) return;
+        if (reachTarget != null || TargetDash.active() || KunaiStance.guards(p)) return;
         if (inShift && grabDelay == 0 && wallSide < 0 && grabSide < 0 && !p.onGround() && !water && !p.isInWater() && !AimJump.active()
                 && !Rhythm.holding() && !ClientEvents.claimed() && legs() >= Limbs.WALL_MIN) {
             double range = releaseRange(p);

@@ -210,6 +210,11 @@ public final class KunaiStance {
     private static final float[] KNEEL_ARM = {-0.55f, 0f, 0.1f, 0f, 0f, 0f}, KNEEL_BACK = {-0.45f, 0f, 0.25f, 0f, 0f, 0f};
 
     /** Рука с кунаем сейчас в стойке или бросает (или присел после веера): остальные позы рук ждут. */
+    /** Держит ПКМ-стойку с кунаем: пока не бросил, рывков нет (R, Ctrl+прыжок, мерцание, удар с налёта). */
+    static boolean guards(net.minecraft.client.player.LocalPlayer p) {
+        return p.isUsingItem() && p.getUseItem().getItem() instanceof net.chakrajutsu.item.KunaiItem;
+    }
+
     static boolean active(AbstractClientPlayer p) {
         if (HandAnimation.poseOf(p)[0] != 0 || BodyPose.sit(p) > 0f || p.isSleeping() || p.isSwimming() || p.isFallFlying()) return false;
         State s = update(p);

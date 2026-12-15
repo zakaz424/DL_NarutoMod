@@ -8,6 +8,9 @@
 - Taijutsu: a strong attack has its own colour (orange), and a strong attack with a kunai is bright yellow and bigger. Your own attack shows to you as a translucent green dot or line until it is blocked or lands.
 - Taijutsu defence: a point is picked before a line lying under it. Drag the crosshair while holding defence to draw a defence line: on release it blocks the matching enemy line and every point it passed through.
 - The smallest chakra portion per move (mouse wheel while holding R) is now the same tiny amount at every level, God of Shinobi included: a jump only a little higher than a normal one, a short dash between branches. The wheel has twice as many steps down, and they get finer near the bottom.
+- A parried kunai (stance or taijutsu) now flies off as fast as it came in, never slower than a hand throw. Before, a taijutsu parry could send it off several times slower.
+- While you hold the kunai stance (RMB), no dashes: no R dash in the air, no Ctrl+jump dash, no flicker, no strike from the air. Throwing the kunai lifts this; LMB on a highlighted enemy still throws and dashes after the kunai.
+- Meditation (still in a crouch, lotus or the concentration seal) heals the body faster: red chakra builds three times faster, taijutsu wounds heal four times faster, and when fed, health slowly comes back even without the seal.
 - Tempo: the free bounce has its own key, "Tempo bounce" (LMB by default). Pressing jump in the tempo window instead bounces on leg chakra, no weaker than the last one; with no leg chakra it is the usual 95% bounce.
 
 **RU**
@@ -16,6 +19,9 @@
 - Тайдзюцу: сильная атака своего цвета (оранжевая), сильная с кунаем — ярко-жёлтая и крупнее. Свою атаку видишь сам — полупрозрачной зелёной точкой или линией, пока её не отбили или она не попала.
 - Защита в тайдзюцу: точка берётся раньше линии под ней. Зажал защиту и повёл прицел — линия защиты: на отпускании она отбивает совпавшую линию противника и все точки, через которые прошла.
 - Самая малая порция чакры на движение (колесо при зажатой R) теперь одна и та же крохотная на любом уровне, даже у Бога шиноби: прыжок чуть выше обычного, короткий рывок между ветками. Шагов колеса вниз вдвое больше, и у низа они мельче.
+- Отбитый кунай (стойкой или в тайдзюцу) теперь уходит так же быстро, как прилетел, и не медленнее броска рукой. Раньше в тайдзюцу он мог улетать в несколько раз медленнее.
+- Пока держишь стойку с кунаем (ПКМ), рывков нет: ни R в воздухе, ни Ctrl+прыжок, ни мерцание, ни удар с налёта. Бросил кунай — снова можно; ЛКМ по подсвеченному врагу по-прежнему бросает кунай и делает рывок следом.
+- В медитации (неподвижно в приседе, в лотосе или с печатью концентрации) тело восстанавливается быстрее: красная чакра копится втрое быстрее, раны тайдзюцу заживают вчетверо быстрее, а сытому понемногу возвращается здоровье и без печати.
 - Темп: у бесплатного отскока своя клавиша «Отскок в темпе» (по умолчанию ЛКМ). Прыжок в окне темпа — отскок на чакре ног, не слабее прошлого; чакры в ногах нет — обычный отскок на 95%.
 ## 0.8.1-alpha
 

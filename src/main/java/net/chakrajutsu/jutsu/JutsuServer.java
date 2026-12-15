@@ -285,7 +285,7 @@ public final class JutsuServer {
         long now = level.getGameTime();
 
         if (player.isAlive()) chakra.setHealthShare(player.getHealth() / player.getMaxHealth());
-        tickBody(player, chakra);
+        tickBody(player, chakra, st);
         Exhaustion.tick(player, chakra, st);
         boolean moving = trackMovement(player, st);
 
@@ -454,11 +454,23 @@ public final class JutsuServer {
     }
 
     /** Красная (телесная) энергия копится от сытости. Тратится на излишек при технике. */
-    private static void tickBody(ServerPlayer player, ChakraData chakra) {
+    private static void tickBody(ServerPlayer player, ChakraData chakra, CastState st) {
         int food = player.getFoodData().getFoodLevel();
-        if (food >= 18) chakra.regenBody(BODY_REGEN_FULL);
-        else if (food >= 7) chakra.regenBody(BODY_REGEN_FED);
+        float mult = meditating(player, st) ? MEDITATION_BODY_MULT : 1f;
+        if (food >= 18) chakra.regenBody(BODY_REGEN_FULL * mult);
+        else if (food >= 7) chakra.regenBody(BODY_REGEN_FED * mult);
+        // Просто сидит в медитации (без печати концентрации — та лечит сама): понемногу возвращается и здоровье, если сыт.
+        if (mult > 1f && !st.concentration && food >= 7 && player.level().getGameTime() % HEAL_PERIOD == 0
+                && player.isAlive() && player.getHealth() < player.getMaxHealth()) player.heal(MEDITATION_HEAL);
     }
+
+    /** Медитация: неподвижно в приседе дольше MEDITATION_DELAY, поза лотоса или печать концентрации; не в бою. */
+    public static boolean meditating(ServerPlayer player, CastState st) {
+        return st.duelWith < 0 && (st.lotus || st.concentration || st.stillTicks >= MEDITATION_DELAY);
+    }
+
+    /** В медитации красная (телесная) чакра копится во столько раз быстрее; здоровье — столько за раз (раз в HEAL_PERIOD тиков). */
+    public static final float MEDITATION_BODY_MULT = 3f, MEDITATION_HEAL = 0.25f;
 
     /** Отправляет клиенту запас энергий, если он заметно изменился (или force). */
     public static void sync(ServerPlayer player, ChakraData c, CastState st, boolean force) {

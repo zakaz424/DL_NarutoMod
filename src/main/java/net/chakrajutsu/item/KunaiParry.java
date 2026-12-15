@@ -39,7 +39,9 @@ public final class KunaiParry {
     /** Сколько сюрикендзюцу даёт отбитый снаряд. */
     private static final float LEARN = 0.005f;
     /** Доля скорости снаряда после отбивания и наименьшая скорость. */
-    private static final double KEEP = 0.8, SLOWEST = 0.8;
+    /** Отбитый кунай уходит с той же скоростью, с какой прилетел (KEEP), но не медленнее броска рукой. */
+    public static final double KEEP = 1.0;
+    private static final double SLOWEST = KunaiItem.THROW_SPEED;
     /** Отбивает то, что летит не дальше 45° от взгляда (по сторонам света); почти отвесно сверху — нет. */
     private static final double CONE = Math.cos(Math.toRadians(45)), FLAT = 0.2;
     /** На сколько блоков мимо тела клинок ещё достаёт снаряд. */

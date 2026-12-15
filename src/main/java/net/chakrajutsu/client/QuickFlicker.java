@@ -73,6 +73,7 @@ final class QuickFlicker {
 
     /** Не мешает остальному: на стене, в окне ритма и с руками в печатях клавиши движения значат другое. */
     private static boolean able(LocalPlayer p) {
+        if (KunaiStance.guards(p)) return false;
         return ClientState.isUnlocked(Jutsu.BODY_FLICKER) && !ClientState.faint && !ClientState.horror && !ClientState.infusing && !SealWheel.active()
                 && !Lotus.active() && !ClientMovement.held() && !Rhythm.holding() && !Rhythm.clinging() && !TargetDash.striking()
                 && !p.isSpectator() && !p.isPassenger() && !p.getAbilities().flying && !p.isFallFlying();
