@@ -53,6 +53,16 @@ public final class LevelCommand {
             data("strength", "сила", "journal.chakrajutsu.strength", (c, v) -> c.setStrength(Rank.controlAt(v)), ChakraData::strength, Rank::forStrength),
             data("shuriken", "сюрикен", "journal.chakrajutsu.shuriken", (c, v) -> c.setShuriken(Rank.controlAt(v)), ChakraData::shuriken, Rank::forShuriken));
 
+    /** Искусства шиноби, кроме сюрикендзюцу (оно выше). */
+    private static List<Skill> arts() {
+        List<Skill> out = new ArrayList<>();
+        for (net.chakrajutsu.chakra.Art a : net.chakrajutsu.chakra.Art.values()) {
+            if (a == net.chakrajutsu.chakra.Art.SHURIKENJUTSU) continue;
+            out.add(data(a.key, a.ru, a.langKey(), (c, v) -> c.setArt(a, Rank.controlAt(v)), c -> c.art(a), Rank::forControl));
+        }
+        return out;
+    }
+
     private static Skill data(String en, String ru, String title, BiConsumer<ChakraData, Float> set, Function<ChakraData, Float> get, Function<Float, Rank> rank) {
         return new Skill(List.of(en, ru), Component.translatable(title), (p, v) -> set.accept(p.getData(ModAttachments.CHAKRA), v), p -> {
             float v = get.apply(p.getData(ModAttachments.CHAKRA));
@@ -94,6 +104,7 @@ public final class LevelCommand {
 
     private static void fill(ArgumentBuilder<CommandSourceStack, ?> at, boolean targeted) {
         List<Skill> seals = new ArrayList<>(), techniques = new ArrayList<>(), all = new ArrayList<>(MAIN);
+        all.addAll(arts());
         for (HandSeal s : HandSeal.values()) seals.add(seal(s));
         for (Jutsu j : Jutsu.values()) techniques.add(jutsu(j));
         all.addAll(seals);

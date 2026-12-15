@@ -20,5 +20,12 @@
   "rank.chakrajutsu.sannin": "Саннин",
   "rank.chakrajutsu.god": "Бог шиноби",
   "journal.chakrajutsu.shuriken": "Техника метания",
-  "journal.chakrajutsu.no_jutsu": "Ты ещё не развернул ни одного свитка с техникой."
+  "journal.chakrajutsu.no_jutsu": "Ты ещё не развернул ни одного свитка с техникой.",
+  "art.chakrajutsu.ninjutsu": "Техники ниндзя",
+  "art.chakrajutsu.genjutsu": "Техники иллюзий",
+  "art.chakrajutsu.taijutsu": "Рукопашные техники",
+  "art.chakrajutsu.kenjutsu": "Искусство меча",
+  "art.chakrajutsu.iryo": "Медицинские техники",
+  "art.chakrajutsu.kuchiyose": "Техника призыва",
+  "art.chakrajutsu.fuinjutsu": "Техники печатей"
 }

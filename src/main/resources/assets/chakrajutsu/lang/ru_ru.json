@@ -131,5 +131,18 @@
   "journal.chakrajutsu.speed": "Скорость",
   "journal.chakrajutsu.strength": "Телесная сила",
   "journal.chakrajutsu.shuriken": "Сюрикендзюцу",
-  "journal.chakrajutsu.no_jutsu": "Ты ещё не развернул ни одного свитка."
+  "journal.chakrajutsu.no_jutsu": "Ты ещё не развернул ни одного свитка.",
+  "art.chakrajutsu.ninjutsu": "Ниндзюцу",
+  "art.chakrajutsu.genjutsu": "Гендзюцу",
+  "art.chakrajutsu.taijutsu": "Тайдзюцу",
+  "art.chakrajutsu.kenjutsu": "Кендзюцу",
+  "art.chakrajutsu.bukijutsu": "Букидзюцу",
+  "art.chakrajutsu.fuinjutsu": "Фуиндзюцу",
+  "art.chakrajutsu.iryo": "Ирё-ниндзюцу",
+  "art.chakrajutsu.senjutsu": "Сендзюцу",
+  "art.chakrajutsu.kuchiyose": "Кучиёсе",
+  "art.chakrajutsu.dojutsu": "Додзюцу",
+  "art.chakrajutsu.kugutsu": "Кугуцу",
+  "art.chakrajutsu.juinjutsu": "Дзюиндзюцу",
+  "journal.chakrajutsu.page.arts": "Искусства шиноби"
 }

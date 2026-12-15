@@ -23,6 +23,12 @@ public final class ClientState {
     public static boolean hudOff;
     /** Чакра в ведущей руке (печать концентрации чакры в руке), ловкость, скорость и телесная сила 0…1, опыт печати руки (ранг в дневнике). */
     public static float hand, weapon, agility, speed, strength, handFocus, shuriken;
+    /** Искусства шиноби по порядку Art (сервер шлёт вместе с запасом чакры). */
+    public static float[] arts = new float[0];
+
+    public static float art(net.chakrajutsu.chakra.Art a) {
+        return a.ordinal() < arts.length ? arts[a.ordinal()] : 0f;
+    }
     /** Игрок держит печать концентрации чакры в руке (ЛКМ в меню печатей). */
     public static boolean handFocusing;
     /** Упёрся в максимум по контролю: чакра «вытекает» из индикатора. */

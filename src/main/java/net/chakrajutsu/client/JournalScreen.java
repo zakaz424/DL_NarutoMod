@@ -52,6 +52,13 @@ public class JournalScreen extends Screen {
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.shuriken"), Rank.forShuriken(ClientState.shuriken)));
         pages.add(chakra);
 
+        List<Line> arts = new ArrayList<>();
+        for (net.chakrajutsu.chakra.Art a : net.chakrajutsu.chakra.Art.values()) {
+            float v = a == net.chakrajutsu.chakra.Art.SHURIKENJUTSU ? ClientState.shuriken : ClientState.art(a);
+            arts.add(new Line(a.title(), Rank.forControl(v)));
+        }
+        pages.add(arts);
+
         List<Line> seals = new ArrayList<>();
         for (HandSeal s : HandSeal.values()) {
             int uses = s.ordinal() < ClientState.sealUses.length ? ClientState.sealUses[s.ordinal()] : 0;
@@ -83,7 +90,7 @@ public class JournalScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         int x = (width - W) / 2, y = (height - H) / 2;
         // Кнопки рисует super.render поверх фона — фон рисуем в renderBackground.
-        String[] titles = {"journal.chakrajutsu.page.chakra", "journal.chakrajutsu.page.seals", "journal.chakrajutsu.page.jutsu"};
+        String[] titles = {"journal.chakrajutsu.page.chakra", "journal.chakrajutsu.page.arts", "journal.chakrajutsu.page.seals", "journal.chakrajutsu.page.jutsu"};
         Component title = Component.translatable(titles[page]);
         g.drawString(font, title, x + (W - font.width(title)) / 2, y + 12, INK, false);
         g.fill(x + 30, y + 24, x + W - 30, y + 25, 0x60201A14);

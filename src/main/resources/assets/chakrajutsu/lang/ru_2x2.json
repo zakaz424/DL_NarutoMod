@@ -29,5 +29,7 @@
   "tooltip.chakrajutsu.scroll.training": "Ты разучиваешь это дзюцу",
   "journal.chakrajutsu.page.jutsu": "Дзюцу",
   "journal.chakrajutsu.shuriken": "Сюрикен-дзюцу",
-  "journal.chakrajutsu.no_jutsu": "Ты ещё не развернул ни одного свитка с дзюцу."
+  "journal.chakrajutsu.no_jutsu": "Ты ещё не развернул ни одного свитка с дзюцу.",
+  "art.chakrajutsu.taijutsu": "Тайдзюцу-рукопашка",
+  "art.chakrajutsu.iryo": "Лечебное ниндзюцу"
 }

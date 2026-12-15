@@ -125,6 +125,7 @@ public final class ModNetwork {
                 ClientState.meditation = payload.meditation();
                 ClientState.handFocus = payload.handFocus();
                 ClientState.shuriken = payload.shuriken();
+                ClientState.arts = payload.arts();
             });
         });
         registrar.playToClient(SnapPayload.TYPE, SnapPayload.STREAM_CODEC, (payload, ctx) -> {

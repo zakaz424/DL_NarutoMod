@@ -27,7 +27,8 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("hand_focus", 0f).forGetter(d -> d.handFocus),
             Codec.FLOAT.optionalFieldOf("speed", -1f).forGetter(d -> d.speed),
             Codec.FLOAT.optionalFieldOf("strength", 0f).forGetter(d -> d.strength),
-            Codec.FLOAT.optionalFieldOf("shuriken", 0f).forGetter(d -> d.shuriken)
+            Codec.FLOAT.optionalFieldOf("shuriken", 0f).forGetter(d -> d.shuriken),
+            Codec.unboundedMap(Codec.STRING, Codec.FLOAT).optionalFieldOf("arts", java.util.Map.of()).forGetter(ChakraData::artMap)
     ).apply(i, ChakraData::new));
 
     private float spirit, spiritMax, body, bodyMax;
@@ -49,6 +50,8 @@ public class ChakraData {
     private float strength;
     /** Сюрикендзюцу 0…1 (скрытое): растёт от бросков, попаданий и отбитых снарядов; от него окно отбивания кунаем, точность и скорость броска. */
     private float shuriken;
+    /** Остальные искусства шиноби 0…1 (Art; сюрикендзюцу — поле выше). */
+    private final float[] arts = new float[Art.values().length];
     /** На ногах утяжелители: ловкость и скорость растут быстрее (Access.weightGain). Не сохраняется. */
     private boolean weighted;
     /** Доля здоровья 0…1: больше этой доли объёма тело не держит. Не сохраняется; меньше нуля — ещё не известна. */
@@ -59,7 +62,8 @@ public class ChakraData {
     public static final int CYCLE_COOLDOWN = 6000;
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth,
-                      float meditation, float agility, float handFocus, float speed, float strength, float shuriken) {
+                      float meditation, float agility, float handFocus, float speed, float strength, float shuriken,
+                      java.util.Map<String, Float> arts) {
         this(spirit, spiritMax, body, bodyMax, control);
         this.exhausted = exhausted;
         this.lastGrowth = lastGrowth;
@@ -70,6 +74,38 @@ public class ChakraData {
         this.speed = speed < 0f ? this.agility : Math.min(1f, speed);
         this.strength = Math.max(0f, Math.min(1f, strength));
         this.shuriken = Math.max(0f, Math.min(1f, shuriken));
+        for (Art a : Art.values()) {
+            Float v = arts.get(a.key);
+            if (v != null && a != Art.SHURIKENJUTSU) this.arts[a.ordinal()] = Math.max(0f, Math.min(1f, v));
+        }
+    }
+
+    private java.util.Map<String, Float> artMap() {
+        java.util.Map<String, Float> m = new java.util.HashMap<>();
+        for (Art a : Art.values()) if (a != Art.SHURIKENJUTSU && arts[a.ordinal()] > 0f) m.put(a.key, arts[a.ordinal()]);
+        return m;
+    }
+
+    public float art(Art a) {
+        return a == Art.SHURIKENJUTSU ? shuriken : arts[a.ordinal()];
+    }
+
+    public void setArt(Art a, float v) {
+        if (a == Art.SHURIKENJUTSU) setShuriken(v);
+        else arts[a.ordinal()] = Math.max(0f, Math.min(1f, v));
+    }
+
+    /** Прирост замедляется к пределу (как у ловкости). */
+    public void trainArt(Art a, float amount) {
+        if (a == Art.SHURIKENJUTSU) trainShuriken(amount);
+        else arts[a.ordinal()] = Math.min(1f, arts[a.ordinal()] + amount * (1f - arts[a.ordinal()] * 0.5f));
+    }
+
+    /** Все искусства по порядку Art — для синхронизации с клиентом. */
+    public float[] artValues() {
+        float[] out = new float[arts.length];
+        for (Art a : Art.values()) out[a.ordinal()] = art(a);
+        return out;
     }
 
     public void setWeighted(boolean on) { weighted = on; }

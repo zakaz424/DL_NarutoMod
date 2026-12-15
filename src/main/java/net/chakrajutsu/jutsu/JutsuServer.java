@@ -479,7 +479,7 @@ public final class JutsuServer {
             st.sentPrepared = prepared;
             st.sentInfusing = st.infusing;
             PacketDistributor.sendToPlayer(player,
-                    new ChakraSyncPayload(c.spirit(), c.spiritMax(), c.body(), c.bodyMax(), prepared, st.infusing, c.meditation(), c.handFocus(), c.shuriken()));
+                    new ChakraSyncPayload(c.spirit(), c.spiritMax(), c.body(), c.bodyMax(), prepared, st.infusing, c.meditation(), c.handFocus(), c.shuriken(), c.artValues()));
         }
 
         boolean horror = player.level().getGameTime() < st.horrorUntil;

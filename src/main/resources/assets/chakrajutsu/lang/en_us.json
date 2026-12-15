@@ -131,5 +131,18 @@
   "journal.chakrajutsu.speed": "Speed",
   "journal.chakrajutsu.strength": "Body strength",
   "journal.chakrajutsu.shuriken": "Shurikenjutsu",
-  "journal.chakrajutsu.no_jutsu": "You have not unrolled a single scroll yet."
+  "journal.chakrajutsu.no_jutsu": "You have not unrolled a single scroll yet.",
+  "art.chakrajutsu.ninjutsu": "Ninjutsu",
+  "art.chakrajutsu.genjutsu": "Genjutsu",
+  "art.chakrajutsu.taijutsu": "Taijutsu",
+  "art.chakrajutsu.kenjutsu": "Kenjutsu",
+  "art.chakrajutsu.bukijutsu": "Bukijutsu",
+  "art.chakrajutsu.fuinjutsu": "Fuinjutsu",
+  "art.chakrajutsu.iryo": "Medical Ninjutsu",
+  "art.chakrajutsu.senjutsu": "Senjutsu",
+  "art.chakrajutsu.kuchiyose": "Summoning",
+  "art.chakrajutsu.dojutsu": "Dojutsu",
+  "art.chakrajutsu.kugutsu": "Puppetry",
+  "art.chakrajutsu.juinjutsu": "Cursed Seals",
+  "journal.chakrajutsu.page.arts": "Shinobi arts"
 }
