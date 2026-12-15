@@ -25,7 +25,7 @@ public final class KunaiThrow {
     private static final float LEARN = 0.0005f;
 
     /** ЛКМ в стойке или ПКМ, пока кунай заряжают печатью руки: замах, его видят и другие. С чакрой летит только второй. */
-    public static void start(ServerPlayer p) {
+    public static void start(ServerPlayer p, int style) {
         CastState st = p.getData(ModAttachments.CAST);
         boolean charged = st.handCharging && HandStrike.weapon(p).getItem() instanceof KunaiItem;
         ItemStack stack = charged ? HandStrike.weapon(p) : p.getUseItem();
@@ -34,7 +34,8 @@ public final class KunaiThrow {
         st.throwHand = !charged ? p.getUsedItemHand() : stack == p.getMainHandItem() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         st.throwCharged = charged;
         p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
-        PacketDistributor.sendToPlayersTrackingEntity(p, new KunaiThrowPayload(p.getId()));
+        PacketDistributor.sendToPlayersTrackingEntity(p, new KunaiThrowPayload(p.getId(),
+                Math.min(Math.max(0, style), styleMost(p.getData(ModAttachments.CHAKRA).shuriken()))));
     }
 
     @SubscribeEvent
@@ -57,6 +58,23 @@ public final class KunaiThrow {
         p.level().playSound(null, kunai, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.7f, 1.6f);
         p.awardStat(Stats.ITEM_USED.get(stack.getItem()));
         stack.consume(1, p);
+    }
+
+    /** Движение броска по сюрикендзюцу: с Джонина — ещё из-за головы, с Санина — сверху вниз. */
+    public static final float STYLE_OVERHEAD = 3f, STYLE_DOWN = 4f;
+
+    /** Самое мастерское движение, какое уже по силам. */
+    public static int styleMost(float shuriken) {
+        float s = net.chakrajutsu.chakra.Rank.controlScale(shuriken);
+        return s >= STYLE_DOWN ? 2 : s >= STYLE_OVERHEAD ? 1 : 0;
+    }
+
+    /** Каким движением бросить: новичок хлещет тыльной стороной; Джонин, целясь вверх, бросает из-за головы; Санин — сверху вниз. */
+    public static int style(float shuriken, float pitch) {
+        int most = styleMost(shuriken);
+        if (most == 0) return 0;
+        if (pitch < -10f) return 1;
+        return most == 2 ? 2 : 0;
     }
 
     private KunaiThrow() {}
