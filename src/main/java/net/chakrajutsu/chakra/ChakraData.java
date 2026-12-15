@@ -28,8 +28,25 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("speed", -1f).forGetter(d -> d.speed),
             Codec.FLOAT.optionalFieldOf("strength", 0f).forGetter(d -> d.strength),
             Codec.FLOAT.optionalFieldOf("shuriken", 0f).forGetter(d -> d.shuriken),
-            Codec.unboundedMap(Codec.STRING, Codec.FLOAT).optionalFieldOf("arts", java.util.Map.of()).forGetter(ChakraData::artMap)
+            Codec.unboundedMap(Codec.STRING, Codec.FLOAT).optionalFieldOf("arts", java.util.Map.of()).forGetter(ChakraData::artMap),
+            Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("scared", java.util.Map.of()).forGetter(d -> d.scared)
     ).apply(i, ChakraData::new));
+
+    /** Кто и когда (время мира в тиках) пугал этого игрока своей чакрой: один и тот же — не чаще раза в SCARE_COOLDOWN. */
+    private final java.util.Map<String, Long> scared = new java.util.HashMap<>();
+    public static final long SCARE_COOLDOWN = 12000; // 10 минут
+
+    /** Может ли source снова напугать (прошло SCARE_COOLDOWN с прошлого раза). */
+    public boolean canScare(java.util.UUID source, long now) {
+        Long at = scared.get(source.toString());
+        return at == null || now - at >= SCARE_COOLDOWN || now < at;
+    }
+
+    public void scaredBy(java.util.UUID source, long now) {
+        scared.put(source.toString(), now);
+        scared.values().removeIf(at -> now - at >= SCARE_COOLDOWN || now < at); // старое не копит
+        scared.put(source.toString(), now);
+    }
 
     private float spirit, spiritMax, body, bodyMax;
     /** Контроль чакры 0…1 (скрытый). Растёт от удачных техник, ходьбы по воде и стенам. */
@@ -63,8 +80,9 @@ public class ChakraData {
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth,
                       float meditation, float agility, float handFocus, float speed, float strength, float shuriken,
-                      java.util.Map<String, Float> arts) {
+                      java.util.Map<String, Float> arts, java.util.Map<String, Long> scared) {
         this(spirit, spiritMax, body, bodyMax, control);
+        this.scared.putAll(scared);
         this.exhausted = exhausted;
         this.lastGrowth = lastGrowth;
         this.meditation = meditation;

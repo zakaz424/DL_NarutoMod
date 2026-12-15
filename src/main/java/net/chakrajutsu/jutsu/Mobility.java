@@ -526,6 +526,8 @@ public final class Mobility {
     public static void sense(ServerPlayer observer, ChakraData own, CastState st) {
         float tension = 0f, ally = 0f;
         boolean horror = false;
+        java.util.List<ServerPlayer> scarers = new java.util.ArrayList<>();
+        long now = observer.level().getGameTime();
         double fromX = 0, fromZ = 0;
         float ownMight = Math.max(0.1f, own.might());
         for (ServerPlayer s : observer.serverLevel().players()) {
@@ -547,14 +549,18 @@ public final class Mobility {
             tension += press;
             fromX += (s.getX() - observer.getX()) / Math.max(0.1, dist) * press;
             fromZ += (s.getZ() - observer.getZ()) / Math.max(0.1, dist) * press;
-            if (ratio >= HORROR_RATIO && amount >= 40f) horror = true;
+            // Пугает один и тот же не чаще раза в 10 минут; давить сильнее он может и тогда, но без нового испуга.
+            if (ratio >= HORROR_RATIO && amount >= 40f && own.canScare(s.getUUID(), now)) {
+                horror = true;
+                scarers.add(s);
+            }
         }
         st.tension = Math.min(1f, tension);
         st.ally = Math.min(1f, ally);
         st.from = st.eyes < EYES_MIN || tension <= 0f ? Float.NaN : (float) Math.toDegrees(Math.atan2(-fromX, fromZ));
-        long now = observer.level().getGameTime();
         if (horror && now >= st.horrorUntil) {
             st.horrorUntil = now + HORROR_TICKS;
+            for (ServerPlayer s : scarers) own.scaredBy(s.getUUID(), now);
             // Темнота, как от вардена: пульсирует, затем тает. Сердце стучит у клиента (SpeedVignette).
             observer.addEffect(new MobEffectInstance(MobEffects.DARKNESS, HORROR_TICKS + 20, 0, false, false));
             observer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, HORROR_TICKS, 6, false, false));
