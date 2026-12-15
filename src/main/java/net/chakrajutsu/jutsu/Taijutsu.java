@@ -160,7 +160,10 @@ public final class Taijutsu {
 
     public static void onPayload(ServerPlayer p, DuelPayload m) {
         switch (m.op()) {
-            case DuelPayload.START -> start(p, m.id(), m.a() == 1);
+            case DuelPayload.START -> {
+                if (m.a() == 2) throwAt(p, m.id());
+                start(p, m.id(), m.a() >= 1);
+            }
             case DuelPayload.ATTACK -> attack(p, m);
             case DuelPayload.DEFEND -> defend(p, m.id());
             default -> { }
@@ -179,6 +182,27 @@ public final class Taijutsu {
             st.duelPendingKunai = HandStrikeKunai(p);
         }
     }
+
+    /** С кунаем в руке ЛКМ при доступном рывке: кунай летит в противника, а сам — следом рывком. Долетит, когда бой уже начался, — станет меткой. */
+    private static void throwAt(ServerPlayer p, int targetId) {
+        var stack = p.getMainHandItem();
+        if (!(stack.getItem() instanceof KunaiItem kunai) || p.getCooldowns().isOnCooldown(kunai) || !(p.level().getEntity(targetId) instanceof ServerPlayer t)) return;
+        if (p.getData(ModAttachments.CAST).duelWith >= 0 || p.distanceTo(t) > 64) return;
+        var k = new net.chakrajutsu.entity.ThrownKunai(p.level(), p, stack.copyWithCount(1));
+        Vec3 from = p.getEyePosition(), aim = t.getBoundingBox().getCenter();
+        double time = aim.distanceTo(from) / THROW_SPEED;
+        aim = aim.add(0, 0.5 * net.chakrajutsu.entity.ThrownKunai.GRAVITY * time * time, 0);
+        Vec3 dir = aim.subtract(from);
+        k.shoot(dir.x, dir.y, dir.z, THROW_SPEED, 0f);
+        p.level().addFreshEntity(k);
+        stack.consume(1, p);
+        p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
+        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        p.level().playSound(null, p, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.8f, 1.4f);
+    }
+
+    /** Скорость куная, брошенного на ходу перед рывком. */
+    private static final float THROW_SPEED = 2.2f;
 
     private static boolean HandStrikeKunai(ServerPlayer p) {
         return p.getMainHandItem().getItem() instanceof KunaiItem;
@@ -261,8 +285,12 @@ public final class Taijutsu {
     public static void onKunaiImpact(net.neoforged.neoforge.event.entity.ProjectileImpactEvent event) {
         if (event.isCanceled() || !(event.getProjectile() instanceof net.chakrajutsu.entity.ThrownKunai k) || k.level().isClientSide) return;
         if (!(event.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult hit) || !(hit.getEntity() instanceof ServerPlayer d)) return;
-        if (!(k.getOwner() instanceof ServerPlayer a) || d.getData(ModAttachments.CAST).duelWith != a.getId()) return;
+        if (!(k.getOwner() instanceof ServerPlayer a)) return;
+        CastState as = a.getData(ModAttachments.CAST);
+        boolean pending = as.duelPending == d.getId() && as.duelWith < 0; // кунай обогнал рывок: бой начинается сейчас
+        if (d.getData(ModAttachments.CAST).duelWith != a.getId() && !pending) return;
         event.setCanceled(true);
+        if (pending) begin(a, d, true, as.duelPendingKunai);
         // Куда войдёт: пересечение пути куная с телом (у попадания по существу точка — его ступни, не место удара).
         Vec3 way = k.getDeltaMovement(), from = k.position().subtract(way.scale(2));
         Vec3 rel = d.getBoundingBox().clip(from, k.position().add(way.scale(2))).orElse(d.getBoundingBox().getCenter()).subtract(d.position());

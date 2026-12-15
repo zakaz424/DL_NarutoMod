@@ -153,6 +153,18 @@ public final class Duel {
     }
 
     private static void tryStart(Minecraft mc, LocalPlayer p) {
+        // С кунаем в руке ПКМ — только стойка, в бой не входит. ЛКМ при доступном рывке к игроку — кунай в него и рывок следом:
+        // защитнику придётся отбить и кунай, и удар с налёта.
+        if (p.getMainHandItem().getItem() instanceof KunaiItem) {
+            LivingEntity prey = Rhythm.prey() == null ? null : TargetDash.prey(p);
+            if (prey instanceof Player target && mc.options.keyAttack.consumeClick()) {
+                while (mc.options.keyAttack.consumeClick()) { }
+                mc.options.keyAttack.setDown(false);
+                PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.START, target.getId(), 2));
+                TargetDash.duelDash(p, target);
+            }
+            return;
+        }
         // ПКМ вместо ЛКМ, когда доступен рывок к игроку: рывок, и первая атака — с налёта.
         LivingEntity enemy = Rhythm.prey() == null ? null : TargetDash.prey(p);
         if (enemy instanceof Player target && mc.options.keyUse.consumeClick()) {
