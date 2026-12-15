@@ -85,6 +85,9 @@ public final class KunaiStance {
         long last, since, thrown;
         boolean using;
         int style;
+        /** Приземлился после веера: когда (мс), и насколько сейчас в приседе на одном колене (0…1). */
+        long kneelAt;
+        float kneel;
         HumanoidArm side = HumanoidArm.RIGHT;
         ItemStack stack = ItemStack.EMPTY;
         /** Насколько тело (корпус и ноги) в стойке в этом кадре; углы ног {бедро, колено} правой и левой. */
@@ -112,6 +115,11 @@ public final class KunaiStance {
         boolean parry = now - s.since < KunaiItem.PARRY_TICKS * 50L && s.thrown < s.since;
         if (!using && parry && !(held(p, s.side).getItem() instanceof KunaiItem)) parry = false;
         s.weight = Mth.clamp(s.weight + (using || parry || time(s) < HOLD ? dt / ENTER : -dt / LEAVE), 0f, 1f);
+        // После веера в воздухе — приземление в низкий присед на одно колено, рука касается земли.
+        if (s.style == 3 && s.thrown > s.kneelAt && now - s.thrown < KNEEL_WAIT && p.onGround() && time(s) > HOLD) s.kneelAt = now;
+        float since = (now - s.kneelAt) / 1000f;
+        s.kneel = s.kneelAt == 0 || since > KNEEL_HOLD + KNEEL_OUT ? 0f : since < KNEEL_IN ? since / KNEEL_IN : since < KNEEL_HOLD ? 1f : 1f - (since - KNEEL_HOLD) / KNEEL_OUT;
+        if (using) s.kneel = 0f;
         return s;
     }
 
@@ -189,9 +197,28 @@ public final class KunaiStance {
         return s.thrown == 0 ? 1.0E6f : (s.last - s.thrown) / 1000f;
     }
 
-    /** Рука с кунаем сейчас в стойке или бросает: остальные позы рук ждут. */
+    /** Приседание после веера: ждёт земли столько мс после броска; встаёт за KNEEL_IN, держит до KNEEL_HOLD, поднимается за KNEEL_OUT (секунды). */
+    private static final long KNEEL_WAIT = 3000;
+    private static final float KNEEL_IN = 0.08f, KNEEL_HOLD = 0.8f, KNEEL_OUT = 0.3f;
+    /** В приседе: таз ниже на столько пикселей; переднее бедро вперёд, заднее вниз, обе голени согнуты; корпус наклонён; рука к земле. */
+    private static final float KNEEL_DROP = 6f, KNEEL_LEAN = 0.35f;
+    private static final float[] KNEEL_ARM = {-0.55f, 0f, 0.1f, 0f, 0f, 0f}, KNEEL_BACK = {0.35f, 0f, 0.2f, -0.6f, 0f, 0f};
+
+    /** Рука с кунаем сейчас в стойке или бросает (или присел после веера): остальные позы рук ждут. */
     static boolean active(AbstractClientPlayer p) {
-        return HandAnimation.poseOf(p)[0] == 0 && BodyPose.sit(p) <= 0f && !p.isSleeping() && !p.isSwimming() && !p.isFallFlying() && update(p).weight > 0.01f;
+        if (HandAnimation.poseOf(p)[0] != 0 || BodyPose.sit(p) > 0f || p.isSleeping() || p.isSwimming() || p.isFallFlying()) return false;
+        State s = update(p);
+        return s.weight > 0.01f || s.kneel > 0.01f;
+    }
+
+    /** Насколько присел после веера. */
+    private static float kneel(State s) {
+        return ease(Mth.clamp(s.kneel, 0f, 1f));
+    }
+
+    /** Приседание: ноги — {бедро, колено} для передней и задней. */
+    private static float[] kneelLeg(boolean front) {
+        return front ? new float[]{-1.5f, 1.5f} : new float[]{-0.05f, 1.55f};
     }
 
     /** Предмет в этой руке рисует стойка, а не ваниль. */
@@ -229,6 +256,12 @@ public final class KunaiStance {
     private static float[] at(State s, float[] guard, float[] drawn, float[] thrown) {
         float[] out = new float[guard.length];
         for (int i = 0; i < out.length; i++) out[i] = at(s, guard[i], drawn[i], thrown[i]);
+        return out;
+    }
+
+    private static float[] mix(float[] a, float[] b, float k) {
+        float[] out = new float[a.length];
+        for (int i = 0; i < a.length; i++) out[i] = Mth.lerp(k, a[i], b[i]);
         return out;
     }
 
@@ -302,7 +335,7 @@ public final class KunaiStance {
         PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
         m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
         boolean free = !p.isPassenger() && !p.isInWater() && BodyPose.run(p) <= 0.02f;
-        s.body = free ? ease(s.weight) * (1f - MoveAnim.weight(p)) : 0f;
+        s.body = free ? Math.max(ease(s.weight), kneel(s)) * (1f - MoveAnim.weight(p)) : 0f;
         // Поножи и ботинки не сгибаются: в них ноги просто расставлены.
         s.legs = s.body > 0.01f && p.getItemBySlot(EquipmentSlot.LEGS).isEmpty() && p.getItemBySlot(EquipmentSlot.FEET).isEmpty();
         if (s.legs) m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = false;
@@ -320,7 +353,8 @@ public final class KunaiStance {
             arm.x = Mth.lerp(b, arm.x, side * 5f * Mth.cos(twist));
             arm.z = Mth.lerp(b, arm.z, -side * 5f * Mth.sin(twist));
         }
-        float walk = Math.min(1f, p.walkAnimation.speed() * 1.5f), drop = s.legs ? DROP * b : 0f;
+        float kn = kneel(s), walk = Math.min(1f, p.walkAnimation.speed() * 1.5f) * (1f - kn), drop = s.legs ? Mth.lerp(kn, DROP, KNEEL_DROP) * b : 0f;
+        m.body.xRot = Mth.lerp(kn * b, m.body.xRot, KNEEL_LEAN);
         m.head.y += drop;
         m.body.y += drop;
         m.rightArm.y += drop;
@@ -332,8 +366,9 @@ public final class KunaiStance {
             float foot = Mth.lerp(walk, front ? -STEP : STEP, Mth.sin(leg.xRot) * 9f), tall = 2f * BONE - DROP;
             float line = (float) Math.atan2(foot, tall), reach = Math.min(1f, (float) Math.hypot(foot, tall) / (2f * BONE)), knee = (float) Math.acos(reach);
             if (s.legs) {
-                s.knees[i][0] = Mth.lerp(b, leg.xRot, line - knee);
-                s.knees[i][1] = 2f * knee * b;
+                float[] kl = kneelLeg(front);
+                s.knees[i][0] = Mth.lerp(kn, Mth.lerp(b, leg.xRot, line - knee), kl[0]);
+                s.knees[i][1] = Mth.lerp(kn, 2f * knee * b, kl[1]);
                 leg.y += drop;
             }
             leg.xRot = Mth.lerp(b, leg.xRot, line);
@@ -353,7 +388,8 @@ public final class KunaiStance {
 
     private static void arm(ModelPart part, State s, boolean blade, int side, float pitch) {
         float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK_DRAWN[s.style], BACK_THROW[s.style]);
-        float w = ease(s.weight), follow = blade ? pitch * at(s, 0.5f, 0.3f, 1f) : 0f;
+        float kn = kneel(s), w = Math.max(ease(s.weight), kn), follow = blade ? pitch * at(s, 0.5f, 0.3f, 1f) * (1f - kn) : 0f;
+        if (kn > 0f) a = mix(a, blade ? KNEEL_ARM : KNEEL_BACK, kn);
         part.xRot = Mth.lerp(w, part.xRot, a[0] + follow);
         part.yRot = Mth.lerp(w, part.yRot, a[1] * side);
         part.zRot = Mth.lerp(w, part.zRot, a[2] * side);
@@ -365,12 +401,13 @@ public final class KunaiStance {
         boolean slim = p.getSkin().model() == PlayerSkin.Model.SLIM;
         ResourceLocation skin = p.getSkin().texture();
         int overlay = LivingEntityRenderer.getOverlayCoords(p, 0f);
-        float w = ease(s.weight);
+        float w = Math.max(ease(s.weight), kneel(s));
         for (int side = 1; side >= -1; side -= 2) {
             HumanoidArm which = side > 0 ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
             boolean blade = which == s.side;
             // Во второй руке что-то есть — она прямая: предмет в ней рисует ваниль.
             float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK_DRAWN[s.style], BACK_THROW[s.style]);
+            if (kneel(s) > 0f) a = mix(a, blade ? KNEEL_ARM : KNEEL_BACK, kneel(s));
             float bend = !blade && !held(p, which).isEmpty() ? 0f : w;
             BentLimb arm = BentLimb.arm(side > 0, slim);
             arm.pose(side > 0 ? m.rightArm : m.leftArm, a[3] * bend, a[4] * bend * side, a[5] * bend * side);

@@ -26,6 +26,9 @@ final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
 
     private final ItemRenderer items;
 
+    /** Летящий кунай поворачивается вокруг своей оси на столько градусов за тик. */
+    private static final float SPIN = 70f;
+
     KunaiRenderer(EntityRendererProvider.Context context) {
         super(context);
         items = context.getItemRenderer();
@@ -41,6 +44,8 @@ final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
             float tilt = TILT * Mth.sqrt(much) * room(kunai, turn, pitch, a);
             turn += tilt * Mth.cos(a) / Math.max(0.3f, Mth.cos(pitch * Mth.DEG_TO_RAD));
             pitch += tilt * Mth.sin(a);
+        } else {
+            roll += (kunai.tickCount + partial) * SPIN; // в полёте вращается вокруг себя
         }
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(turn - 90f));
