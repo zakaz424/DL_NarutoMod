@@ -108,7 +108,7 @@ public final class Mobility {
                 if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
             if (st.wallWalking) {
-                chakra.trainControl(0.00005f);
+                chakra.trainControl(0.00005f * WallTraining.boost(st));
                 if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
             // При низком контроле движения сбивают накопленную чакру (печать концентрации не даёт её терять).

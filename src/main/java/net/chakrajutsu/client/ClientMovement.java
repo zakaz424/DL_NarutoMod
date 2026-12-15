@@ -49,6 +49,11 @@ public final class ClientMovement {
     private static final double PASS_SPEED = 0.15;
     /** Сколько тиков подряд игрок шагом упирается в стену (на стену встают не от случайного касания). */
     private static int pushTicks;
+    /** На Академии ступни соскальзывают со стены: сколько тиков уже на ней, с какой высоты начал; сколько ещё можно ударить кунаем. */
+    private static int wallTicks, slipTicks;
+    private static double wallStartY;
+    private static boolean slipPress;
+    private static final int SLIP_MARK = 12, SLIP_COOLDOWN = 10;
     /** Зацеп за стену в воздухе: сторона стены (Direction 2D), −1 — нет; сколько тиков висит. Тело вертикально. */
     private static int grabSide = -1, grabTicks;
     /** Зацеп за уступ (верхний край стены, сверху можно встать): верх стены; взбирание — откуда, куда, сколько тиков. */
@@ -263,7 +268,8 @@ public final class ClientMovement {
         aimed |= chasing;
         if (!aimed) {
             tickWater(p);
-            tickWall(p, jump);
+            tickSlipMark(p);
+        tickWall(p, jump);
         }
         // До того как земля всё сбросит: летел на чакре, с какой скоростью шёл темп.
         boolean flew = chakraAir || chakraChain;
@@ -590,11 +596,9 @@ public final class ClientMovement {
                     && !Minecraft.getInstance().options.keySprint.isDown();
             pushTicks = into ? pushTicks + 1 : 0;
             if (into && pushTicks >= 4 && legs >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
-                hintConcentration(p);
-                if (canSurf()) {
-                    attach(p, p.getDirection().get2DDataValue());
-                    p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
-                }
+                // На стену встают и на Академии, даже без печати концентрации: ступни там скоро соскользнут (slip).
+                attach(p, p.getDirection().get2DDataValue());
+                p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
             }
             // Зацеп в воздухе (отдельно от хождения по стене): летишь возле стены с зажатым Shift — нажатым сейчас или заранее.
             if (grabSide >= 0) {
@@ -617,8 +621,13 @@ public final class ClientMovement {
         boolean ceiling = wallSide == WallState.CEILING;
         Direction side = WallState.into(wallSide);
         Vec3 out = WallState.out(wallSide);
-        if (legs < Limbs.WALL_MIN || !canSurf() || water) {
+        if (legs < Limbs.WALL_MIN || water) {
             detach(p, p.getDeltaMovement().add(out.scale(0.15)));
+            return;
+        }
+        if (!net.chakrajutsu.chakra.Access.wallSteady(ClientState.control)
+                && ++wallTicks > net.chakrajutsu.chakra.Access.wallHold(ClientState.control, ClientState.concentration)) {
+            slip(p, out);
             return;
         }
         if (wallDash > 0) {
@@ -781,7 +790,7 @@ public final class ClientMovement {
     /** Идёт по верху блока после стены. true — перешёл через край на другую стену. */
     private static boolean tickCrest(LocalPlayer p, boolean jump, float legs) {
         if (!crest) return false;
-        if (jump || inShift || p.isSprinting() || held() || dashLeft > 0 || water || p.isInWater() || p.isInLava() || legs < Limbs.WALL_MIN || !canSurf()) {
+        if (jump || inShift || p.isSprinting() || held() || dashLeft > 0 || water || p.isInWater() || p.isInLava() || legs < Limbs.WALL_MIN) {
             crest = false;
             return false;
         }
@@ -826,6 +835,11 @@ public final class ClientMovement {
 
     /** Встал на стену: «низ» — в стену, ступни на её поверхности, хитбокс повёрнут (WallState). */
     private static void attach(LocalPlayer p, int side) {
+        if (wallSide < 0) {
+            // Новая попытка: часы соскальзывания и высота, с которой начал.
+            wallTicks = 0;
+            wallStartY = p.getY();
+        }
         edge = crest = false;
         Vec3 to = WallState.transition(p, p.position(), wallSide, side);
         wallSide = side;
@@ -1511,6 +1525,38 @@ public final class ClientMovement {
         p.setDeltaMovement(v.x * keep, v.y + p.getGravity() * 0.45 * Limbs.DRAG, v.z * keep);
     }
 
+    /**
+     * Ступни соскользнули (Академия): отваливается от стены, сервер засчитывает попытку по высоте. Несколько тиков ЛКМ с кунаем по стене
+     * оставляет зарубку — следующая попытка учит сильнее (WallTraining).
+     */
+    private static void slip(LocalPlayer p, Vec3 out) {
+        double climbed = Math.max(0, p.getY() - wallStartY);
+        detach(p, out.scale(0.08).add(0, -0.1, 0));
+        wallCooldown = SLIP_COOLDOWN;
+        slipTicks = SLIP_MARK;
+        slipPress = Minecraft.getInstance().options.keyAttack.isDown();
+        p.playSound(SoundEvents.BREEZE_SLIDE, 0.5f, 0.9f);
+        PacketDistributor.sendToServer(new net.chakrajutsu.network.WallSlipPayload((float) climbed));
+        if (p.tickCount - lastHintTick >= 100) {
+            lastHintTick = p.tickCount;
+            p.displayClientMessage(Component.translatable("msg.chakrajutsu.wall_slips"), true);
+        }
+    }
+
+    /** Только что соскользнул: свежий ЛКМ с кунаем по блоку — зарубка. */
+    private static void tickSlipMark(LocalPlayer p) {
+        if (slipTicks <= 0) return;
+        slipTicks--;
+        Minecraft mc = Minecraft.getInstance();
+        boolean press = mc.options.keyAttack.isDown();
+        if (press && !slipPress && p.getMainHandItem().getItem() instanceof net.chakrajutsu.item.KunaiItem
+                && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+            PacketDistributor.sendToServer(new net.chakrajutsu.network.WallMarkPayload(hit.getBlockPos()));
+            slipTicks = 0;
+        }
+        slipPress = press;
+    }
+
     private static void detach(LocalPlayer p, Vec3 v) {
         int side = wallSide;
         edge = crest = false;
@@ -1995,10 +2041,6 @@ public final class ClientMovement {
     /** Ctrl на зацепе: с чакрой в ногах встаёт на стену или потолок и идёт по ним. */
     private static boolean walkFromGrab(LocalPlayer p, Direction d) {
         if (legs() < Limbs.WALL_MIN) return false;
-        if (!canSurf()) {
-            hintConcentration(p);
-            return false;
-        }
         int side = grabSide;
         if (side == WallState.CEILING) {
             Vec3 to = WallState.transition(p, p.position(), -1, side);

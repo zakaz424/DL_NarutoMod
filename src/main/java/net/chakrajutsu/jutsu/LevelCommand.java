@@ -36,8 +36,8 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class LevelCommand {
-    private static final float MOST = 5f;
-    private static final String[] RU = {"академия", "генин", "чунин", "джонин", "санин", "предел"}, EN = {"academy", "genin", "chunin", "jonin", "sannin", "max"};
+    private static final float MOST = 6f;
+    private static final String[] RU = {"академия", "генин", "чунин", "джонин", "санин", "бог", "предел"}, EN = {"academy", "genin", "chunin", "jonin", "sannin", "god", "max"};
     private static final SimpleCommandExceptionType BAD = new SimpleCommandExceptionType(Component.translatable("command.chakrajutsu.level.bad"));
 
     /** Умение: имена в команде, название, как задать место на шкале 0…5 и что показать. */

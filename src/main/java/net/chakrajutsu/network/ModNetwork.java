@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ModNetwork {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("9");
+        PayloadRegistrar registrar = event.registrar("10");
         registrar.playToServer(SealSequencePayload.TYPE, SealSequencePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals());
@@ -69,6 +69,16 @@ public final class ModNetwork {
         });
         registrar.playToClient(BodyStatePayload.TYPE, BodyStatePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.setBody(payload.entityId(), payload.flags()));
+        });
+        registrar.playToServer(WallSlipPayload.TYPE, WallSlipPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.WallTraining.onSlip(player, payload.climbed());
+            });
+        });
+        registrar.playToServer(WallMarkPayload.TYPE, WallMarkPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.WallTraining.onMark(player, payload.pos());
+            });
         });
         registrar.playToServer(StopTechniquePayload.TYPE, StopTechniquePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {

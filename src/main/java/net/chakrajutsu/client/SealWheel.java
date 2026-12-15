@@ -193,7 +193,7 @@ public final class SealWheel {
             focusSector(g, cx, cy, rx, ry, angle, OUTER, bg, true);
             if (ClientState.concentration) {
                 // Медитация: сектор налит цветом ранга настолько, насколько печать уже своя.
-                float own = net.chakrajutsu.chakra.Rank.sealScale(uses(i)) / net.chakrajutsu.chakra.Rank.SANNIN.ordinal();
+                float own = Math.min(1f, net.chakrajutsu.chakra.Rank.sealScale(uses(i)) / net.chakrajutsu.chakra.Rank.SANNIN.ordinal());
                 int color = rankColor(uses(i)), edge = 0xD0000000 | color;
                 float end = INNER + (OUTER - INNER) * own;
                 focusSector(g, cx, cy, rx, ry, angle, end, 0x80000000 | color, false);

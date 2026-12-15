@@ -315,6 +315,13 @@ public final class Rhythm {
     }
 
     /** Идёт темп: скорость набрана. */
+    /** С этой метки Скорости темп вообще возможен. */
+    private static final float TEMPO_FROM = 1f;
+
+    static boolean able() {
+        return net.chakrajutsu.chakra.Rank.controlScale(ClientState.speed) >= TEMPO_FROM;
+    }
+
     static boolean tempo() {
         return tempo;
     }
@@ -394,6 +401,8 @@ public final class Rhythm {
     /** speed — с какой скоростью летел перед этим тиком; touch — нормаль стены или потолка, которых коснулся, или null. */
     static void tick(LocalPlayer p, boolean grounded, boolean held, boolean dashing, double speed, Vec3 touch) {
         step(p, grounded, held, dashing, speed, touch);
+        // Новичок по Скорости (до метки Генина) слишком медленный: в темп не входит вовсе.
+        if (!able()) tempo = window = lapsed = false;
         passBy(p, grounded, held || TargetDash.active());
         prey = TargetDash.prey(p);
         unseen = TargetDash.unseen(p);

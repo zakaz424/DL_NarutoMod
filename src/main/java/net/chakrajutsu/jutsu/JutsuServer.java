@@ -301,7 +301,7 @@ public final class JutsuServer {
                 if (st.concentration) {
                     float skill = Rank.meditationScale(chakra.meditation());
                     regen *= Rank.along(skill, CONCENTRATION_REGEN_MULT);
-                    regen += Math.max(0f, SANNIN_REGEN - regen) * Math.max(0f, skill - Rank.JONIN.ordinal());
+                    regen += Math.max(0f, SANNIN_REGEN - regen) * Math.max(0f, Math.min(1f, skill - Rank.JONIN.ordinal()));
                     if (st.lotus) regen *= LOTUS_MULT;
                     float place = place(player);
                     regen *= place;

@@ -44,18 +44,28 @@ public final class Access {
 
     // ---- Порция чакры на одно движение: от контроля.
 
-    /** С какой метки ею можно управлять и к какой размах полный; во сколько раз её уменьшает и увеличивает у первой и у второй. */
+    /**
+     * Уменьшить порцию (замедлиться) можно с самого начала: от LESS_FROM у новичка до LESS_FULL у Санина. Увеличить — с метки Чунина
+     * (PORTION_FROM), размах полный к PORTION_FULL.
+     */
     private static final float PORTION_FROM = 2f, PORTION_FULL = 4f, LESS_FROM = 0.75f, LESS_FULL = 0.5f, MORE_FROM = 1.25f, MORE_FULL = 2f;
 
+    /** Колесо меняет порцию: уменьшать можно всегда. */
     public static boolean portions(float control) {
+        return true;
+    }
+
+    /** Можно ли порцию увеличить. */
+    public static boolean bigger(float control) {
         return Rank.controlScale(control) >= PORTION_FROM;
     }
 
-    /** Во сколько раз порция больше обычной при настройке set (−1 — самая малая, 0 — обычная, 1 — самая большая). До метки Чунина — всегда обычная. */
+    /** Во сколько раз порция больше обычной при настройке set (−1 — самая малая, 0 — обычная, 1 — самая большая). Больше обычной — с метки Чунина. */
     public static float portion(float set, float control) {
-        if (!portions(control)) return 1f;
-        float t = clamp((Rank.controlScale(control) - PORTION_FROM) / (PORTION_FULL - PORTION_FROM));
-        float edge = set < 0 ? LESS_FROM + (LESS_FULL - LESS_FROM) * t : MORE_FROM + (MORE_FULL - MORE_FROM) * t;
+        if (set > 0 && !bigger(control)) return 1f;
+        float s = Rank.controlScale(control);
+        float edge = set < 0 ? LESS_FROM + (LESS_FULL - LESS_FROM) * clamp(s / PORTION_FULL)
+                : MORE_FROM + (MORE_FULL - MORE_FROM) * clamp((s - PORTION_FROM) / (PORTION_FULL - PORTION_FROM));
         return 1f + (edge - 1f) * clamp(Math.abs(set));
     }
 
@@ -91,7 +101,7 @@ public final class Access {
     private static final float PULL_FULL = 2f;
 
     public static int edgeTicks(float agility) {
-        return (int) (EDGE_TICKS * Rank.controlScale(agility));
+        return (int) (EDGE_TICKS * Math.min(Rank.SANNIN.ordinal(), Rank.controlScale(agility)));
     }
 
     public static int coyoteTicks(float agility) {
@@ -190,6 +200,19 @@ public final class Access {
     /** Держат ли ступни на воде и стене: с печатью — всегда, без неё — от метки Генина (сам контроль, усталость не в счёт). */
     public static boolean walksSurfaces(float control, boolean concentration) {
         return concentration || Rank.controlScale(control) >= SURFACE_FROM;
+    }
+
+    /** На Академии ступни держатся на стене недолго: HOLD_TICKS у самого новичка, к метке Генина ещё HOLD_GROW, с печатью концентрации вдвое дольше. */
+    private static final float HOLD_TICKS = 20f, HOLD_GROW = 60f;
+
+    /** С метки Генина ступни на стене уже не соскальзывают. */
+    public static boolean wallSteady(float control) {
+        return Rank.controlScale(control) >= SURFACE_FROM;
+    }
+
+    /** Сколько тиков держится на стене, пока не соскользнёт. */
+    public static int wallHold(float control, boolean concentration) {
+        return Math.round((HOLD_TICKS + HOLD_GROW * clamp(Rank.controlScale(control))) * (concentration ? 2f : 1f));
     }
 
     /** Во сколько раз быстрее, чем с печатью концентрации, уходит чакра из ног на воде и стене. */
