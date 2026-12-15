@@ -1,0 +1,18 @@
+{
+  "pack": {
+    "description": "Chakra & Jutsu",
+    "pack_format": 34
+  },
+  "language": {
+    "ru_2x2": {
+      "name": "Русский (как в озвучке 2x2)",
+      "region": "Россия",
+      "bidirectional": false
+    },
+    "ru_ancord": {
+      "name": "Русский (как в озвучке Анкорда)",
+      "region": "Россия",
+      "bidirectional": false
+    }
+  }
+}

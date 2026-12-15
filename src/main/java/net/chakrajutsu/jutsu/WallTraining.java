@@ -30,7 +30,7 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class WallTraining {
     /** Контроль за блок подъёма, больше CLIMB_MAX блоков не считается; во сколько раз сильнее попытка после зарубки. */
-    private static final float PER_BLOCK = 0.0004f, CLIMB_MAX = 8f;
+    private static final float PER_BLOCK = 0.00015f, CLIMB_MAX = 8f;
     public static final float BOOST = 1.5f;
     /** Сколько тиков после соскальзывания можно ударить кунаем; дальше какого расстояния до блока не достать. */
     private static final int MARK_WINDOW = 20;

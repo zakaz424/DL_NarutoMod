@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.0-alpha
+
+**EN**
+- Academy movement is slow enough that you can't get into tempo at all: tempo opens at the Genin mark in Speed.
+- The mouse wheel can make the chakra portion smaller from the very start: you can slow down even at the Academy. A bigger portion still opens at the Chunin mark in control.
+- Wall-walking practice: below the Genin mark in control your feet slip off the wall after a moment. Each try teaches control, more the higher you got. While slipping, hit the wall with a kunai (LMB): a notch stays on the block for a minute, and the next try teaches 1.5 times more.
+- A new rank above Sannin: God of Shinobi. `/chakrajutsu level` knows it too (`god`, numbers up to 6).
+- Two more Russian language options: as in the 2x2 dub and as in the Ancord dub. Only names change; the rest of the game stays in regular Russian.
+
+**RU**
+- На Академии движения такие медленные, что в темп не войти вовсе: темп открывается с метки Генина в Скорости.
+- Колесо мыши уменьшает порцию чакры с самого начала: замедлиться можно и на Академии. Увеличивать её по-прежнему можно с метки Чунина в контроле.
+- Тренировка ходьбы по стенам: ниже метки Генина в контроле ступни через миг соскальзывают со стены. Каждая попытка учит контроль, тем больше, чем выше поднялся. Соскальзывая, ударь по стене кунаем (ЛКМ): на блоке на минуту останется зарубка, а следующая попытка научит в полтора раза сильнее.
+- Новый ранг выше Санина: Бог шиноби. Команда `/chakrajutsu level` тоже его знает (`бог`, числа до 6).
+- Ещё два варианта русского языка: как в озвучке 2x2 и как в озвучке Анкорда. Меняются только названия, остальная игра на обычном русском.
 ## 0.7.5-alpha
 
 **EN**
