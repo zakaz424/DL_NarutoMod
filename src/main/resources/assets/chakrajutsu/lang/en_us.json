@@ -104,6 +104,8 @@
   "screen.chakrajutsu.concentration": "Concentration seal",
   "hint.chakrajutsu.eyes": "Needs chakra in your eyes (%s + %s)",
   "chakrajutsu.configuration.title": "Chakra & Jutsu",
+  "config.chakrajutsu.aim_punch": "Camera push from taijutsu hits",
+  "config.chakrajutsu.aim_punch.tooltip": "A taijutsu line that hits you gives the camera a light push.",
   "config.chakrajutsu.eyes_hint": "Hint about chakra in your eyes",
   "config.chakrajutsu.eyes_hint.tooltip": "An enemy is in dash range but your eyes hold no chakra: a dim outline and a line under the crosshair.",
   "rank.chakrajutsu.academy": "Academy",

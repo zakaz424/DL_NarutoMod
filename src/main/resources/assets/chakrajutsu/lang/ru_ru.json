@@ -104,6 +104,8 @@
   "screen.chakrajutsu.concentration": "Печать концентрации",
   "hint.chakrajutsu.eyes": "Нужна чакра в глазах (%s + %s)",
   "chakrajutsu.configuration.title": "Chakra & Jutsu",
+  "config.chakrajutsu.aim_punch": "Толчок камеры от ударов тайдзюцу",
+  "config.chakrajutsu.aim_punch.tooltip": "Попавшая по тебе линия в тайдзюцу слегка толкает камеру.",
   "config.chakrajutsu.eyes_hint": "Подсказка про чакру в глазах",
   "config.chakrajutsu.eyes_hint.tooltip": "Враг в дальности рывка, а в глазах нет чакры: тусклый контур и надпись под прицелом.",
   "rank.chakrajutsu.academy": "Академия",

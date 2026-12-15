@@ -79,12 +79,20 @@ public final class Taijutsu {
 
     /** Атака, которую ещё можно отбить. */
     private record Attack(int id, ServerPlayer attacker, ServerPlayer defender, int kind, float[] at, boolean strong, boolean kunai, int zones, long deadline,
-            net.chakrajutsu.entity.ThrownKunai shot) {}
+            net.chakrajutsu.entity.ThrownKunai shot, long opened) {}
+
+    /** RESOLVED с этим значением: не отбил, удар долетит через LAND_DELAY (1 — отбил, 0 — попал). */
+    public static final int MISSED = 2;
 
     /** Линию видно не меньше стольких тиков (0,8 с), даже у новичка. */
     public static final int LINE_WINDOW_MIN = 16;
 
     private static final Map<Integer, Attack> ATTACKS = new HashMap<>();
+    /** Пропущенные атаки: урон приходит через LAND_DELAY тиков; кто за это время вышел из боя (отошёл, убежал) — цел. */
+    private static final Map<Attack, Long> LANDING = new HashMap<>();
+    public static final int LAND_DELAY = 10;
+    /** Удар кунаем — разрез: сперва белая рваная линия, а отбить можно через SLASH_TELL тиков (окно на столько же длиннее). */
+    public static final int SLASH_TELL = 10;
     private static int nextId = 1;
 
     // ------------------------------------------------------------------ числа
@@ -237,6 +245,7 @@ public final class Taijutsu {
             if (at.shot() != null) at.shot().duelDrop();
             return true;
         });
+        // Пропущенные, но ещё не дошедшие удары: вышел из боя — они мимо (проверяются в onServerTick).
         if (p.level().getEntity(other) instanceof ServerPlayer o && o.getData(ModAttachments.CAST).duelWith == p.getId()) end(o);
     }
 
@@ -271,9 +280,10 @@ public final class Taijutsu {
         int id = nextId++;
         int zones = kind == DuelPayload.LINE ? zones(at[0], at[1], at[2], at[3]) : 1 << zone(at[0], at[1]);
         int hold = (strong ? STRONG : 0) + (kunai && !(d.getMainHandItem().getItem() instanceof KunaiItem) ? KUNAI_HOLD : 0);
-        int window = Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0) + hold;
-        ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window, shot));
-        PacketDistributor.sendToPlayer(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f));
+        boolean slash = kunai && shot == null;
+        int window = Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0) + hold + (slash ? SLASH_TELL : 0);
+        ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window, shot, d.level().getGameTime()));
+        PacketDistributor.sendToPlayer(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f));
         // Нападающему — своя метка (полупрозрачная зелёная), чтобы не путать с чужими.
         PacketDistributor.sendToPlayer(a, DuelPayload.of(DuelPayload.OUTGOING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f));
         if (shot == null) a.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
@@ -306,6 +316,7 @@ public final class Taijutsu {
     private static void defend(ServerPlayer p, int id) {
         Attack at = ATTACKS.get(id);
         if (at == null || at.defender() != p || p.level().getGameTime() > at.deadline() + 2) return;
+        if (at.kunai() && at.shot() == null && p.level().getGameTime() < at.opened() + SLASH_TELL) return; // разрез ещё не открылся
         CastState st = p.getData(ModAttachments.CAST);
         if (ModGameRules.duelDefensePoints(p.level())) {
             if (st.duelDefense < 1f) return;
@@ -372,7 +383,28 @@ public final class Taijutsu {
             it.remove();
             due.add(at);
         }
-        for (Attack at : due) if (at.defender().isAlive() && at.attacker().isAlive()) hit(at);
+        for (Attack at : due) { // не отбил: метка краснеет, урон — через LAND_DELAY
+            LANDING.put(at, at.defender().level().getGameTime() + LAND_DELAY);
+            DuelPayload m = DuelPayload.of(DuelPayload.RESOLVED, at.id(), MISSED);
+            PacketDistributor.sendToPlayer(at.defender(), m);
+            PacketDistributor.sendToPlayer(at.attacker(), m);
+        }
+        List<Attack> land = new ArrayList<>();
+        for (Iterator<Map.Entry<Attack, Long>> it = LANDING.entrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            Attack at = e.getKey();
+            if (at.defender().level().getGameTime() < e.getValue()) continue;
+            it.remove();
+            ServerPlayer a = at.attacker(), d = at.defender();
+            boolean still = !a.isRemoved() && !d.isRemoved() && a.isAlive() && d.isAlive() && d.getData(ModAttachments.CAST).duelWith == a.getId()
+                    && d.distanceTo(a) <= END;
+            if (still) land.add(at);
+            else { // ушёл из боя — удар мимо
+                if (at.shot() != null) at.shot().duelDrop();
+                resolved(at, true);
+            }
+        }
+        for (Attack at : land) if (at.defender().isAlive() && at.attacker().isAlive()) hit(at);
     }
 
     @SubscribeEvent

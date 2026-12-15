@@ -52,7 +52,22 @@ public final class Duel {
     private static int opponent = -1;
     private static float attackPts, linePts, defensePts;
 
-    private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai, boolean strong) {}
+    private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai, boolean strong, boolean slash) {
+        /** Разрез кунаем ещё только показан белой линией: отбивать рано. */
+        boolean telling() {
+            return slash && Util.getMillis() < since + SLASH_TELL_MS;
+        }
+    }
+
+    private static final long SLASH_TELL_MS = Taijutsu.SLASH_TELL * 50L, LAND_MS = Taijutsu.LAND_DELAY * 50L;
+    /** Пропущенные: красные, пока удар не дошёл (и ещё чуть-чуть). */
+    private static final Map<Integer, Incoming> MISSED = new HashMap<>();
+    private static final float[] SLASH = {1f, 1f, 1f}, BLOOD = {0.9f, 0.05f, 0.05f};
+    /** Попала линия: лёгкий толчок камеры (градусов), гаснет за AIM_PUNCH_TICKS. */
+    private static final float AIM_PUNCH = 3f;
+    private static final int AIM_PUNCH_TICKS = 4;
+    private static float punchYaw, punchPitch;
+    private static int punchLeft;
 
     private static final Map<Integer, Incoming> INCOMING = new HashMap<>();
     /** Свои атаки, пока противник их не отбил и не пропустил: видны себе зелёными и полупрозрачными. */
@@ -82,6 +97,7 @@ public final class Duel {
                 if (opponent >= 0 && m.id() < 0) {
                     INCOMING.clear();
                     OUTGOING.clear();
+                    MISSED.clear();
                 }
                 opponent = m.id();
                 attackPts = m.at(0);
@@ -91,16 +107,22 @@ public final class Duel {
             case DuelPayload.INCOMING -> {
                 long t = Util.getMillis();
                 // Зеркально: удар в левое плечо защитника виден ему слева — на правом плече нападающего, который стоит к нему лицом.
-                INCOMING.put(m.id(), new Incoming(m.a(), -m.at(0), m.at(1), -m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.f().length > 7 && m.at(7) > 0f));
+                INCOMING.put(m.id(), new Incoming(m.a(), -m.at(0), m.at(1), -m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.f().length > 7 && m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f));
             }
             case DuelPayload.OUTGOING -> { // своя атака: как её видит сам нападающий, без зеркала
                 long t = Util.getMillis();
-                OUTGOING.put(m.id(), new Incoming(m.a(), m.at(0), m.at(1), m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.at(7) > 0f));
+                OUTGOING.put(m.id(), new Incoming(m.a(), m.at(0), m.at(1), m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f));
             }
             case DuelPayload.RESOLVED -> {
-                INCOMING.remove(m.id());
+                Incoming was = INCOMING.remove(m.id());
                 OUTGOING.remove(m.id());
                 if (m.id() == guarding) guarding = -1;
+                if (m.a() == Taijutsu.MISSED) { // не отбил: краснеет, урон через полсекунды
+                    if (was != null) MISSED.put(m.id(), new Incoming(was.kind(), was.u0(), was.v0(), was.u1(), was.v1(), 0, Util.getMillis() + LAND_MS + 150, Util.getMillis(), was.kunai(), was.strong(), was.slash()));
+                } else {
+                    Incoming hit = MISSED.remove(m.id());
+                    if (m.a() == 0 && hit != null && hit.kind() == DuelPayload.LINE && ClientConfig.aimPunch()) punch(hit);
+                }
             }
             case DuelPayload.WOUNDS -> System.arraycopy(m.f(), 0, ClientState.wounds, 0, Math.min(6, m.f().length));
             default -> { }
@@ -148,6 +170,11 @@ public final class Duel {
     /** До ванильной обработки клавиш (ClientEvents): начало боя, атака и защита. */
     static void onClientTickPre(Minecraft mc) {
         LocalPlayer p = mc.player;
+        if (p != null && punchLeft > 0) {
+            punchLeft--;
+            p.setYRot(p.getYRot() + punchYaw);
+            p.setXRot(Mth.clamp(p.getXRot() + punchPitch, -90f, 90f));
+        }
         if (p == null || mc.screen != null) return;
         if (!active()) {
             tryStart(mc, p);
@@ -162,6 +189,7 @@ public final class Duel {
         mc.options.keyAttack.setDown(false);
         INCOMING.values().removeIf(i -> Util.getMillis() > i.until() + 200);
         OUTGOING.values().removeIf(i -> Util.getMillis() > i.until() + 200);
+        MISSED.values().removeIf(i -> Util.getMillis() > i.until());
         Player o = other();
         if (o == null) return;
         attack(p, o, ClientSetup.isHeld(ClientSetup.DUEL_ATTACK));
@@ -259,14 +287,14 @@ public final class Duel {
                 for (var e : INCOMING.entrySet()) { // сперва ближайшая точка
                     Incoming i = e.getValue();
                     double d = dist(at, i.u0(), i.v0());
-                    if (i.kind() == DuelPayload.POINT && d <= best) {
+                    if (i.kind() == DuelPayload.POINT && !i.telling() && d <= best) {
                         best = d;
                         guarding = e.getKey();
                     }
                 }
                 if (guarding < 0) for (var e : INCOMING.entrySet()) { // точки нет — линия, которую начинают рядом с ней
                     Incoming i = e.getValue();
-                    if (i.kind() == DuelPayload.LINE && segment(at, i) <= 1.2) {
+                    if (i.kind() == DuelPayload.LINE && !i.telling() && segment(at, i) <= 1.2) {
                         guarding = e.getKey();
                         break;
                     }
@@ -288,6 +316,7 @@ public final class Duel {
                 java.util.List<Integer> swept = new java.util.ArrayList<>();
                 for (var e : INCOMING.entrySet()) {
                     Incoming i = e.getValue();
+                    if (i.telling()) continue;
                     if (i.kind() == DuelPayload.LINE) {
                         if (guardFrom != null && guardNow != null && lineBlocks(i, p)) swept.add(e.getKey());
                     } else if (guardTicks >= i.hold() && near(guardFrom, guardNow, i.u0(), i.v0()) <= MARK_R) swept.add(e.getKey());
@@ -363,6 +392,7 @@ public final class Duel {
         opponent = -1;
         INCOMING.clear();
         OUTGOING.clear();
+        MISSED.clear();
         java.util.Arrays.fill(ClientState.wounds, 0f);
     }
 
@@ -391,6 +421,10 @@ public final class Duel {
             float left = Mth.clamp((i.until() - t) / (float) Math.max(1, i.until() - i.since()), 0f, 1f);
             float[] col = e.getKey() == guarding ? GUARD : i.strong() ? i.kunai() ? MARK_STRONG_KUNAI : MARK_STRONG : i.kunai() ? MARK_KUNAI : MARK;
             float r = col[0], g = col[1], b = col[2], size = i.strong() && i.kunai() ? STRONG_KUNAI_SIZE : 1f;
+            if (i.telling()) { // разрез: сперва только белая рваная линия по пути клинка
+                slash(ps, dots, turn, o, i, SLASH, 0.9f);
+                continue;
+            }
             if (i.kind() == DuelPayload.LINE) {
                 line(ps, dots, turn, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), r, g, b, 0.45f + 0.55f * left);
                 rings.add(new Object[]{world(o, i.u0(), i.v0()), LINE_HEAD * 1.8f + (RING_MAX - RING_MIN) * left, new float[]{r, g, b, 0.5f + 0.5f * left}});
@@ -399,6 +433,13 @@ public final class Duel {
                 sprite(ps, dots, turn, c, DOT_R * size, r, g, b, 1f);
                 rings.add(new Object[]{c, (RING_MIN + (RING_MAX - RING_MIN) * left) * size, new float[]{r, g, b, 0.4f + 0.6f * left}});
             }
+        }
+        // Пропущенные — красный след, пока удар не дошёл.
+        for (Incoming i : MISSED.values()) {
+            float fade = Mth.clamp((i.until() - t) / (float) Math.max(1, i.until() - i.since()), 0f, 1f);
+            if (i.slash()) slash(ps, dots, turn, o, i, BLOOD, 0.4f + 0.6f * fade);
+            else if (i.kind() == DuelPayload.LINE) line(ps, dots, turn, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), BLOOD[0], BLOOD[1], BLOOD[2], 0.4f + 0.6f * fade);
+            else sprite(ps, dots, turn, world(o, i.u0(), i.v0()), DOT_R * 1.2f, BLOOD[0], BLOOD[1], BLOOD[2], 0.4f + 0.6f * fade);
         }
         // Свои атаки — зелёные полупрозрачные: и уже отправленные (пока противник их не отбил), и та, что сейчас проводит.
         for (Incoming i : OUTGOING.values()) {
@@ -420,6 +461,34 @@ public final class Duel {
         }
         buffers.endBatch(RenderType.entityTranslucentEmissive(RING));
         ps.popPose();
+    }
+
+    /** Разрез кунаем: рваная линия мелких точек, сбитых поперёк пути. У точки — короткий косой разрез через неё. */
+    private static void slash(PoseStack ps, VertexConsumer c, org.joml.Quaternionf turn, Player o, Incoming i, float[] col, float alpha) {
+        float u0 = i.u0(), v0 = i.v0(), u1 = i.u1(), v1 = i.v1();
+        if (i.kind() == DuelPayload.POINT) {
+            u0 -= SLASH_POINT; v0 += SLASH_POINT; u1 += SLASH_POINT; v1 -= SLASH_POINT;
+        }
+        Vec3 a = world(o, u0, v0), b = world(o, u1, v1), way = b.subtract(a);
+        Vec3 side = way.cross(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(a)).normalize();
+        int n = Math.max(4, (int) Math.ceil(way.length() / (LINE_STEP * 0.5)));
+        java.util.Random jag = new java.util.Random(i.since()); // рваность одна и та же весь показ
+        for (int k = 0; k <= n; k++) {
+            float f = k / (float) n;
+            Vec3 at = a.lerp(b, f).add(side.scale((jag.nextFloat() - 0.5f) * SLASH_JAG));
+            sprite(ps, c, turn, at, SLASH_DOT * (1f - 0.5f * Math.abs(f - 0.5f) * 2f), col[0], col[1], col[2], alpha);
+        }
+    }
+
+    private static final float SLASH_POINT = 0.18f, SLASH_JAG = 0.05f, SLASH_DOT = 0.035f;
+
+    /** Попала линия: камеру толкает по ходу удара (зеркально — как его видит защитник). */
+    private static void punch(Incoming i) {
+        float du = i.u1() - i.u0(), dv = i.v1() - i.v0(), len = Mth.sqrt(du * du + dv * dv);
+        if (len < 1.0E-3f) return;
+        punchYaw = -du / len * AIM_PUNCH / AIM_PUNCH_TICKS;
+        punchPitch = -dv / len * AIM_PUNCH / AIM_PUNCH_TICKS;
+        punchLeft = AIM_PUNCH_TICKS;
     }
 
     /** Линия — точки от начала (крупные, яркие) к концу (мелкие, бледнее): видно, откуда вести. */
