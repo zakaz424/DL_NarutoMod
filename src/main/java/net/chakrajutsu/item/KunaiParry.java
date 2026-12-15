@@ -60,7 +60,7 @@ public final class KunaiParry {
     }
 
     /** Взгляд, уведённый в сторону на угол до spread (градусы), в случайном направлении вокруг него. */
-    static Vec3 scatter(Vec3 look, float spread, net.minecraft.util.RandomSource random) {
+    public static Vec3 scatter(Vec3 look, float spread, net.minecraft.util.RandomSource random) {
         if (spread <= 0f) return look;
         double angle = Math.toRadians(spread) * Math.sqrt(random.nextDouble()), around = random.nextDouble() * Math.PI * 2;
         Vec3 side = Math.abs(look.y) > 0.95 ? new Vec3(1, 0, 0) : look.cross(new Vec3(0, 1, 0)).normalize(), up = side.cross(look).normalize();

@@ -145,6 +145,6 @@
   "art.chakrajutsu.kugutsu": "Puppetry",
   "art.chakrajutsu.juinjutsu": "Cursed Seals",
   "journal.chakrajutsu.page.arts": "Shinobi arts",
-  "key.chakrajutsu.duel_attack": "Taijutsu: attack",
-  "key.chakrajutsu.duel_defend": "Taijutsu: defend"
+  "key.chakrajutsu.taijutsu_attack": "Taijutsu: attack",
+  "key.chakrajutsu.taijutsu_defend": "Taijutsu: defend"
 }

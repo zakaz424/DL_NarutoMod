@@ -80,7 +80,8 @@ public final class Duel {
             }
             case DuelPayload.INCOMING -> {
                 long t = Util.getMillis();
-                INCOMING.put(m.id(), new Incoming(m.a(), m.at(0), m.at(1), m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f));
+                // Зеркально: удар в левое плечо защитника виден ему слева — на правом плече нападающего, который стоит к нему лицом.
+                INCOMING.put(m.id(), new Incoming(m.a(), -m.at(0), m.at(1), -m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f));
             }
             case DuelPayload.RESOLVED -> {
                 INCOMING.remove(m.id());
@@ -155,7 +156,7 @@ public final class Duel {
         if (enemy instanceof Player target && mc.options.keyUse.consumeClick()) {
             while (mc.options.keyUse.consumeClick()) { }
             mc.options.keyUse.setDown(false);
-            TargetDash.strike(p, target);
+            TargetDash.duelDash(p, target); // долетает без удара: первый удар — меткой, её можно отбить
             PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.START, target.getId(), 1));
             return;
         }
@@ -178,7 +179,7 @@ public final class Duel {
         if (attackLatch) return;
         float[] at = onBody(p, o);
         if (from == null) {
-            if (at == null || attackPts < 1f && linePts < 1f) {
+            if (at == null || !Taijutsu.onSilhouette(at[0], at[1]) || attackPts < 1f && linePts < 1f) { // мимо силуэта — атаки нет
                 attackLatch = true;
                 return;
             }
@@ -189,13 +190,19 @@ public final class Duel {
             return;
         }
         held++;
-        if (at != null) now = at;
+        if (at != null) now = clampLine(from, at);
         if (!line && linePts >= 1f && Mth.length(now[0] - from[0], now[1] - from[1]) > LINE_MIN) line = true;
         if (line && held >= LINE_TICKS) {
             send(p, o);
             attackLatch = true;
             from = null;
         }
+    }
+
+    /** Линия не длиннее, чем позволяет тайдзюцу: дальше прицела она не тянется. */
+    private static float[] clampLine(float[] a, float[] b) {
+        float most = Taijutsu.lineLength(ClientState.art(Art.TAIJUTSU)), du = b[0] - a[0], dv = b[1] - a[1], len = Mth.sqrt(du * du + dv * dv);
+        return len <= most ? b : new float[]{a[0] + du * most / len, a[1] + dv * most / len};
     }
 
     private static void send(LocalPlayer p, Player o) {
@@ -296,59 +303,95 @@ public final class Duel {
 
     // ------------------------------------------------------------------ рисунок
 
+    private static final net.minecraft.resources.ResourceLocation DOT = ChakraJutsuMod.id("textures/misc/duel_dot.png"), RING = ChakraJutsuMod.id("textures/misc/duel_ring.png");
+    /** Метка: точка и кольцо, которое сжимается к ней, пока уходит время (блоки). Линия — цепочка точек, крупных у начала и мелких к концу. */
+    private static final float DOT_R = 0.06f, RING_MIN = 0.08f, RING_MAX = 0.3f, LINE_STEP = 0.07f, LINE_HEAD = 0.075f, LINE_TAIL = 0.03f;
+
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
         Player o = other();
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || o == null || mc.options.hideGui) return;
         Vec3 cam = event.getCamera().getPosition();
+        org.joml.Quaternionf turn = event.getCamera().rotation();
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
         var buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        VertexConsumer dots = buffers.getBuffer(RenderType.entityTranslucentEmissive(DOT));
         long t = Util.getMillis();
+        java.util.List<Object[]> rings = new java.util.ArrayList<>();
         for (var e : INCOMING.entrySet()) {
             Incoming i = e.getValue();
             float left = Mth.clamp((i.until() - t) / (float) Math.max(1, i.until() - i.since()), 0f, 1f);
-            float r = i.kunai() ? 1f : 1f, g = i.kunai() ? 0.85f : 0.35f, b = i.kunai() ? 0.85f : 0.2f;
+            float r = 1f, g = i.kunai() ? 0.85f : 0.35f, b = i.kunai() ? 0.85f : 0.2f;
             if (e.getKey() == guarding) { r = 0.4f; g = 0.8f; b = 1f; }
             if (i.kind() == DuelPayload.LINE) {
-                segment(ps, lines, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), r, g, b, 0.5f + 0.5f * left);
+                line(ps, dots, turn, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), r, g, b, 0.45f + 0.55f * left);
+                rings.add(new Object[]{world(o, i.u0(), i.v0()), LINE_HEAD * 1.8f + (RING_MAX - RING_MIN) * left, new float[]{r, g, b, 0.5f + 0.5f * left}});
             } else {
                 Vec3 c = world(o, i.u0(), i.v0());
-                double s = 0.08 + 0.25 * left; // кольцо сжимается к метке, пока время уходит
-                LevelRenderer.renderLineBox(ps, lines, new AABB(c, c).inflate(0.07), r, g, b, 1f);
-                LevelRenderer.renderLineBox(ps, lines, new AABB(c, c).inflate(s, s, s), r, g, b, 0.4f + 0.5f * left);
+                sprite(ps, dots, turn, c, DOT_R, r, g, b, 1f);
+                rings.add(new Object[]{c, RING_MIN + (RING_MAX - RING_MIN) * left, new float[]{r, g, b, 0.4f + 0.6f * left}});
             }
         }
-        // Своя линия, пока проводит.
-        if (line && from != null && now != null) segment(ps, lines, world(o, from[0], from[1]), world(o, now[0], now[1]), 1f, 0.2f, 0.2f, 1f);
+        // Своя линия, пока проводит, и своя линия защиты.
+        if (line && from != null && now != null) line(ps, dots, turn, world(o, from[0], from[1]), world(o, now[0], now[1]), 1f, 0.25f, 0.2f, 1f);
         if (guarding >= 0 && guardFrom != null && guardNow != null && INCOMING.containsKey(guarding) && INCOMING.get(guarding).kind() == DuelPayload.LINE)
-            segment(ps, lines, world(o, guardFrom[0], guardFrom[1]), world(o, guardNow[0], guardNow[1]), 0.4f, 0.8f, 1f, 1f);
-        buffers.endBatch(RenderType.lines());
+            line(ps, dots, turn, world(o, guardFrom[0], guardFrom[1]), world(o, guardNow[0], guardNow[1]), 0.4f, 0.8f, 1f, 1f);
+        buffers.endBatch(RenderType.entityTranslucentEmissive(DOT));
+        VertexConsumer ring = buffers.getBuffer(RenderType.entityTranslucentEmissive(RING));
+        for (Object[] x : rings) {
+            float[] c = (float[]) x[2];
+            sprite(ps, ring, turn, (Vec3) x[0], (float) x[1], c[0], c[1], c[2], c[3]);
+        }
+        buffers.endBatch(RenderType.entityTranslucentEmissive(RING));
         ps.popPose();
     }
 
-    private static void segment(PoseStack ps, VertexConsumer c, Vec3 a, Vec3 b, float r, float g, float bl, float alpha) {
-        Vec3 n = b.subtract(a).normalize();
-        Matrix4f m = ps.last().pose();
-        c.addVertex(m, (float) a.x, (float) a.y, (float) a.z).setColor(r, g, bl, alpha).setNormal(ps.last(), (float) n.x, (float) n.y, (float) n.z);
-        c.addVertex(m, (float) b.x, (float) b.y, (float) b.z).setColor(r, g, bl, alpha).setNormal(ps.last(), (float) n.x, (float) n.y, (float) n.z);
+    /** Линия — точки от начала (крупные, яркие) к концу (мелкие, бледнее): видно, откуда вести. */
+    private static void line(PoseStack ps, VertexConsumer c, org.joml.Quaternionf turn, Vec3 a, Vec3 b, float r, float g, float bl, float alpha) {
+        int n = Math.max(2, (int) Math.ceil(a.distanceTo(b) / LINE_STEP));
+        for (int k = 0; k <= n; k++) {
+            float f = k / (float) n;
+            sprite(ps, c, turn, a.lerp(b, f), Mth.lerp(f, LINE_HEAD, LINE_TAIL), r, g, bl, alpha * Mth.lerp(f, 1f, 0.55f));
+        }
     }
 
-    /** Под прицелом — очки: точки атаки и черта линии (без цифр). */
+    /** Плоский кружок лицом к камере. */
+    private static void sprite(PoseStack ps, VertexConsumer c, org.joml.Quaternionf turn, Vec3 at, float size, float r, float g, float b, float alpha) {
+        Matrix4f m = ps.last().pose();
+        float[][] corner = {{-1, -1, 0, 1}, {-1, 1, 0, 0}, {1, 1, 1, 0}, {1, -1, 1, 1}};
+        for (float[] k : corner) {
+            org.joml.Vector3f v = new org.joml.Vector3f(k[0] * size, k[1] * size, 0).rotate(turn);
+            c.addVertex(m, (float) at.x + v.x, (float) at.y + v.y, (float) at.z + v.z).setColor(r, g, b, alpha).setUv(k[2], k[3])
+                    .setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(net.minecraft.client.renderer.LightTexture.FULL_BRIGHT)
+                    .setNormal(ps.last(), 0f, 1f, 0f);
+        }
+    }
+
+    /** Поле зрения в бою немного уже (ваниль сама плавно к нему подводит). */
+    private static final float FOV = 0.88f;
+
+    @SubscribeEvent
+    public static void onFov(net.neoforged.neoforge.client.event.ComputeFovModifierEvent event) {
+        if (active()) event.setNewFovModifier(event.getNewFovModifier() * FOV);
+    }
+
+    /** Вверху экрана по центру — очки: кружки атаки и полоса линии (без цифр). */
     public static void render(GuiGraphics g, DeltaTracker delta) {
         if (!active() || Minecraft.getInstance().options.hideGui) return;
-        int cx = g.guiWidth() / 2, y = g.guiHeight() / 2 + 10;
-        int n = (int) Math.floor(attackPts);
+        int cx = g.guiWidth() / 2, y = 6, size = 8, gap = 5;
+        int n = (int) Math.floor(attackPts), w = 3 * size + 2 * gap;
         for (int i = 0; i < 3; i++) {
-            int x = cx - 8 + i * 6;
+            int x = cx - w / 2 + i * (size + gap);
             float part = i < n ? 1f : i == n ? attackPts - n : 0f;
-            g.fill(x, y, x + 3, y + 3, SpeedLines.argb(0.25f + 0.7f * part, part >= 1f ? 0xFF4040 : 0x804040));
+            g.fill(x - 1, y - 1, x + size + 1, y + size + 1, SpeedLines.argb(0.5f, 0x200808));
+            g.fill(x, y + size - Math.round(size * part), x + size, y + size, SpeedLines.argb(part >= 1f ? 0.95f : 0.55f, part >= 1f ? 0xFF4040 : 0xA04040));
         }
-        g.fill(cx - 8, y + 5, cx - 8 + Math.round(15 * Math.min(1f, linePts)), y + 6, SpeedLines.argb(linePts >= 1f ? 0.95f : 0.45f, 0xFF4040));
+        int ly = y + size + 4;
+        g.fill(cx - w / 2 - 1, ly - 1, cx + w / 2 + 1, ly + 4, SpeedLines.argb(0.5f, 0x200808));
+        g.fill(cx - w / 2, ly, cx - w / 2 + Math.round(w * Math.min(1f, linePts)), ly + 3, SpeedLines.argb(linePts >= 1f ? 0.95f : 0.55f, 0xFF4040));
     }
-
     private Duel() {}
 }

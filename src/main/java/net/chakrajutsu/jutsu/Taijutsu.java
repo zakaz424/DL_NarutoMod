@@ -78,7 +78,11 @@ public final class Taijutsu {
     private static final ResourceLocation SPEED_ID = ChakraJutsuMod.id("wounded_legs_speed"), JUMP_ID = ChakraJutsuMod.id("wounded_legs_jump");
 
     /** Атака, которую ещё можно отбить. */
-    private record Attack(int id, ServerPlayer attacker, ServerPlayer defender, int kind, float[] at, boolean strong, boolean kunai, int zones, long deadline) {}
+    private record Attack(int id, ServerPlayer attacker, ServerPlayer defender, int kind, float[] at, boolean strong, boolean kunai, int zones, long deadline,
+            net.chakrajutsu.entity.ThrownKunai shot) {}
+
+    /** Линию видно не меньше стольких тиков (0,8 с), даже у новичка. */
+    public static final int LINE_WINDOW_MIN = 16;
 
     private static final Map<Integer, Attack> ATTACKS = new HashMap<>();
     private static int nextId = 1;
@@ -120,7 +124,15 @@ public final class Taijutsu {
 
     /** Самая длинная линия при таком тайдзюцу (блоки на теле): от новичка до Санина. */
     public static float lineLength(float taijutsu) {
-        return Mth.lerp(Math.min(Rank.controlScale(taijutsu), Rank.SANNIN.ordinal()) / Rank.SANNIN.ordinal(), 0.6f, 1.6f);
+        return Mth.lerp(Math.min(Rank.controlScale(taijutsu), Rank.SANNIN.ordinal()) / Rank.SANNIN.ordinal(), 0.4f, 1.0f);
+    }
+
+    /** Место (u, v) на силуэте игрока: голова, тело с руками, ноги. Мимо силуэта атаки нет. */
+    public static boolean onSilhouette(float u, float v) {
+        float a = Math.abs(u);
+        if (v >= 1.45f && v <= 2.0f) return a <= 0.27f;
+        if (v >= 0.72f && v < 1.45f) return a <= 0.52f;
+        return v >= 0f && v < 0.72f && a <= 0.26f;
     }
 
     public static boolean inDuel(Player p) {
@@ -196,7 +208,11 @@ public final class Taijutsu {
         int other = st.duelWith;
         st.duelWith = -1;
         sendState(p, st);
-        ATTACKS.values().removeIf(at -> at.attacker() == p || at.defender() == p);
+        ATTACKS.values().removeIf(at -> {
+            if (at.attacker() != p && at.defender() != p) return false;
+            if (at.shot() != null) at.shot().duelDrop();
+            return true;
+        });
         if (p.level().getEntity(other) instanceof ServerPlayer o && o.getData(ModAttachments.CAST).duelWith == p.getId()) end(o);
     }
 
@@ -205,6 +221,7 @@ public final class Taijutsu {
         if (st.duelWith < 0 || !(p.level().getEntity(st.duelWith) instanceof ServerPlayer t)) return;
         boolean line = m.a() == DuelPayload.LINE;
         if (line ? st.duelLine < 1f : st.duelAttack < 1f) return;
+        if (!onSilhouette(m.at(0), m.at(1))) return; // мимо противника — атаки нет, очко цело
         if (line) st.duelLine -= 1f;
         else st.duelAttack -= 1f;
         float u0 = Mth.clamp(m.at(0), -0.6f, 0.6f), v0 = Mth.clamp(m.at(1), 0f, 2f), u1 = Mth.clamp(m.at(2), -0.6f, 0.6f), v1 = Mth.clamp(m.at(3), 0f, 2f);
@@ -223,13 +240,35 @@ public final class Taijutsu {
     }
 
     private static void open(ServerPlayer a, ServerPlayer d, int kind, float[] at, boolean strong, boolean kunai) {
+        open(a, d, kind, at, strong, kunai, null);
+    }
+
+    private static void open(ServerPlayer a, ServerPlayer d, int kind, float[] at, boolean strong, boolean kunai, net.chakrajutsu.entity.ThrownKunai shot) {
         int id = nextId++;
         int zones = kind == DuelPayload.LINE ? zones(at[0], at[1], at[2], at[3]) : 1 << zone(at[0], at[1]);
         int hold = (strong ? STRONG : 0) + (kunai && !(d.getMainHandItem().getItem() instanceof KunaiItem) ? KUNAI_HOLD : 0);
-        int window = window(d) + hold;
-        ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window));
+        int window = Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0) + hold;
+        ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window, shot));
         PacketDistributor.sendToPlayer(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f));
-        a.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        if (shot == null) a.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+    }
+
+    /**
+     * Кунай противника по бою долетел до защитника: не ранит сразу, а повисает перед ним и становится отдельной меткой «кунай»
+     * там, куда попал. Отбил — кунай уходит в прицел по кендзюцу; не отбил — урон кунаем и рана.
+     */
+    @SubscribeEvent
+    public static void onKunaiImpact(net.neoforged.neoforge.event.entity.ProjectileImpactEvent event) {
+        if (event.isCanceled() || !(event.getProjectile() instanceof net.chakrajutsu.entity.ThrownKunai k) || k.level().isClientSide) return;
+        if (!(event.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult hit) || !(hit.getEntity() instanceof ServerPlayer d)) return;
+        if (!(k.getOwner() instanceof ServerPlayer a) || d.getData(ModAttachments.CAST).duelWith != a.getId()) return;
+        event.setCanceled(true);
+        Vec3 rel = hit.getLocation().subtract(d.position());
+        float yaw = d.yBodyRot * Mth.DEG_TO_RAD;
+        float u = (float) (rel.x * -Mth.cos(yaw) + rel.z * -Mth.sin(yaw)), v = Mth.clamp((float) rel.y, 0.1f, 1.9f);
+        u = Mth.clamp(u, -0.45f, 0.45f);
+        k.duelHold(d);
+        open(a, d, DuelPayload.POINT, new float[]{u, v, u, v}, false, true, k);
     }
 
     private static void defend(ServerPlayer p, int id) {
@@ -251,6 +290,10 @@ public final class Taijutsu {
         ChakraData c = p.getData(ModAttachments.CHAKRA);
         c.trainArt(Art.TAIJUTSU, LEARN_DEFEND);
         if (p.getMainHandItem().getItem() instanceof KunaiItem) c.trainArt(Art.KENJUTSU, LEARN_DEFEND);
+        if (at.shot() != null) { // отбитый кунай уходит в прицел с разбросом по кендзюцу
+            Vec3 aim = net.chakrajutsu.item.KunaiParry.scatter(p.getLookAngle(), net.chakrajutsu.item.KunaiParry.spread(c.art(Art.KENJUTSU)), p.getRandom());
+            at.shot().duelRelease(p, aim);
+        }
         resolved(at, true);
     }
 
@@ -271,7 +314,8 @@ public final class Taijutsu {
         for (int part = 0; part < 6; part++) if ((at.zones() & 1 << part) != 0) st.wounds[part] = Math.min(1f, st.wounds[part] + wound);
         if ((at.zones() & 1 << HEAD) != 0) d.getData(ModAttachments.CHAKRA).drainBody(HEAD_BODY * (at.strong() ? WOUND_STRONG : 1f));
         d.invulnerableTime = 0;
-        d.hurt(d.damageSources().playerAttack(a), base * mult * HP_SHARE);
+        if (at.shot() != null) at.shot().duelHit(d); // кунай ранит в полную силу
+        else d.hurt(d.damageSources().playerAttack(a), base * mult * HP_SHARE);
         d.level().playSound(null, d.getX(), d.getY(), d.getZ(), at.kunai() ? SoundEvents.TRIDENT_HIT : SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 0.8f, 1.1f);
         legs(d, st);
         ChakraData c = a.getData(ModAttachments.CHAKRA);
@@ -287,7 +331,8 @@ public final class Taijutsu {
         List<Attack> due = new ArrayList<>();
         for (Iterator<Attack> it = ATTACKS.values().iterator(); it.hasNext(); ) {
             Attack at = it.next();
-            if (at.defender().isRemoved() || at.attacker().isRemoved()) {
+            if (at.defender().isRemoved() || at.attacker().isRemoved() || at.shot() != null && at.shot().isRemoved()) {
+                if (at.shot() != null) at.shot().duelDrop();
                 it.remove();
                 continue;
             }

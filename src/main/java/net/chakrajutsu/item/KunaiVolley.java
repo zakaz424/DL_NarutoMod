@@ -69,7 +69,8 @@ public final class KunaiVolley {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
         if (st.airThrows > 0 && (p.onGround() || p.isInWater()) && st.throwAt == 0) st.airThrows = 0;
-        boolean aiming = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem && chance(p.getData(ModAttachments.CHAKRA).shuriken()) > 0f;
+        // Сводит прицел, только когда целится (стойка и присед): просто защитная стойка никого не пугает красными штрихами.
+        boolean aiming = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem && p.isShiftKeyDown() && chance(p.getData(ModAttachments.CHAKRA).shuriken()) > 0f;
         if (!aiming && st.locks.isEmpty()) return;
         List<LivingEntity> seen = aiming ? inCone(p) : List.of();
         for (LivingEntity e : seen) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));

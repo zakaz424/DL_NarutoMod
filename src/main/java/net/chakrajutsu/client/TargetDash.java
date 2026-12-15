@@ -239,7 +239,16 @@ final class TargetDash {
     }
 
     /** ЛКМ: бросок к противнику, только что найденному в prey, — на своей скорости или рывком на чакре ног. */
+    /** Тайдзюцу: долетает так же, но без удара — первый удар идёт меткой, которую можно отбить. */
+    private static boolean quiet;
+
+    static void duelDash(LocalPlayer p, LivingEntity e) {
+        strike(p, e);
+        quiet = true;
+    }
+
     static void strike(LocalPlayer p, LivingEntity e) {
+        quiet = false;
         bounce = Rhythm.tempo() || !paid;
         double own = Math.max(p.getDeltaMovement().length(), Rhythm.speed());
         if (paid) own = Math.max(own, ClientMovement.strikeDash(p, preyLength));
@@ -305,7 +314,7 @@ final class TargetDash {
         LivingEntity e = target;
         stop();
         latch = Minecraft.getInstance().options.keyJump.isDown();
-        if (strike) {
+        if (strike && !quiet) {
             PacketDistributor.sendToServer(new StrikePayload(e.getId(), (float) speed));
             p.swing(InteractionHand.MAIN_HAND);
             p.resetAttackStrengthTicker();

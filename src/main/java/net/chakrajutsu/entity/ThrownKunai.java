@@ -190,6 +190,47 @@ public class ThrownKunai extends AbstractArrow {
         if (!level().isClientSide) entityData.set(STUCK, inGround);
     }
 
+    /** Скорость, с которой летел, пока висит меткой тайдзюцу. */
+    private double held;
+    private Vec3 heldWay = Vec3.ZERO;
+
+    /** Тайдзюцу: долетел до противника по бою — повисает перед ним, пока тот не отобьёт или не пропустит. */
+    public void duelHold(Entity target) {
+        struck.add(target.getId());
+        held = Math.max(0.5, getDeltaMovement().length());
+        heldWay = getDeltaMovement();
+        setNoGravity(true);
+        setDeltaMovement(Vec3.ZERO);
+    }
+
+    /** Отбили: уходит туда, куда смотрит отбивший, и ранит уже за него. */
+    public void duelRelease(Entity by, Vec3 dir) {
+        setOwner(by);
+        struck.clear();
+        struck.add(by.getId());
+        setNoGravity(false);
+        Vec3 v = dir.normalize().scale(held * 0.8);
+        setDeltaMovement(v);
+        setYRot((float) Math.toDegrees(Math.atan2(v.x, v.z)));
+        setXRot((float) Math.toDegrees(Math.atan2(v.y, v.horizontalDistance())));
+        hasImpulse = true;
+    }
+
+    /** Не отбили: ранит, как при попадании, и падает. */
+    public void duelHit(Entity target) {
+        struck.remove(target.getId());
+        setDeltaMovement(heldWay);
+        onHitEntity(new EntityHitResult(target));
+        duelDrop();
+    }
+
+    /** Бой кончился, пока висел: просто падает. */
+    public void duelDrop() {
+        setNoGravity(false);
+        setDeltaMovement(new Vec3(0, -0.1, 0));
+        hasImpulse = true;
+    }
+
     /** Санин: этот кунай в точке at встретит partner и рикошетом уйдёт к to. */
     public void bounce(Vec3 at, Entity to, ThrownKunai partner) {
         bounceAt = at;
