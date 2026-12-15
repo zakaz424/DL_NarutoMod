@@ -19,6 +19,7 @@ import net.chakrajutsu.chakra.CastState;
 import net.chakrajutsu.chakra.ModAttachments;
 import net.chakrajutsu.chakra.Rank;
 import net.chakrajutsu.entity.ThrownKunai;
+import net.chakrajutsu.jutsu.Clans;
 import net.chakrajutsu.jutsu.Mobility;
 import net.chakrajutsu.jutsu.Targeting;
 import net.chakrajutsu.network.AimLocksPayload;
@@ -76,6 +77,8 @@ public final class KunaiVolley {
         float shuriken = p.getData(ModAttachments.CHAKRA).shuriken();
         boolean aiming = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem && chance(shuriken) > 0f
                 && (p.isShiftKeyDown() || Rank.controlScale(shuriken) >= AIM_FREE);
+        boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
+        if (stance && p.tickCount % 6 == 3) watch(p, st);
         if (!aiming && st.locks.isEmpty()) return;
         List<LivingEntity> seen = aiming ? inCone(p) : List.of();
         for (LivingEntity e : seen) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
@@ -84,9 +87,10 @@ public final class KunaiVolley {
         while (st.locks.size() > MOST) st.locks.remove(st.locks.entrySet().stream().min(Map.Entry.comparingByValue()).get().getKey());
         if (p.tickCount % 2 == 0) send(p, st);
         if (p.tickCount % 6 == 0) for (var e : st.locks.entrySet()) {
-            if (p.level().getEntity(e.getKey()) instanceof ServerPlayer target && e.getValue() >= LOCK_MIN) {
+            if (p.level().getEntity(e.getKey()) instanceof ServerPlayer target && e.getValue() >= LOCK_MIN && target.distanceTo(p) <= feel(target)) {
                 Vec3 me = p.position().subtract(target.position());
-                PacketDistributor.sendToPlayer(target, new KunaiSensePayload((float) Math.toDegrees(Math.atan2(me.x, -me.z)), 0.25f + 0.4f * e.getValue(), false));
+                PacketDistributor.sendToPlayer(target, new KunaiSensePayload((float) Math.toDegrees(Math.atan2(me.x, -me.z)), 0.25f + 0.4f * e.getValue(),
+                        Clans.same(p, target)));
             }
         }
     }
@@ -104,13 +108,70 @@ public final class KunaiVolley {
         PacketDistributor.sendToPlayer(p, new AimLocksPayload(ids, v));
     }
 
+    /**
+     * Красная виньетка угрозы. Стойка с кунаем, взгляд в сторону игрока (WATCH_CONE) — он чует слабо (WATCH); прицел свёлся — сильнее;
+     * бросок — во всю силу, с чёрными полосами и звуком. Чует на FEEL_RANGE блоков, с чакрой в глазах в EYES_REACH раз дальше;
+     * сводит прицел на AIM_RANGE, тоже с чакрой в глазах дальше. Свои по клану — белые штрихи.
+     */
+    public static final double AIM_RANGE = 32, FEEL_RANGE = 24, EYES_REACH = 1.5;
+    private static final float WATCH_CONE = 18f, WATCH = 0.15f, THROW = 1f;
+
+    private static boolean eyes(ServerPlayer p) {
+        return p.getData(ModAttachments.CAST).eyes >= Mobility.EYES_MIN;
+    }
+
+    /** Докуда этот игрок чует стойку, сведение и бросок. */
+    static double feel(ServerPlayer target) {
+        return FEEL_RANGE * (eyes(target) ? EYES_REACH : 1);
+    }
+
+    private static double aimRange(ServerPlayer p) {
+        return AIM_RANGE * (eyes(p) ? EYES_REACH : 1);
+    }
+
+    /** Кого стойка p держит под взглядом: в конусе WATCH_CONE и в пределах их чутья. */
+    private static List<ServerPlayer> watched(ServerPlayer p) {
+        List<ServerPlayer> out = new ArrayList<>();
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        double cos = Math.cos(Math.toRadians(WATCH_CONE));
+        for (ServerPlayer t : p.serverLevel().players()) {
+            if (t == p || !t.isAlive() || t.isSpectator()) continue;
+            Vec3 to = t.getBoundingBox().getCenter().subtract(eye);
+            if (to.length() > feel(t) || to.normalize().dot(look) < cos) continue;
+            out.add(t);
+        }
+        return out;
+    }
+
+    private static void watch(ServerPlayer p, CastState st) {
+        for (ServerPlayer t : watched(p)) {
+            Float lock = st.locks.get(t.getId());
+            if (lock != null && lock >= LOCK_MIN) continue; // сведение чуется сильнее, отдельно
+            Vec3 me = p.position().subtract(t.position());
+            PacketDistributor.sendToPlayer(t, new KunaiSensePayload((float) Math.toDegrees(Math.atan2(me.x, -me.z)), WATCH, Clans.same(p, t)));
+        }
+    }
+
+    /** Бросок: всем, кого держал под взглядом или на прицеле, — вспышка во всю силу, чёрные полосы и звук. */
+    public static void warnThrow(ServerPlayer p) {
+        CastState st = p.getData(ModAttachments.CAST);
+        java.util.Set<ServerPlayer> warn = new java.util.HashSet<>(watched(p));
+        for (var e : st.locks.entrySet())
+            if (e.getValue() >= LOCK_MIN && p.level().getEntity(e.getKey()) instanceof ServerPlayer t && t.distanceTo(p) <= feel(t)) warn.add(t);
+        for (ServerPlayer t : warn) {
+            Vec3 me = p.position().subtract(t.position());
+            boolean ally = Clans.same(p, t);
+            PacketDistributor.sendToPlayer(t, new KunaiSensePayload((float) Math.toDegrees(Math.atan2(me.x, -me.z)), THROW, ally, !ally));
+        }
+    }
+
     private static List<LivingEntity> inCone(ServerPlayer p) {
         Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
         double cos = Math.cos(Math.toRadians(CONE));
         List<LivingEntity> out = new ArrayList<>();
-        for (var e : p.level().getEntities(p, p.getBoundingBox().inflate(RANGE), e -> Targeting.valid(p, e))) {
+        for (var e : p.level().getEntities(p, p.getBoundingBox().inflate(aimRange(p)), e -> Targeting.valid(p, e))) {
             Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
-            if (to.length() > RANGE || to.normalize().dot(look) < cos || !Targeting.sees(p, (LivingEntity) e)) continue;
+            if (to.length() > aimRange(p) || to.normalize().dot(look) < cos || !Targeting.sees(p, (LivingEntity) e)) continue;
             out.add((LivingEntity) e);
         }
         return out;

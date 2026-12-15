@@ -47,11 +47,22 @@ public final class TensionVignette {
     /** Почуял летящий кунай. Прежняя вспышка сильнее — остаётся она. */
     public static void kunai(net.chakrajutsu.network.KunaiSensePayload payload) {
         int i = payload.ally() ? 1 : 0;
+        if (payload.thrown()) { // бросок в тебя: вспышка во всю силу, чёрные рваные полосы и звук
+            thrownAt = Util.getMillis();
+            thrownFrom = payload.from();
+            var p = Minecraft.getInstance().player;
+            if (p != null) p.playSound(net.minecraft.sounds.SoundEvents.PHANTOM_SWOOP, THROW_VOLUME, THROW_PITCH);
+        }
         if (payload.strength() < alarm(i)) return;
         ALARM[i][0] = payload.strength();
         ALARM[i][1] = payload.from();
         ALARM_AT[i] = Util.getMillis();
     }
+
+    /** Бросок в тебя: когда и откуда; чёрные полосы держатся THROW_MS и тают. */
+    private static long thrownAt;
+    private static float thrownFrom;
+    private static final float THROW_MS = 650f, THROW_VOLUME = 0.6f, THROW_PITCH = 1.7f;
 
     private static float alarm(int i) {
         return ALARM[i][0] * Mth.clamp(1f - (Util.getMillis() - ALARM_AT[i] - ALARM_HOLD) / ALARM_FADE, 0f, 1f);
@@ -71,6 +82,9 @@ public final class TensionVignette {
             float a = alarm(i);
             if (a >= 0.01f) strokes(g, a, 0f, i == 0 ? RED : WHITE, true, 1f, (float) Math.toRadians(ALARM[i][1] - mc.gameRenderer.getMainCamera().getYRot()));
         }
+        float thrown = 1f - (Util.getMillis() - thrownAt) / THROW_MS;
+        if (thrownAt != 0 && thrown > 0f) // поверх красной вспышки — чёрные рваные полосы, тянутся дальше к центру
+            strokes(g, thrown, 0.12f * thrown, 0x050505, false, 0.6f, (float) Math.toRadians(thrownFrom - mc.gameRenderer.getMainCamera().getYRot()));
         if (shown < 0.01f) return;
 
         float t = Math.min(1f, shown);

@@ -14,6 +14,7 @@
 - Taijutsu animations, seen by everyone: a point is a punch (straight to the head, up into the body, low with a lean to the legs), a line is a kick along the line, with a kunai it is a slash along the line, not a stab. A parry is a forearm block.
 - A kunai slash first shows as a white ragged cut; it can be parried 0.5 s later, and its window is longer by the same time.
 - A missed attack turns red and lands 0.5 s later. If you leave the fight in that time, it misses. A line that hits gives the camera a light push (can be turned off in the mod settings).
+- Threat vignette: someone holding the kunai stance and looking your way (within 18°) gives a faint red vignette; locking onto you makes it stronger; a throw at you flares it fully with black ragged streaks and a sound. You feel it up to 24 blocks, 36 with chakra in the eyes; locking reaches 32 blocks, 48 with chakra in the eyes. Clanmates show white streaks.
 - Tempo: the free bounce has its own key, "Tempo bounce" (LMB by default). Pressing jump in the tempo window instead bounces on leg chakra, no weaker than the last one; with no leg chakra it is the usual 95% bounce.
 
 **RU**
@@ -28,6 +29,7 @@
 - Анимации тайдзюцу, их видят все: точка — удар рукой (в голову — прямой, в тело — снизу, в ноги — низкий с наклоном), линия — удар ногой по ходу линии, с кунаем — разрез вдоль линии, а не укол. Отбил — блок предплечьями.
 - Разрез кунаем сперва виден белой рваной линией; отбить его можно через 0,5 с, и окно на столько же длиннее.
 - Пропущенная атака краснеет, а урон приходит через 0,5 с. Вышел за это время из боя — удар мимо. Попавшая линия слегка толкает камеру (отключается в настройках мода).
+- Виньетка угрозы: кто-то держит стойку с кунаем и смотрит в твою сторону (до 18°) — слабая красная виньетка; свёл на тебя прицел — сильнее; бросил в тебя — вспышка во всю силу, чёрные рваные полосы и звук. Чуешь это до 24 блоков, с чакрой в глазах до 36; прицел сводится до 32 блоков, с чакрой в глазах до 48. Свои по клану — белые штрихи.
 - Темп: у бесплатного отскока своя клавиша «Отскок в темпе» (по умолчанию ЛКМ). Прыжок в окне темпа — отскок на чакре ног, не слабее прошлого; чакры в ногах нет — обычный отскок на 95%.
 ## 0.8.1-alpha
 

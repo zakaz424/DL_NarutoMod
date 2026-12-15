@@ -53,6 +53,7 @@ public final class KunaiThrow {
         if (!charged) st.weapon = st.weaponStack.getItem() instanceof KunaiItem ? 0f : st.weapon; // печать отпущена раньше броска
         ItemStack stack = p.getItemInHand(st.throwHand);
         if (!(stack.getItem() instanceof KunaiItem) || !p.isAlive() || p.isSpectator() || st.faint) return; // убрал из руки — не бросил
+        KunaiVolley.warnThrow(p);
         var chakra = p.getData(ModAttachments.CHAKRA);
         float speed = KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
         if (KunaiVolley.release(p, stack, speed, spread)) {
