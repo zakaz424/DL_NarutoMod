@@ -1194,6 +1194,11 @@ public final class ClientMovement {
      * от него не зависит. Ниже пологой дуги не летит: под ногами земля. Следующий отскок — только с опоры и на 5% слабее.
      */
     static void hop(LocalPlayer p, double free, int ticks, double last, Vec3 surface) {
+        hop(p, free, ticks, last, surface, false);
+    }
+
+    /** chakra — прыжок в окне темпа: отскок на чакре ног и без зажатой R. */
+    static void hop(LocalPlayer p, double free, int ticks, double last, Vec3 surface, boolean chakra) {
         Vec3 dir = hopDir(p, inForward, inStrafe, surface), flat = new Vec3(dir.x, 0, dir.z);
         float legs = part();
         jumped = true;
@@ -1204,7 +1209,7 @@ public final class ClientMovement {
         Rhythm.level();
         cruise = 0;
         MoveAnim.playHop(dir, p.getYRot(), surface);
-        if (ClientEvents.charging() && legs >= Limbs.BOOST_MIN) {
+        if ((ClientEvents.charging() || chakra) && legs >= Limbs.BOOST_MIN) {
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
             double strong = dashDistance(eff) * 1.3;
             double far = Math.max(last, strong);

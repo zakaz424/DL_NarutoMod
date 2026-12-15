@@ -48,6 +48,9 @@ public final class ClientSetup {
             InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, CATEGORY);
     public static final KeyMapping DUEL_DEFEND = new KeyMapping("key.chakrajutsu.taijutsu_defend",
             InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_RIGHT, CATEGORY);
+    /** Отскок в темпе без чакры (по умолчанию ЛКМ). Прыжок в окне темпа — отскок на чакре ног. */
+    public static final KeyMapping TEMPO = new KeyMapping("key.chakrajutsu.tempo",
+            InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, CATEGORY);
 
     /** Печати с клавиатуры — работают внутри меню печатей (по умолчанию 1…9, 0, -, =). */
     public static final KeyMapping[] SEAL_KEYS = new KeyMapping[HandSeal.values().length];
@@ -72,6 +75,7 @@ public final class ClientSetup {
         event.register(CLAN);
         event.register(DUEL_ATTACK);
         event.register(DUEL_DEFEND);
+        event.register(TEMPO);
         for (KeyMapping k : SEAL_KEYS) event.register(k);
     }
 

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.8.2-alpha
+
+**EN**
+- The same player can scare you with their chakra (darkness, heartbeat) at most once every 10 minutes. They can still press harder meanwhile, without a new scare. The timer is kept per pair and survives relogging.
+- With a kunai in hand, RMB is only the stance and never starts taijutsu. LMB while a dash to a player is available throws the kunai at them and dashes after it: the defender has to block both the kunai and the strike.
+- Taijutsu: a strong attack has its own colour (orange), and a strong attack with a kunai is bright yellow and bigger. Your own attack shows to you as a translucent green dot or line until it is blocked or lands.
+- Taijutsu defence: a point is picked before a line lying under it. Drag the crosshair while holding defence to draw a defence line: on release it blocks the matching enemy line and every point it passed through.
+- Tempo: the free bounce has its own key, "Tempo bounce" (LMB by default). Pressing jump in the tempo window instead bounces on leg chakra, no weaker than the last one; with no leg chakra it is the usual 95% bounce.
+
+**RU**
+- Один и тот же игрок пугает тебя своей чакрой (тьма, стук сердца) не чаще раза в 10 минут. Давить сильнее он может и в это время, но без нового испуга. Время отдельное для каждой пары и сохраняется при перезаходе.
+- С кунаем в руке ПКМ — только стойка, в тайдзюцу не входит. ЛКМ, когда доступен рывок к игроку, — кунай в него и рывок следом: защитнику надо отбить и кунай, и удар.
+- Тайдзюцу: сильная атака своего цвета (оранжевая), сильная с кунаем — ярко-жёлтая и крупнее. Свою атаку видишь сам — полупрозрачной зелёной точкой или линией, пока её не отбили или она не попала.
+- Защита в тайдзюцу: точка берётся раньше линии под ней. Зажал защиту и повёл прицел — линия защиты: на отпускании она отбивает совпавшую линию противника и все точки, через которые прошла.
+- Темп: у бесплатного отскока своя клавиша «Отскок в темпе» (по умолчанию ЛКМ). Прыжок в окне темпа — отскок на чакре ног, не слабее прошлого; чакры в ногах нет — обычный отскок на 95%.
 ## 0.8.1-alpha
 
 **EN**

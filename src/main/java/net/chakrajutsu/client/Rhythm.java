@@ -92,6 +92,8 @@ public final class Rhythm {
     private static boolean passed;
     /** Пробел, зажатый в окне, не прыгает, пока его не отпустят (окно могло уже закрыться). */
     private static boolean jumpLatch;
+    /** Отскок начат прыжком, а не клавишей темпа: на чакре ног. Прыжок был зажат в прошлом тике. */
+    private static boolean chakraHop, jumpWas;
     /** ЛКМ сделала отскок: пока её не отпустят, она не бьёт и не копает. */
     private static boolean swallow;
     private static long hopAt;
@@ -457,7 +459,8 @@ public final class Rhythm {
             if (--focus == 0) {
                 if (sprinting) p.setSprinting(true);
                 hopAt = Util.getMillis();
-                ClientMovement.hop(p, nextDistance(), ticks, struck != null ? nextDistance() : distance * grown, surface(p));
+                ClientMovement.hop(p, nextDistance(), ticks, struck != null ? nextDistance() : distance * grown, surface(p), chakraHop);
+                chakraHop = false;
             }
             return;
         }
@@ -606,6 +609,8 @@ public final class Rhythm {
     /** Нажатие ЛКМ: враг под прицелом — удар с налёта, иначе в окне — отскок. Вызывается до ванильной обработки клавиш. */
     static void onClientTickPre(Minecraft mc) {
         if (mc.player == null) return;
+        boolean jump = mc.options.keyJump.isDown(), jumpPressed = jump && !jumpWas;
+        jumpWas = jump;
         LivingEntity enemy = prey == null ? null : TargetDash.prey(mc.player);
         if (enemy != null && mc.options.keyAttack.consumeClick()) {
             while (mc.options.keyAttack.consumeClick()) { }
@@ -615,11 +620,21 @@ public final class Rhythm {
             TargetDash.strike(mc.player, enemy);
             return;
         }
-        if (!ready()) return;
-        KeyMapping attack = mc.options.keyAttack;
-        if (!attack.consumeClick()) return;
-        while (attack.consumeClick()) { }
-        swallow = attack.isDown();
+        // Клавиша темпа — отскок без чакры; прыжок (новое нажатие) в окне — отскок на чакре ног. Чакры в ногах нет — тот же бесплатный.
+        KeyMapping tempoKey = ClientSetup.TEMPO, attack = mc.options.keyAttack;
+        boolean sameAsAttack = tempoKey.getKey().equals(attack.getKey());
+        if (!ready()) {
+            while (tempoKey.consumeClick()) { } // нажатия вне окна не копятся до него
+            return;
+        }
+        boolean tempoPressed = tempoKey.consumeClick();
+        while (tempoKey.consumeClick()) { }
+        if (!tempoPressed && !jumpPressed) return;
+        chakraHop = !tempoPressed && ClientMovement.legs() >= Limbs.BOOST_MIN;
+        if (tempoPressed && sameAsAttack) { // на ЛКМ: ванильный удар не бьёт
+            while (attack.consumeClick()) { }
+            swallow = attack.isDown();
+        }
         if (!window) surface = passNormal; // окна у земли нет — отталкивается от стены, мимо которой летит
         // Далеко от опоры не зависает: сперва долетит. Сошёл с края — отскакивает сразу, без паузы над обрывом.
         boolean now = !window || cling > 0 || landed || near(mc.player);
