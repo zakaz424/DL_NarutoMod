@@ -360,6 +360,12 @@ public final class Taijutsu {
         if (event.getEntity() instanceof ServerPlayer p && inDuel(p)) event.setCanceled(true);
     }
 
+    /** В бою удары не отбрасывают: оба остаются на своих двух блоках. */
+    @SubscribeEvent
+    public static void onKnockback(net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && inDuel(p)) event.setCanceled(true);
+    }
+
     /** Раненое тело держит удар хуже. */
     @SubscribeEvent
     public static void onDamage(LivingIncomingDamageEvent event) {
