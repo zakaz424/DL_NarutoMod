@@ -200,9 +200,9 @@ public final class KunaiStance {
     /** Приседание после веера: ждёт земли столько мс после броска; встаёт за KNEEL_IN, держит до KNEEL_HOLD, поднимается за KNEEL_OUT (секунды). */
     private static final long KNEEL_WAIT = 3000;
     private static final float KNEEL_IN = 0.08f, KNEEL_HOLD = 0.8f, KNEEL_OUT = 0.3f;
-    /** В приседе: таз ниже на столько пикселей; переднее бедро вперёд, заднее вниз, обе голени согнуты; корпус наклонён; рука к земле. */
+    /** В приседе: таз ниже на столько пикселей; переднее бедро вперёд, заднее вниз, обе голени согнуты; корпус наклонён; обе руки к земле, как Итачи. */
     private static final float KNEEL_DROP = 6f, KNEEL_LEAN = 0.35f;
-    private static final float[] KNEEL_ARM = {-0.55f, 0f, 0.1f, 0f, 0f, 0f}, KNEEL_BACK = {0.35f, 0f, 0.2f, -0.6f, 0f, 0f};
+    private static final float[] KNEEL_ARM = {-0.55f, 0f, 0.1f, 0f, 0f, 0f}, KNEEL_BACK = {-0.45f, 0f, 0.25f, 0f, 0f, 0f};
 
     /** Рука с кунаем сейчас в стойке или бросает (или присел после веера): остальные позы рук ждут. */
     static boolean active(AbstractClientPlayer p) {
