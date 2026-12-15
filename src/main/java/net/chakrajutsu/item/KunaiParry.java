@@ -30,7 +30,7 @@ import net.neoforged.neoforge.event.tick.EntityTickEvent;
 
 /**
  * Отбивание кунаем в стойке (ПКМ): в своё окно после нажатия — у новичка миг, у мастера вся стойка (Access.parryTicks) — кунай, стрела, снежок или яйцо, летящие спереди, уходят туда,
- * куда смотрит игрок. Трезубец тяжёлый — просто падает, и хозяин у него остаётся прежний.
+ * куда смотрит игрок — с разбросом, который сужается с кендзюцу (spread). Трезубец тяжёлый — просто падает, и хозяин у него остаётся прежний.
  * <p>
  * Путь снаряда за тик проверяется целиком и до его движения, поэтому даже быстрый заряженный кунай не проскочит.
  */
@@ -44,6 +44,29 @@ public final class KunaiParry {
     private static final double CONE = Math.cos(Math.toRadians(45)), FLAT = 0.2;
     /** На сколько блоков мимо тела клинок ещё достаёт снаряд. */
     private static final double REACH = 0.5;
+    /**
+     * Куда уходит отбитый снаряд — решает кендзюцу: разброс от прицела (градусы) у новичка (в любую сторону спереди), у Чунина и у Санина (ровно в прицел).
+     * Между ними сужается плавно. Отбитый ранит того, в кого попадёт.
+     */
+    public static final float SPREAD_NOVICE = 90f, SPREAD_CHUNIN = 4f, SPREAD_SANNIN = 0f;
+    /** Сколько кендзюцу даёт отбитый снаряд. */
+    private static final float LEARN_KEN = 0.004f;
+
+    /** Разброс отбивания (градусы) при таком кендзюцу. */
+    public static float spread(float kenjutsu) {
+        float s = net.chakrajutsu.chakra.Rank.controlScale(kenjutsu);
+        if (s < 2f) return Mth.lerp(1f - (1f - s / 2f) * (1f - s / 2f), SPREAD_NOVICE, SPREAD_CHUNIN);
+        return Mth.lerp(Mth.clamp((s - 2f) / 2f, 0f, 1f), SPREAD_CHUNIN, SPREAD_SANNIN);
+    }
+
+    /** Взгляд, уведённый в сторону на угол до spread (градусы), в случайном направлении вокруг него. */
+    static Vec3 scatter(Vec3 look, float spread, net.minecraft.util.RandomSource random) {
+        if (spread <= 0f) return look;
+        double angle = Math.toRadians(spread) * Math.sqrt(random.nextDouble()), around = random.nextDouble() * Math.PI * 2;
+        Vec3 side = Math.abs(look.y) > 0.95 ? new Vec3(1, 0, 0) : look.cross(new Vec3(0, 1, 0)).normalize(), up = side.cross(look).normalize();
+        Vec3 off = side.scale(Math.cos(around)).add(up.scale(Math.sin(around)));
+        return look.scale(Math.cos(angle)).add(off.scale(Math.sin(angle))).normalize();
+    }
 
     /** Снаряд за этот тик долетит до кого-то в стойке — отбит у самого клинка. */
     @SubscribeEvent
@@ -106,8 +129,10 @@ public final class KunaiParry {
     private static void deflect(ServerPlayer p, Projectile shot) {
         Vec3 flight = shot.getDeltaMovement();
         boolean heavy = shot instanceof ThrownTrident;
+        var chakra = p.getData(ModAttachments.CHAKRA);
+        Vec3 aim = scatter(p.getLookAngle(), spread(chakra.art(net.chakrajutsu.chakra.Art.KENJUTSU)), p.getRandom());
         shot.deflect((projectile, by, random) -> {
-            Vec3 v = heavy ? flight.scale(-0.1) : p.getLookAngle().scale(Math.max(SLOWEST, flight.length() * KEEP));
+            Vec3 v = heavy ? flight.scale(-0.1) : aim.scale(Math.max(SLOWEST, flight.length() * KEEP));
             projectile.setDeltaMovement(v);
             projectile.setYRot((float) (Mth.atan2(v.x, v.z) * Mth.RAD_TO_DEG));
             projectile.setXRot((float) (Mth.atan2(v.y, v.horizontalDistance()) * Mth.RAD_TO_DEG));
@@ -120,7 +145,8 @@ public final class KunaiParry {
         p.serverLevel().sendParticles(ParticleTypes.CRIT, at.x, at.y - 0.3, at.z, 10, 0.15, 0.15, 0.15, 0.25);
         p.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y - 0.3, at.z, 12, 0.1, 0.1, 0.1, 0.35);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.35f, 2f);
-        p.getData(ModAttachments.CHAKRA).trainShuriken(LEARN);
+        chakra.trainShuriken(LEARN);
+        chakra.trainArt(net.chakrajutsu.chakra.Art.KENJUTSU, LEARN_KEN);
         InteractionHand hand = hand(p);
         if (hand != null) p.swing(hand, true);
     }
