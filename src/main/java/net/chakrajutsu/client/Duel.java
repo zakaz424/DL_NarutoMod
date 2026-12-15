@@ -52,9 +52,16 @@ public final class Duel {
     private static int opponent = -1;
     private static float attackPts, linePts, defensePts;
 
-    private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai) {}
+    private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai, boolean strong) {}
 
     private static final Map<Integer, Incoming> INCOMING = new HashMap<>();
+    /** Свои атаки, пока противник их не отбил и не пропустил: видны себе зелёными и полупрозрачными. */
+    private static final Map<Integer, Incoming> OUTGOING = new HashMap<>();
+
+    /** Цвета меток противника: обычная, с кунаем, сильная, сильная с кунаем (ярче и крупнее всех); своя атака; своя защита. */
+    private static final float[] MARK = {1f, 0.35f, 0.2f}, MARK_KUNAI = {1f, 0.85f, 0.85f}, MARK_STRONG = {1f, 0.6f, 0.05f},
+            MARK_STRONG_KUNAI = {1f, 0.95f, 0.25f}, MINE = {0.3f, 1f, 0.4f}, GUARD = {0.4f, 0.8f, 1f};
+    private static final float MINE_ALPHA = 0.45f, STRONG_KUNAI_SIZE = 1.5f;
 
     /** Своя атака: где на теле начал, где сейчас, сколько тиков держит; линия. */
     private static float[] from, now;
@@ -72,7 +79,10 @@ public final class Duel {
     public static void onPayload(DuelPayload m) {
         switch (m.op()) {
             case DuelPayload.STATE -> {
-                if (opponent >= 0 && m.id() < 0) INCOMING.clear();
+                if (opponent >= 0 && m.id() < 0) {
+                    INCOMING.clear();
+                    OUTGOING.clear();
+                }
                 opponent = m.id();
                 attackPts = m.at(0);
                 linePts = m.at(1);
@@ -81,10 +91,15 @@ public final class Duel {
             case DuelPayload.INCOMING -> {
                 long t = Util.getMillis();
                 // Зеркально: удар в левое плечо защитника виден ему слева — на правом плече нападающего, который стоит к нему лицом.
-                INCOMING.put(m.id(), new Incoming(m.a(), -m.at(0), m.at(1), -m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f));
+                INCOMING.put(m.id(), new Incoming(m.a(), -m.at(0), m.at(1), -m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.f().length > 7 && m.at(7) > 0f));
+            }
+            case DuelPayload.OUTGOING -> { // своя атака: как её видит сам нападающий, без зеркала
+                long t = Util.getMillis();
+                OUTGOING.put(m.id(), new Incoming(m.a(), m.at(0), m.at(1), m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.at(7) > 0f));
             }
             case DuelPayload.RESOLVED -> {
                 INCOMING.remove(m.id());
+                OUTGOING.remove(m.id());
                 if (m.id() == guarding) guarding = -1;
             }
             case DuelPayload.WOUNDS -> System.arraycopy(m.f(), 0, ClientState.wounds, 0, Math.min(6, m.f().length));
@@ -146,6 +161,7 @@ public final class Duel {
         mc.options.keyUse.setDown(false);
         mc.options.keyAttack.setDown(false);
         INCOMING.values().removeIf(i -> Util.getMillis() > i.until() + 200);
+        OUTGOING.values().removeIf(i -> Util.getMillis() > i.until() + 200);
         Player o = other();
         if (o == null) return;
         attack(p, o, ClientSetup.isHeld(ClientSetup.DUEL_ATTACK));
@@ -227,6 +243,10 @@ public final class Duel {
         else attackPts -= 1f;
     }
 
+    /**
+     * Защита. Нажал на метку-точку — берёт её (точка ближе линии: линия противника не закрывает точки под собой). Повёл прицел, не отпуская, —
+     * это линия защиты: на отпускании она отбивает линию противника, если совпала с ней, и все точки, через которые прошла.
+     */
     private static void defend(LocalPlayer p, Player o, boolean down) {
         float[] at = onBody(p, o);
         if (down && !defendDown) { // нажал: какую метку берёт
@@ -234,30 +254,62 @@ public final class Duel {
             guardTicks = 0;
             guardFrom = at;
             guardNow = at;
-            double best = MARK_R;
-            for (var e : INCOMING.entrySet()) {
-                Incoming i = e.getValue();
-                if (at == null) break;
-                double d = i.kind() == DuelPayload.LINE ? Math.min(dist(at, i.u0(), i.v0()), dist(at, i.u1(), i.v1())) : dist(at, i.u0(), i.v0());
-                if (i.kind() == DuelPayload.LINE) d = Math.min(d, segment(at, i)); // линию начинают рядом с ней
-                if (d <= (i.kind() == DuelPayload.LINE ? 1.2 : best)) {
-                    best = i.kind() == DuelPayload.LINE ? best : d;
-                    guarding = e.getKey();
+            if (at != null) {
+                double best = MARK_R;
+                for (var e : INCOMING.entrySet()) { // сперва ближайшая точка
+                    Incoming i = e.getValue();
+                    double d = dist(at, i.u0(), i.v0());
+                    if (i.kind() == DuelPayload.POINT && d <= best) {
+                        best = d;
+                        guarding = e.getKey();
+                    }
+                }
+                if (guarding < 0) for (var e : INCOMING.entrySet()) { // точки нет — линия, которую начинают рядом с ней
+                    Incoming i = e.getValue();
+                    if (i.kind() == DuelPayload.LINE && segment(at, i) <= 1.2) {
+                        guarding = e.getKey();
+                        break;
+                    }
                 }
             }
-            if (guarding >= 0 && INCOMING.get(guarding).kind() == DuelPayload.POINT && INCOMING.get(guarding).hold() <= 0) win();
-        } else if (down && guarding >= 0) {
+            if (guarding >= 0 && INCOMING.get(guarding).kind() == DuelPayload.POINT && INCOMING.get(guarding).hold() <= 0) win(guarding);
+        } else if (down) {
             guardTicks++;
             if (at != null) guardNow = at;
-            Incoming i = INCOMING.get(guarding);
+            Incoming i = guarding < 0 ? null : INCOMING.get(guarding);
             if (i == null) guarding = -1;
-            else if (i.kind() == DuelPayload.POINT && guardTicks >= i.hold()) win();
-        } else if (!down && defendDown && guarding >= 0) { // отпустил: линию сверяет
-            Incoming i = INCOMING.get(guarding);
-            if (i != null && i.kind() == DuelPayload.LINE && guardFrom != null && guardNow != null && lineBlocks(i, p)) win();
+            else if (i.kind() == DuelPayload.POINT && guardTicks >= i.hold()) win(guarding);
+        } else if (defendDown) { // отпустил: линию защиты сверяет
+            if (guarding >= 0) {
+                Incoming i = INCOMING.get(guarding);
+                if (i != null && i.kind() == DuelPayload.LINE && guardFrom != null && guardNow != null && lineBlocks(i, p)) win(guarding);
+            }
+            if (stroke()) {
+                java.util.List<Integer> swept = new java.util.ArrayList<>();
+                for (var e : INCOMING.entrySet()) {
+                    Incoming i = e.getValue();
+                    if (i.kind() == DuelPayload.LINE) {
+                        if (guardFrom != null && guardNow != null && lineBlocks(i, p)) swept.add(e.getKey());
+                    } else if (guardTicks >= i.hold() && near(guardFrom, guardNow, i.u0(), i.v0()) <= MARK_R) swept.add(e.getKey());
+                }
+                for (int id : swept) win(id);
+            }
             guarding = -1;
+            guardFrom = guardNow = null;
         }
         defendDown = down;
+    }
+
+    /** Защитник ведёт прицел — это линия защиты, а не нажатие. */
+    private static boolean stroke() {
+        return guardFrom != null && guardNow != null && Mth.length(guardNow[0] - guardFrom[0], guardNow[1] - guardFrom[1]) > LINE_MIN;
+    }
+
+    /** Расстояние от точки (u, v) до отрезка a–b. */
+    private static double near(float[] a, float[] b, float u, float v) {
+        double du = b[0] - a[0], dv = b[1] - a[1], len = du * du + dv * dv;
+        double t = len < 1.0E-6 ? 0 : Mth.clamp(((u - a[0]) * du + (v - a[1]) * dv) / len, 0, 1);
+        return Math.hypot(u - (a[0] + du * t), v - (a[1] + dv * t));
     }
 
     private static boolean lineBlocks(Incoming i, LocalPlayer p) {
@@ -268,10 +320,10 @@ public final class Duel {
         return same || back;
     }
 
-    private static void win() {
-        PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.DEFEND, guarding, 0));
-        INCOMING.remove(guarding);
-        guarding = -1;
+    private static void win(int id) {
+        PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.DEFEND, id, 0));
+        INCOMING.remove(id);
+        if (id == guarding) guarding = -1;
     }
 
     private static double dist(float[] a, float u, float v) {
@@ -310,6 +362,7 @@ public final class Duel {
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         opponent = -1;
         INCOMING.clear();
+        OUTGOING.clear();
         java.util.Arrays.fill(ClientState.wounds, 0f);
     }
 
@@ -336,20 +389,28 @@ public final class Duel {
         for (var e : INCOMING.entrySet()) {
             Incoming i = e.getValue();
             float left = Mth.clamp((i.until() - t) / (float) Math.max(1, i.until() - i.since()), 0f, 1f);
-            float r = 1f, g = i.kunai() ? 0.85f : 0.35f, b = i.kunai() ? 0.85f : 0.2f;
-            if (e.getKey() == guarding) { r = 0.4f; g = 0.8f; b = 1f; }
+            float[] col = e.getKey() == guarding ? GUARD : i.strong() ? i.kunai() ? MARK_STRONG_KUNAI : MARK_STRONG : i.kunai() ? MARK_KUNAI : MARK;
+            float r = col[0], g = col[1], b = col[2], size = i.strong() && i.kunai() ? STRONG_KUNAI_SIZE : 1f;
             if (i.kind() == DuelPayload.LINE) {
                 line(ps, dots, turn, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), r, g, b, 0.45f + 0.55f * left);
                 rings.add(new Object[]{world(o, i.u0(), i.v0()), LINE_HEAD * 1.8f + (RING_MAX - RING_MIN) * left, new float[]{r, g, b, 0.5f + 0.5f * left}});
             } else {
                 Vec3 c = world(o, i.u0(), i.v0());
-                sprite(ps, dots, turn, c, DOT_R, r, g, b, 1f);
-                rings.add(new Object[]{c, RING_MIN + (RING_MAX - RING_MIN) * left, new float[]{r, g, b, 0.4f + 0.6f * left}});
+                sprite(ps, dots, turn, c, DOT_R * size, r, g, b, 1f);
+                rings.add(new Object[]{c, (RING_MIN + (RING_MAX - RING_MIN) * left) * size, new float[]{r, g, b, 0.4f + 0.6f * left}});
             }
         }
-        // Своя линия, пока проводит, и своя линия защиты.
-        if (line && from != null && now != null) line(ps, dots, turn, world(o, from[0], from[1]), world(o, now[0], now[1]), 1f, 0.25f, 0.2f, 1f);
-        if (guarding >= 0 && guardFrom != null && guardNow != null && INCOMING.containsKey(guarding) && INCOMING.get(guarding).kind() == DuelPayload.LINE)
+        // Свои атаки — зелёные полупрозрачные: и уже отправленные (пока противник их не отбил), и та, что сейчас проводит.
+        for (Incoming i : OUTGOING.values()) {
+            if (i.kind() == DuelPayload.LINE) line(ps, dots, turn, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), MINE[0], MINE[1], MINE[2], MINE_ALPHA);
+            else sprite(ps, dots, turn, world(o, i.u0(), i.v0()), DOT_R * (i.strong() ? 1.3f : 1f), MINE[0], MINE[1], MINE[2], MINE_ALPHA);
+        }
+        if (from != null && now != null) {
+            if (line) line(ps, dots, turn, world(o, from[0], from[1]), world(o, now[0], now[1]), MINE[0], MINE[1], MINE[2], MINE_ALPHA + 0.2f);
+            else sprite(ps, dots, turn, world(o, from[0], from[1]), DOT_R * (held >= Taijutsu.STRONG ? 1.3f : 1f), MINE[0], MINE[1], MINE[2], MINE_ALPHA + 0.2f);
+        }
+        // Своя линия защиты.
+        if (defendDown && stroke())
             line(ps, dots, turn, world(o, guardFrom[0], guardFrom[1]), world(o, guardNow[0], guardNow[1]), 0.4f, 0.8f, 1f, 1f);
         buffers.endBatch(RenderType.entityTranslucentEmissive(DOT));
         VertexConsumer ring = buffers.getBuffer(RenderType.entityTranslucentEmissive(RING));

@@ -273,7 +273,9 @@ public final class Taijutsu {
         int hold = (strong ? STRONG : 0) + (kunai && !(d.getMainHandItem().getItem() instanceof KunaiItem) ? KUNAI_HOLD : 0);
         int window = Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0) + hold;
         ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window, shot));
-        PacketDistributor.sendToPlayer(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f));
+        PacketDistributor.sendToPlayer(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f));
+        // Нападающему — своя метка (полупрозрачная зелёная), чтобы не путать с чужими.
+        PacketDistributor.sendToPlayer(a, DuelPayload.of(DuelPayload.OUTGOING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f));
         if (shot == null) a.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
     }
 

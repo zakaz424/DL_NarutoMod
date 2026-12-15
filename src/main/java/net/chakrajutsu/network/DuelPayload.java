@@ -13,7 +13,7 @@ import net.chakrajutsu.ChakraJutsuMod;
  * окно тиков, 1 — кунаем), RESOLVED (id атаки, a = 1 — отбита), WOUNDS (f — раны шести частей тела).
  */
 public record DuelPayload(int op, int id, int a, float[] f) implements CustomPacketPayload {
-    public static final int START = 0, ATTACK = 1, DEFEND = 2, STATE = 3, INCOMING = 4, RESOLVED = 5, WOUNDS = 6;
+    public static final int START = 0, ATTACK = 1, DEFEND = 2, STATE = 3, INCOMING = 4, RESOLVED = 5, WOUNDS = 6, OUTGOING = 7;
     public static final int POINT = 0, LINE = 1;
 
     public static final Type<DuelPayload> TYPE = new Type<>(ChakraJutsuMod.id("duel"));
