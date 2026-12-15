@@ -25,6 +25,9 @@ public final class KunaiThrow {
     private static final float LEARN = 0.0005f;
 
     /** ЛКМ в стойке или ПКМ, пока кунай заряжают печатью руки: замах, его видят и другие. С чакрой летит только второй. */
+    /** Знак в стиле броска (сервер → клиенты): кунай ушёл за спину, вторая рука бросает из-за спины. */
+    public static final int BEHIND = 8;
+
     public static void start(ServerPlayer p, int style) {
         CastState st = p.getData(ModAttachments.CAST);
         boolean charged = st.handCharging && HandStrike.weapon(p).getItem() instanceof KunaiItem;

@@ -81,6 +81,8 @@ public class CastState {
     public int locksSent;
     /** Бросок начат в воздухе: Санин выпустит веер, даже если к броску уже приземлился. */
     public boolean throwAir;
+    /** Сколько раз бросил в этом прыжке (сбрасывается на земле). */
+    public int airThrows;
     /** Тайдзюцу (Taijutsu): с кем бой (номер существа, −1 — ни с кем), очки атаки, линии и защиты; кого ждёт рывок и до какого тика. */
     public int duelWith = -1, duelPending = -1;
     public long duelPendingUntil;

@@ -52,6 +52,13 @@ public final class KunaiVolley {
     private static final int[] BOUNCE_R = {2, 3, 5, 7};
     private static final double[] BOUNCE_UP = {0.5, 1.5, 3, 4.5};
 
+    /** Сколько бросков за один прыжок: с Джонина 1, плавно до 3 у Санина. */
+    private static final int AIR_MOST = 3;
+
+    static int airThrows(float shuriken) {
+        return 1 + (int) ((AIR_MOST - 1) * Mth.clamp(Rank.controlScale(shuriken) - FROM, 0f, 1f) + 1e-4f);
+    }
+
     static float chance(float shuriken) {
         float s = Rank.controlScale(shuriken);
         return s < FROM ? 0f : Mth.lerp(Mth.clamp(s - FROM, 0f, 1f), CHANCE_LOW, CHANCE_HIGH);
@@ -61,6 +68,7 @@ public final class KunaiVolley {
     public static void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
+        if (st.airThrows > 0 && (p.onGround() || p.isInWater()) && st.throwAt == 0) st.airThrows = 0;
         boolean aiming = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem && chance(p.getData(ModAttachments.CHAKRA).shuriken()) > 0f;
         if (!aiming && st.locks.isEmpty()) return;
         List<LivingEntity> seen = aiming ? inCone(p) : List.of();
@@ -119,20 +127,31 @@ public final class KunaiVolley {
         float shuriken = p.getData(ModAttachments.CHAKRA).shuriken();
         float chance = chance(shuriken);
         List<net.minecraft.world.item.ItemStack> pool = pool(p, held);
+        CastState st0 = p.getData(ModAttachments.CAST);
+        boolean air = st0.throwAir || !p.onGround();
+        if (air && chance > 0f) { // в прыжке кунаи делятся на несколько бросков
+            int rest = Math.max(1, airThrows(shuriken) - st0.airThrows);
+            st0.airThrows++;
+            int budget = (pool.size() + rest - 1) / rest;
+            if (pool.size() > budget) pool = new ArrayList<>(pool.subList(0, budget));
+        }
         if (chance <= 0f || pool.size() < 2 && p.getData(ModAttachments.CAST).locks.isEmpty()) return false;
         CastState st = p.getData(ModAttachments.CAST);
         ServerLevel level = p.serverLevel();
         int left = pool.size(), thrown = 0;
-        boolean sannin = KunaiThrow.styleMost(shuriken) >= 2;
+        boolean sannin = KunaiThrow.styleMost(shuriken) >= 2, around = sannin && air, behind = false;
+        java.util.Set<Integer> aimed = new java.util.HashSet<>();
         // Рикошет: в каждого, чью чакру видно за стеной (впереди), уходит пара.
         if (sannin) {
             for (Player t : level.players()) {
                 if (left < 2 || t == p || !t.isAlive() || t.isSpectator() || !Targeting.valid(p, t) || Targeting.sees(p, t) || !senses(p, t)) continue;
                 Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
-                if (to.length() > RANGE || to.normalize().dot(p.getLookAngle()) < Math.cos(Math.toRadians(75))) continue;
+                if (to.length() > RANGE || !around && to.normalize().dot(p.getLookAngle()) < Math.cos(Math.toRadians(75))) continue;
                 Vec3 bounce = bounce(p, t);
                 if (bounce == null) continue;
                 ThrownKunai_bounce(p, pool.get(thrown), pool.get(thrown + 1), bounce, t, speed);
+                aimed.add(t.getId());
+                behind |= to.normalize().dot(p.getLookAngle()) < 0;
                 left -= 2;
                 thrown += 2;
             }
@@ -149,11 +168,30 @@ public final class KunaiVolley {
                 aim = aim.add(side.scale(Mth.lerp(p.getRandom().nextFloat(), MISS_LOW, MISS_HIGH)));
             }
             shoot(p, pool.get(thrown), aim.subtract(p.getEyePosition()), speed, 0f, false);
+            aimed.add(t.getId());
             left--;
             thrown++;
         }
+        // Санин в прыжке бьёт и по всем вокруг, чью чакру видит, — и за спину, рукой из-за спины.
+        if (around) {
+            for (Player t : level.players()) {
+                if (left < 1 || t == p || aimed.contains(t.getId()) || !t.isAlive() || t.isSpectator() || !Targeting.valid(p, t) || !Targeting.sees(p, t) || !senses(p, t)) continue;
+                Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
+                if (to.length() > RANGE) continue;
+                Vec3 aim = lead(p, t, speed);
+                if (p.getRandom().nextFloat() >= chance) {
+                    Vec3 side = new Vec3(p.getRandom().nextGaussian(), p.getRandom().nextGaussian() * 0.5, p.getRandom().nextGaussian()).normalize();
+                    aim = aim.add(side.scale(Mth.lerp(p.getRandom().nextFloat(), MISS_LOW, MISS_HIGH)));
+                }
+                shoot(p, pool.get(thrown), aim.subtract(p.getEyePosition()), speed, 0f, false);
+                aimed.add(t.getId());
+                behind |= to.normalize().dot(p.getLookAngle()) < 0;
+                left--;
+                thrown++;
+            }
+        }
         // Веер: Санин в воздухе выпускает все оставшиеся кунаи из пальцев.
-        if (sannin && (st.throwAir || !p.onGround()) && (thrown > 0 ? left > 0 : left >= 2)) {
+        if (around && (thrown > 0 ? left > 0 : left >= 2)) {
             int n = left;
             for (int i = 0; i < n; i++) {
                 float yaw = p.getYRot() + FAN_WIDTH * ((i + 0.5f) / n - 0.5f);
@@ -162,6 +200,7 @@ public final class KunaiVolley {
             thrown += n;
         }
         if (thrown == 0) return false;
+        if (behind) PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, new net.chakrajutsu.network.KunaiThrowPayload(p.getId(), KunaiThrow.BEHIND));
         st.locks.clear();
         send(p, st);
         take(p, held, thrown);

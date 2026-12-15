@@ -83,7 +83,7 @@ public final class KunaiStance {
     private static final class State {
         float weight;
         long last, since, thrown;
-        boolean using;
+        boolean using, behind;
         int style;
         /** Приземлился после веера: когда (мс), и насколько сейчас в приседе на одном колене (0…1). */
         long kneelAt;
@@ -128,6 +128,10 @@ public final class KunaiStance {
         var level = Minecraft.getInstance().level;
         if (level == null || !(level.getEntity(id) instanceof AbstractClientPlayer p)) return;
         State s = update(p);
+        if ((style & net.chakrajutsu.item.KunaiThrow.BEHIND) != 0) { // веер ушёл и за спину: вторая рука бросает из-за спины
+            s.behind = true;
+            return;
+        }
         if (!s.using) { // бросил, пока заряжал: стойки не было
             boolean main = p.getMainHandItem().getItem() instanceof KunaiItem;
             s.side = main ? p.getMainArm() : p.getMainArm().getOpposite();
@@ -135,6 +139,7 @@ public final class KunaiStance {
             if (!held.isEmpty()) s.stack = held.copy();
         }
         s.thrown = s.last;
+        s.behind = false;
         s.style = Mth.clamp(style, 0, DRAWN.length - 1);
     }
 
@@ -257,6 +262,13 @@ public final class KunaiStance {
         float[] out = new float[guard.length];
         for (int i = 0; i < out.length; i++) out[i] = at(s, guard[i], drawn[i], thrown[i]);
         return out;
+    }
+
+    /** Вторая рука в броске веером, когда кунай ушёл за спину: заведена за спину и хлещет назад. */
+    private static final float[] BEHIND = {1.25f, 0.2f, 0.35f, -0.5f, 0f, 0f};
+
+    private static float[] backThrow(State s) {
+        return s.style == 3 && s.behind ? BEHIND : BACK_THROW[s.style];
     }
 
     private static float[] mix(float[] a, float[] b, float k) {
@@ -387,7 +399,7 @@ public final class KunaiStance {
     }
 
     private static void arm(ModelPart part, State s, boolean blade, int side, float pitch) {
-        float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK_DRAWN[s.style], BACK_THROW[s.style]);
+        float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK_DRAWN[s.style], backThrow(s));
         float kn = kneel(s), w = Math.max(ease(s.weight), kn), follow = blade ? pitch * at(s, 0.5f, 0.3f, 1f) * (1f - kn) : 0f;
         if (kn > 0f) a = mix(a, blade ? KNEEL_ARM : KNEEL_BACK, kn);
         part.xRot = Mth.lerp(w, part.xRot, a[0] + follow);
@@ -406,7 +418,7 @@ public final class KunaiStance {
             HumanoidArm which = side > 0 ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
             boolean blade = which == s.side;
             // Во второй руке что-то есть — она прямая: предмет в ней рисует ваниль.
-            float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK_DRAWN[s.style], BACK_THROW[s.style]);
+            float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK_DRAWN[s.style], backThrow(s));
             if (kneel(s) > 0f) a = mix(a, blade ? KNEEL_ARM : KNEEL_BACK, kneel(s));
             float bend = !blade && !held(p, which).isEmpty() ? 0f : w;
             BentLimb arm = BentLimb.arm(side > 0, slim);
