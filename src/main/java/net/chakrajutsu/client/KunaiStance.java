@@ -293,7 +293,16 @@ public final class KunaiStance {
     private static boolean airCharge(AbstractClientPlayer p) {
         if (p.onGround() || p.isInWater() || p.isFallFlying() || p.isPassenger() || p.getAbilities().flying || net.chakrajutsu.chakra.WallState.side(p) >= 0) return false;
         boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
-        return stance || HandAnimation.charges(p) && HandStrike.weapon(p).getItem() instanceof KunaiItem;
+        return (stance || HandAnimation.charges(p) && HandStrike.weapon(p).getItem() instanceof KunaiItem) && high(p);
+    }
+
+    /** Вниз головой — только когда под ногами больше стольких блоков пустоты (до твёрдого блока или воды). */
+    private static final double FLIP_HEIGHT = 5.0;
+
+    private static boolean high(AbstractClientPlayer p) {
+        net.minecraft.world.phys.Vec3 from = p.position(), to = from.subtract(0, FLIP_HEIGHT, 0);
+        return p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                net.minecraft.world.level.ClipContext.Fluid.ANY, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS;
     }
 
     /** Насколько перевёрнут сейчас (0…1, плавно). */

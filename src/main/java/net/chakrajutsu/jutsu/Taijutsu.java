@@ -1,6 +1,8 @@
 package net.chakrajutsu.jutsu;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Iterator;
 import java.util.Map;
 
@@ -281,6 +283,8 @@ public final class Taijutsu {
 
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
+        // Удар может убить: смерть кончает бой и чистит ATTACKS, поэтому сначала собирает, потом бьёт.
+        List<Attack> due = new ArrayList<>();
         for (Iterator<Attack> it = ATTACKS.values().iterator(); it.hasNext(); ) {
             Attack at = it.next();
             if (at.defender().isRemoved() || at.attacker().isRemoved()) {
@@ -289,8 +293,9 @@ public final class Taijutsu {
             }
             if (at.defender().level().getGameTime() <= at.deadline()) continue;
             it.remove();
-            hit(at);
+            due.add(at);
         }
+        for (Attack at : due) if (at.defender().isAlive() && at.attacker().isAlive()) hit(at);
     }
 
     @SubscribeEvent
