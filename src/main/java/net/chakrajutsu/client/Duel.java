@@ -138,6 +138,8 @@ public final class Duel {
             tryStart(mc, p);
             return;
         }
+        // В воздухе (отскок, рывок, прыжок) бой клавиш не трогает: ЛКМ — снова отскок, как вне боя.
+        if (!p.onGround() && !p.isInWater()) return;
         // В бою ванильные ЛКМ и ПКМ ничего не делают: всё на своих клавишах.
         while (mc.options.keyUse.consumeClick()) { }
         while (mc.options.keyAttack.consumeClick()) { }
@@ -211,10 +213,6 @@ public final class Duel {
         PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, line ? DuelPayload.LINE : DuelPayload.POINT, from[0], from[1], end[0], end[1], held));
         if (line) linePts -= 1f;
         else attackPts -= 1f;
-        // При своей атаке сразу смотрит на противника.
-        float[] face = net.chakrajutsu.jutsu.Targeting.face(p.getEyePosition(), o);
-        p.setYRot(face[0]);
-        p.setXRot(face[1]);
     }
 
     private static void defend(LocalPlayer p, Player o, boolean down) {
@@ -292,6 +290,8 @@ public final class Duel {
         var in = event.getInput();
         in.leftImpulse = 0f;
         in.left = in.right = false;
+        in.forwardImpulse *= WALK;
+        event.getEntity().setSprinting(false);
     }
 
     @SubscribeEvent
@@ -369,6 +369,9 @@ public final class Duel {
                     .setNormal(ps.last(), 0f, 1f, 0f);
         }
     }
+
+    /** Шаг вперёд и назад в бою — эта доля обычной ходьбы, без бега. */
+    private static final float WALK = 0.5f;
 
     /** Поле зрения в бою немного уже (ваниль сама плавно к нему подводит). */
     private static final float FOV = 0.88f;
