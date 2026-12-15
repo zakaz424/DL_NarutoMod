@@ -58,6 +58,11 @@ public final class Taijutsu {
     /** Начать можно не дальше START блоков (между ступнями); рывок ждёт сближения столько тиков; дальше END — бой окончен. */
     public static final double START = 3.0, END = 4.0;
     private static final int PENDING = 25;
+    /**
+     * Бросок из стойки и рывок следом начинают бой наверняка: ждёт рывок дольше, бой начинается уже в пределах END,
+     * а начатый раньше (кунай долетел первым) не кончается из-за расстояния, пока рывок летит.
+     */
+    private static final int SURE = 60;
     /** Очко атаки и очко линии приходят раз в столько тиков; каждое место шкалы тайдзюцу сокращает их на эту долю. Больше MOST не копится. */
     public static final float ATTACK_PERIOD = 40f, LINE_PERIOD = 100f, PER_RANK = 0.06f, MOST_ATTACK = 3f, MOST_LINE = 1f;
     /** Окно защиты (тики): основа, прибавка от тайдзюцу и от кендзюцу на всей шкале до Санина. */
@@ -170,7 +175,7 @@ public final class Taijutsu {
         switch (m.op()) {
             case DuelPayload.START -> {
                 if (m.a() == 2) throwAt(p, m.id());
-                start(p, m.id(), m.a() >= 1);
+                start(p, m.id(), m.a() >= 1, m.a() == DuelPayload.START_SURE);
             }
             case DuelPayload.ATTACK -> attack(p, m);
             case DuelPayload.DEFEND -> defend(p, m.id());
@@ -178,7 +183,7 @@ public final class Taijutsu {
         }
     }
 
-    private static void start(ServerPlayer p, int targetId, boolean dash) {
+    private static void start(ServerPlayer p, int targetId, boolean dash, boolean sure) {
         CastState st = p.getData(ModAttachments.CAST);
         if (st.duelWith >= 0 || !(p.level().getEntity(targetId) instanceof ServerPlayer t) || t == p || !p.canHarmPlayer(t) || !t.isAlive() || t.isSpectator()) return;
         if (t.getData(ModAttachments.CAST).duelWith >= 0 && t.getData(ModAttachments.CAST).duelWith != p.getId()) return;
@@ -186,7 +191,8 @@ public final class Taijutsu {
             begin(p, t, dash, HandStrikeKunai(p));
         } else if (dash) {
             st.duelPending = t.getId();
-            st.duelPendingUntil = p.level().getGameTime() + PENDING;
+            st.duelPendingUntil = p.level().getGameTime() + (sure ? SURE : PENDING);
+            st.duelSureUntil = sure ? st.duelPendingUntil : 0;
             st.duelPendingKunai = HandStrikeKunai(p);
         }
     }
@@ -239,6 +245,7 @@ public final class Taijutsu {
         if (st.duelWith < 0) return;
         int other = st.duelWith;
         st.duelWith = -1;
+        st.duelSureUntil = 0;
         sendState(p, st);
         ATTACKS.values().removeIf(at -> {
             if (at.attacker() != p && at.defender() != p) return false;
@@ -422,11 +429,13 @@ public final class Taijutsu {
         long now = p.level().getGameTime();
         if (st.duelPending >= 0) {
             if (now > st.duelPendingUntil || !(p.level().getEntity(st.duelPending) instanceof ServerPlayer t)) st.duelPending = -1;
-            else if (p.distanceTo(t) <= START) begin(p, t, true, st.duelPendingKunai);
+            else if (p.distanceTo(t) <= (st.duelSureUntil > now ? END : START)) begin(p, t, true, st.duelPendingKunai);
         }
         heal(p, st);
         if (st.duelWith < 0) return;
-        if (!(p.level().getEntity(st.duelWith) instanceof ServerPlayer o) || !o.isAlive() || !p.isAlive() || p.distanceTo(o) > END
+        if (st.duelSureUntil > now && p.level().getEntity(st.duelWith) instanceof ServerPlayer near && p.distanceTo(near) <= START) st.duelSureUntil = 0; // долетел
+        boolean sure = st.duelSureUntil > now || p.level().getEntity(st.duelWith) instanceof ServerPlayer w && w.getData(ModAttachments.CAST).duelSureUntil > now;
+        if (!(p.level().getEntity(st.duelWith) instanceof ServerPlayer o) || !o.isAlive() || !p.isAlive() || p.distanceTo(o) > END && !sure
                 || o.getData(ModAttachments.CAST).duelWith != p.getId()) {
             end(p);
             return;

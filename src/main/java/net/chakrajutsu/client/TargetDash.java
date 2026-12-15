@@ -198,10 +198,20 @@ final class TargetDash {
         return eyes() || !ClientConfig.eyesHint() ? null : reachable(p);
     }
 
+    /** В стойке с кунаем (ПКМ или зарядка): кого достанет рывок вслед за броском. Сама стойка рывок не запрещает. */
+    static LivingEntity preyInStance(LocalPlayer p) {
+        return eyes() ? reachable(p, true) : null;
+    }
+
     private static LivingEntity reachable(LocalPlayer p) {
+        return reachable(p, false);
+    }
+
+    private static LivingEntity reachable(LocalPlayer p, boolean stance) {
         paid = false;
-        if (!Rhythm.handsFree() || Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
-                || p.isFallFlying() || p.isPassenger() || p.isUsingItem()) return null;
+        boolean free = stance ? Minecraft.getInstance().screen == null && !ClientState.faint && !SealWheel.active() : Rhythm.handsFree() && !p.isUsingItem();
+        if (!free || !stance && Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
+                || p.isFallFlying() || p.isPassenger()) return null;
         LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED * (ClientMovement.onChakra() ? ClientMovement.threshold() : 1) ? near(p) : null;
         if (e == null) e = far(p);
         return e != null && MistClient.hinders(p, e) ? null : e;

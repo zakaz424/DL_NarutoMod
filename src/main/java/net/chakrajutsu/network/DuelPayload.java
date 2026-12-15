@@ -16,6 +16,8 @@ public record DuelPayload(int op, int id, int a, float[] f) implements CustomPac
     public static final int START = 0, ATTACK = 1, DEFEND = 2, STATE = 3, INCOMING = 4, RESOLVED = 5, WOUNDS = 6, OUTGOING = 7, ANIM = 8;
     public static final int POINT = 0, LINE = 1;
     /** ANIM: удар рукой, ногой, разрез кунаем, блок. */
+    /** START: a — 0 вплотную, 1 рывок, 2 кунай с руки и рывок, START_SURE — бросок из стойки и рывок следом: бой будет наверняка. */
+    public static final int START_SURE = 3;
     public static final int ANIM_PUNCH = 0, ANIM_KICK = 1, ANIM_SLASH = 2, ANIM_BLOCK = 3;
 
     public static final Type<DuelPayload> TYPE = new Type<>(ChakraJutsuMod.id("duel"));

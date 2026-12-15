@@ -198,14 +198,17 @@ public final class Duel {
     }
 
     private static void tryStart(Minecraft mc, LocalPlayer p) {
-        // С кунаем в руке ПКМ — только стойка, в бой не входит. ЛКМ при доступном рывке к игроку — кунай в него и рывок следом:
-        // защитнику придётся отбить и кунай, и удар с налёта.
-        if (p.getMainHandItem().getItem() instanceof KunaiItem) {
-            LivingEntity prey = Rhythm.prey() == null ? null : TargetDash.prey(p);
+        // С кунаем в руке ПКМ — только стойка, в бой не входит. Без стойки ЛКМ по подсвеченному врагу — обычный рывок с ударом (Rhythm).
+        // В стойке (ПКМ или зарядка куная) рывков нет, кроме одного: ЛКМ по врагу в дальности рывка — бросок и рывок следом, и этот рывок
+        // всегда начинает тайдзюцу. Защитнику придётся отбить и кунай, и удар с налёта. Врага нет — просто бросок (KunaiStance).
+        if (p.getMainHandItem().getItem() instanceof KunaiItem kunai) {
+            if (!KunaiStance.guards(p) || p.getCooldowns().isOnCooldown(kunai)) return;
+            LivingEntity prey = TargetDash.preyInStance(p);
             if (prey instanceof Player target && mc.options.keyAttack.consumeClick()) {
                 while (mc.options.keyAttack.consumeClick()) { }
-                mc.options.keyAttack.setDown(false);
-                PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.START, target.getId(), 2));
+                Rhythm.swallow(mc.options.keyAttack.isDown());
+                KunaiStance.throwNow(p, kunai);
+                PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.START, target.getId(), DuelPayload.START_SURE));
                 TargetDash.duelDash(p, target);
             }
             return;

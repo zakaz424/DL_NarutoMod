@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.3-alpha
+
+**EN**
+- Kunai and dashes: with a kunai in hand but no stance, LMB on a highlighted enemy is the usual dash strike, the kunai stays in hand. In the stance (RMB or charging the kunai) there are no dashes until you throw. In the stance, LMB on an enemy within dash reach throws the kunai and dashes after it, and this dash always starts taijutsu: the fight begins within 4 blocks, and it does not end on distance while the dash is still flying (up to 3 s). The defender gets two marks: the kunai and the strike. LMB in the stance without such an enemy is a plain throw.
+
+**RU**
+- Кунай и рывки: с кунаем в руке без стойки ЛКМ по подсвеченному врагу — обычный рывок с ударом, кунай остаётся в руке. В стойке (ПКМ или зарядка куная) рывков нет, пока не бросишь. В стойке ЛКМ по врагу в дальности рывка — бросок куная и рывок следом, и этот рывок всегда начинает тайдзюцу: бой начинается уже в 4 блоках и не кончается из-за расстояния, пока рывок летит (до 3 с). У защитника две метки: кунай и удар. ЛКМ в стойке без такого врага — просто бросок.
+
 ## 0.8.2-alpha
 
 **EN**

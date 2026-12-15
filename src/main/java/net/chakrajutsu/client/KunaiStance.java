@@ -189,6 +189,15 @@ public final class KunaiStance {
         release(p, kunai);
     }
 
+    /** Бросок из стойки прямо сейчас (Duel: бросок и рывок следом). Заряжал — заряд уходит в кунай, как при броске ПКМ. */
+    static void throwNow(net.minecraft.client.player.LocalPlayer p, KunaiItem kunai) {
+        if (ClientState.handFocusing) {
+            sealLatch = true;
+            ClientState.handFocusing = false;
+        }
+        release(p, kunai);
+    }
+
     private static void release(AbstractClientPlayer p, KunaiItem kunai) {
         p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
         useLatch = true;

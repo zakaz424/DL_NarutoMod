@@ -86,6 +86,8 @@ public class CastState {
     /** Тайдзюцу (Taijutsu): с кем бой (номер существа, −1 — ни с кем), очки атаки, линии и защиты; кого ждёт рывок и до какого тика. */
     public int duelWith = -1, duelPending = -1;
     public long duelPendingUntil;
+    /** До какого тика бой от броска из стойки с рывком следом не кончается из-за расстояния: рывок ещё летит (Taijutsu.SURE). */
+    public long duelSureUntil;
     public boolean duelPendingKunai;
     public float duelAttack, duelLine, duelDefense;
     /** Сытость на начало боя: в бою голод не тратится. */
