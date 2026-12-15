@@ -691,8 +691,8 @@ public final class Rhythm {
             else InfuseMarkers.quad(vc, m, 0, 0, band, 0, band, h, 0, h, edge, clear, clear, edge);
             g.flush();
         }
-        if (prey != null && !hang && tempo) {
-            // Враг под прицелом: вместо стрелок — красный значок удара, сходится к прицелу, когда враг рядом.
+        if (prey != null && !hang) {
+            // Рывок к врагу доступен (и в темпе, и без него): вместо стрелок — красный значок удара, сходится к прицелу, когда враг рядом.
             shownLead = ARROW_WINDOW;
             strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(prey)));
             return;
