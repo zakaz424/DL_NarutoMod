@@ -11,6 +11,9 @@
 - A parried kunai (stance or taijutsu) now flies off as fast as it came in, never slower than a hand throw. Before, a taijutsu parry could send it off several times slower.
 - While you hold the kunai stance (RMB), no dashes: no R dash in the air, no Ctrl+jump dash, no flicker, no strike from the air. Throwing the kunai lifts this; LMB on a highlighted enemy still throws and dashes after the kunai.
 - Meditation (still in a crouch, lotus or the concentration seal) heals the body faster: red chakra builds three times faster, taijutsu wounds heal four times faster, and when fed, health slowly comes back even without the seal.
+- Taijutsu animations, seen by everyone: a point is a punch (straight to the head, up into the body, low with a lean to the legs), a line is a kick along the line, with a kunai it is a slash along the line, not a stab. A parry is a forearm block.
+- A kunai slash first shows as a white ragged cut; it can be parried 0.5 s later, and its window is longer by the same time.
+- A missed attack turns red and lands 0.5 s later. If you leave the fight in that time, it misses. A line that hits gives the camera a light push (can be turned off in the mod settings).
 - Tempo: the free bounce has its own key, "Tempo bounce" (LMB by default). Pressing jump in the tempo window instead bounces on leg chakra, no weaker than the last one; with no leg chakra it is the usual 95% bounce.
 
 **RU**
@@ -22,6 +25,9 @@
 - Отбитый кунай (стойкой или в тайдзюцу) теперь уходит так же быстро, как прилетел, и не медленнее броска рукой. Раньше в тайдзюцу он мог улетать в несколько раз медленнее.
 - Пока держишь стойку с кунаем (ПКМ), рывков нет: ни R в воздухе, ни Ctrl+прыжок, ни мерцание, ни удар с налёта. Бросил кунай — снова можно; ЛКМ по подсвеченному врагу по-прежнему бросает кунай и делает рывок следом.
 - В медитации (неподвижно в приседе, в лотосе или с печатью концентрации) тело восстанавливается быстрее: красная чакра копится втрое быстрее, раны тайдзюцу заживают вчетверо быстрее, а сытому понемногу возвращается здоровье и без печати.
+- Анимации тайдзюцу, их видят все: точка — удар рукой (в голову — прямой, в тело — снизу, в ноги — низкий с наклоном), линия — удар ногой по ходу линии, с кунаем — разрез вдоль линии, а не укол. Отбил — блок предплечьями.
+- Разрез кунаем сперва виден белой рваной линией; отбить его можно через 0,5 с, и окно на столько же длиннее.
+- Пропущенная атака краснеет, а урон приходит через 0,5 с. Вышел за это время из боя — удар мимо. Попавшая линия слегка толкает камеру (отключается в настройках мода).
 - Темп: у бесплатного отскока своя клавиша «Отскок в темпе» (по умолчанию ЛКМ). Прыжок в окне темпа — отскок на чакре ног, не слабее прошлого; чакры в ногах нет — обычный отскок на 95%.
 ## 0.8.1-alpha
 

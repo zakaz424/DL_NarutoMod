@@ -286,7 +286,10 @@ public final class Taijutsu {
         PacketDistributor.sendToPlayer(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f));
         // Нападающему — своя метка (полупрозрачная зелёная), чтобы не путать с чужими.
         PacketDistributor.sendToPlayer(a, DuelPayload.of(DuelPayload.OUTGOING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f));
-        if (shot == null) a.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        if (shot == null) { // точка — рука, линия — нога, с кунаем — разрез
+            int anim = kunai ? DuelPayload.ANIM_SLASH : kind == DuelPayload.LINE ? DuelPayload.ANIM_KICK : DuelPayload.ANIM_PUNCH;
+            anim(a, anim, at);
+        }
     }
 
     /**
@@ -329,7 +332,7 @@ public final class Taijutsu {
         boolean metal = at.kunai() || p.getMainHandItem().getItem() instanceof KunaiItem;
         if (metal) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 8, 0.1, 0.1, 0.1, 0.3);
         level.playSound(null, mid.x, mid.y, mid.z, metal ? SoundEvents.ANVIL_LAND : SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, metal ? 0.3f : 0.7f, metal ? 2f : 1.3f);
-        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        anim(p, DuelPayload.ANIM_BLOCK, at.at());
         ChakraData c = p.getData(ModAttachments.CHAKRA);
         c.trainArt(Art.TAIJUTSU, LEARN_DEFEND);
         if (p.getMainHandItem().getItem() instanceof KunaiItem) c.trainArt(Art.KENJUTSU, LEARN_DEFEND);
@@ -338,6 +341,11 @@ public final class Taijutsu {
             at.shot().duelRelease(p, aim);
         }
         resolved(at, true);
+    }
+
+    /** Удар или блок виден всем, кто видит игрока (DuelAnim у клиентов). */
+    private static void anim(ServerPlayer p, int anim, float[] at) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, DuelPayload.of(DuelPayload.ANIM, p.getId(), 0, anim, at[0], at[1], at[2], at[3]));
     }
 
     private static void resolved(Attack at, boolean defended) {

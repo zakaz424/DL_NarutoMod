@@ -3,6 +3,7 @@ package net.chakrajutsu.mixin;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.chakrajutsu.client.DuelAnim;
 import net.chakrajutsu.client.KunaiStance;
 import net.chakrajutsu.client.MoveAnim;
 import org.spongepowered.asm.mixin.Mixin;
@@ -18,6 +19,7 @@ public abstract class PlayerModelMixin {
         if (entity instanceof AbstractClientPlayer p) {
             MoveAnim.pose((PlayerModel<?>) (Object) this, p);
             KunaiStance.pose((PlayerModel<?>) (Object) this, p);
+            DuelAnim.pose((PlayerModel<?>) (Object) this, p);
         }
     }
 }

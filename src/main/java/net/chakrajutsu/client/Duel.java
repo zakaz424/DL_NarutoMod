@@ -124,6 +124,7 @@ public final class Duel {
                     if (m.a() == 0 && hit != null && hit.kind() == DuelPayload.LINE && ClientConfig.aimPunch()) punch(hit);
                 }
             }
+            case DuelPayload.ANIM -> DuelAnim.start(m.id(), m.f());
             case DuelPayload.WOUNDS -> System.arraycopy(m.f(), 0, ClientState.wounds, 0, Math.min(6, m.f().length));
             default -> { }
         }
@@ -393,6 +394,7 @@ public final class Duel {
         INCOMING.clear();
         OUTGOING.clear();
         MISSED.clear();
+        DuelAnim.clear();
         java.util.Arrays.fill(ClientState.wounds, 0f);
     }
 
