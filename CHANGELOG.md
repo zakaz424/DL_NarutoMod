@@ -7,6 +7,7 @@
 - With a kunai in hand, RMB is only the stance and never starts taijutsu. LMB while a dash to a player is available throws the kunai at them and dashes after it: the defender has to block both the kunai and the strike.
 - Taijutsu: a strong attack has its own colour (orange), and a strong attack with a kunai is bright yellow and bigger. Your own attack shows to you as a translucent green dot or line until it is blocked or lands.
 - Taijutsu defence: a point is picked before a line lying under it. Drag the crosshair while holding defence to draw a defence line: on release it blocks the matching enemy line and every point it passed through.
+- The smallest chakra portion per move (mouse wheel while holding R) is now the same tiny amount at every level, God of Shinobi included: a jump only a little higher than a normal one, a short dash between branches. The wheel has twice as many steps down, and they get finer near the bottom.
 - Tempo: the free bounce has its own key, "Tempo bounce" (LMB by default). Pressing jump in the tempo window instead bounces on leg chakra, no weaker than the last one; with no leg chakra it is the usual 95% bounce.
 
 **RU**
@@ -14,6 +15,7 @@
 - С кунаем в руке ПКМ — только стойка, в тайдзюцу не входит. ЛКМ, когда доступен рывок к игроку, — кунай в него и рывок следом: защитнику надо отбить и кунай, и удар.
 - Тайдзюцу: сильная атака своего цвета (оранжевая), сильная с кунаем — ярко-жёлтая и крупнее. Свою атаку видишь сам — полупрозрачной зелёной точкой или линией, пока её не отбили или она не попала.
 - Защита в тайдзюцу: точка берётся раньше линии под ней. Зажал защиту и повёл прицел — линия защиты: на отпускании она отбивает совпавшую линию противника и все точки, через которые прошла.
+- Самая малая порция чакры на движение (колесо при зажатой R) теперь одна и та же крохотная на любом уровне, даже у Бога шиноби: прыжок чуть выше обычного, короткий рывок между ветками. Шагов колеса вниз вдвое больше, и у низа они мельче.
 - Темп: у бесплатного отскока своя клавиша «Отскок в темпе» (по умолчанию ЛКМ). Прыжок в окне темпа — отскок на чакре ног, не слабее прошлого; чакры в ногах нет — обычный отскок на 95%.
 ## 0.8.1-alpha
 

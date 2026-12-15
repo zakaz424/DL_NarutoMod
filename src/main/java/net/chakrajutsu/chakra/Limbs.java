@@ -1,5 +1,6 @@
 package net.chakrajutsu.chakra;
 
+import net.minecraft.util.Mth;
 /** Общие для клиента и сервера числа чакры в конечностях и контроля. */
 public final class Limbs {
     /** Сколько чакры помещается в руку и туловище при начальном контроле; столько же берёт из ног одно сильное движение. */
@@ -48,7 +49,7 @@ public final class Limbs {
      * прыжок. В ногах меньше порции — уходит остаток, движение слабее. share — во сколько раз игрок её изменил (Access.portion).
      */
     public static float legPart(float legs, float control, float share) {
-        return Math.min(legs, capacity(control) * share);
+        return Math.min(legs, Math.max(PORTION_MIN, capacity(control) * share));
     }
 
     /**
@@ -94,8 +95,20 @@ public final class Limbs {
      * при начальном контроле). Больше контроля — больше чакры помещается — выше прыжок по той же прямой.
      */
     public static double jumpExtra(float legs) {
+        if (legs < LOW_KNEE) return Mth.lerp(low(legs), JUMP_EXTRA_LOW, jumpExtra(LOW_KNEE));
         double f = (legs - BOOST_MIN) / (BASE_CAP - BOOST_MIN);
         return JUMP_EXTRA_MIN + (JUMP_EXTRA_FULL - JUMP_EXTRA_MIN) * Math.max(0, f);
+    }
+
+    /**
+     * Самая малая порция на движение (колесом при зажатой R) — одна на всех, хоть у Бога шиноби. Ниже LOW_KNEE чакры движение слабеет
+     * быстрее: на самой малой порции прыжок выше обычного на JUMP_EXTRA_LOW, рывок — DASH_LOW блоков (× «Скорость»).
+     */
+    public static final float PORTION_MIN = BOOST_MIN, LOW_KNEE = 8f;
+    public static final double JUMP_EXTRA_LOW = 0.3, DASH_LOW = 1.5;
+
+    private static float low(float legs) {
+        return Math.max(0f, (legs - PORTION_MIN) / (LOW_KNEE - PORTION_MIN));
     }
 
     /** Высота подъёма при вертикальной скорости v0 по физике Minecraft: сдвиг, затем (v − g) × 0.98 каждый тик. */
@@ -145,6 +158,7 @@ public final class Limbs {
 
     /** Длина рывка в блоках (× swift): от 4; ~9 при полных ногах новичка; до ~15 у мастера. */
     public static double dashDistance(float legs) {
+        if (legs < LOW_KNEE) return Mth.lerp(low(legs), DASH_LOW, dashDistance(LOW_KNEE));
         return 4 + 5 * dashFill(legs);
     }
 

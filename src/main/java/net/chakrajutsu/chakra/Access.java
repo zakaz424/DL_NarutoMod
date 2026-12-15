@@ -45,10 +45,11 @@ public final class Access {
     // ---- Порция чакры на одно движение: от контроля.
 
     /**
-     * Уменьшить порцию (замедлиться) можно с самого начала: от LESS_FROM у новичка до LESS_FULL у Санина. Увеличить — с метки Чунина
+     * Уменьшить порцию (замедлиться) можно с самого начала и на любом уровне до одного и того же минимума — Limbs.PORTION_MIN чакры
+     * (прыжок чуть выше обычного, короткий рывок между ветками). Шкала вниз — по степени: у низа шаги мельче. Увеличить — с метки Чунина
      * (PORTION_FROM), размах полный к PORTION_FULL.
      */
-    private static final float PORTION_FROM = 2f, PORTION_FULL = 4f, LESS_FROM = 0.75f, LESS_FULL = 0.5f, MORE_FROM = 1.25f, MORE_FULL = 2f;
+    private static final float PORTION_FROM = 2f, PORTION_FULL = 4f, MORE_FROM = 1.25f, MORE_FULL = 2f;
 
     /** Колесо меняет порцию: уменьшать можно всегда. */
     public static boolean portions(float control) {
@@ -63,9 +64,12 @@ public final class Access {
     /** Во сколько раз порция больше обычной при настройке set (−1 — самая малая, 0 — обычная, 1 — самая большая). Больше обычной — с метки Чунина. */
     public static float portion(float set, float control) {
         if (set > 0 && !bigger(control)) return 1f;
+        if (set < 0) { // до минимума, общего для всех: каждый шаг уменьшает порцию в одно и то же число раз
+            float least = Math.min(1f, Limbs.PORTION_MIN / Limbs.capacity(control));
+            return (float) Math.pow(least, clamp(-set));
+        }
         float s = Rank.controlScale(control);
-        float edge = set < 0 ? LESS_FROM + (LESS_FULL - LESS_FROM) * clamp(s / PORTION_FULL)
-                : MORE_FROM + (MORE_FULL - MORE_FROM) * clamp((s - PORTION_FROM) / (PORTION_FULL - PORTION_FROM));
+        float edge = MORE_FROM + (MORE_FULL - MORE_FROM) * clamp((s - PORTION_FROM) / (PORTION_FULL - PORTION_FROM));
         return 1f + (edge - 1f) * clamp(Math.abs(set));
     }
 
