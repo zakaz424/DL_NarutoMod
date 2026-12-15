@@ -296,7 +296,7 @@ public final class JutsuServer {
                 st.reset();
                 player.displayClientMessage(Component.translatable("msg.chakrajutsu.seals_faded"), true);
             }
-            if (!st.charging) {
+            if (!st.charging && st.duelWith < 0) { // в тайдзюцу чакра не восполняется
                 float regen = spiritRegen(player, st);
                 if (st.concentration) {
                     float skill = Rank.meditationScale(chakra.meditation());

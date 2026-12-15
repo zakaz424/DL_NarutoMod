@@ -1,0 +1,48 @@
+package net.chakrajutsu.network;
+
+import io.netty.buffer.ByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.chakrajutsu.ChakraJutsuMod;
+
+/**
+ * Тайдзюцу (Taijutsu): одно сообщение на все случаи, op — какой.
+ * Клиент → сервер: START (id — с кем, a = 1 — рывком), ATTACK (a — вид, f = u0, v0, u1, v1, тиков держал), DEFEND (id — какую атаку отбил).
+ * Сервер → клиент: STATE (id — противник или −1, f = очки атаки, линии, защиты), INCOMING (id атаки, a — вид, f = u0, v0, u1, v1, держать тиков,
+ * окно тиков, 1 — кунаем), RESOLVED (id атаки, a = 1 — отбита), WOUNDS (f — раны шести частей тела).
+ */
+public record DuelPayload(int op, int id, int a, float[] f) implements CustomPacketPayload {
+    public static final int START = 0, ATTACK = 1, DEFEND = 2, STATE = 3, INCOMING = 4, RESOLVED = 5, WOUNDS = 6;
+    public static final int POINT = 0, LINE = 1;
+
+    public static final Type<DuelPayload> TYPE = new Type<>(ChakraJutsuMod.id("duel"));
+    public static final StreamCodec<ByteBuf, DuelPayload> STREAM_CODEC = StreamCodec.of(
+            (buf, p) -> {
+                ByteBufCodecs.VAR_INT.encode(buf, p.op());
+                ByteBufCodecs.VAR_INT.encode(buf, p.id());
+                ByteBufCodecs.VAR_INT.encode(buf, p.a());
+                ByteBufCodecs.VAR_INT.encode(buf, p.f().length);
+                for (float v : p.f()) buf.writeFloat(v);
+            },
+            buf -> {
+                int op = ByteBufCodecs.VAR_INT.decode(buf), id = ByteBufCodecs.VAR_INT.decode(buf), a = ByteBufCodecs.VAR_INT.decode(buf);
+                int n = Math.min(16, ByteBufCodecs.VAR_INT.decode(buf));
+                float[] f = new float[n];
+                for (int i = 0; i < n; i++) f[i] = buf.readFloat();
+                return new DuelPayload(op, id, a, f);
+            });
+
+    public static DuelPayload of(int op, int id, int a, float... f) {
+        return new DuelPayload(op, id, a, f);
+    }
+
+    public float at(int i) {
+        return i < f.length ? f[i] : 0f;
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

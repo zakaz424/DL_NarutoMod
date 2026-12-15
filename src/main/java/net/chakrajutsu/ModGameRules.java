@@ -9,13 +9,14 @@ import net.minecraft.world.level.Level;
  */
 public final class ModGameRules {
     public static GameRules.Key<GameRules.IntegerValue> COST, DAMAGE;
-    public static GameRules.Key<GameRules.BooleanValue> HUD, GRIEFING;
+    public static GameRules.Key<GameRules.BooleanValue> HUD, GRIEFING, DUEL_DEFENSE;
 
     static void register() {
         COST = GameRules.register("jutsuCost", GameRules.Category.PLAYER, GameRules.IntegerValue.create(100));
         DAMAGE = GameRules.register("jutsuDamage", GameRules.Category.PLAYER, GameRules.IntegerValue.create(100));
         HUD = GameRules.register("jutsuHud", GameRules.Category.PLAYER, GameRules.BooleanValue.create(true));
         GRIEFING = GameRules.register("jutsuGriefing", GameRules.Category.PLAYER, GameRules.BooleanValue.create(true));
+        DUEL_DEFENSE = GameRules.register("taijutsuDefensePoints", GameRules.Category.PLAYER, GameRules.BooleanValue.create(false));
     }
 
     /** Множитель чакры на технику: 1 при 100. */
@@ -35,6 +36,11 @@ public final class ModGameRules {
     /** Может ли огонь техник поджигать блоки. */
     public static boolean griefing(Level level) {
         return level.getGameRules().getBoolean(GRIEFING);
+    }
+
+    /** В тайдзюцу защита тоже стоит очко (по умолчанию нет: защита — чистое умение). */
+    public static boolean duelDefensePoints(Level level) {
+        return level.getGameRules().getBoolean(DUEL_DEFENSE);
     }
 
     private ModGameRules() {}

@@ -41,6 +41,7 @@ public final class ClientEvents {
     @SubscribeEvent
     public static void onClientTickPre(ClientTickEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
+        Duel.onClientTickPre(mc);
         KunaiStance.onClientTickPre(mc);
         Rhythm.onClientTickPre(mc);
         if (mc.player == null || !SealWheel.active()) return;

@@ -1,0 +1,354 @@
+package net.chakrajutsu.client;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.Util;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.chakra.Art;
+import net.chakrajutsu.item.KunaiItem;
+import net.chakrajutsu.jutsu.Taijutsu;
+import net.chakrajutsu.network.DuelPayload;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import org.joml.Matrix4f;
+
+/**
+ * Тайдзюцу на клиенте (сервер — Taijutsu). Атака (по умолчанию ПКМ): точка, куда смотрит прицел на теле противника; долго держать — сильная;
+ * зажать и провести прямую — линия. Защита (по умолчанию ЛКМ): метка атаки видна на теле нападающего — зеркально тому, куда бьют, —
+ * навести на неё прицел и нажать, пока она не исчезла (сильную — держать). Линию отбивают такой же линией, с кунаем — перечеркнув её.
+ */
+@EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
+public final class Duel {
+    /** Провести линию: сдвиг прицела по телу больше LINE_MIN блоков; на всё проведение LINE_TICKS тиков (треть секунды). */
+    private static final float LINE_MIN = 0.25f;
+    private static final int LINE_TICKS = 7;
+    /** Метку засчитывает, если прицел прошёл от неё не дальше MARK_R блоков; линию — если концы совпали с точностью LINE_TOL. */
+    private static final double MARK_R = 0.3, LINE_TOL = 0.35;
+    /** Метка висит перед телом на столько блоков. */
+    private static final double FRONT = 0.4;
+
+    private static int opponent = -1;
+    private static float attackPts, linePts, defensePts;
+
+    private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai) {}
+
+    private static final Map<Integer, Incoming> INCOMING = new HashMap<>();
+
+    /** Своя атака: где на теле начал, где сейчас, сколько тиков держит; линия. */
+    private static float[] from, now;
+    private static int held;
+    private static boolean line, attackLatch;
+    /** Своя защита: какую метку держит, сколько тиков; начало линии защиты. */
+    private static int guarding = -1, guardTicks;
+    private static float[] guardFrom, guardNow;
+    private static boolean defendDown;
+
+    public static boolean active() {
+        return opponent >= 0;
+    }
+
+    public static void onPayload(DuelPayload m) {
+        switch (m.op()) {
+            case DuelPayload.STATE -> {
+                if (opponent >= 0 && m.id() < 0) INCOMING.clear();
+                opponent = m.id();
+                attackPts = m.at(0);
+                linePts = m.at(1);
+                defensePts = m.at(2);
+            }
+            case DuelPayload.INCOMING -> {
+                long t = Util.getMillis();
+                INCOMING.put(m.id(), new Incoming(m.a(), m.at(0), m.at(1), m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f));
+            }
+            case DuelPayload.RESOLVED -> {
+                INCOMING.remove(m.id());
+                if (m.id() == guarding) guarding = -1;
+            }
+            case DuelPayload.WOUNDS -> System.arraycopy(m.f(), 0, ClientState.wounds, 0, Math.min(6, m.f().length));
+            default -> { }
+        }
+    }
+
+    private static Player other() {
+        var level = Minecraft.getInstance().level;
+        return opponent < 0 || level == null || !(level.getEntity(opponent) instanceof Player p) ? null : p;
+    }
+
+    // ------------------------------------------------------------------ тело как плоскость
+
+    /** Вправо от самого тела (по его повороту). */
+    private static Vec3 right(LivingEntity e) {
+        float yaw = (float) Math.toRadians(e.yBodyRot);
+        return new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw));
+    }
+
+    /** Куда на теле e смотрит прицел: {вбок от середины, высота от ступней} или null — мимо. */
+    private static float[] onBody(LocalPlayer p, LivingEntity e) {
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle(), base = e.position();
+        Vec3 n = new Vec3(eye.x - base.x, 0, eye.z - base.z);
+        if (n.lengthSqr() < 1.0E-4) return null;
+        n = n.normalize();
+        double den = look.dot(n);
+        if (Math.abs(den) < 1.0E-4) return null;
+        double t = base.subtract(eye).dot(n) / den;
+        if (t <= 0) return null;
+        Vec3 at = eye.add(look.scale(t)).subtract(base);
+        float u = (float) at.dot(right(e)), v = (float) at.y;
+        return Math.abs(u) > 0.75f || v < -0.2f || v > e.getBbHeight() + 0.3f ? null : new float[]{u, v};
+    }
+
+    /** Точка на теле e в мире, чуть впереди него — к смотрящему. */
+    private static Vec3 world(LivingEntity e, float u, float v) {
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 toward = new Vec3(cam.x - e.getX(), 0, cam.z - e.getZ());
+        toward = toward.lengthSqr() < 1.0E-4 ? Vec3.ZERO : toward.normalize().scale(FRONT);
+        return e.position().add(right(e).scale(u)).add(0, v, 0).add(toward);
+    }
+
+    // ------------------------------------------------------------------ клавиши
+
+    /** До ванильной обработки клавиш (ClientEvents): начало боя, атака и защита. */
+    static void onClientTickPre(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        if (p == null || mc.screen != null) return;
+        if (!active()) {
+            tryStart(mc, p);
+            return;
+        }
+        // В бою ванильные ЛКМ и ПКМ ничего не делают: всё на своих клавишах.
+        while (mc.options.keyUse.consumeClick()) { }
+        while (mc.options.keyAttack.consumeClick()) { }
+        mc.options.keyUse.setDown(false);
+        mc.options.keyAttack.setDown(false);
+        INCOMING.values().removeIf(i -> Util.getMillis() > i.until() + 200);
+        Player o = other();
+        if (o == null) return;
+        attack(p, o, ClientSetup.isHeld(ClientSetup.DUEL_ATTACK));
+        defend(p, o, ClientSetup.isHeld(ClientSetup.DUEL_DEFEND));
+    }
+
+    private static void tryStart(Minecraft mc, LocalPlayer p) {
+        // ПКМ вместо ЛКМ, когда доступен рывок к игроку: рывок, и первая атака — с налёта.
+        LivingEntity enemy = Rhythm.prey() == null ? null : TargetDash.prey(p);
+        if (enemy instanceof Player target && mc.options.keyUse.consumeClick()) {
+            while (mc.options.keyUse.consumeClick()) { }
+            mc.options.keyUse.setDown(false);
+            TargetDash.strike(p, target);
+            PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.START, target.getId(), 1));
+            return;
+        }
+        // ПКМ по игроку вплотную.
+        if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Player target && p.distanceTo(target) <= Taijutsu.START
+                && mc.options.keyUse.consumeClick()) {
+            while (mc.options.keyUse.consumeClick()) { }
+            mc.options.keyUse.setDown(false);
+            PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.START, target.getId(), 0));
+        }
+    }
+
+    private static void attack(LocalPlayer p, Player o, boolean down) {
+        if (!down) {
+            if (from != null && !attackLatch) send(p, o);
+            from = null;
+            attackLatch = false;
+            return;
+        }
+        if (attackLatch) return;
+        float[] at = onBody(p, o);
+        if (from == null) {
+            if (at == null || attackPts < 1f && linePts < 1f) {
+                attackLatch = true;
+                return;
+            }
+            from = at;
+            now = at;
+            held = 0;
+            line = false;
+            return;
+        }
+        held++;
+        if (at != null) now = at;
+        if (!line && linePts >= 1f && Mth.length(now[0] - from[0], now[1] - from[1]) > LINE_MIN) line = true;
+        if (line && held >= LINE_TICKS) {
+            send(p, o);
+            attackLatch = true;
+            from = null;
+        }
+    }
+
+    private static void send(LocalPlayer p, Player o) {
+        if (line ? linePts < 1f : attackPts < 1f) return;
+        float[] end = line ? now : from;
+        PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, line ? DuelPayload.LINE : DuelPayload.POINT, from[0], from[1], end[0], end[1], held));
+        if (line) linePts -= 1f;
+        else attackPts -= 1f;
+        // При своей атаке сразу смотрит на противника.
+        float[] face = net.chakrajutsu.jutsu.Targeting.face(p.getEyePosition(), o);
+        p.setYRot(face[0]);
+        p.setXRot(face[1]);
+    }
+
+    private static void defend(LocalPlayer p, Player o, boolean down) {
+        float[] at = onBody(p, o);
+        if (down && !defendDown) { // нажал: какую метку берёт
+            guarding = -1;
+            guardTicks = 0;
+            guardFrom = at;
+            guardNow = at;
+            double best = MARK_R;
+            for (var e : INCOMING.entrySet()) {
+                Incoming i = e.getValue();
+                if (at == null) break;
+                double d = i.kind() == DuelPayload.LINE ? Math.min(dist(at, i.u0(), i.v0()), dist(at, i.u1(), i.v1())) : dist(at, i.u0(), i.v0());
+                if (i.kind() == DuelPayload.LINE) d = Math.min(d, segment(at, i)); // линию начинают рядом с ней
+                if (d <= (i.kind() == DuelPayload.LINE ? 1.2 : best)) {
+                    best = i.kind() == DuelPayload.LINE ? best : d;
+                    guarding = e.getKey();
+                }
+            }
+            if (guarding >= 0 && INCOMING.get(guarding).kind() == DuelPayload.POINT && INCOMING.get(guarding).hold() <= 0) win();
+        } else if (down && guarding >= 0) {
+            guardTicks++;
+            if (at != null) guardNow = at;
+            Incoming i = INCOMING.get(guarding);
+            if (i == null) guarding = -1;
+            else if (i.kind() == DuelPayload.POINT && guardTicks >= i.hold()) win();
+        } else if (!down && defendDown && guarding >= 0) { // отпустил: линию сверяет
+            Incoming i = INCOMING.get(guarding);
+            if (i != null && i.kind() == DuelPayload.LINE && guardFrom != null && guardNow != null && lineBlocks(i, p)) win();
+            guarding = -1;
+        }
+        defendDown = down;
+    }
+
+    private static boolean lineBlocks(Incoming i, LocalPlayer p) {
+        boolean kunai = p.getMainHandItem().getItem() instanceof KunaiItem;
+        if (kunai && crosses(guardFrom, guardNow, i)) return true;
+        boolean same = dist(guardFrom, i.u0(), i.v0()) < LINE_TOL && dist(guardNow, i.u1(), i.v1()) < LINE_TOL;
+        boolean back = dist(guardFrom, i.u1(), i.v1()) < LINE_TOL && dist(guardNow, i.u0(), i.v0()) < LINE_TOL;
+        return same || back;
+    }
+
+    private static void win() {
+        PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.DEFEND, guarding, 0));
+        INCOMING.remove(guarding);
+        guarding = -1;
+    }
+
+    private static double dist(float[] a, float u, float v) {
+        return Math.hypot(a[0] - u, a[1] - v);
+    }
+
+    private static double segment(float[] a, Incoming i) {
+        double du = i.u1() - i.u0(), dv = i.v1() - i.v0(), len = du * du + dv * dv;
+        double t = len < 1.0E-6 ? 0 : Mth.clamp(((a[0] - i.u0()) * du + (a[1] - i.v0()) * dv) / len, 0, 1);
+        return Math.hypot(a[0] - (i.u0() + du * t), a[1] - (i.v0() + dv * t));
+    }
+
+    /** Отрезки пересекаются. */
+    private static boolean crosses(float[] a, float[] b, Incoming i) {
+        double d1 = side(i.u0(), i.v0(), i.u1(), i.v1(), a[0], a[1]), d2 = side(i.u0(), i.v0(), i.u1(), i.v1(), b[0], b[1]);
+        double d3 = side(a[0], a[1], b[0], b[1], i.u0(), i.v0()), d4 = side(a[0], a[1], b[0], b[1], i.u1(), i.v1());
+        return d1 * d2 < 0 && d3 * d4 < 0;
+    }
+
+    private static double side(double ax, double ay, double bx, double by, double px, double py) {
+        return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+    }
+
+    /** В бою — только вперёд и назад. */
+    @SubscribeEvent
+    public static void onInput(MovementInputUpdateEvent event) {
+        if (!active()) return;
+        var in = event.getInput();
+        in.leftImpulse = 0f;
+        in.left = in.right = false;
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        opponent = -1;
+        INCOMING.clear();
+        java.util.Arrays.fill(ClientState.wounds, 0f);
+    }
+
+    // ------------------------------------------------------------------ рисунок
+
+    @SubscribeEvent
+    public static void onRenderLevel(RenderLevelStageEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        Player o = other();
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || o == null || mc.options.hideGui) return;
+        Vec3 cam = event.getCamera().getPosition();
+        PoseStack ps = event.getPoseStack();
+        ps.pushPose();
+        ps.translate(-cam.x, -cam.y, -cam.z);
+        var buffers = mc.renderBuffers().bufferSource();
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        long t = Util.getMillis();
+        for (var e : INCOMING.entrySet()) {
+            Incoming i = e.getValue();
+            float left = Mth.clamp((i.until() - t) / (float) Math.max(1, i.until() - i.since()), 0f, 1f);
+            float r = i.kunai() ? 1f : 1f, g = i.kunai() ? 0.85f : 0.35f, b = i.kunai() ? 0.85f : 0.2f;
+            if (e.getKey() == guarding) { r = 0.4f; g = 0.8f; b = 1f; }
+            if (i.kind() == DuelPayload.LINE) {
+                segment(ps, lines, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), r, g, b, 0.5f + 0.5f * left);
+            } else {
+                Vec3 c = world(o, i.u0(), i.v0());
+                double s = 0.08 + 0.25 * left; // кольцо сжимается к метке, пока время уходит
+                LevelRenderer.renderLineBox(ps, lines, new AABB(c, c).inflate(0.07), r, g, b, 1f);
+                LevelRenderer.renderLineBox(ps, lines, new AABB(c, c).inflate(s, s, s), r, g, b, 0.4f + 0.5f * left);
+            }
+        }
+        // Своя линия, пока проводит.
+        if (line && from != null && now != null) segment(ps, lines, world(o, from[0], from[1]), world(o, now[0], now[1]), 1f, 0.2f, 0.2f, 1f);
+        if (guarding >= 0 && guardFrom != null && guardNow != null && INCOMING.containsKey(guarding) && INCOMING.get(guarding).kind() == DuelPayload.LINE)
+            segment(ps, lines, world(o, guardFrom[0], guardFrom[1]), world(o, guardNow[0], guardNow[1]), 0.4f, 0.8f, 1f, 1f);
+        buffers.endBatch(RenderType.lines());
+        ps.popPose();
+    }
+
+    private static void segment(PoseStack ps, VertexConsumer c, Vec3 a, Vec3 b, float r, float g, float bl, float alpha) {
+        Vec3 n = b.subtract(a).normalize();
+        Matrix4f m = ps.last().pose();
+        c.addVertex(m, (float) a.x, (float) a.y, (float) a.z).setColor(r, g, bl, alpha).setNormal(ps.last(), (float) n.x, (float) n.y, (float) n.z);
+        c.addVertex(m, (float) b.x, (float) b.y, (float) b.z).setColor(r, g, bl, alpha).setNormal(ps.last(), (float) n.x, (float) n.y, (float) n.z);
+    }
+
+    /** Под прицелом — очки: точки атаки и черта линии (без цифр). */
+    public static void render(GuiGraphics g, DeltaTracker delta) {
+        if (!active() || Minecraft.getInstance().options.hideGui) return;
+        int cx = g.guiWidth() / 2, y = g.guiHeight() / 2 + 10;
+        int n = (int) Math.floor(attackPts);
+        for (int i = 0; i < 3; i++) {
+            int x = cx - 8 + i * 6;
+            float part = i < n ? 1f : i == n ? attackPts - n : 0f;
+            g.fill(x, y, x + 3, y + 3, SpeedLines.argb(0.25f + 0.7f * part, part >= 1f ? 0xFF4040 : 0x804040));
+        }
+        g.fill(cx - 8, y + 5, cx - 8 + Math.round(15 * Math.min(1f, linePts)), y + 6, SpeedLines.argb(linePts >= 1f ? 0.95f : 0.45f, 0xFF4040));
+    }
+
+    private Duel() {}
+}

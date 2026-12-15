@@ -93,7 +93,7 @@ public final class Mobility {
         }
         if (st.charging) {
             boolean torso = fillsTorso(p, st);
-            float room = torso ? cap - st.torso : legCap - st.legs, rate = torso ? Limbs.fillRate(chakra.controlNow()) : legFill(p, chakra, st);
+            float room = torso ? cap - st.torso : legCap - st.legs, rate = torso ? Limbs.fillRate(chakra.controlNow()) * (st.wounds[Taijutsu.TORSO] >= 1f ? 0f : 1f - st.wounds[Taijutsu.TORSO]) : legFill(p, chakra, st);
             // Ноги стоят дешевле: движение не должно съедать запас за несколько прыжков.
             float cost = torso ? 1f : Limbs.LEG_COST;
             float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, room)) * cost) / cost;
@@ -174,7 +174,7 @@ public final class Mobility {
     /** Как быстро чакра сейчас идёт в ноги: на земле, воде, стене, зацепе и лестнице — в полную силу, в воздухе — втрое медленнее. */
     private static float legFill(ServerPlayer p, ChakraData chakra, CastState st) {
         boolean stands = p.onGround() || st.waterWalking || st.wallWalking || st.grabSide > 0 || p.isInWater() || p.onClimbable() || p.isPassenger();
-        return Limbs.legFillRate(chakra.controlNow()) * (stands ? 1f : Limbs.LEG_AIR_FILL);
+        return Limbs.legFillRate(chakra.controlNow()) * (stands ? 1f : Limbs.LEG_AIR_FILL) * Taijutsu.legFill(st);
     }
 
     /** Куда копится чакра: стоит с зажатым Shift — в туловище (защита), иначе — в ноги. На стене, в воздухе и на воде Shift занят. */
@@ -216,7 +216,8 @@ public final class Mobility {
             st.weaponStack = weapon;
         }
         if (pours) {
-            float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Rank.along(net.chakrajutsu.chakra.Rank.meditationScale(chakra.handFocus()), HAND_RATE);
+            float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Rank.along(net.chakrajutsu.chakra.Rank.meditationScale(chakra.handFocus()), HAND_RATE)
+                    * Taijutsu.armFill(st);
             float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, cap - (arms ? st.weapon : st.hand))));
             if (arms) st.weapon += got;
             else st.hand += got;

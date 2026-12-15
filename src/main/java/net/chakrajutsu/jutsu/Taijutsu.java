@@ -1,0 +1,386 @@
+package net.chakrajutsu.jutsu;
+
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.Map;
+
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.ModGameRules;
+import net.chakrajutsu.chakra.Art;
+import net.chakrajutsu.chakra.CastState;
+import net.chakrajutsu.chakra.ChakraData;
+import net.chakrajutsu.chakra.ModAttachments;
+import net.chakrajutsu.chakra.Rank;
+import net.chakrajutsu.item.KunaiItem;
+import net.chakrajutsu.network.DuelPayload;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingHealEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * Тайдзюцу: бой вплотную двух игроков.
+ * <p>
+ * Начинается ПКМ по игроку вплотную или ПКМ вместо ЛКМ, когда доступен рывок к нему: тогда первая атака — удар с налёта (с кунаем — кунаем).
+ * Оба стоят около двух блоков друг от друга; ходить — только вперёд и назад; кто отошёл дальше END, тот бой закончил.
+ * <p>
+ * Атака стоит очко. Очко атаки приходит раз в ATTACK_PERIOD тиков, очко линии — раз в LINE_PERIOD, у мастера тайдзюцу чуть чаще.
+ * Атака точкой — куда смотрит прицел на теле противника (голова, тело, руки, ноги); долгое нажатие — сильная. Линия — ногой или кунаем
+ * по всем частям тела, которые она задела. Защитник видит метку зеркально, на теле нападающего, и успевает нажать её в окно,
+ * которое растёт с тайдзюцу и кендзюцу; сильную держит столько же, сколько держал нападающий; кунай без своего куная — дольше.
+ * Очков защиты по умолчанию нет (защита — чистое умение), их включает /gamerule taijutsuDefensePoints true.
+ * <p>
+ * Пропущенная атака снимает здоровье вчетверо слабее обычного удара и ранит часть тела: рука — медленнее заряд в ней и печати, нога — медленнее
+ * заряд ног, бег и прыжки, тело — меньше сопротивление, голова — больше телесного урона. Полностью раненую часть зарядить нельзя.
+ * Раны проходят сами, в концентрации быстрее. В бою не восстанавливаются здоровье и чакра и не тратится голод.
+ */
+@EventBusSubscriber(modid = ChakraJutsuMod.MODID)
+public final class Taijutsu {
+    public static final int HEAD = 0, TORSO = 1, LEFT_ARM = 2, RIGHT_ARM = 3, LEFT_LEG = 4, RIGHT_LEG = 5;
+
+    /** Начать можно не дальше START блоков (между ступнями); рывок ждёт сближения столько тиков; дальше END — бой окончен. */
+    public static final double START = 3.0, END = 4.0;
+    private static final int PENDING = 25;
+    /** Очко атаки и очко линии приходят раз в столько тиков; каждое место шкалы тайдзюцу сокращает их на эту долю. Больше MOST не копится. */
+    public static final float ATTACK_PERIOD = 40f, LINE_PERIOD = 100f, PER_RANK = 0.06f, MOST_ATTACK = 3f, MOST_LINE = 1f;
+    /** Окно защиты (тики): основа, прибавка от тайдзюцу и от кендзюцу на всей шкале до Санина. */
+    public static final float WINDOW = 12f, WINDOW_TAI = 10f, WINDOW_KEN = 5f;
+    /** Кунай против пустых рук — держать дольше на столько тиков; сильная атака — держал не меньше STRONG тиков. */
+    public static final int KUNAI_HOLD = 6, STRONG = 8;
+    /** Урон по здоровью — эта доля обычного удара; сильная, голова, кунай, линия — множители. */
+    public static final float HP_SHARE = 0.25f, STRONG_MULT = 1.8f, HEAD_MULT = 1.5f, LINE_MULT = 1.2f;
+    /** Рана за попадание; сильная и кунай — множители. Голова отнимает столько телесной (красной) чакры. */
+    public static final float WOUND = 0.2f, WOUND_STRONG = 1.6f, WOUND_KUNAI = 1.5f, HEAD_BODY = 6f;
+    /** Раны: тело — урон по нему больше на долю, ноги — медленнее бег и ниже прыжок на долю, руки — печати дольше на долю. */
+    public static final float TORSO_WEAK = 0.6f, LEG_SLOW = 0.4f, LEG_JUMP = 0.3f, ARM_SEALS = 1f;
+    /** Рана проходит целиком за столько тиков (5 минут), в концентрации — во столько раз быстрее. */
+    public static final float HEAL_TICKS = 6000f, HEAL_CONCENTRATION = 4f;
+    /** Учёба: попал, отбил. */
+    private static final float LEARN_HIT = 0.002f, LEARN_DEFEND = 0.003f;
+
+    private static final ResourceLocation SPEED_ID = ChakraJutsuMod.id("wounded_legs_speed"), JUMP_ID = ChakraJutsuMod.id("wounded_legs_jump");
+
+    /** Атака, которую ещё можно отбить. */
+    private record Attack(int id, ServerPlayer attacker, ServerPlayer defender, int kind, float[] at, boolean strong, boolean kunai, int zones, long deadline) {}
+
+    private static final Map<Integer, Attack> ATTACKS = new HashMap<>();
+    private static int nextId = 1;
+
+    // ------------------------------------------------------------------ числа
+
+    static float scale(ChakraData c, Art a) {
+        return Math.min(Rank.controlScale(c.art(a)), Rank.SANNIN.ordinal());
+    }
+
+    /** Тиков на очко атаки (или линии) при таком тайдзюцу. */
+    public static float period(float base, float taijutsu) {
+        return base * (1f - PER_RANK * Math.min(Rank.controlScale(taijutsu), Rank.SANNIN.ordinal()));
+    }
+
+    static int window(ServerPlayer defender) {
+        ChakraData c = defender.getData(ModAttachments.CHAKRA);
+        float sannin = Rank.SANNIN.ordinal();
+        return Math.round(WINDOW + WINDOW_TAI * scale(c, Art.TAIJUTSU) / sannin + WINDOW_KEN * scale(c, Art.KENJUTSU) / sannin);
+    }
+
+    /** Часть тела по месту на ней: u — вбок (вправо от самого тела, блоки), v — высота от ступней. */
+    public static int zone(float u, float v) {
+        if (v > 1.5f) return HEAD;
+        if (v < 0.75f) return u < 0 ? LEFT_LEG : RIGHT_LEG;
+        if (Math.abs(u) > 0.25f) return u < 0 ? LEFT_ARM : RIGHT_ARM;
+        return TORSO;
+    }
+
+    /** Части тела, которые задела прямая от (u0, v0) до (u1, v1). */
+    public static int zones(float u0, float v0, float u1, float v1) {
+        int mask = 0;
+        for (int i = 0; i <= 12; i++) {
+            float t = i / 12f;
+            mask |= 1 << zone(Mth.lerp(t, u0, u1), Mth.lerp(t, v0, v1));
+        }
+        return mask;
+    }
+
+    /** Самая длинная линия при таком тайдзюцу (блоки на теле): от новичка до Санина. */
+    public static float lineLength(float taijutsu) {
+        return Mth.lerp(Math.min(Rank.controlScale(taijutsu), Rank.SANNIN.ordinal()) / Rank.SANNIN.ordinal(), 0.6f, 1.6f);
+    }
+
+    public static boolean inDuel(Player p) {
+        return p.getData(ModAttachments.CAST).duelWith >= 0;
+    }
+
+    /** Насколько ранена часть тела (0…1). */
+    public static float wound(Player p, int part) {
+        return p.getData(ModAttachments.CAST).wounds[part];
+    }
+
+    /** Множитель заряда рук: от ран рук; полностью раненая рука не заряжается. */
+    public static float armFill(CastState st) {
+        float w = Math.max(st.wounds[LEFT_ARM], st.wounds[RIGHT_ARM]);
+        return w >= 1f ? 0f : 1f - w;
+    }
+
+    /** Множитель заряда ног от ран ног. */
+    public static float legFill(CastState st) {
+        float w = Math.max(st.wounds[LEFT_LEG], st.wounds[RIGHT_LEG]);
+        return w >= 1f ? 0f : 1f - (st.wounds[LEFT_LEG] + st.wounds[RIGHT_LEG]) * 0.5f;
+    }
+
+    // ------------------------------------------------------------------ сообщения
+
+    public static void onPayload(ServerPlayer p, DuelPayload m) {
+        switch (m.op()) {
+            case DuelPayload.START -> start(p, m.id(), m.a() == 1);
+            case DuelPayload.ATTACK -> attack(p, m);
+            case DuelPayload.DEFEND -> defend(p, m.id());
+            default -> { }
+        }
+    }
+
+    private static void start(ServerPlayer p, int targetId, boolean dash) {
+        CastState st = p.getData(ModAttachments.CAST);
+        if (st.duelWith >= 0 || !(p.level().getEntity(targetId) instanceof ServerPlayer t) || t == p || !p.canHarmPlayer(t) || !t.isAlive() || t.isSpectator()) return;
+        if (t.getData(ModAttachments.CAST).duelWith >= 0 && t.getData(ModAttachments.CAST).duelWith != p.getId()) return;
+        if (p.distanceTo(t) <= START) {
+            begin(p, t, dash, HandStrikeKunai(p));
+        } else if (dash) {
+            st.duelPending = t.getId();
+            st.duelPendingUntil = p.level().getGameTime() + PENDING;
+            st.duelPendingKunai = HandStrikeKunai(p);
+        }
+    }
+
+    private static boolean HandStrikeKunai(ServerPlayer p) {
+        return p.getMainHandItem().getItem() instanceof KunaiItem;
+    }
+
+    private static void begin(ServerPlayer a, ServerPlayer b, boolean firstStrike, boolean kunai) {
+        for (ServerPlayer x : new ServerPlayer[]{a, b}) {
+            CastState st = x.getData(ModAttachments.CAST);
+            st.duelWith = (x == a ? b : a).getId();
+            st.duelPending = -1;
+            st.duelAttack = 0f;
+            st.duelLine = 0f;
+            st.duelDefense = 0f;
+            st.duelFood = x.getFoodData().getFoodLevel();
+            st.duelSaturation = x.getFoodData().getSaturationLevel();
+            st.duelExhaustion = x.getFoodData().getExhaustionLevel();
+            sendState(x, st);
+        }
+        a.level().playSound(null, a.getX(), a.getY(), a.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.5f, 0.7f);
+        // Удар с налёта — первая атака, даром.
+        if (firstStrike) open(a, b, DuelPayload.POINT, new float[]{0f, 1.1f, 0f, 1.1f}, false, kunai);
+    }
+
+    private static void end(ServerPlayer p) {
+        CastState st = p.getData(ModAttachments.CAST);
+        if (st.duelWith < 0) return;
+        int other = st.duelWith;
+        st.duelWith = -1;
+        sendState(p, st);
+        ATTACKS.values().removeIf(at -> at.attacker() == p || at.defender() == p);
+        if (p.level().getEntity(other) instanceof ServerPlayer o && o.getData(ModAttachments.CAST).duelWith == p.getId()) end(o);
+    }
+
+    private static void attack(ServerPlayer p, DuelPayload m) {
+        CastState st = p.getData(ModAttachments.CAST);
+        if (st.duelWith < 0 || !(p.level().getEntity(st.duelWith) instanceof ServerPlayer t)) return;
+        boolean line = m.a() == DuelPayload.LINE;
+        if (line ? st.duelLine < 1f : st.duelAttack < 1f) return;
+        if (line) st.duelLine -= 1f;
+        else st.duelAttack -= 1f;
+        float u0 = Mth.clamp(m.at(0), -0.6f, 0.6f), v0 = Mth.clamp(m.at(1), 0f, 2f), u1 = Mth.clamp(m.at(2), -0.6f, 0.6f), v1 = Mth.clamp(m.at(3), 0f, 2f);
+        if (line) { // не длиннее, чем позволяет тайдзюцу
+            float most = lineLength(p.getData(ModAttachments.CHAKRA).art(Art.TAIJUTSU)), du = u1 - u0, dv = v1 - v0, len = Mth.sqrt(du * du + dv * dv);
+            if (len > most) {
+                u1 = u0 + du * most / len;
+                v1 = v0 + dv * most / len;
+            }
+        } else {
+            u1 = u0;
+            v1 = v0;
+        }
+        open(p, t, m.a(), new float[]{u0, v0, u1, v1}, !line && m.at(4) >= STRONG, p.getMainHandItem().getItem() instanceof KunaiItem);
+        sendState(p, st);
+    }
+
+    private static void open(ServerPlayer a, ServerPlayer d, int kind, float[] at, boolean strong, boolean kunai) {
+        int id = nextId++;
+        int zones = kind == DuelPayload.LINE ? zones(at[0], at[1], at[2], at[3]) : 1 << zone(at[0], at[1]);
+        int hold = (strong ? STRONG : 0) + (kunai && !(d.getMainHandItem().getItem() instanceof KunaiItem) ? KUNAI_HOLD : 0);
+        int window = window(d) + hold;
+        ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window));
+        PacketDistributor.sendToPlayer(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f));
+        a.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+    }
+
+    private static void defend(ServerPlayer p, int id) {
+        Attack at = ATTACKS.get(id);
+        if (at == null || at.defender() != p || p.level().getGameTime() > at.deadline() + 2) return;
+        CastState st = p.getData(ModAttachments.CAST);
+        if (ModGameRules.duelDefensePoints(p.level())) {
+            if (st.duelDefense < 1f) return;
+            st.duelDefense -= 1f;
+        }
+        ATTACKS.remove(id);
+        ServerLevel level = p.serverLevel();
+        Vec3 mid = p.position().add(at.attacker().position()).scale(0.5).add(0, 1.2, 0);
+        level.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.2, 0.15, 0.2);
+        boolean metal = at.kunai() || p.getMainHandItem().getItem() instanceof KunaiItem;
+        if (metal) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 8, 0.1, 0.1, 0.1, 0.3);
+        level.playSound(null, mid.x, mid.y, mid.z, metal ? SoundEvents.ANVIL_LAND : SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, metal ? 0.3f : 0.7f, metal ? 2f : 1.3f);
+        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        ChakraData c = p.getData(ModAttachments.CHAKRA);
+        c.trainArt(Art.TAIJUTSU, LEARN_DEFEND);
+        if (p.getMainHandItem().getItem() instanceof KunaiItem) c.trainArt(Art.KENJUTSU, LEARN_DEFEND);
+        resolved(at, true);
+    }
+
+    private static void resolved(Attack at, boolean defended) {
+        DuelPayload m = DuelPayload.of(DuelPayload.RESOLVED, at.id(), defended ? 1 : 0);
+        PacketDistributor.sendToPlayer(at.defender(), m);
+        PacketDistributor.sendToPlayer(at.attacker(), m);
+    }
+
+    private static void hit(Attack at) {
+        ServerPlayer a = at.attacker(), d = at.defender();
+        resolved(at, false);
+        if (!d.isAlive() || !a.isAlive()) return;
+        CastState st = d.getData(ModAttachments.CAST);
+        float base = (float) Math.max(1.0, a.getAttributeValue(Attributes.ATTACK_DAMAGE));
+        float mult = (at.strong() ? STRONG_MULT : 1f) * (at.kind() == DuelPayload.LINE ? LINE_MULT : 1f) * ((at.zones() & 1 << HEAD) != 0 ? HEAD_MULT : 1f);
+        float wound = WOUND * (at.strong() ? WOUND_STRONG : 1f) * (at.kunai() ? WOUND_KUNAI : 1f);
+        for (int part = 0; part < 6; part++) if ((at.zones() & 1 << part) != 0) st.wounds[part] = Math.min(1f, st.wounds[part] + wound);
+        if ((at.zones() & 1 << HEAD) != 0) d.getData(ModAttachments.CHAKRA).drainBody(HEAD_BODY * (at.strong() ? WOUND_STRONG : 1f));
+        d.invulnerableTime = 0;
+        d.hurt(d.damageSources().playerAttack(a), base * mult * HP_SHARE);
+        d.level().playSound(null, d.getX(), d.getY(), d.getZ(), at.kunai() ? SoundEvents.TRIDENT_HIT : SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 0.8f, 1.1f);
+        legs(d, st);
+        ChakraData c = a.getData(ModAttachments.CHAKRA);
+        c.trainArt(Art.TAIJUTSU, LEARN_HIT);
+        if (at.kunai()) c.trainArt(Art.KENJUTSU, LEARN_HIT);
+    }
+
+    // ------------------------------------------------------------------ тики
+
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        for (Iterator<Attack> it = ATTACKS.values().iterator(); it.hasNext(); ) {
+            Attack at = it.next();
+            if (at.defender().isRemoved() || at.attacker().isRemoved()) {
+                it.remove();
+                continue;
+            }
+            if (at.defender().level().getGameTime() <= at.deadline()) continue;
+            it.remove();
+            hit(at);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        CastState st = p.getData(ModAttachments.CAST);
+        long now = p.level().getGameTime();
+        if (st.duelPending >= 0) {
+            if (now > st.duelPendingUntil || !(p.level().getEntity(st.duelPending) instanceof ServerPlayer t)) st.duelPending = -1;
+            else if (p.distanceTo(t) <= START) begin(p, t, true, st.duelPendingKunai);
+        }
+        heal(p, st);
+        if (st.duelWith < 0) return;
+        if (!(p.level().getEntity(st.duelWith) instanceof ServerPlayer o) || !o.isAlive() || !p.isAlive() || p.distanceTo(o) > END
+                || o.getData(ModAttachments.CAST).duelWith != p.getId()) {
+            end(p);
+            return;
+        }
+        float tai = p.getData(ModAttachments.CHAKRA).art(Art.TAIJUTSU);
+        st.duelAttack = Math.min(MOST_ATTACK, st.duelAttack + 1f / period(ATTACK_PERIOD, tai));
+        st.duelLine = Math.min(MOST_LINE, st.duelLine + 1f / period(LINE_PERIOD, tai));
+        if (ModGameRules.duelDefensePoints(p.level())) st.duelDefense = Math.min(MOST_ATTACK, st.duelDefense + 1f / period(ATTACK_PERIOD, tai));
+        // Голод в бою стоит.
+        p.getFoodData().setFoodLevel(st.duelFood);
+        p.getFoodData().setSaturation(st.duelSaturation);
+        p.getFoodData().setExhaustion(st.duelExhaustion);
+        if (now % 2 == 0) sendState(p, st);
+    }
+
+    private static void heal(ServerPlayer p, CastState st) {
+        float total = 0f;
+        float rate = 1f / HEAL_TICKS * (st.concentration ? HEAL_CONCENTRATION : 1f);
+        boolean changed = false;
+        for (int i = 0; i < 6; i++) {
+            if (st.wounds[i] <= 0f) continue;
+            st.wounds[i] = Math.max(0f, st.wounds[i] - rate);
+            total += st.wounds[i];
+            changed = true;
+        }
+        if (changed && p.tickCount % 20 == 0) legs(p, st);
+        if (Math.abs(total - st.woundsSent) >= 0.02f || changed && total == 0f && st.woundsSent != 0f) {
+            st.woundsSent = total;
+            PacketDistributor.sendToPlayer(p, new DuelPayload(DuelPayload.WOUNDS, 0, 0, st.wounds.clone()));
+        }
+    }
+
+    /** Раненые ноги: бег медленнее, прыжок ниже. */
+    private static void legs(ServerPlayer p, CastState st) {
+        float w = (st.wounds[LEFT_LEG] + st.wounds[RIGHT_LEG]) * 0.5f;
+        modifier(p.getAttribute(Attributes.MOVEMENT_SPEED), SPEED_ID, -LEG_SLOW * w);
+        modifier(p.getAttribute(Attributes.JUMP_STRENGTH), JUMP_ID, -LEG_JUMP * w);
+    }
+
+    private static void modifier(AttributeInstance attr, ResourceLocation id, float amount) {
+        if (attr == null) return;
+        attr.removeModifier(id);
+        if (amount < -0.001f) attr.addTransientModifier(new AttributeModifier(id, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+
+    private static void sendState(ServerPlayer p, CastState st) {
+        PacketDistributor.sendToPlayer(p, DuelPayload.of(DuelPayload.STATE, st.duelWith, 0, st.duelAttack, st.duelLine, st.duelDefense));
+    }
+
+    /** В бою здоровье не восстанавливается. */
+    @SubscribeEvent
+    public static void onHeal(LivingHealEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && inDuel(p)) event.setCanceled(true);
+    }
+
+    /** Раненое тело держит удар хуже. */
+    @SubscribeEvent
+    public static void onDamage(LivingIncomingDamageEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        float w = p.getData(ModAttachments.CAST).wounds[TORSO];
+        if (w > 0f) event.setAmount(event.getAmount() * (1f + TORSO_WEAK * w));
+    }
+
+    @SubscribeEvent
+    public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) end(p);
+    }
+
+    @SubscribeEvent
+    public static void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p) {
+            end(p);
+            java.util.Arrays.fill(p.getData(ModAttachments.CAST).wounds, 0f);
+            legs(p, p.getData(ModAttachments.CAST));
+        }
+    }
+
+    private Taijutsu() {}
+}

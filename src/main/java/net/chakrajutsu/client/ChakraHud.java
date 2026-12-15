@@ -48,6 +48,7 @@ public final class ChakraHud {
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("rhythm"), Rhythm::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("air_dash"), AirDash::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("portion"), Portion::render);
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("duel"), Duel::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("eyes_hint"), EnemyGlow::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ChakraJutsuMod.id("chakra"), ChakraHud::render);
         event.registerAboveAll(ChakraJutsuMod.id("lotus"), Lotus::render);
@@ -151,6 +152,9 @@ public final class ChakraHud {
             int[] p = parts[i];
             int x0 = ox + p[0], y0 = oy + p[1], x1 = x0 + p[2], y1 = y0 + p[3];
             g.fill(x0, y0, x1, y1, SHADE[i]);
+            // Раны (тайдзюцу) краснеют; полностью красную часть не зарядить.
+            float wound = ClientState.wounds[i];
+            if (wound > 0.02f) g.fill(x0, y0, x1, y1, SpeedLines.argb(0.25f + 0.75f * Math.min(1f, wound), 0xD01414));
             float f = fill[i];
             if (f < 0.02f) continue;
             // Чакра заполняет конечность снизу вверх (ноги) / от кисти к плечу (руки) и светит каналом по центру.

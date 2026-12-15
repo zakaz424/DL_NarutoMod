@@ -25,6 +25,8 @@ public final class ClientState {
     public static float hand, weapon, agility, speed, strength, handFocus, shuriken;
     /** Искусства шиноби по порядку Art (сервер шлёт вместе с запасом чакры). */
     public static float[] arts = new float[0];
+    /** Раны частей тела из тайдзюцу (голова, тело, левая и правая рука, левая и правая нога), 0…1. */
+    public static final float[] wounds = new float[6];
 
     public static float art(net.chakrajutsu.chakra.Art a) {
         return a.ordinal() < arts.length ? arts[a.ordinal()] : 0f;
@@ -109,7 +111,9 @@ public final class ClientState {
     /** Сколько держать курсор на печати, мс. */
     public static long holdMs(HandSeal seal) {
         int uses = seal.ordinal() < sealUses.length ? sealUses[seal.ordinal()] : 0;
-        return HandSeal.holdMs(uses);
+        // Раненые руки складывают печати дольше.
+        float arm = Math.max(wounds[2], wounds[3]);
+        return (long) (HandSeal.holdMs(uses) * (1f + net.chakrajutsu.jutsu.Taijutsu.ARM_SEALS * arm));
     }
 
     private ClientState() {}

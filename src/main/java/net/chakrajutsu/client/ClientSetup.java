@@ -43,6 +43,12 @@ public final class ClientSetup {
     public static final KeyMapping CLAN = new KeyMapping("key.chakrajutsu.clan",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
 
+    /** Тайдзюцу: атака и защита (по умолчанию ПКМ и ЛКМ; в бою ванильные ничего не делают). */
+    public static final KeyMapping DUEL_ATTACK = new KeyMapping("key.chakrajutsu.duel_attack",
+            InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_RIGHT, CATEGORY);
+    public static final KeyMapping DUEL_DEFEND = new KeyMapping("key.chakrajutsu.duel_defend",
+            InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, CATEGORY);
+
     /** Печати с клавиатуры — работают внутри меню печатей (по умолчанию 1…9, 0, -, =). */
     public static final KeyMapping[] SEAL_KEYS = new KeyMapping[HandSeal.values().length];
     private static final int[] SEAL_DEFAULTS = {
@@ -64,6 +70,8 @@ public final class ClientSetup {
         event.register(DISPEL);
         event.register(EYES);
         event.register(CLAN);
+        event.register(DUEL_ATTACK);
+        event.register(DUEL_DEFEND);
         for (KeyMapping k : SEAL_KEYS) event.register(k);
     }
 

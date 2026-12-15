@@ -128,6 +128,12 @@ public final class ModNetwork {
                 ClientState.arts = payload.arts();
             });
         });
+        registrar.playBidirectional(DuelPayload.TYPE, DuelPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.Taijutsu.onPayload(player, payload);
+                else net.chakrajutsu.client.Duel.onPayload(payload);
+            });
+        });
         registrar.playToClient(AimLocksPayload.TYPE, AimLocksPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.AimMarks.set(payload.ids(), payload.locks()));
         });

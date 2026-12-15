@@ -81,6 +81,17 @@ public class CastState {
     public int locksSent;
     /** Бросок начат в воздухе: Санин выпустит веер, даже если к броску уже приземлился. */
     public boolean throwAir;
+    /** Тайдзюцу (Taijutsu): с кем бой (номер существа, −1 — ни с кем), очки атаки, линии и защиты; кого ждёт рывок и до какого тика. */
+    public int duelWith = -1, duelPending = -1;
+    public long duelPendingUntil;
+    public boolean duelPendingKunai;
+    public float duelAttack, duelLine, duelDefense;
+    /** Сытость на начало боя: в бою голод не тратится. */
+    public int duelFood;
+    public float duelSaturation, duelExhaustion;
+    /** Раны частей тела 0…1 (Taijutsu.HEAD…RIGHT_LEG); сколько отослали клиенту. */
+    public final float[] wounds = new float[6];
+    public float woundsSent = -1f;
     /** Замахнулся кунаем: в этот тик он вылетит из руки (0 — не бросает). */
     public long throwAt;
     /** Бросает из-под печати заряда: чакра куная уходит с ним, а не гаснет. */
