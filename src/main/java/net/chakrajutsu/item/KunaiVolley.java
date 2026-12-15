@@ -134,6 +134,7 @@ public final class KunaiVolley {
         float chance = chance(shuriken);
         List<net.minecraft.world.item.ItemStack> pool = pool(p, held);
         CastState st0 = p.getData(ModAttachments.CAST);
+        order = 0;
         boolean air = st0.throwAir || !p.onGround();
         if (air && chance > 0f) { // в прыжке кунаи делятся на несколько бросков
             int rest = Math.max(1, airThrows(shuriken) - st0.airThrows);
@@ -156,6 +157,7 @@ public final class KunaiVolley {
                 Vec3 bounce = bounce(p, t);
                 if (bounce == null) continue;
                 ThrownKunai_bounce(p, pool.get(thrown), pool.get(thrown + 1), bounce, t, speed);
+                order++;
                 aimed.add(t.getId());
                 behind |= to.normalize().dot(p.getLookAngle()) < 0;
                 left -= 2;
@@ -174,6 +176,7 @@ public final class KunaiVolley {
                 aim = aim.add(side.scale(Mth.lerp(p.getRandom().nextFloat(), MISS_LOW, MISS_HIGH)));
             }
             shoot(p, pool.get(thrown), aim.subtract(p.getEyePosition()), speed, 0f, false);
+            order++;
             aimed.add(t.getId());
             left--;
             thrown++;
@@ -190,6 +193,7 @@ public final class KunaiVolley {
                     aim = aim.add(side.scale(Mth.lerp(p.getRandom().nextFloat(), MISS_LOW, MISS_HIGH)));
                 }
                 shoot(p, pool.get(thrown), aim.subtract(p.getEyePosition()), speed, 0f, false);
+                order++;
                 aimed.add(t.getId());
                 behind |= to.normalize().dot(p.getLookAngle()) < 0;
                 left--;
@@ -202,6 +206,7 @@ public final class KunaiVolley {
             for (int i = 0; i < n; i++) {
                 float yaw = p.getYRot() + FAN_WIDTH * ((i + 0.5f) / n - 0.5f);
                 shoot(p, pool.get(thrown + i), Vec3.directionFromRotation(p.getXRot() + 4f * (i % 2), yaw), speed, spread, false);
+                order++;
             }
             thrown += n;
         }
@@ -262,8 +267,32 @@ public final class KunaiVolley {
         ThrownKunai k = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
         k.shoot(dir.x, dir.y, dir.z, speed, spread);
         if (straight) k.setNoGravity(true);
-        p.level().addFreshEntity(k);
+        if (order == 0) p.level().addFreshEntity(k);
+        else QUEUE.add(new Queued(k, p, p.getEyePosition(), p.serverLevel().getGameTime() + (long) order * STAGGER));
         return k;
+    }
+
+    /** Несколько кунаев за один бросок вылетают друг за другом, а не разом: столько тиков между соседними. */
+    public static final int STAGGER = 2;
+    /** Который по счёту кунай этого броска (0 — летит сразу). */
+    private static int order;
+    private record Queued(ThrownKunai k, ServerPlayer owner, Vec3 eye, long due) {}
+    private static final List<Queued> QUEUE = new ArrayList<>();
+
+    /** Выпускает кунаи из очереди, когда подошёл их тик: из того места, где бросающий сейчас (направление прежнее). */
+    @SubscribeEvent
+    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        if (QUEUE.isEmpty()) return;
+        var it = QUEUE.iterator();
+        while (it.hasNext()) {
+            Queued q = it.next();
+            if (q.k().level().getGameTime() < q.due()) continue;
+            it.remove();
+            // Ушёл из мира — кунай всё равно летит (уже списан), но с того места, где был бросок.
+            if (!q.owner().isRemoved() && q.owner().level() == q.k().level())
+                q.k().setPos(q.k().position().add(q.owner().getEyePosition().subtract(q.eye())));
+            q.k().level().addFreshEntity(q.k());
+        }
     }
 
     /** Пара для рикошета: первый летит к точке и оттуда — к цели, второй встречает его там и отлетает в сторону. */
