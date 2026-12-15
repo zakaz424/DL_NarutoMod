@@ -16,6 +16,7 @@
 - You turn upside down while charging a kunai only when there are more than 5 blocks of air below you.
 - Sannin's fan in a jump hits everyone around whose chakra they see, including behind them, thrown backhand over the shoulder for those behind. Kunai from the hotbar are split between several throws per jump: one at Jonin, up to three at Sannin.
 - The red strike mark at the crosshair now shows whenever a dash to an enemy is available, not only in tempo.
+- Several kunai from one throw leave one after another, every 0.1 s, not all at once.
 
 **RU**
 - Тайдзюцу: атака снова на ЛКМ, защита на ПКМ. Названия клавиш тоже поменялись, поэтому новые клавиши по умолчанию работают, даже если 0.8.0 сохранила старые.
@@ -30,6 +31,7 @@
 - Прицел на несколько целей: до Санина — стойка и Shift, Санин сводит одной стойкой. Обычная защитная стойка больше не показывает другим красные штрихи.
 - Переворот вниз головой при зарядке куная — только если под тобой больше 5 блоков пустоты.
 - Красный значок удара у прицела теперь виден всегда, когда доступен рывок к врагу, а не только в темпе.
+- Несколько кунаев одного броска вылетают по очереди, раз в 0,1 с, а не разом.
 - Веер Санина в прыжке бьёт по всем вокруг, чью чакру он видит, в том числе за спиной: туда кунай уходит рукой из-за спины. Кунаи из хотбара делятся на несколько бросков за прыжок: у Джонина один, у Санина до трёх.
 ## 0.8.0-alpha
 
