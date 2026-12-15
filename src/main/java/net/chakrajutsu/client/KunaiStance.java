@@ -57,20 +57,23 @@ public final class KunaiStance {
     private static final float[] GUARD = {-0.85f, -0.2f, 0.1f, -0.9f, -0.35f, 0f};
     /**
      * Три движения броска (KunaiThrow.style): 0 — как Наруто: кунай у другого плеча, рука поперёк груди, хлёст тыльной стороной в сторону;
-     * 1 — как Асума: рука высоко над головой, мах вперёд и в сторону, вторая рука назад; 2 — как Саске и Итачи: из-за головы сверху вниз.
+     * 1 — как Асума: рука высоко над головой, мах вперёд и в сторону, вторая рука назад; 2 — как Саске и Итачи: из-за головы сверху вниз;
+     * 3 — веер, как у Итачи: обе руки скрещены перед лицом, кунаи между пальцами, резко разводит руки в стороны и вниз, крутясь вокруг себя.
      */
-    private static final float[][] DRAWN = {{-1.45f, -0.95f, 0f, 0f, 0f, -1.9f}, {-2.95f, 0.05f, 0.25f, -0.35f, 0f, 0f}, {-2.75f, 0.1f, 0.3f, -1.35f, 0f, 0f}},
-            THROWN = {{-1.5f, 1.25f, 0f, 0f, 0f, 0f}, {-1.35f, 0.5f, 0f, -0.05f, 0f, 0f}, {-0.75f, -0.15f, 0f, -0.05f, 0f, 0f}};
+    private static final float[] CROSSED = {-1.95f, -0.75f, 0f, -0.9f, 0f, 0f}, SPREAD = {-0.55f, 0.3f, 1.1f, 0f, 0f, 0f};
+    private static final float[][] DRAWN = {{-1.45f, -0.95f, 0f, 0f, 0f, -1.9f}, {-2.95f, 0.05f, 0.25f, -0.35f, 0f, 0f}, {-2.75f, 0.1f, 0.3f, -1.35f, 0f, 0f}, CROSSED},
+            THROWN = {{-1.5f, 1.25f, 0f, 0f, 0f, 0f}, {-1.35f, 0.5f, 0f, -0.05f, 0f, 0f}, {-0.75f, -0.15f, 0f, -0.05f, 0f, 0f}, SPREAD};
     /** Вторая рука: согнута у бока, кулак назад; при броске локоть уходит дальше. */
     private static final float[] BACK = {0.7f, 0f, 0.2f, -1.6f, 0f, 0f};
-    private static final float[][] BACK_THROW = {BACK, {0.9f, 0f, 0.35f, -0.2f, 0f, 0f}, {0.95f, 0f, 0.25f, -1.5f, 0f, 0f}};
+    private static final float[][] BACK_DRAWN = {BACK, BACK, BACK, CROSSED},
+            BACK_THROW = {BACK, {0.9f, 0f, 0.35f, -0.2f, 0f, 0f}, {0.95f, 0f, 0.25f, -1.5f, 0f, 0f}, SPREAD};
     /** Куда смотрит остриё (для правой руки: вбок к середине, вверх, вперёд) в стойке, в замахе и в броске. */
     private static final float[] BLADE_GUARD = {-0.85f, -0.3f, -0.35f};
-    private static final float[][] BLADE_DRAWN = {{0.85f, 0.1f, 0.25f}, {0f, 1f, 0.1f}, {0f, 0.8f, -0.6f}},
-            BLADE_THROWN = {{0.05f, 0.05f, 1f}, {0.05f, 0.05f, 1f}, {0.05f, -0.3f, 1f}};
+    private static final float[][] BLADE_DRAWN = {{0.85f, 0.1f, 0.25f}, {0f, 1f, 0.1f}, {0f, 0.8f, -0.6f}, {-0.6f, 0.6f, 0.2f}},
+            BLADE_THROWN = {{0.05f, 0.05f, 1f}, {0.05f, 0.05f, 1f}, {0.05f, -0.3f, 1f}, {-0.3f, -0.3f, 1f}};
     /** Поворот корпуса плечом вперёд (радианы): стойка, замах, бросок. */
     private static final float TWIST_GUARD = -0.35f;
-    private static final float[] TWIST_DRAWN = {-0.6f, 0.35f, 0.2f}, TWIST_THROWN = {0.35f, -0.5f, -0.45f};
+    private static final float[] TWIST_DRAWN = {-0.6f, 0.35f, 0.2f, 0f}, TWIST_THROWN = {0.35f, -0.5f, -0.45f, 0f};
     /** Колени согнуты: таз ниже на столько пикселей, стопы вперёд и назад от него. */
     private static final float DROP = 2.3f, STEP = 4.6f, WIDE = 0.15f, BONE = 6f;
 
@@ -166,7 +169,7 @@ public final class KunaiStance {
     private static void release(AbstractClientPlayer p, KunaiItem kunai) {
         p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
         useLatch = true;
-        int style = net.chakrajutsu.item.KunaiThrow.style(ClientState.shuriken, p.getXRot());
+        int style = net.chakrajutsu.item.KunaiThrow.style(ClientState.shuriken, p.getXRot(), net.chakrajutsu.item.KunaiVolley.inHotbar(p) > 1 && (!p.onGround() || AimMarks.any()));
         thrown(p.getId(), style);
         PacketDistributor.sendToServer(new KunaiThrowPayload(p.getId(), style));
     }
@@ -262,8 +265,8 @@ public final class KunaiStance {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onFlipPre(RenderPlayerEvent.Pre event) {
         if (!(event.getEntity() instanceof AbstractClientPlayer p)) return;
-        float k = ease(flip(p));
-        if (k <= 0.001f) return;
+        float k = ease(flip(p)), turn = spin(p);
+        if (k <= 0.001f && turn == 0f) return;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         FLIPPED.add(p.getId());
@@ -271,8 +274,17 @@ public final class KunaiStance {
         Vector3f forward = new Vector3f(-Mth.sin(yaw), 0f, Mth.cos(yaw));
         float mid = p.getBbHeight() * 0.5f;
         ps.translate(0f, mid, 0f);
+        if (turn != 0f) ps.mulPose(new Quaternionf().rotationY(turn));
         ps.mulPose(new Quaternionf().rotationAxis(Mth.PI * k, forward));
         ps.translate(0f, -mid, 0f);
+    }
+
+    /** Веер: пока руки разводятся, тело делает оборот вокруг себя (вниз головой — вокруг той же вертикали). */
+    private static float spin(AbstractClientPlayer p) {
+        State s = STATES.get(p.getId());
+        if (s == null || s.style != 3) return 0f;
+        float t = time(s);
+        return t < PULL || t > HOLD ? 0f : Mth.TWO_PI * ease((t - PULL) / (HOLD - PULL));
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -340,7 +352,7 @@ public final class KunaiStance {
     }
 
     private static void arm(ModelPart part, State s, boolean blade, int side, float pitch) {
-        float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK, BACK_THROW[s.style]);
+        float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK_DRAWN[s.style], BACK_THROW[s.style]);
         float w = ease(s.weight), follow = blade ? pitch * at(s, 0.5f, 0.3f, 1f) : 0f;
         part.xRot = Mth.lerp(w, part.xRot, a[0] + follow);
         part.yRot = Mth.lerp(w, part.yRot, a[1] * side);
@@ -358,19 +370,27 @@ public final class KunaiStance {
             HumanoidArm which = side > 0 ? HumanoidArm.RIGHT : HumanoidArm.LEFT;
             boolean blade = which == s.side;
             // Во второй руке что-то есть — она прямая: предмет в ней рисует ваниль.
-            float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK, BACK_THROW[s.style]);
+            float[] a = blade ? at(s, GUARD, DRAWN[s.style], THROWN[s.style]) : at(s, BACK, BACK_DRAWN[s.style], BACK_THROW[s.style]);
             float bend = !blade && !held(p, which).isEmpty() ? 0f : w;
             BentLimb arm = BentLimb.arm(side > 0, slim);
             arm.pose(side > 0 ? m.rightArm : m.leftArm, a[3] * bend, a[4] * bend * side, a[5] * bend * side);
             arm.render(ps, buffers, skin, light, overlay, p.isModelPartShown(side > 0 ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE));
-            if (blade && inHand(p, s)) {
+            boolean fan = s.style == 3 && time(s) < REST;
+            if ((blade || fan) && inHand(p, s)) {
                 float[] d = at(s, BLADE_GUARD, BLADE_DRAWN[s.style], BLADE_THROWN[s.style]);
-                Vector3f to = new Vector3f(d[0] * side, -d[1], -d[2]).rotateX(m.head.xRot * at(s, 0.5f, 0.3f, 1f));
-                ps.pushPose();
                 Vector3f fist = arm.end();
-                ps.translate(fist.x, fist.y, fist.z);
-                blade(ps, buffers, light, p, to, new Vector3f(0.45f * side, -1f, 0f), SIZE);
-                ps.popPose();
+                // Веер: все кунаи из хотбара между пальцами обеих рук (у чужого игрока видна только стопка в руке), лезвия расходятся.
+                int all = p == Minecraft.getInstance().player ? net.chakrajutsu.item.KunaiVolley.inHotbar(p)
+                        : Math.min(held(p, s.side).getCount(), net.chakrajutsu.item.KunaiVolley.FAN_MOST);
+                int here = !fan ? 1 : blade ? (all + 1) / 2 : all / 2;
+                for (int i = 0; i < here; i++) {
+                    float k = here == 1 ? 0f : (i / (float) (here - 1)) * 2f - 1f;
+                    Vector3f to = new Vector3f(d[0] * side + 0.35f * k * side, -d[1] + 0.2f * k, -d[2]).rotateX(m.head.xRot * at(s, 0.5f, 0.3f, 1f));
+                    ps.pushPose();
+                    ps.translate(fist.x, fist.y, fist.z);
+                    blade(ps, buffers, light, p, to, new Vector3f(0.45f * side, -1f, 0f), fan ? SIZE * 0.85f : SIZE);
+                    ps.popPose();
+                }
             }
         }
         if (!s.legs) return;
@@ -405,12 +425,12 @@ public final class KunaiStance {
 
     /** Кулак перед камерой {вбок от середины, вверх, вперёд со знаком минус, разворот руки°, наклон°}: стойка, замах, бросок; где ждёт за кадром. */
     private static final float[] EYE_GUARD = {0.17f, -0.2f, -0.52f, 15f, 0f};
-    private static final float[][] EYE_DRAWN = {{-0.12f, -0.12f, -0.45f, -40f, 0f}, {0.3f, 0.18f, -0.8f, 20f, 0f}, {0.34f, 0.06f, -0.78f, 25f, 0f}},
-            EYE_THROWN = {{0.6f, -0.14f, -0.68f, 30f, 0f}, {0.18f, -0.1f, -0.85f, 0f, 0f}, {0.05f, -0.32f, -0.78f, 0f, 0f}};
+    private static final float[][] EYE_DRAWN = {{-0.12f, -0.12f, -0.45f, -40f, 0f}, {0.3f, 0.18f, -0.8f, 20f, 0f}, {0.34f, 0.06f, -0.78f, 25f, 0f}, {-0.04f, 0.04f, -0.6f, -20f, 0f}},
+            EYE_THROWN = {{0.6f, -0.14f, -0.68f, 30f, 0f}, {0.18f, -0.1f, -0.85f, 0f, 0f}, {0.05f, -0.32f, -0.78f, 0f, 0f}, {0.62f, -0.45f, -0.62f, 40f, 0f}};
     /** Куда смотрит остриё перед камерой: {к середине, вверх, вперёд}. */
     private static final float[] EDGE_GUARD = {-0.85f, -0.1f, -0.35f};
-    private static final float[][] EDGE_DRAWN = {{0.9f, 0.1f, 0.3f}, {0f, 1f, -0.2f}, {0.1f, 0.8f, -0.5f}},
-            EDGE_THROWN = {{0.05f, 0.06f, 1f}, {0.05f, 0.06f, 1f}, {0.05f, -0.4f, 1f}};
+    private static final float[][] EDGE_DRAWN = {{0.9f, 0.1f, 0.3f}, {0f, 1f, -0.2f}, {0.1f, 0.8f, -0.5f}, {-0.5f, 0.8f, -0.1f}},
+            EDGE_THROWN = {{0.05f, 0.06f, 1f}, {0.05f, 0.06f, 1f}, {0.05f, -0.4f, 1f}, {0.05f, 0.06f, 1f}};
 
     /** true — эту руку нарисовала стойка. */
     static boolean renderFirstPerson(RenderHandEvent event, AbstractClientPlayer p) {

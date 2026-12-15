@@ -33,6 +33,7 @@ public final class KunaiThrow {
         st.throwAt = p.level().getGameTime() + KunaiItem.WINDUP_TICKS;
         st.throwHand = !charged ? p.getUsedItemHand() : stack == p.getMainHandItem() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         st.throwCharged = charged;
+        st.throwAir = !p.onGround();
         p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
         PacketDistributor.sendToPlayersTrackingEntity(p, new KunaiThrowPayload(p.getId(),
                 Math.min(Math.max(0, style), styleMost(p.getData(ModAttachments.CHAKRA).shuriken()))));
@@ -49,10 +50,16 @@ public final class KunaiThrow {
         if (!charged) st.weapon = st.weaponStack.getItem() instanceof KunaiItem ? 0f : st.weapon; // печать отпущена раньше броска
         ItemStack stack = p.getItemInHand(st.throwHand);
         if (!(stack.getItem() instanceof KunaiItem) || !p.isAlive() || p.isSpectator() || st.faint) return; // убрал из руки — не бросил
-        ThrownKunai kunai = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
         var chakra = p.getData(ModAttachments.CHAKRA);
-        kunai.shootFromRotation(p, p.getXRot(), p.getYRot(), 0f, KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()),
-                KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken()));
+        float speed = KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
+        if (KunaiVolley.release(p, stack, speed, spread)) {
+            chakra.trainShuriken(LEARN * 2);
+            p.level().playSound(null, p, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.8f, 1.4f);
+            p.awardStat(Stats.ITEM_USED.get(stack.getItem()));
+            return;
+        }
+        ThrownKunai kunai = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
+        kunai.shootFromRotation(p, p.getXRot(), p.getYRot(), 0f, speed, spread);
         chakra.trainShuriken(LEARN);
         p.level().addFreshEntity(kunai);
         p.level().playSound(null, kunai, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.7f, 1.6f);
@@ -63,18 +70,24 @@ public final class KunaiThrow {
     /** Движение броска по сюрикендзюцу: с Джонина — ещё из-за головы, с Санина — сверху вниз. */
     public static final float STYLE_OVERHEAD = 3f, STYLE_DOWN = 4f;
 
-    /** Самое мастерское движение, какое уже по силам. */
+    /** Самое мастерское движение, какое уже по силам (2 и 3 — у Санина). */
     public static int styleMost(float shuriken) {
         float s = net.chakrajutsu.chakra.Rank.controlScale(shuriken);
-        return s >= STYLE_DOWN ? 2 : s >= STYLE_OVERHEAD ? 1 : 0;
+        return s >= STYLE_DOWN ? 3 : s >= STYLE_OVERHEAD ? 1 : 0;
     }
 
     /** Каким движением бросить: новичок хлещет тыльной стороной; Джонин, целясь вверх, бросает из-за головы; Санин — сверху вниз. */
     public static int style(float shuriken, float pitch) {
+        return style(shuriken, pitch, false);
+    }
+
+    /** fan — в руке несколько кунаев, а Санин в воздухе или с прицелом на целях: веер из скрещённых рук (3). */
+    public static int style(float shuriken, float pitch, boolean fan) {
         int most = styleMost(shuriken);
         if (most == 0) return 0;
+        if (most == 3 && fan) return 3;
         if (pitch < -10f) return 1;
-        return most == 2 ? 2 : 0;
+        return most == 3 ? 2 : 0;
     }
 
     private KunaiThrow() {}

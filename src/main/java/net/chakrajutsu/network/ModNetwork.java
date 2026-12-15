@@ -128,6 +128,9 @@ public final class ModNetwork {
                 ClientState.arts = payload.arts();
             });
         });
+        registrar.playToClient(AimLocksPayload.TYPE, AimLocksPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.AimMarks.set(payload.ids(), payload.locks()));
+        });
         registrar.playToClient(SnapPayload.TYPE, SnapPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> payload.apply(ctx.player().level()));
         });

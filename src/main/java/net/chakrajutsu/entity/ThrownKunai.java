@@ -41,6 +41,12 @@ import org.joml.Vector3f;
  */
 public class ThrownKunai extends AbstractArrow {
     private static final float DAMAGE = 6f;
+    /** Падение за тик (KunaiVolley целится с поправкой на него). */
+    public static final double GRAVITY = 0.02;
+    /** Рикошет (KunaiVolley): где второй кунай встретит этот, к кому отсюда уйти и сам второй. Только на сервере. */
+    private Vec3 bounceAt;
+    private Entity bounceTo;
+    private ThrownKunai partner;
     /** Сколько сюрикендзюцу даёт попадание. */
     private static final float LEARN = 0.003f;
     /** Воткнутый лежит столько тиков (5 минут, как обычный предмет). */
@@ -178,9 +184,51 @@ public class ThrownKunai extends AbstractArrow {
     @Override
     public void tick() {
         if (level() instanceof ServerLevel level && !inGround) KunaiSense.tick(level, this);
+        if (!level().isClientSide && !inGround && bounceAt != null) bounceNow();
         if (!level().isClientSide && !inGround && !isNoPhysics()) strikeThrough();
         if (!isRemoved()) super.tick();
         if (!level().isClientSide) entityData.set(STUCK, inGround);
+    }
+
+    /** Санин: этот кунай в точке at встретит partner и рикошетом уйдёт к to. */
+    public void bounce(Vec3 at, Entity to, ThrownKunai partner) {
+        bounceAt = at;
+        bounceTo = to;
+        this.partner = partner;
+    }
+
+    /** Долетел до точки встречи: звон и искры, сам — к цели (с упреждением), второй отлетает в сторону и падает. */
+    private void bounceNow() {
+        Vec3 way = getDeltaMovement();
+        if (position().distanceTo(bounceAt) > way.length() + 0.05 && tickCount < 200) return;
+        Vec3 at = bounceAt;
+        bounceAt = null;
+        setPos(at);
+        setNoGravity(false);
+        if (level() instanceof ServerLevel level) {
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, at.x, at.y, at.z, 10, 0.1, 0.1, 0.1, 0.4);
+            level.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 6, 0.05, 0.05, 0.05, 0.3);
+            level.playSound(null, at.x, at.y, at.z, SoundEvents.ANVIL_LAND, net.minecraft.sounds.SoundSource.PLAYERS, 0.35f, 2f);
+        }
+        double speed = way.length();
+        if (bounceTo != null && bounceTo.isAlive()) {
+            Vec3 aim = bounceTo.getBoundingBox().getCenter();
+            double time = aim.distanceTo(at) / speed;
+            aim = aim.add(bounceTo.getDeltaMovement().multiply(1, 0, 1).scale(time)).add(0, 0.5 * GRAVITY * time * time, 0);
+            Vec3 dir = aim.subtract(at).normalize();
+            setDeltaMovement(dir.scale(speed));
+            float h = (float) dir.horizontalDistance();
+            setYRot((float) Math.toDegrees(Math.atan2(dir.x, dir.z)));
+            setXRot((float) Math.toDegrees(Math.atan2(dir.y, h)));
+            hasImpulse = true;
+        }
+        if (partner != null && partner.isAlive() && !partner.inGround) {
+            Vec3 off = partner.getDeltaMovement().subtract(way.scale(0.5)).add(0, 0.3, 0);
+            partner.setNoGravity(false);
+            partner.setDeltaMovement(off.normalize().scale(speed * 0.35));
+            partner.hasImpulse = true;
+        }
+        partner = null;
     }
 
     private void strikeThrough() {
@@ -245,7 +293,7 @@ public class ThrownKunai extends AbstractArrow {
 
     @Override
     protected double getDefaultGravity() {
-        return 0.02;
+        return GRAVITY;
     }
 
     @Override
