@@ -104,11 +104,18 @@ public final class KunaiStance {
         if (now == s.last) return s;
         float dt = s.last == 0 || now - s.last > 500 ? 1f : (now - s.last) / 1000f;
         s.last = now;
-        boolean using = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
+        boolean item = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem, charging = !item && chargesKunai(p);
+        boolean using = item || charging; // зарядка куная чакрой — та же стойка для броска
         if (using) {
             if (!s.using) s.since = now;
-            s.side = p.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
-            s.stack = p.getUseItem().copy();
+            if (item) {
+                s.side = p.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
+                s.stack = p.getUseItem().copy();
+            } else {
+                ItemStack w = net.chakrajutsu.jutsu.HandStrike.weapon(p);
+                s.side = w == p.getMainHandItem() ? p.getMainArm() : p.getMainArm().getOpposite();
+                s.stack = w.copy();
+            }
         }
         s.using = using;
         // Коротко нажал — отбивает: стойка держится всё окно отбивания, даже если кнопку уже отпустил.
@@ -212,11 +219,16 @@ public final class KunaiStance {
     /** Рука с кунаем сейчас в стойке или бросает (или присел после веера): остальные позы рук ждут. */
     /** Держит ПКМ-стойку с кунаем: пока не бросил, рывков нет (R, Ctrl+прыжок, мерцание, удар с налёта). */
     static boolean guards(net.minecraft.client.player.LocalPlayer p) {
-        return p.isUsingItem() && p.getUseItem().getItem() instanceof net.chakrajutsu.item.KunaiItem;
+        return p.isUsingItem() && p.getUseItem().getItem() instanceof net.chakrajutsu.item.KunaiItem || chargesKunai(p);
+    }
+
+    /** Заряжает кунай чакрой (печать руки с кунаем): стоит в стойке для броска. */
+    static boolean chargesKunai(AbstractClientPlayer p) {
+        return HandAnimation.charges(p) && net.chakrajutsu.jutsu.HandStrike.weapon(p).getItem() instanceof KunaiItem;
     }
 
     static boolean active(AbstractClientPlayer p) {
-        if (HandAnimation.poseOf(p)[0] != 0 || BodyPose.sit(p) > 0f || p.isSleeping() || p.isSwimming() || p.isFallFlying()) return false;
+        if (HandAnimation.poseOf(p)[0] != 0 && !chargesKunai(p) || BodyPose.sit(p) > 0f || p.isSleeping() || p.isSwimming() || p.isFallFlying()) return false;
         State s = update(p);
         return s.weight > 0.01f || s.kneel > 0.01f;
     }

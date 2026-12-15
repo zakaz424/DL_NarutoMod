@@ -110,9 +110,10 @@ public final class KunaiParry {
     /** В стойке и смотрит навстречу снаряду. Пока заносит руку для броска или складывает печати, отбить нечем. */
     private static boolean parries(ServerPlayer p, Vec3 way) {
         CastState st = p.getData(ModAttachments.CAST);
-        if (st.throwAt != 0 || st.handMode != HandPosePayload.NONE || hand(p) == null) return false;
+        boolean charging = st.handCharging && net.chakrajutsu.jutsu.Mobility.kunaiStance(p);
+        if (st.throwAt != 0 || st.handMode != HandPosePayload.NONE && !charging || hand(p) == null && !charging) return false;
         long now = p.level().getGameTime();
-        if (now >= st.parryUntil || !p.isUsingItem() && now >= st.parryFrom + KunaiItem.PARRY_TICKS) return false;
+        if (now >= st.parryUntil || !p.isUsingItem() && !charging && now >= st.parryFrom + KunaiItem.PARRY_TICKS) return false;
         double flat = way.horizontalDistance();
         if (flat < FLAT * way.length() || flat < 1.0E-4) return false;
         Vec3 look = Vec3.directionFromRotation(0, p.getYRot());

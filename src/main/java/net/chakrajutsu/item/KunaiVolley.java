@@ -75,9 +75,9 @@ public final class KunaiVolley {
         if (st.airThrows > 0 && (p.onGround() || p.isInWater()) && st.throwAt == 0) st.airThrows = 0;
         // Сводит прицел, когда целится: до Санина — стойка и присед (просто защитная стойка никого не пугает красными штрихами), Санин — сама стойка.
         float shuriken = p.getData(ModAttachments.CHAKRA).shuriken();
-        boolean aiming = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem && chance(shuriken) > 0f
+        boolean aiming = Mobility.kunaiStance(p) && chance(shuriken) > 0f
                 && (p.isShiftKeyDown() || Rank.controlScale(shuriken) >= AIM_FREE);
-        boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
+        boolean stance = Mobility.kunaiStance(p);
         if (stance && p.tickCount % 6 == 3) watch(p, st);
         if (!aiming && st.locks.isEmpty()) return;
         List<LivingEntity> seen = aiming ? inCone(p) : List.of();

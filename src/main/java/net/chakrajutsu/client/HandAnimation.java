@@ -258,6 +258,7 @@ public final class HandAnimation {
     // ------------------------------------------------------------------ от третьего лица
 
     static int[] poseOf(AbstractClientPlayer player) {
+        if (KunaiStance.chargesKunai(player)) return new int[]{HandPosePayload.NONE, -1}; // заряжает кунай — стоит в стойке для броска
         if (player != Minecraft.getInstance().player && grabSide(player) >= 0) return new int[]{HandPosePayload.GRAB, -1};
         return player == Minecraft.getInstance().player ? localPose()
                 : charges(player) ? new int[]{HandPosePayload.NONE, -1} : ClientState.pose(player.getId());

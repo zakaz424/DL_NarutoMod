@@ -292,7 +292,19 @@ public final class Mobility {
         if (mode == HandPosePayload.SEALING && st.handMode == HandPosePayload.NONE) dropBlock(p);
         st.handMode = mode;
         st.handSeal = seal;
+        boolean was = st.handCharging;
         st.handCharging = mode == HandPosePayload.HAND_FOCUS;
+        // Зарядка куная чакрой — та же стойка для броска: с её начала открывается окно отбивания, как от нажатия ПКМ.
+        if (st.handCharging && !was && HandStrike.weapon(p).getItem() instanceof net.chakrajutsu.item.KunaiItem kunai && !p.getCooldowns().isOnCooldown(kunai)) {
+            st.parryFrom = p.level().getGameTime();
+            st.parryUntil = st.parryFrom + net.chakrajutsu.chakra.Access.parryTicks(p.getData(ModAttachments.CHAKRA).shuriken());
+        }
+    }
+
+    /** Держит кунай в стойке: ПКМ или зарядка куная чакрой (она тоже ставит в стойку для броска). */
+    public static boolean kunaiStance(ServerPlayer p) {
+        if (p.isUsingItem() && p.getUseItem().getItem() instanceof net.chakrajutsu.item.KunaiItem) return true;
+        return p.getData(ModAttachments.CAST).handCharging && HandStrike.weapon(p).getItem() instanceof net.chakrajutsu.item.KunaiItem;
     }
 
     /** Блок в зубы не возьмёшь: начиная складывать печати, персонаж бросает его перед собой (можно подобрать). */
