@@ -263,7 +263,9 @@ public final class Taijutsu {
         if (!(event.getRayTraceResult() instanceof net.minecraft.world.phys.EntityHitResult hit) || !(hit.getEntity() instanceof ServerPlayer d)) return;
         if (!(k.getOwner() instanceof ServerPlayer a) || d.getData(ModAttachments.CAST).duelWith != a.getId()) return;
         event.setCanceled(true);
-        Vec3 rel = hit.getLocation().subtract(d.position());
+        // Куда войдёт: пересечение пути куная с телом (у попадания по существу точка — его ступни, не место удара).
+        Vec3 way = k.getDeltaMovement(), from = k.position().subtract(way.scale(2));
+        Vec3 rel = d.getBoundingBox().clip(from, k.position().add(way.scale(2))).orElse(d.getBoundingBox().getCenter()).subtract(d.position());
         float yaw = d.yBodyRot * Mth.DEG_TO_RAD;
         float u = (float) (rel.x * -Mth.cos(yaw) + rel.z * -Mth.sin(yaw)), v = Mth.clamp((float) rel.y, 0.1f, 1.9f);
         u = Mth.clamp(u, -0.45f, 0.45f);

@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.8.1-alpha
+
+**EN**
+- Taijutsu: attack is LMB again, defence is RMB. The key names changed too, so the new defaults apply even if 0.8.0 saved the old ones.
+- Taijutsu marks are flat round sprites that always face you. A point mark's ring closes in as time runs out. A line is a chain of dots, big and bright at the start and small at the end, so you can see where to begin. Lines stay at least 0.8 s and are shorter: about half a torso for a novice, up to one block at Sannin.
+- You can only attack the opponent's silhouette: head, torso with arms, legs. Off the body there is no attack and no point is spent.
+- Mirroring fixed: a hit on your left shoulder shows on your left, on the attacker's right shoulder.
+- The dash entry no longer hits at once: the first strike comes as a mark you can block.
+- A kunai thrown at your taijutsu opponent hangs in front of them as a separate "kunai" mark. Block it and it flies where you look, spread by kenjutsu. Miss it and it hits in full and wounds. After throwing and dashing in, the defender has to block both.
+- The attack points indicator is bigger and sits at the top of the screen. Field of view narrows a little during taijutsu. Walking during taijutsu is half speed, with no sprinting.
+- Taijutsu no longer turns your camera to the opponent after an attack. In the air, LMB is the dodge again, as it is outside a fight.
+- Fixed a crash when a taijutsu hit killed a player.
+- Locking onto several targets: below Sannin, hold the stance and Shift. Sannin locks on with the stance alone. A plain defensive stance no longer shows red streaks to others.
+- You turn upside down while charging a kunai only when there are more than 5 blocks of air below you.
+- Sannin's fan in a jump hits everyone around whose chakra they see, including behind them, thrown backhand over the shoulder for those behind. Kunai from the hotbar are split between several throws per jump: one at Jonin, up to three at Sannin.
+
+**RU**
+- Тайдзюцу: атака снова на ЛКМ, защита на ПКМ. Названия клавиш тоже поменялись, поэтому новые клавиши по умолчанию работают, даже если 0.8.0 сохранила старые.
+- Метки тайдзюцу — плоские круглые значки, всегда повёрнутые к тебе. Кольцо у метки-точки сжимается, пока уходит время. Линия — цепочка точек: у начала крупные и яркие, к концу мелкие, так видно, откуда вести. Линию видно не меньше 0,8 с, и она короче: у новичка примерно в полкорпуса, у Санина до блока.
+- Атаковать можно только по силуэту противника: голова, тело с руками, ноги. Мимо силуэта атаки нет, очко не тратится.
+- Зеркальность исправлена: удар в твоё левое плечо виден слева от тебя, на правом плече нападающего.
+- Вход в бой рывком больше не бьёт сразу: первый удар приходит меткой, его можно отбить.
+- Кунай, брошенный в противника по тайдзюцу, повисает перед ним отдельной меткой «кунай». Отбил — кунай летит туда, куда смотришь, с разбросом по кендзюцу. Не отбил — полный урон и рана. После броска с рывком защитнику придётся отбивать оба.
+- Индикатор очков атаки крупнее и вверху экрана. В тайдзюцу поле зрения немного уже. Ходьба в бою вдвое медленнее, бега нет.
+- Тайдзюцу больше не поворачивает камеру к противнику после атаки. В воздухе ЛКМ снова отскок, как вне боя.
+- Исправлен краш, когда удар в тайдзюцу убивал игрока.
+- Прицел на несколько целей: до Санина — стойка и Shift, Санин сводит одной стойкой. Обычная защитная стойка больше не показывает другим красные штрихи.
+- Переворот вниз головой при зарядке куная — только если под тобой больше 5 блоков пустоты.
+- Веер Санина в прыжке бьёт по всем вокруг, чью чакру он видит, в том числе за спиной: туда кунай уходит рукой из-за спины. Кунаи из хотбара делятся на несколько бросков за прыжок: у Джонина один, у Санина до трёх.
 ## 0.8.0-alpha
 
 **EN**
