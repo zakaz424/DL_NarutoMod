@@ -8,14 +8,28 @@
 - Wall-walking practice: below the Genin mark in control your feet slip off the wall after a moment. Each try teaches control, more the higher you got. While slipping, hit the wall with a kunai (LMB): a notch stays on the block for a minute, and the next try teaches 1.5 times more.
 - A new rank above Sannin: God of Shinobi. `/chakrajutsu level` knows it too (`god`, numbers up to 6).
 - Two more Russian language options: as in the 2x2 dub and as in the Ancord dub. Only names change; the rest of the game stays in regular Russian.
-
+- Throwing a kunai now depends on shurikenjutsu: a novice whips it backhand from under the other shoulder (like Naruto); from Jonin, aiming up, it goes overhead (like Asuma); a Sannin throws top-down (like Sasuke and Itachi).
+- Charging a kunai in the air (stance or hand seal) flips you upside down.
+- From the Jonin mark, holding the stance locks onto everyone in front of you: a red frame closes on each target, and the target sees red strokes from your side. The throw sends one kunai per target from the hotbar. Hit chance grows from 10% at Jonin to 70% at Sannin.
+- Sannin in the air with more than one kunai in the hotbar fans all of them between the fingers and throws them at once.
+- Sannin with at least 2 kunai in the hotbar hits a player behind cover whose chakra they can see: the second kunai strikes the first mid-air and ricochets it to the target.
+- A deflected projectile goes where you aim, with a spread set by kenjutsu: anywhere ahead for a novice, a few degrees at Chunin, dead on at Sannin.
+- Taijutsu: close combat between two players. Start with RMB on a player at arm's length, or RMB instead of LMB when a dash to them is available. Attack (RMB) at a body part, hold for a strong attack, drag a straight line to kick or slash across. Defend (LMB) by hitting the mirrored mark in time. Attack points come every 2 s, a line point every 5 s. Hits wound body parts: arms charge and seal slower, legs charge, run and jump slower, the torso takes more damage, the head more still. No healing, chakra regen or hunger during the fight. Keys are rebindable.
+- Shinobi arts: a new journal page and `/chakrajutsu level` entries for ninjutsu, genjutsu, taijutsu, kenjutsu, shurikenjutsu and the rest of the canon arts. Taijutsu, kenjutsu and shurikenjutsu work; the others are placeholders for now.
 **RU**
 - На Академии движения такие медленные, что в темп не войти вовсе: темп открывается с метки Генина в Скорости.
 - Колесо мыши уменьшает порцию чакры с самого начала: замедлиться можно и на Академии. Увеличивать её по-прежнему можно с метки Чунина в контроле.
 - Тренировка ходьбы по стенам: ниже метки Генина в контроле ступни через миг соскальзывают со стены. Каждая попытка учит контроль, тем больше, чем выше поднялся. Соскальзывая, ударь по стене кунаем (ЛКМ): на блоке на минуту останется зарубка, а следующая попытка научит в полтора раза сильнее.
 - Новый ранг выше Санина: Бог шиноби. Команда `/chakrajutsu level` тоже его знает (`бог`, числа до 6).
 - Ещё два варианта русского языка: как в озвучке 2x2 и как в озвучке Анкорда. Меняются только названия, остальная игра на обычном русском.
-## 0.7.5-alpha
+- Бросок куная зависит от сюрикендзюцу: новичок хлещет тыльной стороной из-под другого плеча (как Наруто); с Джонина, целясь вверх, бросает из-за головы (как Асума); Санин бросает сверху вниз (как Саске и Итачи).
+- Заряжаешь кунай в воздухе (стойка или печать руки) — летишь вниз головой.
+- С метки Джонина, пока держишь стойку, прицел сводится на всех, кто перед тобой: на каждой цели сжимается красная рамка, а цель видит красные полосы с твоей стороны. Бросок пускает по кунаю из хотбара в каждую цель. Шанс попасть растёт от 10% на Джонине до 70% на Санине.
+- Санин в воздухе, если в хотбаре больше одного куная, держит их все веером между пальцами и бросает разом.
+- Санин с минимум двумя кунаями в хотбаре попадает в игрока за укрытием, если видит его чакру: второй кунай бьёт в первый в воздухе, и тот рикошетом летит к цели.
+- Отбитый снаряд уходит в прицел с разбросом по кендзюцу: у новичка куда попало спереди, у Чунина на несколько градусов, у Санина ровно.
+- Тайдзюцу: бой вплотную двух игроков. Начать — ПКМ по игроку вплотную или ПКМ вместо ЛКМ, когда доступен рывок к нему. Атака (ПКМ) — по части тела, долгое нажатие — сильная, провести прямую — удар ногой или кунаем поперёк. Защита (ЛКМ) — успеть нажать зеркальную метку. Очко атаки раз в 2 с, очко линии раз в 5 с. Попадания ранят части тела: руки медленнее заряжаются и складывают печати, ноги медленнее заряжаются, бегают и прыгают, по телу урон больше, по голове ещё больше. В бою нет лечения, восстановления чакры и голода. Клавиши переназначаются.
+- Искусства шиноби: новая страница дневника и строки в `/chakrajutsu level` — ниндзюцу, гендзюцу, тайдзюцу, кендзюцу, сюрикендзюцу и остальные искусства канона. Работают тайдзюцу, кендзюцу и сюрикендзюцу, остальные пока заглушки.## 0.7.5-alpha
 
 **EN**
 - Clones no longer stare at you: they watch your enemy, and when there is none they guard, each looking outward its own way. Right after they appear and while you form seals they look where you look.
