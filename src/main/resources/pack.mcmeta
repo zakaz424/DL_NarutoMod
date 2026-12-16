@@ -1,0 +1,13 @@
+{
+  "pack": {
+    "description": "Chakra & Jutsu resources",
+    "pack_format": 34
+  },
+  "language": {
+    "ru_meme": {
+      "name": "Русский",
+      "region": "озвучка BANKETNIY",
+      "bidirectional": false
+    }
+  }
+}
