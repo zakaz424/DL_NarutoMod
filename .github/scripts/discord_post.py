@@ -99,7 +99,7 @@ def main() -> None:
     version = sys.argv[1]
     jar = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None
     url = os.environ.get("DISCORD_WEBHOOK", "").strip()
-    wanted = [l.strip().lower() for l in os.environ.get("DISCORD_LANGS", "ru,en").split(",") if l.strip()]
+    wanted = [l.strip().lower() for l in (os.environ.get("DISCORD_LANGS") or "ru,en").split(",") if l.strip()]
     mention = os.environ.get("DISCORD_MENTION", "").strip()
     link = os.environ.get("DISCORD_LINK", "").strip()
 
