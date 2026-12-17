@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.4.1-alpha
+
+Experimental build on top of 0.8.4, to compare with it. / Опытная сборка поверх 0.8.4 — для сравнения с ней.
+
+**EN**
+- Taijutsu marks (yours and the opponent's: points, lines, rings, your defence line) are drawn as part of the interface, not in the world. They still sit where the body part is on screen, but a mark that would go past the edge of the screen (or behind you) stays pressed against the edge, so you always see every mark. You still aim with the centre of the screen and can turn the camera freely. The slash flash stays in the world.
+- Sideways steps (A/D) are back in taijutsu, but only around the opponent: you walk in a circle around them at the same slow taijutsu pace, the distance does not change, and your view turns with the step so the opponent stays where they were on your screen. Forward and back work as before.
+
+**RU**
+- Метки тайдзюцу (свои и противника: точки, линии, кольца, своя линия защиты) рисуются интерфейсом, а не в мире. Они по-прежнему там, где на экране нужная часть тела, но метка, что ушла бы за край экрана (или за спину), прижимается к краю — все метки всегда видны. Водить так же центром экрана, камеру можно крутить. Вспышка разреза осталась в мире.
+- В тайдзюцу вернулся шаг вбок (A/D), но только вокруг противника: идёшь по кругу вокруг него так же медленно, как ходишь в бою, расстояние не меняется, а взгляд поворачивается вместе с шагом, и противник остаётся на том же месте экрана. Вперёд и назад — как раньше.
+
 ## 0.8.4-alpha
 
 **EN**

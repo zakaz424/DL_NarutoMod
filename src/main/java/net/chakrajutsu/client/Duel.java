@@ -444,15 +444,39 @@ public final class Duel {
         return (bx - ax) * (py - ay) - (by - ay) * (px - ax);
     }
 
-    /** В бою — только вперёд и назад. */
+    /**
+     * В бою — вперёд и назад так же медленно, а вбок (A/D) — только по кругу вокруг противника: расстояние до него не меняется,
+     * взгляд поворачивается вместе с шагом, и противник остаётся там же на экране.
+     */
     @SubscribeEvent
     public static void onInput(MovementInputUpdateEvent event) {
         if (!active()) return;
         var in = event.getInput();
+        float strafe = in.leftImpulse;
         in.leftImpulse = 0f;
         in.left = in.right = false;
         in.forwardImpulse *= WALK;
         event.getEntity().setSprinting(false);
+        if (strafe != 0f && event.getEntity() instanceof LocalPlayer p && other() instanceof Player o) orbit(p, o, Math.signum(strafe));
+    }
+
+    /** Шаг по кругу за тик (блоки) — как ходьба в бою, вдвое медленнее обычной. */
+    private static final double ORBIT = 0.1;
+
+    /** Шаг вбок по окружности с центром в противнике: side > 0 — влево. */
+    private static void orbit(LocalPlayer p, Player o, float side) {
+        if (!p.onGround() && !p.isInWater() && !ClientMovement.onWater()) return;
+        double rx = p.getX() - o.getX(), rz = p.getZ() - o.getZ(), r = Math.sqrt(rx * rx + rz * rz);
+        if (r < 0.3) return;
+        float yaw = p.getYRot() * Mth.DEG_TO_RAD;
+        double lx = Mth.cos(yaw), lz = Mth.sin(yaw); // «влево» у Minecraft
+        double tx = -rz / r, tz = rx / r;
+        double way = (tx * lx + tz * lz) * side >= 0 ? 1 : -1; // по касательной в сторону шага
+        double a = way * ORBIT / r, cos = Math.cos(a), sin = Math.sin(a);
+        double nx = rx * cos - rz * sin, nz = rx * sin + rz * cos; // тот же радиус, повернулся на угол a
+        Vec3 v = p.getDeltaMovement();
+        p.setDeltaMovement(o.getX() + nx - p.getX(), v.y, o.getZ() + nz - p.getZ());
+        p.setYRot(p.getYRot() + (float) Math.toDegrees(a)); // поворачивается вместе с шагом
     }
 
     @SubscribeEvent
@@ -484,8 +508,15 @@ public final class Duel {
         SlashFx.render(ps, cam); // вспышки разрезов видны всем, и вне своего боя
         ps.popPose();
         Player o = other();
+        HUD.clear();
         if (o == null || mc.options.hideGui) return;
         org.joml.Quaternionf turn = event.getCamera().rotation();
+        if (HUD_MARKS) { // метки — интерфейсом: запоминает, как мир ложится на экран, а рисует потом поверх всего (render)
+            toScreen.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
+            hudCam = cam;
+            hudUp = new Vec3(turn.transform(new org.joml.Vector3f(0, 1, 0)));
+        }
+        ringPass = false;
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
         var buffers = mc.renderBuffers().bufferSource();
@@ -528,6 +559,7 @@ public final class Duel {
             line(ps, dots, turn, world(o, guardFrom[0], guardFrom[1]), world(o, guardNow[0], guardNow[1]), 0.4f, 0.8f, 1f, 1f);
         buffers.endBatch(RenderType.entityTranslucentEmissive(DOT));
         VertexConsumer ring = buffers.getBuffer(RenderType.entityTranslucentEmissive(RING));
+        ringPass = true;
         for (Object[] x : rings) {
             float[] c = (float[]) x[2];
             sprite(ps, ring, turn, (Vec3) x[0], (float) x[1], c[0], c[1], c[2], c[3]);
@@ -547,6 +579,15 @@ public final class Duel {
 
     /** Линия — точки от начала (крупные, яркие) к концу (мелкие, бледнее): видно, откуда вести. */
     private static void line(PoseStack ps, VertexConsumer c, org.joml.Quaternionf turn, Vec3 a, Vec3 b, float r, float g, float bl, float alpha) {
+        if (HUD_MARKS) { // на экране: концы прижаты к краю каждый сам, цепочка точек — между ними по экрану
+            float[] pa = screen(a, LINE_HEAD), pb = screen(b, LINE_TAIL);
+            int n = Math.max(2, (int) Math.ceil(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / Math.max(2f, (pa[2] + pb[2]) * 0.9f)));
+            for (int k = 0; k <= n; k++) {
+                float f = k / (float) n;
+                HUD.add(new float[]{Mth.lerp(f, pa[0], pb[0]), Mth.lerp(f, pa[1], pb[1]), Mth.lerp(f, pa[2], pb[2]), r, g, bl, alpha * Mth.lerp(f, 1f, 0.55f), 0f});
+            }
+            return;
+        }
         int n = Math.max(2, (int) Math.ceil(a.distanceTo(b) / LINE_STEP));
         for (int k = 0; k <= n; k++) {
             float f = k / (float) n;
@@ -554,8 +595,72 @@ public final class Duel {
         }
     }
 
+    // ------------------------------------------------------------------ метки интерфейсом (0.8.4.1, опыт)
+
+    /**
+     * Метки тайдзюцу рисуются не в мире, а интерфейсом: место на теле проецируется на экран, а если оно за краем (или за спиной) —
+     * метка прижимается к краю экрана, поэтому всегда видна. Водят всё так же центром экрана.
+     */
+    static final boolean HUD_MARKS = true;
+    /** Что рисовать поверх экрана в этот кадр: {x, y, радиус (пиксели интерфейса), r, g, b, alpha, 1 — кольцо}. */
+    private static final java.util.List<float[]> HUD = new java.util.ArrayList<>();
+    private static final Matrix4f toScreen = new Matrix4f();
+    private static Vec3 hudCam = Vec3.ZERO, hudUp = new Vec3(0, 1, 0);
+    private static boolean ringPass;
+    /** Отступ от края экрана для прижатых меток; радиус метки на экране — в этих пределах. */
+    private static final float EDGE = 12f, MIN_R = 1.5f, MAX_R = 48f;
+
+    /** Точка мира на экране (пиксели интерфейса), прижатая к краю, и радиус кружка size блоков там: {x, y, r}. */
+    private static float[] screen(Vec3 at, float size) {
+        Minecraft mc = Minecraft.getInstance();
+        float gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight(), cx = gw / 2f, cy = gh / 2f;
+        float[] p = project(at, gw, gh), q = project(at.add(hudUp.scale(size)), gw, gh);
+        float r = p[2] > 0f && q[2] > 0f ? Mth.clamp((float) Math.hypot(q[0] - p[0], q[1] - p[1]), MIN_R, MAX_R) : 3f;
+        float dx = p[0] - cx, dy = p[1] - cy;
+        boolean behind = p[2] <= 0f;
+        if (behind && Math.abs(dx) + Math.abs(dy) < 1f) dy = 1f; // ровно за спиной — вниз
+        float sx = Math.abs(dx) < 1.0E-3f ? Float.MAX_VALUE : (cx - EDGE) / Math.abs(dx), sy = Math.abs(dy) < 1.0E-3f ? Float.MAX_VALUE : (cy - EDGE) / Math.abs(dy);
+        float s = Math.min(sx, sy);
+        if (behind || s < 1f) { // за краем или за спиной — на краю, в ту же сторону
+            p[0] = cx + dx * s;
+            p[1] = cy + dy * s;
+        }
+        return new float[]{p[0], p[1], r};
+    }
+
+    /** {x, y, 1 — перед камерой или −1 — за спиной}. */
+    private static float[] project(Vec3 at, float gw, float gh) {
+        org.joml.Vector4f v = new org.joml.Vector4f((float) (at.x - hudCam.x), (float) (at.y - hudCam.y), (float) (at.z - hudCam.z), 1f);
+        toScreen.transform(v);
+        float w = Math.abs(v.w) < 1.0E-4f ? 1.0E-4f : Math.abs(v.w);
+        float nx = v.x / w, ny = v.y / w; // делит на |w|: за спиной сторона (лево/право, верх/низ) остаётся верной
+        return new float[]{(nx * 0.5f + 0.5f) * gw, (0.5f - ny * 0.5f) * gh, v.w > 0f ? 1f : -1f};
+    }
+
+    /** Метки поверх экрана (вызывается из render вместе с очками). */
+    private static void renderHud(GuiGraphics g) {
+        if (HUD.isEmpty()) return;
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        for (float[] h : HUD) {
+            float r = h[2];
+            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(h[3], h[4], h[5], Mth.clamp(h[6], 0f, 1f));
+            g.pose().pushPose();
+            g.pose().translate(h[0] - r, h[1] - r, 0f);
+            g.pose().scale(2f * r / 16f, 2f * r / 16f, 1f);
+            g.blit(h[7] > 0f ? RING : DOT, 0, 0, 0f, 0f, 16, 16, 16, 16);
+            g.pose().popPose();
+        }
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+    }
+
     /** Плоский кружок лицом к камере. */
     private static void sprite(PoseStack ps, VertexConsumer c, org.joml.Quaternionf turn, Vec3 at, float size, float r, float g, float b, float alpha) {
+        if (HUD_MARKS) {
+            float[] s = screen(at, size);
+            HUD.add(new float[]{s[0], s[1], s[2], r, g, b, alpha, ringPass ? 1f : 0f});
+            return;
+        }
         Matrix4f m = ps.last().pose();
         float[][] corner = {{-1, -1, 0, 1}, {-1, 1, 0, 0}, {1, 1, 1, 0}, {1, -1, 1, 1}};
         for (float[] k : corner) {
@@ -583,6 +688,7 @@ public final class Duel {
      */
     public static void render(GuiGraphics g, DeltaTracker delta) {
         if (!active() || Minecraft.getInstance().options.hideGui) return;
+        if (HUD_MARKS) renderHud(g);
         int cx = g.guiWidth() / 2, y = 6, size = 8, small = 6, gap = 5;
         int slots = Math.max(3, (int) Math.ceil(attackMost - 1.0E-3f));
         int w = 3 * size + (slots - 3) * small + (slots - 1) * gap;
