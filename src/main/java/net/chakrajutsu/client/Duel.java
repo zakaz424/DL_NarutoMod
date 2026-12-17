@@ -446,7 +446,7 @@ public final class Duel {
 
     /**
      * В бою — вперёд и назад так же медленно, а вбок (A/D) — только по кругу вокруг противника: расстояние до него не меняется,
-     * взгляд поворачивается вместе с шагом, и противник остаётся там же на экране.
+     * а камера не поворачивается сама — взгляд остаётся под управлением игрока (только в варианте .1, см. ORBIT).
      */
     @SubscribeEvent
     public static void onInput(MovementInputUpdateEvent event) {
@@ -457,11 +457,13 @@ public final class Duel {
         in.left = in.right = false;
         in.forwardImpulse *= WALK;
         event.getEntity().setSprinting(false);
-        if (strafe != 0f && event.getEntity() instanceof LocalPlayer p && other() instanceof Player o) orbit(p, o, Math.signum(strafe));
+        // Обычный прыжок пробелом в бою запрещён; прыжки на чакре (пробел, пока копишь чакру) — как прежде.
+        if (!ClientEvents.charging()) in.jumping = false;
+        if (ORBIT && strafe != 0f && event.getEntity() instanceof LocalPlayer p && other() instanceof Player o) orbit(p, o, Math.signum(strafe));
     }
 
     /** Шаг по кругу за тик (блоки) — как ходьба в бою, вдвое медленнее обычной. */
-    private static final double ORBIT = 0.1;
+    private static final double ORBIT_STEP = 0.1;
 
     /** Шаг вбок по окружности с центром в противнике: side > 0 — влево. */
     private static void orbit(LocalPlayer p, Player o, float side) {
@@ -472,11 +474,10 @@ public final class Duel {
         double lx = Mth.cos(yaw), lz = Mth.sin(yaw); // «влево» у Minecraft
         double tx = -rz / r, tz = rx / r;
         double way = (tx * lx + tz * lz) * side >= 0 ? 1 : -1; // по касательной в сторону шага
-        double a = way * ORBIT / r, cos = Math.cos(a), sin = Math.sin(a);
+        double a = way * ORBIT_STEP / r, cos = Math.cos(a), sin = Math.sin(a);
         double nx = rx * cos - rz * sin, nz = rx * sin + rz * cos; // тот же радиус, повернулся на угол a
         Vec3 v = p.getDeltaMovement();
         p.setDeltaMovement(o.getX() + nx - p.getX(), v.y, o.getZ() + nz - p.getZ());
-        p.setYRot(p.getYRot() + (float) Math.toDegrees(a)); // поворачивается вместе с шагом
     }
 
     @SubscribeEvent
@@ -601,7 +602,9 @@ public final class Duel {
      * Метки тайдзюцу рисуются не в мире, а интерфейсом: место на теле проецируется на экран, а если оно за краем (или за спиной) —
      * метка прижимается к краю экрана, поэтому всегда видна. Водят всё так же центром экрана.
      */
-    static final boolean HUD_MARKS = true;
+    static final boolean HUD_MARKS = false;
+    /** Вариант .1: шаг вбок (A/D) в бою — по кругу вокруг противника; иначе вбок не ходят. */
+    static final boolean ORBIT = HUD_MARKS;
     /** Что рисовать поверх экрана в этот кадр: {x, y, радиус (пиксели интерфейса), r, g, b, alpha, 1 — кольцо}. */
     private static final java.util.List<float[]> HUD = new java.util.ArrayList<>();
     private static final Matrix4f toScreen = new Matrix4f();

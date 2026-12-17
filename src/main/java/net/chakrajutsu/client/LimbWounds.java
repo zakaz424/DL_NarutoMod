@@ -107,7 +107,7 @@ public final class LimbWounds {
                 case Taijutsu.LEFT_LEG -> m.leftLeg;
                 default -> m.rightLeg;
             };
-            float k = 0.06f;
+            float k = 0.016f; // едва заметно
             float seed = part * 1.7f + p.getId() * 0.13f;
             mp.xRot += k * Mth.sin(t * 0.071f + seed) * Mth.sin(t * 0.023f + seed * 3f);
             mp.zRot += k * 0.8f * Mth.sin(t * 0.093f + seed * 2f);

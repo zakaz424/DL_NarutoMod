@@ -14,6 +14,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Позы движений на чакре: после ванильной анимации руки и ноги ставит MoveAnim, стойку с кунаем — KunaiStance. Броня и предметы повторяют модель сами. */
 @Mixin(PlayerModel.class)
 public abstract class PlayerModelMixin {
+    /**
+     * Модель одна на всех игроков, а ванилла каждый кадр выставляет не все поля частей (наклон головы и корпуса вбок, сдвиги).
+     * Поэтому перед кадром все части возвращаются в исходную позу: поза удара, дрожь или рывок одного игрока не остаются на модели.
+     */
+    @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("HEAD"))
+    private void chakrajutsu$resetPose(LivingEntity entity, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch, CallbackInfo ci) {
+        PlayerModel<?> m = (PlayerModel<?>) (Object) this;
+        for (net.minecraft.client.model.geom.ModelPart part : new net.minecraft.client.model.geom.ModelPart[] {m.head, m.hat, m.body, m.jacket,
+                m.rightArm, m.leftArm, m.rightSleeve, m.leftSleeve, m.rightLeg, m.leftLeg, m.rightPants, m.leftPants}) part.resetPose();
+    }
+
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
     private void chakrajutsu$movePose(LivingEntity entity, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch, CallbackInfo ci) {
         if (entity instanceof AbstractClientPlayer p) {

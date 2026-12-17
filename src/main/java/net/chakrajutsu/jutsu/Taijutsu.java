@@ -287,6 +287,11 @@ public final class Taijutsu {
         if (firstStrike) open(a, b, DuelPayload.POINT, new float[]{0f, 1.1f, 0f, 1.1f}, false, kunai);
     }
 
+    /** Бой прерван снаружи (подмена). */
+    public static void stop(ServerPlayer p) {
+        end(p);
+    }
+
     private static void end(ServerPlayer p) {
         CastState st = p.getData(ModAttachments.CAST);
         if (st.duelWith < 0) return;
@@ -419,6 +424,10 @@ public final class Taijutsu {
         ServerPlayer a = at.attacker(), d = at.defender();
         resolved(at, false);
         if (!d.isAlive() || !a.isAlive()) return;
+        if (Substitution.escape(d, a)) { // взведённая подмена: удар ушёл в бревно, ран нет, бой прерван
+            if (at.shot() != null) at.shot().duelDrop();
+            return;
+        }
         CastState st = d.getData(ModAttachments.CAST);
         float base = (float) Math.max(1.0, a.getAttributeValue(Attributes.ATTACK_DAMAGE));
         float mult = (at.strong() ? STRONG_MULT : 1f) * (at.kind() == DuelPayload.LINE ? LINE_MULT : 1f) * ((at.zones() & 1 << HEAD) != 0 ? HEAD_MULT : 1f);

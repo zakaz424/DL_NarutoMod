@@ -17,8 +17,8 @@ import net.minecraft.world.entity.player.Player;
 public final class DuelAnim {
     private static final int PUNCH = net.chakrajutsu.network.DuelPayload.ANIM_PUNCH, KICK = net.chakrajutsu.network.DuelPayload.ANIM_KICK,
             SLASH = net.chakrajutsu.network.DuelPayload.ANIM_SLASH, BLOCK = net.chakrajutsu.network.DuelPayload.ANIM_BLOCK;
-    /** Длительность удара, разреза и блока (мс); доля времени, за которую рука или нога выходит до конца. */
-    private static final float PUNCH_MS = 320f, KICK_MS = 420f, SLASH_MS = 380f, BLOCK_MS = 360f, OUT = 0.35f;
+    /** Длительность удара, разреза и блока (мс). */
+    private static final float PUNCH_MS = 380f, KICK_MS = 500f, SLASH_MS = 430f, BLOCK_MS = 420f;
     /** Высота на теле (от ступней), выше которой удар в голову, ниже — в ноги. */
     private static final float HEAD_V = 1.45f, LEGS_V = 0.72f;
 
@@ -49,7 +49,33 @@ public final class DuelAnim {
         };
     }
 
-    /** Руки и ноги модели после ванильной анимации и поз движения. */
+    /** Фазы: замах до WIND, рывок до HIT (быстро, с замедлением в конце), удержание до HOLD, плавный возврат до конца. */
+    private static final float WIND = 0.22f, HIT = 0.36f, HOLD = 0.5f;
+
+    /** Замах: плавно набирается, в момент рывка быстро уходит. */
+    private static float wind(float t) {
+        if (t < WIND) return smooth(t / WIND);
+        if (t < HIT) return 1f - smooth((t - WIND) / (HIT - WIND));
+        return 0f;
+    }
+
+    /** Сам удар: резкий выход (ease-out), удержание и плавный возврат (ease-in-out). */
+    private static float strike(float t) {
+        if (t < WIND) return 0f;
+        if (t < HIT) {
+            float x = 1f - (t - WIND) / (HIT - WIND);
+            return 1f - x * x * x;
+        }
+        if (t < HOLD) return 1f;
+        return 1f - smooth((t - HOLD) / (1f - HOLD));
+    }
+
+    private static float smooth(float x) {
+        x = Mth.clamp(x, 0f, 1f);
+        return x * x * (3f - 2f * x);
+    }
+
+    /** Руки, ноги, корпус и голова модели после ванильной анимации и поз движения. */
     public static void pose(PlayerModel<?> m, Player p) {
         Anim a = ANIMS.get(p.getId());
         if (a == null) return;
@@ -58,53 +84,83 @@ public final class DuelAnim {
             if (t >= 1f) ANIMS.remove(p.getId());
             return;
         }
-        // Быстро выходит, медленнее возвращается.
-        float w = t < OUT ? Mth.sin(t / OUT * Mth.HALF_PI) : Mth.cos((t - OUT) / (1f - OUT) * Mth.HALF_PI);
+        float wu = wind(t), st = strike(t), any = Math.max(wu, st);
         boolean left = a.left();
-        ModelPart hit = left ? m.leftArm : m.rightArm, guard = left ? m.rightArm : m.leftArm;
-        float side = left ? -1f : 1f; // правая рука: к середине — отрицательный yRot
+        ModelPart hit = left ? m.leftArm : m.rightArm, free = left ? m.rightArm : m.leftArm;
+        ModelPart lead = left ? m.rightLeg : m.leftLeg, rear = left ? m.leftLeg : m.rightLeg; // шаг — нога напротив бьющей руки
+        float side = left ? -1f : 1f; // правая рука/нога: +1; наружу у правой — +zRot, у левой — -zRot
         switch (a.kind()) {
             case PUNCH -> {
                 float v = a.v0();
-                if (v >= HEAD_V) set(hit, w, -Mth.HALF_PI - 0.2f, -0.15f * side, 0f); // прямой в лицо
-                else if (v >= LEGS_V) set(hit, w, -1.3f, -0.35f * side, 0.15f * side); // снизу в корпус
-                else { // низкий, с наклоном
-                    set(hit, w, -0.75f, -0.2f * side, 0f);
-                    m.body.xRot = Mth.lerp(w, m.body.xRot, 0.35f);
+                // Замах: локоть назад, корпус отворачивается, вес на задней ноге.
+                to(hit, wu, 0.55f, 0.25f * side, 0.25f * side);
+                twist(m, 0.35f * side * wu - 0.55f * side * st);
+                // Удар: рука выходит по высоте цели, плечо вперёд, свободная рука назад для равновесия.
+                if (v >= HEAD_V) to(hit, st, -Mth.HALF_PI - 0.2f, -0.1f * side, 0f); // прямой в лицо
+                else if (v >= LEGS_V) to(hit, st, -1.3f, -0.3f * side, 0.15f * side); // снизу в корпус
+                else { // низкий, с глубоким наклоном
+                    to(hit, st, -0.7f, -0.2f * side, 0f);
+                    m.body.xRot += 0.3f * st;
+                    m.head.xRot += 0.2f * st;
                 }
-                set(guard, w, -1.1f, 0.5f * side, 0f);
-                m.body.yRot = Mth.lerp(w, m.body.yRot, -0.35f * side);
+                to(free, any, 0.5f * st - 0.9f * wu, 0f, -0.35f * side * st);
+                // Шаг вперёд передней ногой, толчок задней; корпус подаётся вперёд, голова — за ударом.
+                lead.xRot += -0.45f * st + 0.15f * wu;
+                rear.xRot += 0.35f * st - 0.1f * wu;
+                m.body.xRot += 0.14f * st - 0.06f * wu;
+                m.head.zRot += -0.12f * side * st;
+                m.head.xRot += 0.1f * st;
             }
             case KICK -> {
-                // Нога по ходу линии: вбок — с разворота, вверх — выше.
-                ModelPart leg = left ? m.leftLeg : m.rightLeg;
+                // Нога по ходу линии: вбок — с разворота, вверх — выше. Замах — колено к груди, удар — выпрямить.
+                ModelPart leg = left ? m.leftLeg : m.rightLeg, base = left ? m.rightLeg : m.leftLeg;
                 float du = a.u1() - a.u0(), up = Mth.clamp((a.v0() + a.v1()) * 0.5f, 0f, 2f);
-                set(leg, w, -0.9f - 0.45f * up, 0f, (0.5f + 0.4f * Mth.clamp(Math.abs(du) * 2f, 0f, 1f)) * side);
-                set(m.rightArm, w, -0.9f, 0.4f, 0f);
-                set(m.leftArm, w, -0.9f, -0.4f, 0f);
-                m.body.yRot = Mth.lerp(w, m.body.yRot, -0.5f * side);
+                float wide = Mth.clamp(Math.abs(du) * 2f, 0f, 1f);
+                to(leg, wu, -1.5f, 0.3f * side, 0.15f * side);
+                to(leg, st, -1.0f - 0.5f * up, 0f, (0.45f + 0.45f * wide) * side);
+                // Разворот корпуса на опорной ноге, корпус отклоняется от ноги назад.
+                twist(m, 0.25f * side * wu - (0.5f + 0.35f * wide) * side * st);
+                m.body.xRot += -0.25f * st + 0.1f * wu;
+                m.body.zRot += -0.12f * side * st;
+                base.xRot = Mth.lerp(any, base.xRot, 0.15f);
+                base.zRot += -0.12f * side * st;
+                // Руки в стороны для равновесия, голова смотрит на ногу.
+                to(m.rightArm, any, -0.5f - 0.3f * wu, 0.2f, 0.7f * st + 0.2f);
+                to(m.leftArm, any, -0.5f - 0.3f * wu, -0.2f, -0.7f * st - 0.2f);
+                m.head.zRot += 0.15f * side * st;
+                m.head.xRot += 0.15f * st;
             }
             case SLASH -> {
-                // Разрез вдоль линии: рука с кунаем проходит от её начала к концу (у точки — косо сверху вниз).
+                // Разрез вдоль линии: рука с кунаем с замаха за плечом проходит от начала линии к концу (у точки — косо сверху вниз).
                 ModelPart arm = m.rightArm;
                 float du = a.u1() - a.u0(), dv = a.v1() - a.v0();
                 if (Math.abs(du) + Math.abs(dv) < 0.05f) {
                     du = 0.3f;
                     dv = -0.3f;
                 }
-                float len = Mth.sqrt(du * du + dv * dv), s = Mth.clamp(t / 0.6f, 0f, 1f);
-                s = s * s * (3f - 2f * s);
-                float along = Mth.lerp(s, -1f, 1f);
-                // Взмах: по высоте — xRot, вбок — yRot; с замаха за плечом до конца разреза у другого бока.
-                float x = -Mth.HALF_PI - 0.6f * along * (dv / len), y = 0.9f * along * (du / len);
-                float k = Math.min(1f, w * 1.5f);
-                set(arm, k, x, y, 0.2f);
-                set(m.leftArm, k, -0.8f, 0.3f, 0f);
-                m.body.yRot = Mth.lerp(k, m.body.yRot, -0.3f * along * Math.signum(du == 0f ? 1f : du));
+                float len = Mth.sqrt(du * du + dv * dv), s = smooth(Mth.clamp((t - WIND * 0.6f) / 0.4f, 0f, 1f));
+                float along = Mth.lerp(s, -1.25f, 1f);
+                float x = -Mth.HALF_PI - 0.7f * along * (dv / len), y = 1.0f * along * (du / len);
+                float k = Math.min(1f, Math.max(wu, st) * 1.4f);
+                to(arm, k, x, y, 0.2f);
+                to(m.leftArm, k, 0.4f * s - 0.6f, 0.2f, -0.35f * s);
+                float turn = -0.45f * along * Math.signum(du == 0f ? 1f : du);
+                twist(m, turn * k);
+                m.leftLeg.xRot += -0.35f * k;
+                m.rightLeg.xRot += 0.3f * k;
+                m.body.xRot += 0.12f * k;
+                m.head.zRot += -0.1f * along * k;
             }
-            case BLOCK -> { // предплечья крест-накрест перед собой
-                set(m.rightArm, w, -1.9f, -0.55f, 0f);
-                set(m.leftArm, w, -1.9f, 0.55f, 0f);
+            case BLOCK -> {
+                // Присед с наклоном корпуса, предплечья крест-накрест перед лицом, голова прячется.
+                float w = Math.max(st, wu * 0.6f);
+                crouch(m, w);
+                to(m.rightArm, w, -2.0f, -0.6f, 0f);
+                to(m.leftArm, w, -2.0f, 0.6f, 0f);
+                m.body.zRot += 0.1f * side * w;
+                m.head.xRot += 0.35f * w;
+                m.rightLeg.xRot += -0.25f * w;
+                m.leftLeg.xRot += 0.2f * w;
             }
             default -> { }
         }
@@ -116,11 +172,41 @@ public final class DuelAnim {
         m.leftPants.copyFrom(m.leftLeg);
     }
 
-    private static void set(ModelPart part, float w, float x, float y, float z) {
+    /** Поворот корпуса: тело вокруг оси, плечи (руки) идут за ним по кругу. */
+    private static void twist(PlayerModel<?> m, float a) {
+        if (a == 0f) return;
+        m.body.yRot += a;
+        float sin = Mth.sin(a), cos = Mth.cos(a);
+        for (ModelPart arm : new ModelPart[] {m.rightArm, m.leftArm}) {
+            float x = arm.x, z = arm.z;
+            arm.x = x * cos + z * sin;
+            arm.z = -x * sin + z * cos;
+            arm.yRot += a;
+        }
+        m.head.yRot += a * 0.3f;
+    }
+
+    /** Присед долей w — как ванильный, но плавно. */
+    private static void crouch(PlayerModel<?> m, float w) {
+        if (m.crouching) return;
+        m.body.xRot += 0.5f * w;
+        m.rightArm.xRot += 0.4f * w;
+        m.leftArm.xRot += 0.4f * w;
+        m.head.y += 4.2f * w;
+        m.body.y += 3.2f * w;
+        m.rightArm.y += 3.2f * w;
+        m.leftArm.y += 3.2f * w;
+        m.rightLeg.z += 4f * w;
+        m.leftLeg.z += 4f * w;
+        m.rightLeg.y += 0.2f * w;
+        m.leftLeg.y += 0.2f * w;
+    }
+
+    private static void to(ModelPart part, float w, float x, float y, float z) {
+        if (w <= 0f) return;
         part.xRot = Mth.lerp(w, part.xRot, x);
         part.yRot = Mth.lerp(w, part.yRot, y);
         part.zRot = Mth.lerp(w, part.zRot, z);
     }
-
     private DuelAnim() {}
 }

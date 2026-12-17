@@ -95,6 +95,9 @@ public class CastState {
     public float duelSaturation, duelExhaustion;
     /** Раны частей тела 0…1 (Taijutsu.HEAD…RIGHT_LEG); сколько отослали клиенту. */
     public final float[] wounds = new float[6];
+    /** Подмена взведена до этого тика игры (0 — нет) и с такой силой (0…1). */
+    public long substituteUntil;
+    public float substitutePower;
     public float woundsSent = -1f;
     /** Замахнулся кунаем: в этот тик он вылетит из руки (0 — не бросает). */
     public long throwAt;

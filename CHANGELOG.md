@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.5-alpha
+
+**EN**
+- New technique: Substitution (Kawarimi). Seals: Ram → Boar → Ox → Dog → Snake. Once formed it stays ready for 15 seconds. The first blow that hits you in that time (weapon, arrow, kunai, technique, a mob's or a player's strike, an explosion; in taijutsu or out of it) does no damage: you instantly vanish backwards, away from where the blow came from, a few blocks to a free spot. If you carry a log (any wood), one log is left standing where you were and vanishes in smoke after a couple of seconds; without a log there is only smoke. In taijutsu the substitution also ends the fight. Small chakra cost; the more chakra and practice, the further you go. Learned and shown in the journal like the other techniques; a scroll exists too.
+- Model skew after taijutsu fixed: heads stayed tilted, arms and legs shifted, the second skin layer drifted off the legs. Every body part is now reset to its normal pose before each frame, so no strike, block, tremble or dash pose is left on the model.
+- Taijutsu animations are livelier and use the whole body: a wind-up before every strike, a fast strike with a slower return; the torso twists and the shoulder goes forward with the punch, the front leg steps in and the back leg pushes off, the free arm goes back for balance, the head follows the blow. A kick chambers the knee first, then the body turns on the support leg and leans away, with both arms out for balance. A kunai slash swings from behind the shoulder with a step. A block is a short crouch with the torso leaning in, forearms crossed in front of the face.
+- The slash flash (the long glowing spindle) is only for line attacks. A kunai point attack (LMB) now gives a short four-pointed glint (about 0.15 s) instead.
+- A broken body part trembles much less — barely noticeable.
+- No ordinary jumps (spacebar) during taijutsu. Chakra jumps work as before.
+- Kunai aim: several targets only while Shift is held, for everyone. Without Shift a Sannin's stance locks on one target only — the one closest to the crosshair — and earlier locks on others drop at once.
+
+**RU**
+- Новая техника: Подмена (Каварими). Печати: Баран → Кабан → Бык → Собака → Змея. Сложил — 15 секунд она наготове. Первый удар, что за это время по тебе попадёт (оружие, стрела, кунай, техника, удар моба или игрока, взрыв; в тайдзюцу и вне его), урона не наносит: ты мгновенно исчезаешь назад, прочь от удара, на несколько блоков, на свободное место. Если в инвентаре есть бревно (любого дерева), на твоём месте остаётся бревно и через пару секунд пропадает с дымом; бревна нет — только дым. В тайдзюцу подмена ещё и прерывает бой. Чакры тратит немного; чем больше чакры и опыта, тем дальше уходишь. Учится и видна в дневнике как другие техники, есть и свиток.
+- Исправлен перекос моделей после тайдзюцу: голова оставалась наклонённой, руки и ноги сдвинутыми, второй слой скина съезжал с ног. Теперь перед каждым кадром все части тела возвращаются в обычную позу, и поза удара, блока, дрожи или рывка на модели не остаётся.
+- Анимации тайдзюцу живее и задействуют всё тело: замах перед каждым ударом, быстрый удар и плавный возврат; корпус разворачивается и плечо уходит вперёд за ударом, передняя нога делает шаг, задняя толкается, свободная рука уходит назад для равновесия, голова идёт за ударом. Удар ногой — сперва колено к груди, потом разворот корпуса на опорной ноге с наклоном назад, руки в стороны. Разрез кунаем — взмах из-за плеча с шагом. Блок — короткий присед с наклоном корпуса, предплечья крест-накрест перед лицом.
+- Вспышка-разрез (длинное светящееся веретено) — только при атаке линией. При атаке кунаем в точку (ЛКМ) вместо неё — короткий блик-звёздочка о четырёх лучах (около 0,15 с).
+- Сломанная часть тела дрожит гораздо слабее — едва заметно.
+- Во время тайдзюцу обычный прыжок (пробел) запрещён. Прыжки на чакре — как раньше.
+- Прицел куная: несколько целей — только с зажатым Shift, у всех. Без Shift стойка Санина сводит прицел только на одну цель — ближайшую к прицелу, а прицел, сведённый раньше на других, сразу пропадает.
 ## 0.8.4.1-alpha
 
 Experimental build on top of 0.8.4, to compare with it. / Опытная сборка поверх 0.8.4 — для сравнения с ней.

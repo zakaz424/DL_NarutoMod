@@ -159,7 +159,7 @@ public final class JutsuEffects {
     }
 
     /** Исчез здесь, появился там: дым и свист в обеих точках. */
-    private static void vanish(ServerPlayer p, Vec3 to, float yaw, float pitch) {
+    static void vanish(ServerPlayer p, Vec3 to, float yaw, float pitch) {
         ServerLevel level = p.serverLevel();
         level.sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 1, p.getZ(), 14, 0.3, 0.6, 0.3, 0.03);
         level.sendParticles(ParticleTypes.POOF, p.getX(), p.getY() + 0.8, p.getZ(), 8, 0.25, 0.5, 0.25, 0.02);
@@ -171,7 +171,7 @@ public final class JutsuEffects {
         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 0.8f, 1.6f);
     }
 
-    private static boolean hazard(ServerLevel level, AABB box) {
+    static boolean hazard(ServerLevel level, AABB box) {
         return level.getBlockStates(box.inflate(0.0, -0.01, 0.0)).anyMatch(s -> s.is(net.minecraft.tags.BlockTags.FIRE)
                 || s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) || s.is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK))
                 || level.getBlockState(net.minecraft.core.BlockPos.containing(box.getCenter().x, box.minY - 0.5, box.getCenter().z))

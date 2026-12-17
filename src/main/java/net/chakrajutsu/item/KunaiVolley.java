@@ -80,7 +80,18 @@ public final class KunaiVolley {
         boolean stance = Mobility.kunaiStance(p);
         if (stance && p.tickCount % 6 == 3) watch(p, st);
         if (!aiming && st.locks.isEmpty()) return;
-        List<LivingEntity> seen = aiming ? inCone(p) : List.of();
+        List<LivingEntity> cone = aiming ? inCone(p) : List.of();
+        // Несколько целей — только с зажатым Shift (у всех, и у Санина). Без Shift Санин сводит одну — ближайшую к прицелу,
+        // а прицел, сведённый раньше на других, сразу пропадает.
+        if (aiming && !p.isShiftKeyDown()) {
+            Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+            LivingEntity best = cone.stream().max(java.util.Comparator.comparingDouble(
+                    (LivingEntity e) -> e.getBoundingBox().getCenter().subtract(eye).normalize().dot(look))).orElse(null);
+            cone = best == null ? List.of() : List.of(best);
+            int keep = best == null ? -1 : best.getId();
+            st.locks.keySet().removeIf(id -> id != keep);
+        }
+        List<LivingEntity> seen = cone;
         for (LivingEntity e : seen) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
         st.locks.replaceAll((id, v) -> seen.stream().anyMatch(e -> e.getId() == id) ? v : v - 1f / DROP_TICKS);
         st.locks.values().removeIf(v -> v <= 0f);

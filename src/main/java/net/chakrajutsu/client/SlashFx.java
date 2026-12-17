@@ -27,18 +27,22 @@ public final class SlashFx {
     /** Белый и голубой; у пропущенного разреза ореол красноватый. */
     private static final float[] WHITE = {1f, 1f, 1f}, ICE = {0.45f, 0.75f, 1f}, RED = {1f, 0.25f, 0.2f};
 
-    private record Fx(int entity, float u0, float v0, float u1, float v1, long start, boolean red, long seed) {}
+    /** Удар кунаем в точку — не разрез, а короткая вспышка-блик о четырёх лучах. */
+    private static final long POINT_MS = 150;
+
+    private record Fx(int entity, float u0, float v0, float u1, float v1, long start, boolean red, long seed, boolean point) {
+        long life() {
+            return point ? POINT_MS : LIFE_MS;
+        }
+    }
 
     private static final List<Fx> ALL = new ArrayList<>();
 
     /** Разрез по телу сущности entity от (u0, v0) до (u1, v1) в её координатах (как у меток тайдзюцу). */
     static void play(int entity, float u0, float v0, float u1, float v1, boolean red) {
-        if (Math.abs(u1 - u0) + Math.abs(v1 - v0) < 0.05f) { // удар в точку — короткий косой разрез через неё
-            float d = 0.2f;
-            u0 -= d; v0 += d; u1 += d; v1 -= d;
-        }
+        boolean point = Math.abs(u1 - u0) + Math.abs(v1 - v0) < 0.05f;
         long now = Util.getMillis();
-        ALL.add(new Fx(entity, u0, v0, u1, v1, now, red, now ^ entity * 31L));
+        ALL.add(new Fx(entity, u0, v0, u1, v1, now, red, now ^ entity * 31L, point));
     }
 
     static void clear() {
@@ -49,7 +53,7 @@ public final class SlashFx {
     static void render(PoseStack ps, Vec3 cam) {
         if (ALL.isEmpty()) return;
         long now = Util.getMillis();
-        ALL.removeIf(f -> now - f.start() > LIFE_MS);
+        ALL.removeIf(f -> now - f.start() > f.life());
         var level = Minecraft.getInstance().level;
         if (level == null || ALL.isEmpty()) return;
         var buffers = Minecraft.getInstance().renderBuffers().bufferSource();
@@ -57,10 +61,31 @@ public final class SlashFx {
         Matrix4f m = ps.last().pose();
         for (Fx f : ALL) {
             if (!(level.getEntity(f.entity()) instanceof LivingEntity e)) continue;
+            float t = (now - f.start()) / (float) f.life();
+            if (f.point()) {
+                flash(c, m, cam, Duel.world(e, f.u0(), f.v0()), t, f.red() ? RED : ICE, f.seed());
+                continue;
+            }
             Vec3 a = Duel.world(e, f.u0(), f.v0()), b = Duel.world(e, f.u1(), f.v1());
             draw(c, m, cam, a, b, (now - f.start()) / (float) LIFE_MS, f.red() ? RED : ICE, f.seed());
         }
         buffers.endBatch(RenderType.lightning());
+    }
+
+    /** Вспышка удара в точку: блик-звёздочка вспыхивает, чуть поворачивается и гаснет (t 0…1 за POINT_MS). */
+    private static void flash(VertexConsumer c, Matrix4f m, Vec3 cam, Vec3 at, float t, float[] glow, long seed) {
+        Vec3 view = cam.subtract(at);
+        if (view.lengthSqr() < 1.0E-6) return;
+        view = view.normalize();
+        Vec3 up = Math.abs(view.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 side = up.cross(view).normalize(), vert = view.cross(side).normalize();
+        float turn = 0.35f + 0.25f * t + (seed & 7) * 0.05f; // лучи косо, каждый раз немного иначе
+        Vec3 dir = vert.scale(Mth.cos(turn)).add(side.scale(Mth.sin(turn)));
+        Vec3 across = dir.cross(view).normalize();
+        float grow = t < 0.35f ? smooth(t / 0.35f) : 1f, fade = t < 0.35f ? 1f : 1f - smooth((t - 0.35f) / 0.65f);
+        float r = 0.07f + 0.13f * grow;
+        star(c, m, at, dir, across, r, fade, glow);
+        dot(c, m, at, dir, across, 0.025f + 0.025f * grow, fade, glow);
     }
 
     /** Один разрез в момент t (0…1). */
