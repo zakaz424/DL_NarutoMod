@@ -65,6 +65,13 @@ public final class Taijutsu {
     private static final int SURE = 60;
     /** Очко атаки и очко линии приходят раз в столько тиков; каждое место шкалы тайдзюцу сокращает их на эту долю. Больше MOST не копится. */
     public static final float ATTACK_PERIOD = 40f, LINE_PERIOD = 100f, PER_RANK = 0.06f, MOST_ATTACK = 3f, MOST_LINE = 1f;
+    /**
+     * Сверх MOST копится дальше, но каждое следующее очко — в SLOWER раз дольше предыдущего. Потолок растёт с тайдзюцу плавно:
+     * у Санина ещё EXTRA_ATTACK ударов и EXTRA_LINE линий.
+     */
+    public static final float SLOWER = 1.5f, EXTRA_ATTACK = 3f, EXTRA_LINE = 2f;
+    /** Линию можно начать вне силуэта, но не дальше этого (блоки) от него: засчитывается часть, что прошла по телу. */
+    public static final float LINE_REACH = 0.7f;
     /** Окно защиты (тики): основа, прибавка от тайдзюцу и от кендзюцу на всей шкале до Санина. */
     public static final float WINDOW = 12f, WINDOW_TAI = 10f, WINDOW_KEN = 5f;
     /** Кунай против пустых рук — держать дольше на столько тиков; сильная атака — держал не меньше STRONG тиков. */
@@ -109,6 +116,46 @@ public final class Taijutsu {
     /** Тиков на очко атаки (или линии) при таком тайдзюцу. */
     public static float period(float base, float taijutsu) {
         return base * (1f - PER_RANK * Math.min(Rank.controlScale(taijutsu), Rank.SANNIN.ordinal()));
+    }
+
+    /** Сколько очков атаки и линии можно накопить при таком тайдзюцу: от 3 и 1 у новичка до 6 и 3 у Санина, плавно. */
+    public static float mostAttack(float taijutsu) {
+        return MOST_ATTACK + EXTRA_ATTACK * Math.min(Rank.controlScale(taijutsu), Rank.SANNIN.ordinal()) / Rank.SANNIN.ordinal();
+    }
+
+    public static float mostLine(float taijutsu) {
+        return MOST_LINE + EXTRA_LINE * Math.min(Rank.controlScale(taijutsu), Rank.SANNIN.ordinal()) / Rank.SANNIN.ordinal();
+    }
+
+    /** Прибавка за тик: очки сверх base копятся медленнее, каждое следующее в SLOWER раз; больше most — нет. */
+    public static float grow(float pts, float most, float base, float period) {
+        if (pts >= most) return most;
+        int filling = (int) Math.floor(pts) + 1;
+        float slow = filling > base ? (float) Math.pow(SLOWER, filling - base) : 1f;
+        return Math.min(most, pts + 1f / (period * slow));
+    }
+
+    /**
+     * Линия по силуэту: от места, где она вошла в тело, до места, где вышла из него (или кончилась внутри). null — тела не задела.
+     * Начало может быть вне силуэта.
+     */
+    public static float[] trim(float u0, float v0, float u1, float v1) {
+        int steps = 32, first = -1, last = -1;
+        for (int i = 0; i <= steps; i++) {
+            float t = i / (float) steps;
+            if (onSilhouette(Mth.lerp(t, u0, u1), Mth.lerp(t, v0, v1))) {
+                if (first < 0) first = i;
+                last = i;
+            }
+        }
+        if (first < 0) return null;
+        float a = first / (float) steps, b = last / (float) steps;
+        return new float[]{Mth.lerp(a, u0, u1), Mth.lerp(a, v0, v1), Mth.lerp(b, u0, u1), Mth.lerp(b, v0, v1)};
+    }
+
+    /** Место (u, v) не дальше LINE_REACH от силуэта: отсюда можно начать линию. */
+    public static boolean nearSilhouette(float u, float v) {
+        return Math.abs(u) <= 0.52f + LINE_REACH && v >= -LINE_REACH && v <= 2.0f + LINE_REACH;
     }
 
     static int window(ServerPlayer defender) {
@@ -261,10 +308,16 @@ public final class Taijutsu {
         if (st.duelWith < 0 || !(p.level().getEntity(st.duelWith) instanceof ServerPlayer t)) return;
         boolean line = m.a() == DuelPayload.LINE;
         if (line ? st.duelLine < 1f : st.duelAttack < 1f) return;
-        if (!onSilhouette(m.at(0), m.at(1))) return; // мимо противника — атаки нет, очко цело
+        float u0 = m.at(0), v0 = m.at(1), u1 = m.at(2), v1 = m.at(3);
+        if (line) { // линию ведут и снаружи: в счёт идёт часть по телу, от входа до выхода
+            if (!nearSilhouette(u0, v0)) return;
+            float[] in = trim(u0, v0, u1, v1);
+            if (in == null) return; // тела не задела — атаки нет, очко цело
+            u0 = in[0]; v0 = in[1]; u1 = in[2]; v1 = in[3];
+        } else if (!onSilhouette(u0, v0)) return; // мимо противника — атаки нет, очко цело
         if (line) st.duelLine -= 1f;
         else st.duelAttack -= 1f;
-        float u0 = Mth.clamp(m.at(0), -0.6f, 0.6f), v0 = Mth.clamp(m.at(1), 0f, 2f), u1 = Mth.clamp(m.at(2), -0.6f, 0.6f), v1 = Mth.clamp(m.at(3), 0f, 2f);
+        u0 = Mth.clamp(u0, -0.6f, 0.6f); v0 = Mth.clamp(v0, 0f, 2f); u1 = Mth.clamp(u1, -0.6f, 0.6f); v1 = Mth.clamp(v1, 0f, 2f);
         if (line) { // не длиннее, чем позволяет тайдзюцу
             float most = lineLength(p.getData(ModAttachments.CHAKRA).art(Art.TAIJUTSU)), du = u1 - u0, dv = v1 - v0, len = Mth.sqrt(du * du + dv * dv);
             if (len > most) {
@@ -292,10 +345,11 @@ public final class Taijutsu {
         ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window, shot, d.level().getGameTime()));
         PacketDistributor.sendToPlayer(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f));
         // Нападающему — своя метка (полупрозрачная зелёная), чтобы не путать с чужими.
-        PacketDistributor.sendToPlayer(a, DuelPayload.of(DuelPayload.OUTGOING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f));
+        PacketDistributor.sendToPlayer(a, DuelPayload.of(DuelPayload.OUTGOING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f));
         if (shot == null) { // точка — рука, линия — нога, с кунаем — разрез
             int anim = kunai ? DuelPayload.ANIM_SLASH : kind == DuelPayload.LINE ? DuelPayload.ANIM_KICK : DuelPayload.ANIM_PUNCH;
-            anim(a, anim, at);
+            // Разрез: кого режут и каким видом удара — чтобы все видели вспышку клинка на его теле.
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(a, DuelPayload.of(DuelPayload.ANIM, a.getId(), 0, anim, at[0], at[1], at[2], at[3], d.getId(), kind));
         }
     }
 
@@ -441,8 +495,8 @@ public final class Taijutsu {
             return;
         }
         float tai = p.getData(ModAttachments.CHAKRA).art(Art.TAIJUTSU);
-        st.duelAttack = Math.min(MOST_ATTACK, st.duelAttack + 1f / period(ATTACK_PERIOD, tai));
-        st.duelLine = Math.min(MOST_LINE, st.duelLine + 1f / period(LINE_PERIOD, tai));
+        st.duelAttack = grow(st.duelAttack, mostAttack(tai), MOST_ATTACK, period(ATTACK_PERIOD, tai));
+        st.duelLine = grow(st.duelLine, mostLine(tai), MOST_LINE, period(LINE_PERIOD, tai));
         if (ModGameRules.duelDefensePoints(p.level())) st.duelDefense = Math.min(MOST_ATTACK, st.duelDefense + 1f / period(ATTACK_PERIOD, tai));
         // Голод в бою стоит.
         p.getFoodData().setFoodLevel(st.duelFood);
@@ -465,6 +519,22 @@ public final class Taijutsu {
         if (Math.abs(total - st.woundsSent) >= 0.02f || changed && total == 0f && st.woundsSent != 0f) {
             st.woundsSent = total;
             PacketDistributor.sendToPlayer(p, new DuelPayload(DuelPayload.WOUNDS, 0, 0, st.wounds.clone()));
+            // Раны видны и другим: из раненой части тела сочится кровь, сломанная — подрагивает (LimbWounds у клиентов).
+            PacketDistributor.sendToPlayersTrackingEntity(p, new DuelPayload(DuelPayload.LIMBS, p.getId(), 0, st.wounds.clone()));
+        }
+    }
+
+    /** Начал видеть раненого — узнаёт его раны. */
+    @SubscribeEvent
+    public static void onStartTracking(net.neoforged.neoforge.event.entity.player.PlayerEvent.StartTracking event) {
+        if (event.getTarget() instanceof ServerPlayer t && event.getEntity() instanceof ServerPlayer viewer) {
+            float[] w = t.getData(ModAttachments.CAST).wounds;
+            for (float x : w) {
+                if (x > 0f) {
+                    PacketDistributor.sendToPlayer(viewer, new DuelPayload(DuelPayload.LIMBS, t.getId(), 0, w.clone()));
+                    return;
+                }
+            }
         }
     }
 
@@ -482,7 +552,8 @@ public final class Taijutsu {
     }
 
     private static void sendState(ServerPlayer p, CastState st) {
-        PacketDistributor.sendToPlayer(p, DuelPayload.of(DuelPayload.STATE, st.duelWith, 0, st.duelAttack, st.duelLine, st.duelDefense));
+        float tai = p.getData(ModAttachments.CHAKRA).art(Art.TAIJUTSU);
+        PacketDistributor.sendToPlayer(p, DuelPayload.of(DuelPayload.STATE, st.duelWith, 0, st.duelAttack, st.duelLine, st.duelDefense, mostAttack(tai), mostLine(tai)));
     }
 
     /** В бою здоровье не восстанавливается. */

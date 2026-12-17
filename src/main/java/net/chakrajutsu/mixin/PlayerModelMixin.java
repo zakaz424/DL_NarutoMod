@@ -17,9 +17,11 @@ public abstract class PlayerModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
     private void chakrajutsu$movePose(LivingEntity entity, float limbSwing, float limbSwingAmount, float age, float headYaw, float headPitch, CallbackInfo ci) {
         if (entity instanceof AbstractClientPlayer p) {
+            MoveAnim.ninjaLegs((PlayerModel<?>) (Object) this, p);
             MoveAnim.pose((PlayerModel<?>) (Object) this, p);
             KunaiStance.pose((PlayerModel<?>) (Object) this, p);
             DuelAnim.pose((PlayerModel<?>) (Object) this, p);
+            net.chakrajutsu.client.LimbWounds.pose((PlayerModel<?>) (Object) this, p);
         }
     }
 }

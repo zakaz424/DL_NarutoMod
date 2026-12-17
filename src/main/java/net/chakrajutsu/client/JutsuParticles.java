@@ -25,6 +25,7 @@ public final class JutsuParticles {
         event.registerSpriteSet(ModParticles.CHAKRA.get(), s -> provider(s, Chakra::new));
         event.registerSpriteSet(ModParticles.KATON.get(), s -> provider(s, Katon::new));
         event.registerSpriteSet(ModParticles.STEAM.get(), s -> provider(s, Steam::new));
+        event.registerSpriteSet(ModParticles.BLOOD.get(), s -> provider(s, Blood::new));
         event.registerSpriteSet(ModParticles.MIST.get(), s -> {
             mistSprites = s;
             return provider(s, Mist::new);
@@ -80,6 +81,58 @@ public final class JutsuParticles {
         @Override
         public ParticleRenderType getRenderType() {
             return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+    }
+
+    /** Кровь: капля сперва чуть висит у тела, потом падает тёмно-красной; коснулась земли — маленькая клякса и пропала. */
+    private static final class Blood extends TextureSheetParticle {
+        private final SpriteSet sprites;
+        private int hang;
+
+        Blood(ClientLevel level, double x, double y, double z, double vx, double vy, double vz, SpriteSet sprites) {
+            super(level, x, y, z);
+            this.sprites = sprites;
+            xd = vx;
+            yd = vy;
+            zd = vz;
+            hang = 2 + random.nextInt(4);
+            lifetime = 60;
+            gravity = 0.06f;
+            quadSize = 0.035f + random.nextFloat() * 0.03f;
+            float dark = 0.75f + random.nextFloat() * 0.25f;
+            setColor(0.45f * dark, 0.02f, 0.03f);
+            alpha = 0.95f;
+            setSprite(sprites.get(0, 2));
+        }
+
+        @Override
+        public void tick() {
+            xo = x;
+            yo = y;
+            zo = z;
+            if (age++ >= lifetime) {
+                remove();
+                return;
+            }
+            if (hang > 0) { // набухает на теле
+                hang--;
+                return;
+            }
+            setSprite(sprites.get(1, 2));
+            yd -= gravity;
+            move(xd, yd, zd);
+            xd *= 0.9;
+            zd *= 0.9;
+            if (onGround) {
+                setSprite(sprites.get(2, 2));
+                if (lifetime > age + 6) lifetime = age + 6;
+                xd = zd = 0;
+            }
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_OPAQUE;
         }
     }
 

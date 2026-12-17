@@ -220,6 +220,27 @@ public final class MoveAnim {
         return (float) Math.cos(Math.max(0f, t) * STRIDE * 2f * Math.PI);
     }
 
+    /** Бег ниндзя: руки отведены назад (радианы), лишь чуть покачиваются (SWAY); шаг короткий и частый (QUICK шагов-циклов в секунду). */
+    private static final float ARMS_BACK = 1.25f, SWAY = 0.05f, QUICK = 2.8f;
+
+    private static float quick(float t) {
+        return (float) Math.cos(Math.max(0f, t) * QUICK * 2f * Math.PI);
+    }
+
+    /**
+     * Бег ниндзя на земле и по воде (BodyPose.run): ноги ванильного бега — короче шаг, руки рисует HandAnimation отведёнными назад.
+     * Без чакры — ванильная анимация.
+     */
+    public static void ninjaLegs(PlayerModel<?> m, Player p) {
+        float run = BodyPose.run(p) * (1f - weight(p));
+        if (run <= 0.01f) return;
+        float k = 1f - 0.45f * run;
+        m.rightLeg.xRot *= k;
+        m.leftLeg.xRot *= k;
+        m.rightPants.copyFrom(m.rightLeg);
+        m.leftPants.copyFrom(m.leftLeg);
+    }
+
     /** Поза движения id спустя t секунд; v — скорость, dir — куда летел последним. */
     private static void target(int id, float t, Vec3 v, Vec3 dir, float bodyYaw, float[] o, float[] body) {
         Vec3 look = Vec3.directionFromRotation(0, bodyYaw);
@@ -228,21 +249,22 @@ public final class MoveAnim {
         boolean back = hl > 0.2 && ahead < -0.4f, side = hl > 0.2 && Math.abs(ahead) <= 0.4f;
         // Наклон корпуса по ходу полёта; руки при этом вытянуты назад против скорости, а не торчат над спиной.
         float along = Math.min(LEAN_MAX, (float) (Math.PI / 2 - Math.asin(Mth.clamp(dir.y, -1, 1))) * LEAN), behind = Math.max(0.15f, 1.7f - along);
-        float run = stride(t);
+        float run = stride(t), quick = quick(t), sway = SWAY * quick;
         switch (id) {
+            // Прыжки на чакре — как бег ниндзя: тело почти не раскачивается, руки отведены назад и неподвижны, ноги — коротким шагом.
             case JUMP -> {
-                if (v.y > 0.05) arms(o, 0.75f, 0.4f, 0.75f, 0.4f).legs(o, -1.15f, 0.05f, 0.35f, 0.05f); // колено вверх, руки отброшены
-                else arms(o, -0.5f, 1.25f, -0.5f, 1.25f).legs(o, 0.5f * run - 0.1f, 0.12f, -0.5f * run - 0.1f, 0.12f); // падает: руки в стороны, ноги перебирают
-                body[0] = v.y > 0.05 ? 0.15f : 0f;
+                if (v.y > 0.05) arms(o, ARMS_BACK + sway, 0.25f, ARMS_BACK - sway, 0.25f).legs(o, -0.9f, 0.05f, 0.25f, 0.05f); // колено вверх
+                else arms(o, ARMS_BACK + sway, 0.25f, ARMS_BACK - sway, 0.25f).legs(o, 0.3f * quick - 0.1f, 0.06f, -0.3f * quick - 0.1f, 0.06f);
+                body[0] = v.y > 0.05 ? 0.3f : 0.25f;
             }
             case DASH -> {
-                arms(o, behind, 0.22f, behind, 0.22f).legs(o, 0.7f * run, 0.03f, -0.7f * run, 0.03f); // бег ниндзя по воздуху
+                arms(o, behind + sway, 0.22f, behind - sway, 0.22f).legs(o, 0.45f * quick, 0.03f, -0.45f * quick, 0.03f); // бег ниндзя по воздуху
                 body[0] = along;
             }
             case HOP -> {
-                if (side) arms(o, 0.2f, 1.1f, 0.2f, 1.1f).legs(o, 0.4f * run, 0.3f, -0.4f * run, 0.3f);
-                else arms(o, -0.9f * run, 0.15f, 1f * run, 0.2f).legs(o, 0.9f * run, 0.03f, -0.95f * run, 0.03f); // широкий шаг
-                body[0] = along * 0.6f;
+                if (side) arms(o, ARMS_BACK, 0.45f, ARMS_BACK, 0.45f).legs(o, 0.3f * quick, 0.25f, -0.3f * quick, 0.25f);
+                else arms(o, ARMS_BACK + sway, 0.25f, ARMS_BACK - sway, 0.25f).legs(o, 0.55f * quick, 0.03f, -0.55f * quick, 0.03f); // короткий быстрый шаг
+                body[0] = Math.max(0.25f, along * 0.6f);
             }
             case FLIP -> flip(o, body, t, v);
             case KICK -> {

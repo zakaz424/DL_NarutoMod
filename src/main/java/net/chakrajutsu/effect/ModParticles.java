@@ -18,6 +18,8 @@ public final class ModParticles {
     public static final Supplier<SimpleParticleType> KATON = PARTICLES.register("katon", () -> new SimpleParticleType(false));
     public static final Supplier<SimpleParticleType> MIST = PARTICLES.register("mist", () -> new SimpleParticleType(true));
     public static final Supplier<SimpleParticleType> STEAM = PARTICLES.register("steam", () -> new SimpleParticleType(false));
+    /** Капля крови из раненой части тела (тайдзюцу): тёмно-красная, падает вниз. */
+    public static final Supplier<SimpleParticleType> BLOOD = PARTICLES.register("blood", () -> new SimpleParticleType(false));
 
     /** Рассеянная чакра улетает: язычки расходятся в стороны и вверх. */
     public static void scatter(ServerLevel level, double x, double y, double z, int count, double radius) {

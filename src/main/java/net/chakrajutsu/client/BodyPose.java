@@ -174,14 +174,22 @@ public final class BodyPose {
     private static int[] target(Player p) {
         if (p == Minecraft.getInstance().player) {
             int side = ClientMovement.wallSide();
-            boolean running = side < 0 ? p.isSprinting() : ClientMovement.wallRunning();
+            // По воде на чакре — тоже бег ниндзя, даже без спринта: тело не раскачивается.
+            boolean running = side < 0 ? p.isSprinting() || ClientMovement.onWater() && moving(p, 0.12) : ClientMovement.wallRunning();
             boolean run = running && ClientState.legs > 1f && HandAnimation.localPose()[0] == 0;
             return new int[]{side, run ? 1 : 0};
         }
         int flags = ClientState.body(p.getId());
         int side = (flags & BodyStatePayload.SIDE_MASK) - 1;
-        boolean run = (flags & BodyStatePayload.RUN) != 0 && (side >= 0 || p.isSprinting()) && ClientState.pose(p.getId())[0] == 0;
+        boolean run = ((flags & BodyStatePayload.RUN) != 0 && (side >= 0 || p.isSprinting())
+                || (flags & BodyStatePayload.LEGS) != 0 && side < 0 && moving(p, 0.25) && !p.isCrouching()) && ClientState.pose(p.getId())[0] == 0;
         return new int[]{side, run ? 1 : 0};
+    }
+
+    /** Идёт заметно быстрее шага (блоков в тик по горизонтали). */
+    private static boolean moving(Player p, double min) {
+        double dx = p.getX() - p.xo, dz = p.getZ() - p.zo;
+        return dx * dx + dz * dz > min * min;
     }
 
     private static Blend update(Player p) {

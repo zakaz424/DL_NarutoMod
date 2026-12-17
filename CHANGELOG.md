@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.8.4-alpha
+
+**EN**
+- Kunai slash: no more chain of dots. A slash is now a solid glowing white-and-ice-blue streak that flashes only at the moment of the cut (about 0.35 s): a small four-pointed glint, a bright point with a thin line, a spindle that swells to its brightest with tiny branching sparks at the sides, then it thins, dims, breaks into 2–3 short pieces and vanishes. Everyone nearby sees it on the body being cut; the defender sees it where their marks are. A slash that was not parried flashes red.
+- Wounded body parts show on the body, for everyone: dark red drops seep from a wounded head, torso, arm or leg and fall to the ground; the worse the wound, the more and bigger the drops. A fully broken part trembles. No numbers or bars.
+- Thrown at high speed and carried along uncontrollably (knocked back, sliding, skimming low over the ground or water): over water a trail of splashes, white foam and bubbles rises behind you, over blocks — crumbs of the block under you and dust. The faster, the thicker.
+- Chakra running and chakra jumps no longer swing the arms: the arms stay pulled back and almost still, the body leans forward, the legs take short quick steps. Running on water with chakra counts too, even without sprinting. Without chakra the animation is vanilla.
+- Taijutsu aim fixed: the mark of your attack now lies exactly under the crosshair on the opponent's body, also when you look down at them from close up. Before, it drew lower than the crosshair, sometimes under their feet. Marks also follow the body smoothly.
+- Taijutsu line attack: start the line outside the opponent, near the body, and draw it into the part you want to hit or right through it. Only the part that crosses the body counts, and everything it crosses is hit. A line that never touches the body is no attack and costs no point. A point attack still has to be on the body.
+- Attack points pile up past 3 strikes and 1 line, but every extra point comes slower than the one before (each about 1.5 times longer). How many you can hold grows smoothly with taijutsu: up to 6 strikes and 3 lines at Sannin. The extra points show as smaller boxes and line segments in the indicator.
+
+**RU**
+- Разрез кунаем больше не цепочка точек. Теперь это сплошной светящийся бело-голубой росчерк, и вспыхивает он только в момент удара (около 0,35 с): маленький блик о четырёх лучах, яркая точка с тонкой линией, веретено, которое разгорается до самого яркого с мелкими ветвящимися искрами по бокам, а потом истончается, тускнеет, рвётся на 2–3 обрывка и пропадает. Все рядом видят его на теле того, кого режут; защитник — там же, где свои метки. Неотбитый разрез вспыхивает красным.
+- Раны частей тела видны на теле, всем: из раненой головы, тела, руки или ноги сочатся тёмно-красные капли и падают на землю; чем сильнее рана, тем их больше и они крупнее. Полностью сломанная часть тела подрагивает. Без цифр и полосок.
+- Когда тебя на большой скорости неуправляемо несёт (отбросило, скользишь, летишь низко над землёй или водой): по воде за тобой полосой встают брызги, белая пена и пузыри, по блокам — крошка блока под тобой и пыль. Чем быстрее, тем гуще.
+- Бег и прыжки на чакре больше не раскачивают руки: руки отведены назад и почти неподвижны, корпус наклонён вперёд, ноги — коротким частым шагом. Бег по воде на чакре — тоже, даже без спринта. Без чакры анимация ванильная.
+- Прицел в тайдзюцу исправлен: метка твоей атаки ложится ровно под прицел на теле противника, и когда смотришь на него сверху вблизи. Раньше она рисовалась ниже прицела, бывало — под ногами. Метки теперь плавно идут за телом.
+- Атака линией: линию начинают снаружи противника, рядом с телом, и ведут к той части тела, которую хотят ударить, или насквозь. В счёт идёт часть, что прошла по телу, и задето всё, через что она прошла. Линия, не коснувшаяся тела, — не атака, очко не тратится. Точка по-прежнему только по телу.
+- Очки атаки копятся больше 3 ударов и 1 линии, но каждое следующее сверх них — дольше предыдущего (примерно в 1,5 раза). Сколько можно накопить, плавно растёт с тайдзюцу: у Санина до 6 ударов и 3 линий. Запасные очки — квадратики и отрезки помельче в индикаторе.
+
 ## 0.8.3-alpha
 
 **EN**

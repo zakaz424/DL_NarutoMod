@@ -46,11 +46,18 @@ public final class Duel {
     private static final int LINE_TICKS = 7;
     /** Метку засчитывает, если прицел прошёл от неё не дальше MARK_R блоков; линию — если концы совпали с точностью LINE_TOL. */
     private static final double MARK_R = 0.3, LINE_TOL = 0.35;
-    /** Метка висит перед телом на столько блоков. */
-    private static final double FRONT = 0.4;
+    /**
+     * Поверхность тела — плоскость на столько блоков ближе к смотрящему, чем середина тела. Прицел ищет место на ней же, где рисуется
+     * метка, поэтому метка ложится ровно под прицел при любом наклоне взгляда.
+     */
+    private static final double SURFACE = 0.3;
 
     private static int opponent = -1;
     private static float attackPts, linePts, defensePts;
+    /** Сколько очков можно накопить сейчас (растёт с тайдзюцу); сверх 3 ударов и 1 линии копятся всё дольше. */
+    private static float attackMost = Taijutsu.MOST_ATTACK, lineMost = Taijutsu.MOST_LINE;
+    /** Доля тика для отрисовки: метки идут за телом плавно. */
+    private static float partial;
 
     private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai, boolean strong, boolean slash) {
         /** Разрез кунаем ещё только показан белой линией: отбивать рано. */
@@ -62,7 +69,7 @@ public final class Duel {
     private static final long SLASH_TELL_MS = Taijutsu.SLASH_TELL * 50L, LAND_MS = Taijutsu.LAND_DELAY * 50L;
     /** Пропущенные: красные, пока удар не дошёл (и ещё чуть-чуть). */
     private static final Map<Integer, Incoming> MISSED = new HashMap<>();
-    private static final float[] SLASH = {1f, 1f, 1f}, BLOOD = {0.9f, 0.05f, 0.05f};
+    private static final float[] BLOOD = {0.9f, 0.05f, 0.05f};
     /** Попала линия: лёгкий толчок камеры (градусов), гаснет за AIM_PUNCH_TICKS. */
     private static final float AIM_PUNCH = 3f;
     private static final int AIM_PUNCH_TICKS = 4;
@@ -103,7 +110,12 @@ public final class Duel {
                 attackPts = m.at(0);
                 linePts = m.at(1);
                 defensePts = m.at(2);
+                if (m.f().length > 4) {
+                    attackMost = m.at(3);
+                    lineMost = m.at(4);
+                }
             }
+            case DuelPayload.LIMBS -> LimbWounds.set(m.id(), m.f());
             case DuelPayload.INCOMING -> {
                 long t = Util.getMillis();
                 // Зеркально: удар в левое плечо защитника виден ему слева — на правом плече нападающего, который стоит к нему лицом.
@@ -118,16 +130,31 @@ public final class Duel {
                 OUTGOING.remove(m.id());
                 if (m.id() == guarding) guarding = -1;
                 if (m.a() == Taijutsu.MISSED) { // не отбил: краснеет, урон через полсекунды
+                    if (was != null && was.slash()) SlashFx.play(opponent, was.u0(), was.v0(), was.u1(), was.v1(), true); // разрез дошёл — красная вспышка
                     if (was != null) MISSED.put(m.id(), new Incoming(was.kind(), was.u0(), was.v0(), was.u1(), was.v1(), 0, Util.getMillis() + LAND_MS + 150, Util.getMillis(), was.kunai(), was.strong(), was.slash()));
                 } else {
                     Incoming hit = MISSED.remove(m.id());
                     if (m.a() == 0 && hit != null && hit.kind() == DuelPayload.LINE && ClientConfig.aimPunch()) punch(hit);
                 }
             }
-            case DuelPayload.ANIM -> DuelAnim.start(m.id(), m.f());
+            case DuelPayload.ANIM -> {
+                DuelAnim.start(m.id(), m.f());
+                if ((int) m.at(0) == DuelPayload.ANIM_SLASH && m.f().length > 5) slashFlash(m.id(), (int) m.at(5), m.f());
+            }
             case DuelPayload.WOUNDS -> System.arraycopy(m.f(), 0, ClientState.wounds, 0, Math.min(6, m.f().length));
             default -> { }
         }
+    }
+
+    /**
+     * Разрез кунаем: вспышка клинка (SlashFx) у всех. Защитник видит её там же, где свои метки, — зеркально на нападающем;
+     * остальные (и сам нападающий) — на теле того, кого режут.
+     */
+    private static void slashFlash(int attacker, int defender, float[] f) {
+        LocalPlayer me = Minecraft.getInstance().player;
+        if (me == null) return;
+        if (me.getId() == defender) SlashFx.play(attacker, -f[1], f[2], -f[3], f[4], false);
+        else SlashFx.play(defender, f[1], f[2], f[3], f[4], false);
     }
 
     private static Player other() {
@@ -137,33 +164,53 @@ public final class Duel {
 
     // ------------------------------------------------------------------ тело как плоскость
 
-    /** Вправо от самого тела (по его повороту). */
-    private static Vec3 right(LivingEntity e) {
-        float yaw = (float) Math.toRadians(e.yBodyRot);
-        return new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw));
+    /** Вправо от тела, повёрнутого на yaw градусов. */
+    private static Vec3 right(float yaw) {
+        float r = (float) Math.toRadians(yaw);
+        return new Vec3(-Mth.cos(r), 0, -Mth.sin(r));
     }
 
-    /** Куда на теле e смотрит прицел: {вбок от середины, высота от ступней} или null — мимо. */
-    private static float[] onBody(LocalPlayer p, LivingEntity e) {
+    /** Насколько ось «вбок» тела видна смотрящему поперёк взгляда (не меньше 0,25: тело боком — u не улетает). */
+    private static double across(Vec3 right, Vec3 n) {
+        double rs = right.z * n.x - right.x * n.z; // right · (n × вверх), n × вверх = (−n.z, 0, n.x)
+        return Math.abs(rs) < 0.25 ? Math.copySign(0.25, rs == 0 ? 1 : rs) : rs;
+    }
+
+    /**
+     * Куда на теле e смотрит прицел: {вбок от середины, высота от ступней} или null — мимо. Луч взгляда пересекается с поверхностью тела —
+     * плоскостью SURFACE ближе к глазам, — той же, где рисуется метка (world). wide — шире силуэта: отсюда можно начать линию.
+     */
+    private static float[] onBody(LocalPlayer p, LivingEntity e, boolean wide) {
         Vec3 eye = p.getEyePosition(), look = p.getLookAngle(), base = e.position();
         Vec3 n = new Vec3(eye.x - base.x, 0, eye.z - base.z);
         if (n.lengthSqr() < 1.0E-4) return null;
         n = n.normalize();
         double den = look.dot(n);
         if (Math.abs(den) < 1.0E-4) return null;
-        double t = base.subtract(eye).dot(n) / den;
+        double t = base.add(n.scale(SURFACE)).subtract(eye).dot(n) / den;
         if (t <= 0) return null;
         Vec3 at = eye.add(look.scale(t)).subtract(base);
-        float u = (float) at.dot(right(e)), v = (float) at.y;
+        Vec3 side = new Vec3(-n.z, 0, n.x);
+        float u = (float) (at.dot(side) / across(right(e.yBodyRot), n)), v = (float) at.y;
+        if (wide) return Taijutsu.nearSilhouette(u, v) ? new float[]{u, v} : null;
         return Math.abs(u) > 0.75f || v < -0.2f || v > e.getBbHeight() + 0.3f ? null : new float[]{u, v};
     }
 
-    /** Точка на теле e в мире, чуть впереди него — к смотрящему. */
-    private static Vec3 world(LivingEntity e, float u, float v) {
+    private static float[] onBody(LocalPlayer p, LivingEntity e) {
+        return onBody(p, e, false);
+    }
+
+    /** Точка (u, v) на поверхности тела e в мире — на плоскости SURFACE ближе к камере (плавно, с долей тика). */
+    static Vec3 world(LivingEntity e, float u, float v) {
         Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        Vec3 toward = new Vec3(cam.x - e.getX(), 0, cam.z - e.getZ());
-        toward = toward.lengthSqr() < 1.0E-4 ? Vec3.ZERO : toward.normalize().scale(FRONT);
-        return e.position().add(right(e).scale(u)).add(0, v, 0).add(toward);
+        Vec3 base = e.getPosition(partial);
+        Vec3 n = new Vec3(cam.x - base.x, 0, cam.z - base.z);
+        n = n.lengthSqr() < 1.0E-4 ? Vec3.ZERO : n.normalize();
+        Vec3 r = right(Mth.rotLerp(partial, e.yBodyRotO, e.yBodyRot));
+        if (n == Vec3.ZERO) return base.add(r.scale(u)).add(0, v, 0);
+        Vec3 side = new Vec3(-n.z, 0, n.x);
+        // вбок — поперёк взгляда (как в onBody), вглубь — на поверхность
+        return base.add(side.scale(u * across(r, n))).add(0, v, 0).add(n.scale(SURFACE));
     }
 
     // ------------------------------------------------------------------ клавиши
@@ -239,36 +286,53 @@ public final class Duel {
             return;
         }
         if (attackLatch) return;
-        float[] at = onBody(p, o);
+        float[] at = onBody(p, o, true);
         if (from == null) {
-            if (at == null || !Taijutsu.onSilhouette(at[0], at[1]) || attackPts < 1f && linePts < 1f) { // мимо силуэта — атаки нет
+            // Точка — только по силуэту; линию можно начать и снаружи, рядом с телом, и вести к нужной части тела или насквозь.
+            boolean body = at != null && Taijutsu.onSilhouette(at[0], at[1]);
+            if (at == null || !(body && attackPts >= 1f || linePts >= 1f)) { // мимо — атаки нет
                 attackLatch = true;
                 return;
             }
             from = at;
             now = at;
             held = 0;
+            entered = body ? 0 : -1;
             line = false;
             return;
         }
         held++;
         if (at != null) now = clampLine(from, at);
         if (!line && linePts >= 1f && Mth.length(now[0] - from[0], now[1] - from[1]) > LINE_MIN) line = true;
-        if (line && held >= LINE_TICKS) {
+        if (entered < 0 && Taijutsu.trim(from[0], from[1], now[0], now[1]) != null) entered = held;
+        // Начал снаружи и тела так и не коснулся — линия не идёт.
+        if (entered < 0 && held > LINE_WAIT) {
+            attackLatch = true;
+            from = null;
+            return;
+        }
+        if (line && entered >= 0 && held - entered >= LINE_TICKS) {
             send(p, o);
             attackLatch = true;
             from = null;
         }
     }
 
-    /** Линия не длиннее, чем позволяет тайдзюцу: дальше прицела она не тянется. */
+    /** Начатая снаружи линия ждёт касания тела не дольше стольких тиков; тик, когда коснулась (−1 — ещё нет). */
+    private static final int LINE_WAIT = 30;
+    private static int entered = -1;
+
+    /** Линия не длиннее, чем позволяет тайдзюцу (считая от входа в тело): дальше прицела она не тянется. */
     private static float[] clampLine(float[] a, float[] b) {
         float most = Taijutsu.lineLength(ClientState.art(Art.TAIJUTSU)), du = b[0] - a[0], dv = b[1] - a[1], len = Mth.sqrt(du * du + dv * dv);
-        return len <= most ? b : new float[]{a[0] + du * most / len, a[1] + dv * most / len};
+        float[] in = Taijutsu.trim(a[0], a[1], b[0], b[1]);
+        float allowed = in == null ? most + Taijutsu.LINE_REACH * 1.5f : (float) Mth.length(in[0] - a[0], in[1] - a[1]) + most;
+        return len <= allowed ? b : new float[]{a[0] + du * allowed / len, a[1] + dv * allowed / len};
     }
 
     private static void send(LocalPlayer p, Player o) {
         if (line ? linePts < 1f : attackPts < 1f) return;
+        if (line ? Taijutsu.trim(from[0], from[1], now[0], now[1]) == null : !Taijutsu.onSilhouette(from[0], from[1])) return; // тела не задела
         float[] end = line ? now : from;
         PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, line ? DuelPayload.LINE : DuelPayload.POINT, from[0], from[1], end[0], end[1], held));
         if (line) linePts -= 1f;
@@ -398,6 +462,7 @@ public final class Duel {
         OUTGOING.clear();
         MISSED.clear();
         DuelAnim.clear();
+        SlashFx.clear();
         java.util.Arrays.fill(ClientState.wounds, 0f);
     }
 
@@ -410,11 +475,17 @@ public final class Duel {
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        Player o = other();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || o == null || mc.options.hideGui) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 cam = event.getCamera().getPosition();
-        org.joml.Quaternionf turn = event.getCamera().rotation();
         PoseStack ps = event.getPoseStack();
+        ps.pushPose();
+        ps.translate(-cam.x, -cam.y, -cam.z);
+        SlashFx.render(ps, cam); // вспышки разрезов видны всем, и вне своего боя
+        ps.popPose();
+        Player o = other();
+        if (o == null || mc.options.hideGui) return;
+        org.joml.Quaternionf turn = event.getCamera().rotation();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
         var buffers = mc.renderBuffers().bufferSource();
@@ -426,10 +497,7 @@ public final class Duel {
             float left = Mth.clamp((i.until() - t) / (float) Math.max(1, i.until() - i.since()), 0f, 1f);
             float[] col = e.getKey() == guarding ? GUARD : i.strong() ? i.kunai() ? MARK_STRONG_KUNAI : MARK_STRONG : i.kunai() ? MARK_KUNAI : MARK;
             float r = col[0], g = col[1], b = col[2], size = i.strong() && i.kunai() ? STRONG_KUNAI_SIZE : 1f;
-            if (i.telling()) { // разрез: сперва только белая рваная линия по пути клинка
-                slash(ps, dots, turn, o, i, SLASH, 0.9f);
-                continue;
-            }
+            if (i.telling()) continue; // разрез: сперва только вспышка клинка (SlashFx), метка — когда его можно отбить
             if (i.kind() == DuelPayload.LINE) {
                 line(ps, dots, turn, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), r, g, b, 0.45f + 0.55f * left);
                 rings.add(new Object[]{world(o, i.u0(), i.v0()), LINE_HEAD * 1.8f + (RING_MAX - RING_MIN) * left, new float[]{r, g, b, 0.5f + 0.5f * left}});
@@ -442,8 +510,8 @@ public final class Duel {
         // Пропущенные — красный след, пока удар не дошёл.
         for (Incoming i : MISSED.values()) {
             float fade = Mth.clamp((i.until() - t) / (float) Math.max(1, i.until() - i.since()), 0f, 1f);
-            if (i.slash()) slash(ps, dots, turn, o, i, BLOOD, 0.4f + 0.6f * fade);
-            else if (i.kind() == DuelPayload.LINE) line(ps, dots, turn, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), BLOOD[0], BLOOD[1], BLOOD[2], 0.4f + 0.6f * fade);
+            if (i.slash()) continue; // разрез дошёл — его красная вспышка уже в SlashFx
+            if (i.kind() == DuelPayload.LINE) line(ps, dots, turn, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), BLOOD[0], BLOOD[1], BLOOD[2], 0.4f + 0.6f * fade);
             else sprite(ps, dots, turn, world(o, i.u0(), i.v0()), DOT_R * 1.2f, BLOOD[0], BLOOD[1], BLOOD[2], 0.4f + 0.6f * fade);
         }
         // Свои атаки — зелёные полупрозрачные: и уже отправленные (пока противник их не отбил), и та, что сейчас проводит.
@@ -467,25 +535,6 @@ public final class Duel {
         buffers.endBatch(RenderType.entityTranslucentEmissive(RING));
         ps.popPose();
     }
-
-    /** Разрез кунаем: рваная линия мелких точек, сбитых поперёк пути. У точки — короткий косой разрез через неё. */
-    private static void slash(PoseStack ps, VertexConsumer c, org.joml.Quaternionf turn, Player o, Incoming i, float[] col, float alpha) {
-        float u0 = i.u0(), v0 = i.v0(), u1 = i.u1(), v1 = i.v1();
-        if (i.kind() == DuelPayload.POINT) {
-            u0 -= SLASH_POINT; v0 += SLASH_POINT; u1 += SLASH_POINT; v1 -= SLASH_POINT;
-        }
-        Vec3 a = world(o, u0, v0), b = world(o, u1, v1), way = b.subtract(a);
-        Vec3 side = way.cross(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().subtract(a)).normalize();
-        int n = Math.max(4, (int) Math.ceil(way.length() / (LINE_STEP * 0.5)));
-        java.util.Random jag = new java.util.Random(i.since()); // рваность одна и та же весь показ
-        for (int k = 0; k <= n; k++) {
-            float f = k / (float) n;
-            Vec3 at = a.lerp(b, f).add(side.scale((jag.nextFloat() - 0.5f) * SLASH_JAG));
-            sprite(ps, c, turn, at, SLASH_DOT * (1f - 0.5f * Math.abs(f - 0.5f) * 2f), col[0], col[1], col[2], alpha);
-        }
-    }
-
-    private static final float SLASH_POINT = 0.18f, SLASH_JAG = 0.05f, SLASH_DOT = 0.035f;
 
     /** Попала линия: камеру толкает по ходу удара (зеркально — как его видит защитник). */
     private static void punch(Incoming i) {
@@ -528,20 +577,35 @@ public final class Duel {
         if (active()) event.setNewFovModifier(event.getNewFovModifier() * FOV);
     }
 
-    /** Вверху экрана по центру — очки: кружки атаки и полоса линии (без цифр). */
+    /**
+     * Вверху экрана по центру — очки (без цифр): квадратики ударов и под ними отрезки линий. Первые 3 удара и 1 линия — крупные;
+     * запасные сверх них — мельче (копятся всё дольше), столько, сколько позволяет тайдзюцу; недоступная часть последнего — тёмная.
+     */
     public static void render(GuiGraphics g, DeltaTracker delta) {
         if (!active() || Minecraft.getInstance().options.hideGui) return;
-        int cx = g.guiWidth() / 2, y = 6, size = 8, gap = 5;
-        int n = (int) Math.floor(attackPts), w = 3 * size + 2 * gap;
-        for (int i = 0; i < 3; i++) {
-            int x = cx - w / 2 + i * (size + gap);
-            float part = i < n ? 1f : i == n ? attackPts - n : 0f;
-            g.fill(x - 1, y - 1, x + size + 1, y + size + 1, SpeedLines.argb(0.5f, 0x200808));
-            g.fill(x, y + size - Math.round(size * part), x + size, y + size, SpeedLines.argb(part >= 1f ? 0.95f : 0.55f, part >= 1f ? 0xFF4040 : 0xA04040));
+        int cx = g.guiWidth() / 2, y = 6, size = 8, small = 6, gap = 5;
+        int slots = Math.max(3, (int) Math.ceil(attackMost - 1.0E-3f));
+        int w = 3 * size + (slots - 3) * small + (slots - 1) * gap;
+        int x = cx - w / 2;
+        for (int i = 0; i < slots; i++) {
+            int s = i < 3 ? size : small, top = y + (size - s);
+            float part = Mth.clamp(attackPts - i, 0f, 1f), cap = Mth.clamp(attackMost - i, 0f, 1f);
+            g.fill(x - 1, top - 1, x + s + 1, top + s + 1, SpeedLines.argb(i < 3 ? 0.5f : 0.35f, 0x200808));
+            if (cap < 1f) g.fill(x, top, x + s, top + s - Math.round(s * cap), SpeedLines.argb(0.7f, 0x050202)); // дальше потолка не копится
+            g.fill(x, top + s - Math.round(s * part), x + s, top + s, SpeedLines.argb(part >= 1f ? 0.95f : 0.55f, part >= 1f ? (i < 3 ? 0xFF4040 : 0xFF7050) : 0xA04040));
+            x += s + gap;
         }
-        int ly = y + size + 4;
-        g.fill(cx - w / 2 - 1, ly - 1, cx + w / 2 + 1, ly + 4, SpeedLines.argb(0.5f, 0x200808));
-        g.fill(cx - w / 2, ly, cx - w / 2 + Math.round(w * Math.min(1f, linePts)), ly + 3, SpeedLines.argb(linePts >= 1f ? 0.95f : 0.55f, 0xFF4040));
+        int ly = y + size + 4, lines = Math.max(1, (int) Math.ceil(lineMost - 1.0E-3f)), lw = 3 * size + 2 * gap;
+        int full = lines == 1 ? lw : lw * 2 / (lines + 1), extra = lines == 1 ? 0 : (lw - full - (lines - 1) * 3) / (lines - 1);
+        int lx = cx - w / 2 + (w - lw) / 2;
+        for (int i = 0; i < lines; i++) {
+            int len = i == 0 ? full : extra, h = i == 0 ? 3 : 2;
+            float part = Mth.clamp(linePts - i, 0f, 1f), cap = Mth.clamp(lineMost - i, 0f, 1f);
+            g.fill(lx - 1, ly - 1, lx + len + 1, ly + h + 1, SpeedLines.argb(i == 0 ? 0.5f : 0.35f, 0x200808));
+            if (cap < 1f) g.fill(lx + Math.round(len * cap), ly, lx + len, ly + h, SpeedLines.argb(0.7f, 0x050202));
+            g.fill(lx, ly, lx + Math.round(len * part), ly + h, SpeedLines.argb(part >= 1f ? 0.95f : 0.55f, i == 0 ? 0xFF4040 : 0xFF7050));
+            lx += len + 3;
+        }
     }
     private Duel() {}
 }
