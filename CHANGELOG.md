@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.8.5.1-alpha
+
+Experimental build on top of 0.8.5, to compare with it. / Опытная сборка поверх 0.8.5 — для сравнения с ней.
+
+**EN**
+- Taijutsu marks are drawn as part of the interface, as in 0.8.4.1: they sit where the body part is on screen, and a mark that would go past the edge stays pressed against it.
+- Sideways steps (A/D) in taijutsu go only in a circle around the opponent, at the slow taijutsu pace, the distance does not change. New: the camera no longer turns by itself while you circle — only the body moves, the view stays yours.
+
+**RU**
+- Метки тайдзюцу рисуются интерфейсом, как в 0.8.4.1: там, где на экране нужная часть тела, а метка, что ушла бы за край экрана, прижимается к краю.
+- Шаг вбок (A/D) в тайдзюцу — только по кругу вокруг противника, так же медленно, расстояние не меняется. Новое: пока ходишь по кругу, камера сама больше не поворачивается — двигается только тело, взгляд под твоим управлением.
 ## 0.8.5-alpha
 
 **EN**
