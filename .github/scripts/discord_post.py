@@ -4,7 +4,7 @@
 Usage: discord_post.py <version> [jar]
 Env:
   DISCORD_WEBHOOK  webhook URL; empty -> dry run (prints what would be sent)
-  DISCORD_LANGS    which changelog languages to post, in order (default "ru,en")
+  DISCORD_LANGS    which changelog languages to post, in order (default "en,ru")
   DISCORD_MENTION  optional text before the post, e.g. "@everyone" or "<@&ROLE_ID>"
   DISCORD_LINK     optional download page link added under the title
 Only the Python standard library is used.
@@ -99,7 +99,7 @@ def main() -> None:
     version = sys.argv[1]
     jar = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] else None
     url = os.environ.get("DISCORD_WEBHOOK", "").strip()
-    wanted = [l.strip().lower() for l in (os.environ.get("DISCORD_LANGS") or "ru,en").split(",") if l.strip()]
+    wanted = [l.strip().lower() for l in (os.environ.get("DISCORD_LANGS") or "en,ru").split(",") if l.strip()]
     mention = os.environ.get("DISCORD_MENTION", "").strip()
     link = os.environ.get("DISCORD_LINK", "").strip()
 
@@ -114,11 +114,14 @@ def main() -> None:
                 embed["title"] = f"{MOD_NAME} {version} — {LANG_TITLES.get(lang, lang.upper())}"
             messages.append({"embeds": [embed]})
 
+    # The jar goes first, as its own message; then the changelogs.
+    if jar:
+        messages.insert(0, {"content": f"**{MOD_NAME} {version}**" + (f"\n{link}" if link else "")})
     first = messages[0]
-    if link:
+    if link and "embeds" in first:
         first["embeds"][0]["url"] = link
     if mention:
-        first["content"] = mention
+        first["content"] = (mention + "\n" + first.get("content", "")).strip()
         first["allowed_mentions"] = {"parse": ["everyone", "roles", "users"]}
     else:
         first["allowed_mentions"] = {"parse": []}
@@ -129,13 +132,16 @@ def main() -> None:
     if not url:
         print(f"DRY RUN (no DISCORD_WEBHOOK): {len(messages)} message(s), jar={jar}")
         for m in messages:
+            if "embeds" not in m:
+                print(f"--- file: {m['content']}")
+                continue
             e = m["embeds"][0]
             print(f"--- {e.get('title', '(continued)')} [{len(e['description'])} chars]")
             print(e["description"][:300] + ("…" if len(e["description"]) > 300 else ""))
         return
 
     for i, m in enumerate(messages):
-        send(url, m, jar if i == len(messages) - 1 else None)
+        send(url, m, jar if (jar and i == 0) else None)
     print(f"Posted {version} to Discord: {len(messages)} message(s)")
 
 
