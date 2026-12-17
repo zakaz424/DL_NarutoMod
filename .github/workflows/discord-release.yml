@@ -6,7 +6,7 @@
 #   - a pull request changes these files (dry run: builds and prints, posts nothing).
 #
 # Setup: repository secret DISCORD_WEBHOOK = the channel's webhook URL.
-# Optional repository variables: DISCORD_LANGS ("ru,en", "ru" or "en"),
+# Optional repository variables: DISCORD_LANGS ("en,ru", "ru" or "en"),
 # DISCORD_MENTION ("@everyone" or "<@&ROLE_ID>"), DISCORD_LINK (Modrinth/CurseForge page).
 name: Discord release post
 
