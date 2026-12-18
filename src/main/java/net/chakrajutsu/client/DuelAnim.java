@@ -18,9 +18,10 @@ public final class DuelAnim {
     private static final int PUNCH = net.chakrajutsu.network.DuelPayload.ANIM_PUNCH, KICK = net.chakrajutsu.network.DuelPayload.ANIM_KICK,
             SLASH = net.chakrajutsu.network.DuelPayload.ANIM_SLASH, BLOCK = net.chakrajutsu.network.DuelPayload.ANIM_BLOCK,
             UPPERCUT = net.chakrajutsu.network.DuelPayload.ANIM_UPPERCUT, RISING = net.chakrajutsu.network.DuelPayload.ANIM_RISING,
-            AIR = net.chakrajutsu.network.DuelPayload.ANIM_AIR, SLAM = net.chakrajutsu.network.DuelPayload.ANIM_SLAM;
+            AIR = net.chakrajutsu.network.DuelPayload.ANIM_AIR, SLAM = net.chakrajutsu.network.DuelPayload.ANIM_SLAM,
+            STAGGER = net.chakrajutsu.network.DuelPayload.ANIM_STAGGER, COUNTER = net.chakrajutsu.network.DuelPayload.ANIM_COUNTER;
     /** Воздушная серия: апперкот, удар ногой в подбородок, удар в воздухе, добивание вниз (мс). */
-    private static final float UPPERCUT_MS = 430f, RISING_MS = 520f, AIR_MS = 300f, SLAM_MS = 520f;
+    private static final float UPPERCUT_MS = 430f, RISING_MS = 520f, AIR_MS = 300f, SLAM_MS = 520f, STAGGER_MS = 1000f, COUNTER_MS = 260f;
     /** Длительность удара, разреза и блока (мс). */
     private static final float PUNCH_MS = 380f, KICK_MS = 500f, SLASH_MS = 430f, BLOCK_MS = 420f;
     /** Высота на теле (от ступней), выше которой удар в голову, ниже — в ноги. */
@@ -51,6 +52,8 @@ public final class DuelAnim {
             case RISING -> RISING_MS;
             case AIR -> AIR_MS;
             case SLAM -> SLAM_MS;
+            case STAGGER -> STAGGER_MS;
+            case COUNTER -> COUNTER_MS;
             case SLASH -> SLASH_MS;
             case BLOCK -> BLOCK_MS;
             default -> PUNCH_MS;
@@ -159,8 +162,31 @@ public final class DuelAnim {
                 m.body.xRot += 0.12f * k;
                 m.head.zRot += -0.1f * along * k;
             }
-            case UPPERCUT -> {
-                // Апперкот: присел и опустил кулак, потом снизу вверх в подбородок, встаёт на носки, корпус откидывается назад.
+            case STAGGER -> {
+                // Оглушён: шатается из стороны в сторону, голова болтается, руки повисли, колени подгибаются; к концу приходит в себя.
+                float fade = 1f - smooth((t - 0.7f) / 0.3f), w = Mth.sin(t * 22f) * fade, w2 = Mth.sin(t * 15f + 1f) * fade;
+                m.body.zRot += 0.12f * w;
+                m.body.xRot += 0.1f * fade;
+                m.head.zRot += 0.3f * w2;
+                m.head.xRot += 0.25f * fade + 0.1f * w;
+                m.rightArm.xRot = Mth.lerp(fade, m.rightArm.xRot, 0.15f);
+                m.leftArm.xRot = Mth.lerp(fade, m.leftArm.xRot, 0.15f);
+                m.rightArm.zRot += 0.2f * fade + 0.1f * w;
+                m.leftArm.zRot += -0.2f * fade + 0.1f * w;
+                m.rightLeg.xRot += -0.2f * fade + 0.1f * w2;
+                m.leftLeg.xRot += -0.2f * fade - 0.1f * w2;
+            }
+            case COUNTER -> {
+                // Контратака: короткий резкий встречный — рука с разворота, корпус подаётся навстречу.
+                to(hit, st, -Mth.HALF_PI - 0.25f, -0.2f * side, 0.1f * side);
+                twist(m, -0.6f * side * st);
+                to(free, any, 0.6f, 0f, -0.4f * side);
+                lead.xRot += -0.5f * st;
+                rear.xRot += 0.4f * st;
+                m.body.xRot += 0.2f * st;
+                m.head.xRot += 0.1f * st;
+            }
+            case UPPERCUT -> {                // Апперкот: присел и опустил кулак, потом снизу вверх в подбородок, встаёт на носки, корпус откидывается назад.
                 crouch(m, 0.5f * wu);
                 to(hit, wu, 0.5f, 0.2f * side, 0.2f * side);
                 to(hit, st, -2.7f, -0.15f * side, 0.1f * side);

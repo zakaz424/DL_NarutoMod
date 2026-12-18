@@ -159,5 +159,6 @@
   "screen.chakrajutsu.keys.moves": "Чакра, движение и тайдзюцу",
   "screen.chakrajutsu.keys.seals": "Печати (в меню печатей)",
   "screen.chakrajutsu.keys.open": "Клавиши Chakra & Jutsu...",
-  "key.chakrajutsu.taijutsu_launch": "Тайдзюцу: подброс (апперкот в подбородок, долгий откат)"
+  "key.chakrajutsu.taijutsu_launch": "Тайдзюцу: подброс ногой (короткое нажатие; в подбородок, долгий откат)",
+  "key.chakrajutsu.taijutsu_uppercut": "Тайдзюцу: апперкот (короткое нажатие; оглушает на секунду, откат общий)"
 }

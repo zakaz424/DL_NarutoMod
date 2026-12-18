@@ -122,6 +122,7 @@ public final class Duel {
                 launchReady = m.f().length > 5 ? m.at(5) : 0f;
             }
             case DuelPayload.LIMBS -> LimbWounds.set(m.id(), m.f());
+            case DuelPayload.STUN -> stunUntil = Util.getMillis() + m.a();
             case DuelPayload.AIR -> {
                 if (m.a() == 2) AirCam.cue(m.f().length > 1 ? (long) m.at(1) : 250L);
                 else AirCam.onPayload(m.id(), m.a() == 1, m.f().length > 0 ? (int) m.at(0) : -1);
@@ -250,6 +251,7 @@ public final class Duel {
             boolean guard = false;
             while (ClientSetup.DUEL_DEFEND.consumeClick()) guard = true;
             while (ClientSetup.DUEL_LAUNCH.consumeClick()) { }
+            while (ClientSetup.DUEL_UPPERCUT.consumeClick()) { }
             if (press && AirCam.striking(p)) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, DuelPayload.AIR_HIT));
             if (guard && !AirCam.striking(p)) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.DEFEND, DuelPayload.AIR_PARRY, 0));
             return;
@@ -266,12 +268,69 @@ public final class Duel {
         MISSED.values().removeIf(i -> Util.getMillis() > i.until());
         Player o = other();
         if (o == null) return;
-        boolean launch = false;
-        while (ClientSetup.DUEL_LAUNCH.consumeClick()) launch = true;
-        if (launch && launchReady >= 1f) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, DuelPayload.LAUNCH));
+        // Подброс ногой (D) и апперкот (A): короткое нажатие — удар; удержание — обычный шаг (обход по кругу).
+        int special = SPECIAL_KEYS.tick();
+        if (stunned()) { // оглушён апперкотом: ни атаки, ни защиты
+            while (ClientSetup.DUEL_ATTACK.consumeClick()) { }
+            while (ClientSetup.DUEL_DEFEND.consumeClick()) { }
+            attack(p, o, false);
+            defend(p, o, false);
+            return;
+        }
+        if (special >= 0 && launchReady >= 1f) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, special));
         attack(p, o, ClientSetup.isHeld(ClientSetup.DUEL_ATTACK));
         defend(p, o, ClientSetup.isHeld(ClientSetup.DUEL_DEFEND));
     }
+
+    /** Короче этого (мс) — нажатие клавиши подброса/апперкота считается ударом, дольше — шагом. */
+    private static final long TAP_MS = 150;
+
+    /** Клавиши особых ударов: нажатие короче TAP_MS — удар; пока не ясно, шаг вбок не идёт. */
+    private static final class Specials {
+        private final net.minecraft.client.KeyMapping[] keys = {ClientSetup.DUEL_LAUNCH, ClientSetup.DUEL_UPPERCUT};
+        private final int[] kinds = {DuelPayload.LAUNCH, DuelPayload.UPPERCUT};
+        private final long[] since = new long[2];
+        private final boolean[] down = new boolean[2];
+
+        /** Отпущена после короткого нажатия — какой удар (DuelPayload), иначе -1. */
+        int tick() {
+            long now = Util.getMillis();
+            int out = -1;
+            for (int k = 0; k < 2; k++) {
+                while (keys[k].consumeClick()) { }
+                boolean d = ClientSetup.isHeld(keys[k]);
+                if (d && !down[k]) since[k] = now;
+                if (!d && down[k] && now - since[k] < TAP_MS) out = kinds[k];
+                down[k] = d;
+            }
+            return out;
+        }
+
+        /** Клавиша этого шага вбок сейчас, может быть, удар — шаг ждёт. */
+        boolean holds(net.minecraft.client.KeyMapping move) {
+            long now = Util.getMillis();
+            for (int k = 0; k < 2; k++)
+                if (down[k] && now - since[k] < TAP_MS && keys[k].getKey().equals(move.getKey())) return true;
+            return false;
+        }
+    }
+
+    private static final Specials SPECIAL_KEYS = new Specials();
+
+    /** Оглушение апперкотом: до этого момента (мс). */
+    private static long stunUntil;
+
+    static boolean stunned() {
+        return Util.getMillis() < stunUntil;
+    }
+
+    /** Промах защиты (нажал — ничего не отбил): защита заперта до этого момента (мс). */
+    private static long defendLock;
+    private static final long DEFEND_LOCK_MS = 400;
+    private static boolean pressWon;
+
+    /** Контратака: допуск точного повтора линии (концы, блоки) у новичка и у Санина; направление — не больше COUNTER_ANGLE. */
+    private static final float COUNTER_TOL = 0.1f, COUNTER_TOL_SANNIN = 0.16f, COUNTER_ANGLE = 0.26f;
 
     private static void tryStart(Minecraft mc, LocalPlayer p) {
         // С кунаем в руке ПКМ — только стойка, в бой не входит. Без стойки ЛКМ по подсвеченному врагу — обычный рывок с ударом (Rhythm).
@@ -374,7 +433,9 @@ public final class Duel {
      */
     private static void defend(LocalPlayer p, Player o, boolean down) {
         float[] at = onBody(p, o);
+        if (down && !defendDown && Util.getMillis() < defendLock) return; // промахнулся недавно — защита заперта
         if (down && !defendDown) { // нажал: какую метку берёт
+            pressWon = false;
             guarding = -1;
             guardTicks = 0;
             guardFrom = at;
@@ -414,7 +475,7 @@ public final class Duel {
         } else if (defendDown) { // отпустил: линию защиты сверяет
             if (guarding >= 0) {
                 Incoming i = INCOMING.get(guarding);
-                if (i != null && i.kind() == DuelPayload.LINE && guardFrom != null && guardNow != null && lineBlocks(i, p)) win(guarding);
+                if (i != null && i.kind() == DuelPayload.LINE && guardFrom != null && guardNow != null && lineBlocks(i, p)) win(guarding, exact(i));
             }
             if (stroke()) {
                 java.util.List<Integer> swept = new java.util.ArrayList<>();
@@ -427,6 +488,7 @@ public final class Duel {
                 }
                 for (int id : swept) win(id);
             }
+            if (!pressWon) defendLock = Util.getMillis() + DEFEND_LOCK_MS; // ничего не отбил — наказание
             guarding = -1;
             guardFrom = guardNow = null;
         }
@@ -454,9 +516,27 @@ public final class Duel {
     }
 
     private static void win(int id) {
-        PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.DEFEND, id, 0));
+        win(id, false);
+    }
+
+    /** Отбил; counter — линия повторена точно: контратака. */
+    private static void win(int id, boolean counter) {
+        pressWon = true;
+        PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.DEFEND, id, counter ? 1 : 0));
         INCOMING.remove(id);
         if (id == guarding) guarding = -1;
+    }
+
+    /** Линия защиты точно повторяет линию атаки (тот же ход, не обратный): узкий допуск по концам и направлению, чуть шире с тайдзюцу. */
+    private static boolean exact(Incoming i) {
+        if (guardFrom == null || guardNow == null || i.launch()) return false;
+        float tai = Math.min(net.chakrajutsu.chakra.Rank.controlScale(ClientState.art(Art.TAIJUTSU)), net.chakrajutsu.chakra.Rank.SANNIN.ordinal())
+                / net.chakrajutsu.chakra.Rank.SANNIN.ordinal();
+        float tol = Mth.lerp(tai, COUNTER_TOL, COUNTER_TOL_SANNIN);
+        if (dist(guardFrom, i.u0(), i.v0()) > tol || dist(guardNow, i.u1(), i.v1()) > tol) return false;
+        double a = Math.atan2(guardNow[1] - guardFrom[1], guardNow[0] - guardFrom[0]), b = Math.atan2(i.v1() - i.v0(), i.u1() - i.u0());
+        double d = Math.abs(Mth.wrapDegrees((a - b) * Mth.RAD_TO_DEG)) * Mth.DEG_TO_RAD;
+        return d <= COUNTER_ANGLE;
     }
 
     private static double dist(float[] a, float u, float v) {
@@ -488,6 +568,14 @@ public final class Duel {
     public static void onInput(MovementInputUpdateEvent event) {
         if (!active()) return;
         var in = event.getInput();
+        var opts = Minecraft.getInstance().options;
+        if (stunned()) { // оглушён — стоит на месте
+            in.forwardImpulse = 0f;
+            in.leftImpulse = 0f;
+            in.up = in.down = in.left = in.right = in.jumping = false;
+            return;
+        }
+        if (in.leftImpulse > 0f && SPECIAL_KEYS.holds(opts.keyLeft) || in.leftImpulse < 0f && SPECIAL_KEYS.holds(opts.keyRight)) in.leftImpulse = 0f; // может, это удар
         float strafe = in.leftImpulse;
         in.leftImpulse = 0f;
         in.left = in.right = false;
@@ -767,6 +855,20 @@ public final class Duel {
         g.fill(px, py, px + Math.round(pw * Mth.clamp(launchReady, 0f, 1f)), py + 2,
                 SpeedLines.argb(launchReady >= 1f ? 0.95f : 0.5f, launchReady >= 1f ? 0xC070FF : 0x6A3A90));
         AirCam.renderCue(g);
+        long now = Util.getMillis();
+        if (now < stunUntil) { // оглушён: экран темнеет и «плывёт» по краям
+            float left = Mth.clamp((stunUntil - now) / 1000f, 0f, 1f);
+            g.fill(0, 0, g.guiWidth(), g.guiHeight(), SpeedLines.argb(0.35f * left, 0x000000));
+            int edge = 18 + Math.round(6 * Mth.sin(now * 0.02f));
+            g.fill(0, 0, g.guiWidth(), edge, SpeedLines.argb(0.3f * left, 0x101018));
+            g.fill(0, g.guiHeight() - edge, g.guiWidth(), g.guiHeight(), SpeedLines.argb(0.3f * left, 0x101018));
+        }
+        if (now < defendLock) { // промах защиты: прицел краснеет
+            int mx = g.guiWidth() / 2, my = g.guiHeight() / 2;
+            int col = SpeedLines.argb(0.85f * (defendLock - now) / (float) DEFEND_LOCK_MS, 0xFF3030);
+            g.fill(mx - 6, my - 1, mx + 7, my + 1, col);
+            g.fill(mx - 1, my - 6, mx + 1, my + 7, col);
+        }
     }
     private Duel() {}
 }

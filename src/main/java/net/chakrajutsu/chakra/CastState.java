@@ -92,6 +92,8 @@ public class CastState {
     public float duelAttack, duelLine, duelDefense;
     /** Подброс тайдзюцу (AirCombo) снова доступен с этого тика. */
     public long launchReadyAt;
+    /** Оглушён апперкотом до этого тика. */
+    public long stunUntil;
     /** Сытость на начало боя: в бою голод не тратится. */
     public int duelFood;
     public float duelSaturation, duelExhaustion;
