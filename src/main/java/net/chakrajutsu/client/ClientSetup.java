@@ -60,6 +60,9 @@ public final class ClientSetup {
             InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, CATEGORY);
     public static final KeyMapping DUEL_DEFEND = new KeyMapping("key.chakrajutsu.taijutsu_defend",
             InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_RIGHT, CATEGORY);
+    /** Тайдзюцу: подброс — метка на подбородке противника, долгий откат; не отбил — взлетает (AirCombo). */
+    public static final KeyMapping DUEL_LAUNCH = new KeyMapping("key.chakrajutsu.taijutsu_launch",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY);
     /** Отскок в темпе без чакры (по умолчанию ЛКМ). Прыжок в окне темпа — отскок на чакре ног. */
     public static final KeyMapping TEMPO = new KeyMapping("key.chakrajutsu.tempo",
             InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, CATEGORY);

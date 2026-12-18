@@ -75,6 +75,7 @@ public final class JutsuEffects {
      * спиной, лицом к нему. Вбок — обычный перенос: уклоняться можно и глядя на врага.
      */
     public static void bodyFlicker(ServerPlayer p, float t) {
+        if (AirCombo.holds(p)) return; // в воздушной серии тайдзюцу шуншина нет
         ServerLevel level = p.serverLevel();
         net.chakrajutsu.chakra.CastState st = p.getData(net.chakrajutsu.chakra.ModAttachments.CAST);
         Vec3 fwd = flatLook(p);

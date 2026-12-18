@@ -158,5 +158,6 @@
   "screen.chakrajutsu.keys.hint": "Keys of the mod may share keys with Minecraft (LMB, RMB, Shift): they work on top of them.",
   "screen.chakrajutsu.keys.moves": "Chakra, movement and taijutsu",
   "screen.chakrajutsu.keys.seals": "Hand seals (in the seal menu)",
-  "screen.chakrajutsu.keys.open": "Chakra & Jutsu keys..."
+  "screen.chakrajutsu.keys.open": "Chakra & Jutsu keys...",
+  "key.chakrajutsu.taijutsu_launch": "Taijutsu: launch (uppercut to the chin, long cooldown)"
 }

@@ -29,7 +29,7 @@ public final class ModKeys {
     static List<KeyMapping> all() {
         List<KeyMapping> keys = new ArrayList<>(List.of(ClientSetup.SEAL_MENU, ClientSetup.CHAKRA_INFUSE, ClientSetup.AIR_DASH,
                 ClientSetup.CHAKRA_TECHNIQUE, ClientSetup.EYES, ClientSetup.DISPEL, ClientSetup.CLAN, ClientSetup.TEMPO,
-                ClientSetup.DUEL_ATTACK, ClientSetup.DUEL_DEFEND));
+                ClientSetup.DUEL_ATTACK, ClientSetup.DUEL_DEFEND, ClientSetup.DUEL_LAUNCH));
         keys.addAll(List.of(ClientSetup.SEAL_KEYS));
         return keys;
     }

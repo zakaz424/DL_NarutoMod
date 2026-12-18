@@ -15,12 +15,18 @@ import net.chakrajutsu.ChakraJutsuMod;
 public record DuelPayload(int op, int id, int a, float[] f) implements CustomPacketPayload {
     public static final int START = 0, ATTACK = 1, DEFEND = 2, STATE = 3, INCOMING = 4, RESOLVED = 5, WOUNDS = 6, OUTGOING = 7, ANIM = 8,
             /** Раны другого игрока (id — его сущность, f — шесть частей тела) — для крови и дрожи сломанной части. */
-            LIMBS = 9;
-    public static final int POINT = 0, LINE = 1;
+            LIMBS = 9,
+            /** Воздушная серия (AirCombo): id — нападающий, a = 1 — началась, 0 — кончилась, 2 — летит удар (f = {защитник, мс до него}). */
+            AIR = 10;
+    /** ATTACK: точка, линия; AIR_HIT — удар в воздушной серии (без метки, просто нажатие); LAUNCH — подброс (метка на подбородке). */
+    public static final int POINT = 0, LINE = 1, AIR_HIT = 2, LAUNCH = 3;
+    /** DEFEND с этим id — защита в воздушной серии (нажатие в такт удару). */
+    public static final int AIR_PARRY = -2;
     /** ANIM: удар рукой, ногой, разрез кунаем, блок. */
     /** START: a — 0 вплотную, 1 рывок, 2 кунай с руки и рывок, START_SURE — бросок из стойки и рывок следом: бой будет наверняка. */
     public static final int START_SURE = 3;
-    public static final int ANIM_PUNCH = 0, ANIM_KICK = 1, ANIM_SLASH = 2, ANIM_BLOCK = 3;
+    /** ...и воздушная серия: апперкот, удар ногой вверх, удар в воздухе, добивание вниз. */
+    public static final int ANIM_PUNCH = 0, ANIM_KICK = 1, ANIM_SLASH = 2, ANIM_BLOCK = 3, ANIM_UPPERCUT = 4, ANIM_RISING = 5, ANIM_AIR = 6, ANIM_SLAM = 7;
 
     public static final Type<DuelPayload> TYPE = new Type<>(ChakraJutsuMod.id("duel"));
     public static final StreamCodec<ByteBuf, DuelPayload> STREAM_CODEC = StreamCodec.of(

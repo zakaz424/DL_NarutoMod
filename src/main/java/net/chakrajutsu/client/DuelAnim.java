@@ -16,7 +16,11 @@ import net.minecraft.world.entity.player.Player;
  */
 public final class DuelAnim {
     private static final int PUNCH = net.chakrajutsu.network.DuelPayload.ANIM_PUNCH, KICK = net.chakrajutsu.network.DuelPayload.ANIM_KICK,
-            SLASH = net.chakrajutsu.network.DuelPayload.ANIM_SLASH, BLOCK = net.chakrajutsu.network.DuelPayload.ANIM_BLOCK;
+            SLASH = net.chakrajutsu.network.DuelPayload.ANIM_SLASH, BLOCK = net.chakrajutsu.network.DuelPayload.ANIM_BLOCK,
+            UPPERCUT = net.chakrajutsu.network.DuelPayload.ANIM_UPPERCUT, RISING = net.chakrajutsu.network.DuelPayload.ANIM_RISING,
+            AIR = net.chakrajutsu.network.DuelPayload.ANIM_AIR, SLAM = net.chakrajutsu.network.DuelPayload.ANIM_SLAM;
+    /** Воздушная серия: апперкот, удар ногой в подбородок, удар в воздухе, добивание вниз (мс). */
+    private static final float UPPERCUT_MS = 430f, RISING_MS = 520f, AIR_MS = 300f, SLAM_MS = 520f;
     /** Длительность удара, разреза и блока (мс). */
     private static final float PUNCH_MS = 380f, KICK_MS = 500f, SLASH_MS = 430f, BLOCK_MS = 420f;
     /** Высота на теле (от ступней), выше которой удар в голову, ниже — в ноги. */
@@ -43,6 +47,10 @@ public final class DuelAnim {
     private static float length(int kind) {
         return switch (kind) {
             case KICK -> KICK_MS;
+            case UPPERCUT -> UPPERCUT_MS;
+            case RISING -> RISING_MS;
+            case AIR -> AIR_MS;
+            case SLAM -> SLAM_MS;
             case SLASH -> SLASH_MS;
             case BLOCK -> BLOCK_MS;
             default -> PUNCH_MS;
@@ -151,8 +159,59 @@ public final class DuelAnim {
                 m.body.xRot += 0.12f * k;
                 m.head.zRot += -0.1f * along * k;
             }
-            case BLOCK -> {
-                // Присед с наклоном корпуса, предплечья крест-накрест перед лицом, голова прячется.
+            case UPPERCUT -> {
+                // Апперкот: присел и опустил кулак, потом снизу вверх в подбородок, встаёт на носки, корпус откидывается назад.
+                crouch(m, 0.5f * wu);
+                to(hit, wu, 0.5f, 0.2f * side, 0.2f * side);
+                to(hit, st, -2.7f, -0.15f * side, 0.1f * side);
+                twist(m, 0.3f * side * wu - 0.45f * side * st);
+                to(free, any, 0.6f * st - 0.8f * wu, 0f, -0.3f * side * st);
+                lead.xRot += -0.35f * st;
+                rear.xRot += 0.45f * st;
+                m.body.xRot += 0.15f * wu - 0.2f * st;
+                m.head.xRot += -0.25f * st;
+            }
+            case RISING -> {
+                // Удар ногой в подбородок: колено к груди, нога выстреливает вертикально вверх, корпус откидывается назад, руки в стороны.
+                ModelPart leg = left ? m.leftLeg : m.rightLeg, base = left ? m.rightLeg : m.leftLeg;
+                to(leg, wu, -1.6f, 0f, 0.1f * side);
+                to(leg, st, -2.8f, 0f, 0.05f * side);
+                m.body.xRot += -0.4f * st + 0.15f * wu;
+                base.xRot = Mth.lerp(any, base.xRot, 0.25f);
+                to(m.rightArm, any, 0.4f * st - 0.3f, 0f, 0.9f * st + 0.2f);
+                to(m.leftArm, any, 0.4f * st - 0.3f, 0f, -0.9f * st - 0.2f);
+                m.head.xRot += -0.3f * st;
+            }
+            case AIR -> {
+                // В воздухе: ноги поджаты, удар то рукой, то ногой с разворотом.
+                m.rightLeg.xRot = Mth.lerp(any, m.rightLeg.xRot, -0.9f);
+                m.leftLeg.xRot = Mth.lerp(any, m.leftLeg.xRot, -0.5f);
+                if (left) {
+                    ModelPart leg = m.leftLeg;
+                    to(leg, st, -1.3f, 0f, -0.8f);
+                    twist(m, 0.25f * wu + 0.6f * st);
+                    to(m.rightArm, any, -0.6f, 0.2f, 0.7f);
+                    to(m.leftArm, any, -0.6f, -0.2f, -0.7f);
+                } else {
+                    to(hit, wu, 0.6f, 0.2f, 0.2f);
+                    to(hit, st, -Mth.HALF_PI - 0.1f, -0.1f, 0f);
+                    twist(m, 0.3f * wu - 0.55f * st);
+                    to(free, any, 0.5f, 0f, -0.4f);
+                }
+                m.body.xRot += 0.15f * st;
+                m.head.xRot += 0.1f * st;
+            }
+            case SLAM -> {
+                // Добивание вниз: нога заносится высоко над головой и рубит вниз, корпус складывается вперёд, руки с маха вниз.
+                ModelPart leg = left ? m.leftLeg : m.rightLeg;
+                to(leg, wu, -2.9f, 0f, 0.1f * side);
+                to(leg, st, -0.4f, 0f, 0.05f * side);
+                m.body.xRot += -0.3f * wu + 0.55f * st;
+                to(m.rightArm, any, -2.6f * wu + 0.3f * st, 0f, 0.3f);
+                to(m.leftArm, any, -2.6f * wu + 0.3f * st, 0f, -0.3f);
+                m.head.xRot += 0.4f * st;
+            }
+            case BLOCK -> {                // Присед с наклоном корпуса, предплечья крест-накрест перед лицом, голова прячется.
                 float w = Math.max(st, wu * 0.6f);
                 crouch(m, w);
                 to(m.rightArm, w, -2.0f, -0.6f, 0f);

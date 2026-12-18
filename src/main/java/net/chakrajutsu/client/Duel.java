@@ -54,12 +54,14 @@ public final class Duel {
 
     private static int opponent = -1;
     private static float attackPts, linePts, defensePts;
+    /** Готовность подброса (0…1, AirCombo). */
+    private static float launchReady;
     /** Сколько очков можно накопить сейчас (растёт с тайдзюцу); сверх 3 ударов и 1 линии копятся всё дольше. */
     private static float attackMost = Taijutsu.MOST_ATTACK, lineMost = Taijutsu.MOST_LINE;
     /** Доля тика для отрисовки: метки идут за телом плавно. */
     private static float partial;
 
-    private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai, boolean strong, boolean slash) {
+    private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai, boolean strong, boolean slash, boolean launch) {
         /** Разрез кунаем ещё только показан белой линией: отбивать рано. */
         boolean telling() {
             return slash && Util.getMillis() < since + SLASH_TELL_MS;
@@ -82,7 +84,10 @@ public final class Duel {
 
     /** Цвета меток противника: обычная, с кунаем, сильная, сильная с кунаем (ярче и крупнее всех); своя атака; своя защита. */
     private static final float[] MARK = {1f, 0.35f, 0.2f}, MARK_KUNAI = {1f, 0.85f, 0.85f}, MARK_STRONG = {1f, 0.6f, 0.05f},
-            MARK_STRONG_KUNAI = {1f, 0.95f, 0.25f}, MINE = {0.3f, 1f, 0.4f}, GUARD = {0.4f, 0.8f, 1f};
+            MARK_STRONG_KUNAI = {1f, 0.95f, 0.25f}, MINE = {0.3f, 1f, 0.4f}, GUARD = {0.4f, 0.8f, 1f},
+            /** Подброс: фиолетово-белый, крупнее, мерцает; при защите берётся с запасом LAUNCH_REACH и первым. */
+            LAUNCH = {0.75f, 0.4f, 1f};
+    private static final float LAUNCH_SIZE = 1.5f, LAUNCH_REACH = 1.8f;
     private static final float MINE_ALPHA = 0.45f, STRONG_KUNAI_SIZE = 1.5f;
 
     /** Своя атака: где на теле начал, где сейчас, сколько тиков держит; линия. */
@@ -114,16 +119,21 @@ public final class Duel {
                     attackMost = m.at(3);
                     lineMost = m.at(4);
                 }
+                launchReady = m.f().length > 5 ? m.at(5) : 0f;
             }
             case DuelPayload.LIMBS -> LimbWounds.set(m.id(), m.f());
+            case DuelPayload.AIR -> {
+                if (m.a() == 2) AirCam.cue(m.f().length > 1 ? (long) m.at(1) : 250L);
+                else AirCam.onPayload(m.id(), m.a() == 1, m.f().length > 0 ? (int) m.at(0) : -1);
+            }
             case DuelPayload.INCOMING -> {
                 long t = Util.getMillis();
                 // Зеркально: удар в левое плечо защитника виден ему слева — на правом плече нападающего, который стоит к нему лицом.
-                INCOMING.put(m.id(), new Incoming(m.a(), -m.at(0), m.at(1), -m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.f().length > 7 && m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f));
+                INCOMING.put(m.id(), new Incoming(m.a(), -m.at(0), m.at(1), -m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.f().length > 7 && m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f, m.f().length > 9 && m.at(9) > 0f));
             }
             case DuelPayload.OUTGOING -> { // своя атака: как её видит сам нападающий, без зеркала
                 long t = Util.getMillis();
-                OUTGOING.put(m.id(), new Incoming(m.a(), m.at(0), m.at(1), m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f));
+                OUTGOING.put(m.id(), new Incoming(m.a(), m.at(0), m.at(1), m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f, m.f().length > 9 && m.at(9) > 0f));
             }
             case DuelPayload.RESOLVED -> {
                 Incoming was = INCOMING.remove(m.id());
@@ -131,7 +141,7 @@ public final class Duel {
                 if (m.id() == guarding) guarding = -1;
                 if (m.a() == Taijutsu.MISSED) { // не отбил: краснеет, урон через полсекунды
                     if (was != null && was.slash()) SlashFx.play(opponent, was.u0(), was.v0(), was.u1(), was.v1(), true); // разрез дошёл — красная вспышка
-                    if (was != null) MISSED.put(m.id(), new Incoming(was.kind(), was.u0(), was.v0(), was.u1(), was.v1(), 0, Util.getMillis() + LAND_MS + 150, Util.getMillis(), was.kunai(), was.strong(), was.slash()));
+                    if (was != null) MISSED.put(m.id(), new Incoming(was.kind(), was.u0(), was.v0(), was.u1(), was.v1(), 0, Util.getMillis() + LAND_MS + 150, Util.getMillis(), was.kunai(), was.strong(), was.slash(), was.launch()));
                 } else {
                     Incoming hit = MISSED.remove(m.id());
                     if (m.a() == 0 && hit != null && hit.kind() == DuelPayload.LINE && ClientConfig.aimPunch()) punch(hit);
@@ -228,6 +238,22 @@ public final class Duel {
             tryStart(mc, p);
             return;
         }
+        // Воздушная серия: меток нет. Нападающий жмёт атаку в ритм — каждое нажатие удар; у защитника клавиши боя молчат.
+        if (AirCam.active(p)) {
+            boolean press = false;
+            while (ClientSetup.DUEL_ATTACK.consumeClick()) press = true;
+            while (mc.options.keyAttack.consumeClick()) { }
+            while (mc.options.keyUse.consumeClick()) { }
+            while (ClientSetup.TEMPO.consumeClick()) { }
+            mc.options.keyAttack.setDown(false);
+            mc.options.keyUse.setDown(false);
+            boolean guard = false;
+            while (ClientSetup.DUEL_DEFEND.consumeClick()) guard = true;
+            while (ClientSetup.DUEL_LAUNCH.consumeClick()) { }
+            if (press && AirCam.striking(p)) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, DuelPayload.AIR_HIT));
+            if (guard && !AirCam.striking(p)) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.DEFEND, DuelPayload.AIR_PARRY, 0));
+            return;
+        }
         // В воздухе (отскок, рывок, прыжок) бой клавиш не трогает: ЛКМ — снова отскок, как вне боя.
         if (!p.onGround() && !p.isInWater()) return;
         // В бою ванильные ЛКМ и ПКМ ничего не делают: всё на своих клавишах.
@@ -240,6 +266,9 @@ public final class Duel {
         MISSED.values().removeIf(i -> Util.getMillis() > i.until());
         Player o = other();
         if (o == null) return;
+        boolean launch = false;
+        while (ClientSetup.DUEL_LAUNCH.consumeClick()) launch = true;
+        if (launch && launchReady >= 1f) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, DuelPayload.LAUNCH));
         attack(p, o, ClientSetup.isHeld(ClientSetup.DUEL_ATTACK));
         defend(p, o, ClientSetup.isHeld(ClientSetup.DUEL_DEFEND));
     }
@@ -352,7 +381,14 @@ public final class Duel {
             guardNow = at;
             if (at != null) {
                 double best = MARK_R;
-                for (var e : INCOMING.entrySet()) { // сперва ближайшая точка
+                for (var e : INCOMING.entrySet()) { // сперва подброс: его метка главная, берётся с запасом
+                    Incoming i = e.getValue();
+                    if (i.launch() && !i.telling() && dist(at, i.u0(), i.v0()) <= MARK_R * LAUNCH_REACH) {
+                        guarding = e.getKey();
+                        break;
+                    }
+                }
+                if (guarding < 0) for (var e : INCOMING.entrySet()) { // потом ближайшая точка
                     Incoming i = e.getValue();
                     double d = dist(at, i.u0(), i.v0());
                     if (i.kind() == DuelPayload.POINT && !i.telling() && d <= best) {
@@ -524,11 +560,21 @@ public final class Duel {
         VertexConsumer dots = buffers.getBuffer(RenderType.entityTranslucentEmissive(DOT));
         long t = Util.getMillis();
         java.util.List<Object[]> rings = new java.util.ArrayList<>();
-        for (var e : INCOMING.entrySet()) {
+        // Подброс рисуется последним — поверх остальных.
+        java.util.List<java.util.Map.Entry<Integer, Incoming>> order = new java.util.ArrayList<>(INCOMING.entrySet());
+        order.sort((x, y) -> Boolean.compare(x.getValue().launch(), y.getValue().launch()));
+        for (var e : order) {
             Incoming i = e.getValue();
             float left = Mth.clamp((i.until() - t) / (float) Math.max(1, i.until() - i.since()), 0f, 1f);
-            float[] col = e.getKey() == guarding ? GUARD : i.strong() ? i.kunai() ? MARK_STRONG_KUNAI : MARK_STRONG : i.kunai() ? MARK_KUNAI : MARK;
+            float[] col = e.getKey() == guarding ? GUARD : i.launch() ? LAUNCH : i.strong() ? i.kunai() ? MARK_STRONG_KUNAI : MARK_STRONG : i.kunai() ? MARK_KUNAI : MARK;
             float r = col[0], g = col[1], b = col[2], size = i.strong() && i.kunai() ? STRONG_KUNAI_SIZE : 1f;
+            if (i.launch()) { // мерцает: то крупнее и белее, то фиолетовее
+                float flick = 0.5f + 0.5f * Mth.sin(t * 0.025f);
+                size = LAUNCH_SIZE * (0.9f + 0.25f * flick);
+                r = Mth.lerp(flick, r, 1f);
+                g = Mth.lerp(flick, g, 1f);
+                b = Mth.lerp(flick, b, 1f);
+            }
             if (i.telling()) continue; // разрез: сперва только вспышка клинка (SlashFx), метка — когда его можно отбить
             if (i.kind() == DuelPayload.LINE) {
                 line(ps, dots, turn, world(o, i.u0(), i.v0()), world(o, i.u1(), i.v1()), r, g, b, 0.45f + 0.55f * left);
@@ -715,6 +761,12 @@ public final class Duel {
             g.fill(lx, ly, lx + Math.round(len * part), ly + h, SpeedLines.argb(part >= 1f ? 0.95f : 0.55f, i == 0 ? 0xFF4040 : 0xFF7050));
             lx += len + 3;
         }
+        // Подброс: фиолетовая полоска под линиями — заполняется, пока идёт откат; полная — можно (клавиша подброса).
+        int py = ly + 6, pw = lw, px = cx - pw / 2;
+        g.fill(px - 1, py - 1, px + pw + 1, py + 3, SpeedLines.argb(0.45f, 0x140820));
+        g.fill(px, py, px + Math.round(pw * Mth.clamp(launchReady, 0f, 1f)), py + 2,
+                SpeedLines.argb(launchReady >= 1f ? 0.95f : 0.5f, launchReady >= 1f ? 0xC070FF : 0x6A3A90));
+        AirCam.renderCue(g);
     }
     private Duel() {}
 }

@@ -158,5 +158,6 @@
   "screen.chakrajutsu.keys.hint": "Клавиши мода могут совпадать с клавишами Minecraft (ЛКМ, ПКМ, Shift): они работают поверх них.",
   "screen.chakrajutsu.keys.moves": "Чакра, движение и тайдзюцу",
   "screen.chakrajutsu.keys.seals": "Печати (в меню печатей)",
-  "screen.chakrajutsu.keys.open": "Клавиши Chakra & Jutsu..."
+  "screen.chakrajutsu.keys.open": "Клавиши Chakra & Jutsu...",
+  "key.chakrajutsu.taijutsu_launch": "Тайдзюцу: подброс (апперкот в подбородок, долгий откат)"
 }
