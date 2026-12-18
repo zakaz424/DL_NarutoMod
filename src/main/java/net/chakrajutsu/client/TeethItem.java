@@ -32,8 +32,11 @@ public final class TeethItem {
         return mode != HandPosePayload.NONE && mode != HandPosePayload.GRAB;
     }
 
-    /** Движение кончилось — предмет ещё столько в зубах; после удара столько же в руке (мс). */
-    private static final long KEEP_MS = 250, HAND_MS = 400;
+    /**
+     * Взял в зубы — там и держит: пока движение продолжается, предмет не перекладывается туда-обратно, а без движения висит в зубах
+     * ещё полминуты (KEEP_MS) и только потом возвращается в руку. Ударил, копнул, использовал — сразу в руке, и HAND_MS после этого тоже.
+     */
+    private static final long KEEP_MS = 30_000, HAND_MS = 400;
 
     /** До какого времени (мс) предмет остаётся в зубах и до какого — в руке, по игрокам. */
     private static final Map<Integer, long[]> UNTIL = new HashMap<>();
@@ -42,9 +45,12 @@ public final class TeethItem {
     static boolean carries(AbstractClientPlayer p) {
         ItemStack s = stack(p);
         if (s.isEmpty() || s.getItem() instanceof BlockItem b && b.getBlock().defaultBlockState().blocksMotion()) return false;
-        if (KunaiStance.active(p) || HandAnimation.charges(p)) return false;
         long now = Util.getMillis();
         long[] until = UNTIL.computeIfAbsent(p.getId(), k -> new long[2]);
+        if (KunaiStance.active(p) || HandAnimation.charges(p)) { // достал оружие в руку — из зубов
+            until[0] = 0;
+            return false;
+        }
         if (p.swinging || p.isUsingItem() || p == Minecraft.getInstance().player && MoveAnim.hitting()) {
             until[0] = 0;
             until[1] = now + HAND_MS;
@@ -68,7 +74,12 @@ public final class TeethItem {
     }
 
     static boolean inTeeth(AbstractClientPlayer p) {
-        return busy(p) || carries(p);
+        if (busy(p)) { // складывал печати — после них предмет так и остаётся в зубах
+            long[] until = UNTIL.computeIfAbsent(p.getId(), k -> new long[2]);
+            until[0] = Util.getMillis() + KEEP_MS;
+            return true;
+        }
+        return carries(p);
     }
 
     /** Предмет не рисуется в руке: он в зубах (или руки за спиной в зацепе/печати). */

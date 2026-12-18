@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.6-alpha
+
+**EN**
+- Kunai thrown while standing on water (chakra water walking) now flies straight to the crosshair. Before, it dived down under the water: the throw added the thrower's vertical speed, and someone standing on water counts as not on the ground and always slightly falling. Now a kunai only takes over your horizontal speed.
+- An item held in the teeth stays there. While you keep moving (running, jumping, dashing and so on), it no longer jumps back and forth between teeth and hand. Once you stop, it stays in the teeth for another 30 seconds and only then goes back to the hand. After forming seals, the item also stays in the teeth. Using it (hit, dig, use, throw, kunai stance) puts it back into the hand at once.
+
+**RU**
+- Кунай, брошенный стоя на воде (бег по воде на чакре), летит ровно в прицел. Раньше он уходил вниз под воду: бросок добавлял кунаю вертикальную скорость бросающего, а стоящий на воде считается «не на земле» и всё время чуть падает. Теперь кунай берёт от тебя только горизонтальную скорость.
+- Предмет, взятый в зубы, там и остаётся. Пока продолжаешь двигаться (бег, прыжки, рывки и т. п.), он больше не дёргается туда-сюда между зубами и рукой. Остановился — ещё 30 секунд висит в зубах и только потом возвращается в руку. После печатей предмет тоже остаётся в зубах. Используешь его (удар, копание, использование, бросок, стойка с кунаем) — сразу достаётся в руку.
 ## 0.8.5.1-alpha
 
 Experimental build on top of 0.8.5, to compare with it. / Опытная сборка поверх 0.8.5 — для сравнения с ней.

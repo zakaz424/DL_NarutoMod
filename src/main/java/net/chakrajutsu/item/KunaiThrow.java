@@ -6,6 +6,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.Access;
 import net.chakrajutsu.chakra.CastState;
@@ -63,7 +64,12 @@ public final class KunaiThrow {
             return;
         }
         ThrownKunai kunai = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
-        kunai.shootFromRotation(p, p.getXRot(), p.getYRot(), 0f, speed, spread);
+        // Не shootFromRotation: тот добавляет кунаю вертикальную скорость бросающего, если он не на земле. Стоящий на воде на чакре
+        // для сервера «не на земле» и всё время падает, и кунай уходил вниз под воду. Скорость бросающего — только по горизонтали.
+        Vec3 look = Vec3.directionFromRotation(p.getXRot(), p.getYRot());
+        kunai.shoot(look.x, look.y, look.z, speed, spread);
+        Vec3 run = p.getKnownMovement();
+        kunai.setDeltaMovement(kunai.getDeltaMovement().add(run.x, 0, run.z));
         chakra.trainShuriken(LEARN);
         p.level().addFreshEntity(kunai);
         p.level().playSound(null, kunai, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.7f, 1.6f);
