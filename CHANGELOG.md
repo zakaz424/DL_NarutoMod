@@ -11,7 +11,6 @@
 - Taijutsu: uppercut. New key "Taijutsu: uppercut" (A by default, a short tap; holding A is the step around). It puts the same flickering violet-white priority mark on the chin and shares the cooldown with the launch kick. Not blocked: the opponent is stunned for 1 second — cannot attack, defend (your marks cannot be blocked meanwhile) or move; they sway, sparks circle over the head, their screen darkens and swims at the edges. Substitution works as usual.
 - Taijutsu defence: a defence press that blocked nothing (a miss, or no attack at all) locks defence for 0.4 s, the crosshair flashes red. Spamming right click no longer saves you. Defence points are unchanged.
 - Taijutsu counter: repeat the attacker's line exactly with your defence line (same start, same end, same direction; a narrow tolerance, a bit wider with taijutsu) and besides blocking it you strike back at once: the attacker takes the hit in the same part of the body, with a short counter animation, a flash and its own sound. It costs you no point.
-- A little secret: fly flat (like after a tempo bounce) high above Y = 500 and a note block tune starts playing for you, fading out when you leave the pose or come down. Put your own Note Block Studio song into config/chakrajutsu-sky-tune.nbs to hear it instead. Can be turned off in the mod's settings (Sky tune).
 
 **RU**
 - Кунай, брошенный стоя на воде (бег по воде на чакре), летит ровно в прицел. Раньше он уходил вниз под воду: бросок добавлял кунаю вертикальную скорость бросающего, а стоящий на воде считается «не на земле» и всё время чуть падает. Теперь кунай берёт от тебя только горизонтальную скорость.
@@ -22,7 +21,6 @@
 - Тайдзюцу: апперкот. Новая клавиша «Тайдзюцу: апперкот» (по умолчанию A, короткое нажатие; удержание A — шаг по кругу). Ставит на подбородок такую же мерцающую фиолетово-белую приоритетную метку, откат общий с подбросом ногой. Не отбили — противник оглушён на 1 секунду: не атакует, не защищается (твои метки в это время не отбить) и не ходит; он шатается, над головой искры, а у него экран темнеет и «плывёт» по краям. Подмена срабатывает как обычно.
 - Защита в тайдзюцу: нажатие защиты, которое ничего не отбило (мимо или атаки не было), запирает защиту на 0,4 с, прицел вспыхивает красным. Спам ПКМ больше не спасает. Очки защиты не менялись.
 - Контратака в тайдзюцу: повтори линию нападающего своей линией защиты точно (то же начало, тот же конец, то же направление; допуск узкий, с тайдзюцу чуть шире) — и кроме отбития сразу ударишь в ответ: нападающий получает удар в ту же часть тела, с короткой анимацией контратаки, вспышкой и своим звуком. Очко защиты не тратится.
-- Маленький секрет: лети плашмя (как после отскока в темпе) выше Y = 500 — и у тебя заиграет мелодия на нотных блоках; стихает, когда выходишь из позы или опускаешься. Положи свой .nbs в config/chakrajutsu-sky-tune.nbs — будет играть он. Выключается в настройках мода («Мелодия в небе»).
 
 ## 0.8.5.1-alpha
 

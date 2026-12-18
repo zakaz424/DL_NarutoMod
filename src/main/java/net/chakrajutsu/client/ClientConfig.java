@@ -17,8 +17,6 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.eyes_hint").define("eyesHint", true);
     private static final ModConfigSpec.BooleanValue AIM_PUNCH = BUILDER.comment("Taijutsu: a line that hits you gives the camera a light push.")
             .translation("config.chakrajutsu.aim_punch").define("aimPunch", true);
-    private static final ModConfigSpec.BooleanValue SKY_TUNE = BUILDER.comment("Sky tune: flying flat above Y=500 plays a note block tune (assets/chakrajutsu/easter/sky_tune.txt, or your own config/chakrajutsu-sky-tune.txt).")
-            .translation("config.chakrajutsu.sky_tune").define("skyTune", true);
     private static final ModConfigSpec SPEC = BUILDER.build();
 
     public ClientConfig(ModContainer container) {
@@ -29,11 +27,6 @@ public final class ClientConfig {
     /** Тусклый контур и подсказка, когда до врага достал бы рывок с ударом, но в глазах нет чакры. */
     static boolean eyesHint() {
         return SPEC.isLoaded() && EYES_HINT.get();
-    }
-
-    /** Мелодия в небе (easter.SkyTune). */
-    public static boolean skyTune() {
-        return !SPEC.isLoaded() || SKY_TUNE.get();
     }
 
     /** Толчок камеры от попавшей линии в тайдзюцу. */
