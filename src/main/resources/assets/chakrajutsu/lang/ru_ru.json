@@ -152,5 +152,11 @@
   "journal.chakrajutsu.page.arts": "Искусства шиноби",
   "key.chakrajutsu.taijutsu_attack": "Тайдзюцу: атака",
   "key.chakrajutsu.taijutsu_defend": "Тайдзюцу: защита",
-  "key.chakrajutsu.tempo": "Отскок в темпе"
+  "key.chakrajutsu.tempo": "Отскок в темпе",
+  "key.chakrajutsu.air_dash": "Рывок в воздухе (по умолчанию — отпустить клавишу чакры в ноги)",
+  "screen.chakrajutsu.keys": "Chakra & Jutsu: клавиши",
+  "screen.chakrajutsu.keys.hint": "Клавиши мода могут совпадать с клавишами Minecraft (ЛКМ, ПКМ, Shift): они работают поверх них.",
+  "screen.chakrajutsu.keys.moves": "Чакра, движение и тайдзюцу",
+  "screen.chakrajutsu.keys.seals": "Печати (в меню печатей)",
+  "screen.chakrajutsu.keys.open": "Клавиши Chakra & Jutsu..."
 }

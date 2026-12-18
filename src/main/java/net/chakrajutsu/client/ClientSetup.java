@@ -27,6 +27,18 @@ public final class ClientSetup {
     public static final KeyMapping CHAKRA_INFUSE = new KeyMapping("key.chakrajutsu.chakra_infuse",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
     /**
+     * Рывок в воздухе. По умолчанию та же клавиша, что и чакра в ноги: рывок — когда её отпускаешь в воздухе, как раньше.
+     * Назначена другая клавиша — рывок по её нажатию (чакрой, что уже в ногах), а отпускание клавиши чакры рывка не делает.
+     */
+    public static final KeyMapping AIR_DASH = new KeyMapping("key.chakrajutsu.air_dash",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_R, CATEGORY);
+
+    /** Рывок — отпусканием клавиши чакры в ноги (рывку не назначена своя клавиша). */
+    public static boolean dashOnRelease() {
+        return AIR_DASH.getKey().equals(CHAKRA_INFUSE.getKey()) && AIR_DASH.getKeyModifier() == CHAKRA_INFUSE.getKeyModifier();
+    }
+
+    /**
      * Удерживать — вливать чакру в сложенную технику, отпустить — применить. Можно назначить ту же клавишу, что и для
      * движения: тогда чакра идёт в технику, если она сложена, иначе в тело.
      */
@@ -65,18 +77,13 @@ public final class ClientSetup {
         }
     }
 
+    /**
+     * Клавиши мода не регистрируются во вкладке «Управление» (там многие нарочно совпадают с ванильными и горели бы красным):
+     * у них своё окно (ModKeysScreen) и свой файл (ModKeys). Нажимаются они так же — KeyMapping сам попадает в общий список клавиш.
+     */
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
-        event.register(SEAL_MENU);
-        event.register(CHAKRA_INFUSE);
-        event.register(CHAKRA_TECHNIQUE);
-        event.register(DISPEL);
-        event.register(EYES);
-        event.register(CLAN);
-        event.register(DUEL_ATTACK);
-        event.register(DUEL_DEFEND);
-        event.register(TEMPO);
-        for (KeyMapping k : SEAL_KEYS) event.register(k);
+        ModKeys.load();
     }
 
     @SubscribeEvent

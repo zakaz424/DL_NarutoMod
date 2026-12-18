@@ -96,6 +96,10 @@ public final class ClientEvents {
         while (ClientSetup.DISPEL.consumeClick()) {
             PacketDistributor.sendToServer(DispelPayload.INSTANCE);
         }
+        // Своя клавиша рывка в воздухе: рывок по нажатию. На одной клавише с чакрой — рывок по отпусканию (ниже), нажатия не в счёт.
+        while (ClientSetup.AIR_DASH.consumeClick()) {
+            if (!ClientSetup.dashOnRelease() && mc.screen == null && !ClientState.faint && mc.player != null) ClientMovement.onChargeRelease(mc.player);
+        }
 
         // Печать концентрации держится, пока зажата ПКМ.
         if (ClientState.concentration && !Lotus.active() && !ClientSetup.isHeld(mc.options.keyUse)) ClientState.concentration = false;
@@ -117,7 +121,7 @@ public final class ClientEvents {
         }
         if (body != bodyKey) {
             bodyKey = body;
-            if (!body && !ClientState.faint) ClientMovement.onChargeRelease(mc.player);
+            if (!body && !ClientState.faint && ClientSetup.dashOnRelease()) ClientMovement.onChargeRelease(mc.player);
             sendInfuse(shared ? ChakraInfusePayload.ANY : ChakraInfusePayload.BODY, body);
         }
         if (technique != techniqueKey) {
