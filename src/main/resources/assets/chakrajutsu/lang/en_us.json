@@ -160,5 +160,6 @@
   "screen.chakrajutsu.keys.seals": "Hand seals (in the seal menu)",
   "screen.chakrajutsu.keys.open": "Chakra & Jutsu keys...",
   "key.chakrajutsu.taijutsu_launch": "Taijutsu: launch kick (tap; kick to the chin, long cooldown)",
-  "key.chakrajutsu.taijutsu_uppercut": "Taijutsu: uppercut (tap; stuns for a second, shared cooldown)"
+  "key.chakrajutsu.taijutsu_uppercut": "Taijutsu: uppercut (tap; stuns for a second, shared cooldown)",
+  "config.chakrajutsu.sky_tune": "Sky tune"
 }

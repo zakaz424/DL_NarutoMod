@@ -373,6 +373,12 @@ public final class MoveAnim {
 
     // ------------------------------------------------------------------ модель
 
+    /** Наклон тела от вертикали сейчас (радианы); считается и без отрисовки модели (от первого лица). */
+    public static float lean(Player p) {
+        State s = update(p);
+        return s.weight < 0.5f ? 0f : (float) Math.sqrt(s.leanX * s.leanX + s.leanZ * s.leanZ);
+    }
+
     /** Насколько тело занято позой движения (0…1): бег ниндзя на это время уступает. */
     static float weight(Player p) {
         State s = STATES.get(p.getId());
