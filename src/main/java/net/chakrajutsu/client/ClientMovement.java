@@ -1248,18 +1248,30 @@ public final class ClientMovement {
     private static void previewAim(LocalPlayer p) {
         var o = Minecraft.getInstance().options;
         float legs = part();
+        TargetDash.sealTarget(p, false);
         if (Rhythm.holding()) {
             AimJump.preview(p, !SealWheel.active() && hopAims() && !Rhythm.atStruck(p), AimJump.Kind.HOP, legs, Rhythm.nextDistance(), Rhythm.nextSpeed());
             return;
         }
-        boolean up = o.keyShift.isDown(), ready = (up || o.keySprint.isDown()) && (p.onGround() || water) && wallSide < 0
-                && legs >= Limbs.BOOST_MIN && !SealWheel.active();
+        boolean up = o.keyShift.isDown(), stands = (p.onGround() || water) && wallSide < 0 && legs >= Limbs.BOOST_MIN;
+        boolean ready = (up || o.keySprint.isDown()) && stands && !SealWheel.active();
         double reach = dashReach(p, legs);
         boolean rush = ready && !up || ClientEvents.charging() && !p.onGround() && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
         // Рывок придётся к противнику: место, где встанет, искрит; уступ при этом не светится.
-        boolean enemy = rush && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
-        if (enemy && p.tickCount % 2 == 0) TargetDash.mark(p);
+        // Руки складывают печати — рывок к противнику всё равно доступен: он светится, а с зажатым Ctrl искрит и место.
+        boolean seals = SealWheel.active() && stands && !up && !KunaiStance.guards(p);
+        boolean enemy = (rush || seals) && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
+        if (seals) TargetDash.sealTarget(p, enemy);
+        if (enemy && (rush || o.keySprint.isDown()) && p.tickCount % 2 == 0) TargetDash.mark(p);
         AimJump.preview(p, (ready || rush) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
+    }
+
+    /** Складывает печати, и Ctrl+прыжок сейчас унесёт к противнику (back — за спину): в бою запрет прыжков его не держит. */
+    static boolean sealDash(LocalPlayer p, boolean back) {
+        var o = Minecraft.getInstance().options;
+        float legs = part();
+        return SealWheel.active() && o.keySprint.isDown() && !o.keyShift.isDown() && legs >= Limbs.BOOST_MIN && !KunaiStance.guards(p)
+                && !TargetDash.active() && !TargetDash.latched() && !Rhythm.blocksJump() && TargetDash.find(p, dashReach(p, legs), back);
     }
 
     /** Дальность рывка с такой чакрой в ногах. */

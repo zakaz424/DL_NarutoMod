@@ -47,6 +47,24 @@ public final class Targeting {
         return best;
     }
 
+    /** Камера стоит (колесо печатей): на сколько градусов от взгляда ещё ищется противник. */
+    public static final double CONE = 40;
+
+    /** Ближайший к направлению взгляда противник не дальше range, которого видно, в пределах CONE, или null. Невидимок не выдаёт. */
+    public static LivingEntity towards(Player p, double range) {
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        LivingEntity best = null;
+        double top = Math.cos(Math.toRadians(CONE));
+        for (Entity e : p.level().getEntities(p, new AABB(eye, eye).inflate(range), e -> valid(p, e) && !e.isInvisibleTo(p))) {
+            Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
+            double dist = to.length(), cos = dist < 1.0E-3 ? 1 : to.dot(look) / dist;
+            if (dist > range || cos < top || !sees(p, (LivingEntity) e)) continue;
+            top = cos;
+            best = (LivingEntity) e;
+        }
+        return best;
+    }
+
     /** Между игроком и противником нет блоков (до груди или до глаз). */
     public static boolean sees(Player p, LivingEntity e) {
         Vec3 eye = p.getEyePosition();

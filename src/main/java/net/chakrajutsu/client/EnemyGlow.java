@@ -8,6 +8,7 @@ import net.minecraft.world.entity.Entity;
 
 /**
  * Контур противника, до которого достанет рывок с ударом (ЛКМ): видит только сам игрок, рисует ванильное свечение (миксины).
+ * Пока складывает печати — того, к кому унесёт Ctrl+прыжок (TargetDash.sealTarget).
  * Мешает лишь то, что в глазах нет чакры, — контур тусклый, а под прицелом подсказка, чем её набрать (можно выключить, ClientConfig).
  */
 public final class EnemyGlow {
@@ -17,11 +18,11 @@ public final class EnemyGlow {
     private static float shown;
 
     public static boolean lit(Entity e) {
-        return e != null && (e == Rhythm.prey() || e == Rhythm.unseen()) && e.isAlive();
+        return e != null && (e == Rhythm.prey() || e == Rhythm.unseen() || e == TargetDash.sealTarget()) && e.isAlive();
     }
 
     public static int color(Entity e) {
-        return e == Rhythm.prey() ? COLOR : DIM;
+        return e == Rhythm.prey() || e == TargetDash.sealTarget() && TargetDash.eyes() ? COLOR : DIM;
     }
 
     static void render(GuiGraphics g, DeltaTracker delta) {

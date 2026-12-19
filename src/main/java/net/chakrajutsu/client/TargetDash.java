@@ -119,6 +119,11 @@ final class TargetDash {
         plan = null;
         if (behind && !eyes()) return false;
         LivingEntity e = Targeting.aimed(p, range + Targeting.GAP);
+        if (e == null && SealWheel.active()) {
+            // Руки складывают печати: мышь водит колесо, прицел не навести — годится тот, кто ближе всего к взгляду.
+            e = Targeting.towards(p, range + Targeting.GAP);
+            if (e != null && MistClient.hinders(p, e)) e = null;
+        }
         Vec3 spot = e == null ? null : Targeting.spot(p, e, behind);
         if (spot == null || behind && MistClient.hinders(p, e)) return false;
         Vec3 from = p.position();
@@ -132,6 +137,18 @@ final class TargetDash {
         }
         plan = new Plan(e, spot, over, over == null ? direct : over.distanceTo(from) + over.distanceTo(spot), behind);
         return true;
+    }
+
+    /** Пока складывает печати: к кому сейчас унесёт Ctrl+прыжок — его контур светится (EnemyGlow). */
+    private static LivingEntity sealTarget;
+
+    static LivingEntity sealTarget() {
+        return SealWheel.active() ? sealTarget : null;
+    }
+
+    /** found — рывок за печатями доступен и find только что нашёл противника. */
+    static void sealTarget(LocalPlayer p, boolean found) {
+        sealTarget = found && !plan.target.isInvisibleTo(p) && !MistClient.hinders(p, plan.target) ? plan.target : null;
     }
 
     /** Куда встанет, если сейчас рвануть: редкие искры на этом месте. */
@@ -401,6 +418,7 @@ final class TargetDash {
         stop();
         latch = false;
         backLatch = 0;
+        sealTarget = null;
         turned = 1f;
     }
 

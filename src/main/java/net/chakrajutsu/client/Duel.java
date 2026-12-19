@@ -672,7 +672,8 @@ public final class Duel {
         in.forwardImpulse *= WALK;
         event.getEntity().setSprinting(false);
         // Обычный прыжок пробелом в бою запрещён; прыжки на чакре (пробел, пока копишь чакру) — как прежде.
-        if (!ClientEvents.charging()) in.jumping = false;
+        // Руки складывают печати — Ctrl+прыжок к противнику или ему за спину тоже разрешён.
+        if (!ClientEvents.charging() && !(event.getEntity() instanceof LocalPlayer me && ClientMovement.sealDash(me, in.forwardImpulse < 0f))) in.jumping = false;
         if (ORBIT && strafe != 0f && event.getEntity() instanceof LocalPlayer p && other() instanceof Player o) orbit(p, o, Math.signum(strafe));
     }
 

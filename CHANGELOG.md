@@ -13,6 +13,7 @@
 - Kunai aim: without Shift a throw goes for one target only. A Sannin's jump throw and ricochet used to pick everyone around, and locks on several targets lingered after letting go of Shift.
 - Kunai aim: from Jonin the stance alone locks onto the one enemy nearest the crosshair; before, below Sannin nothing locked without Shift. Shift is only for several targets. When the hit chance fails on a single target, the kunai flies where you look like a normal throw instead of being pushed aside on purpose.
 - Kunai aim: the red frame no longer stays on screen after you put the kunai away; the lock itself is dropped at once too.
+- Chakra dash while forming seals: Ctrl+Space takes you to the opponent, with S held (and chakra in the eyes) behind their back, and the seals already formed stay. The mouse drives the wheel and the camera stands still, so the crosshair does not have to be exactly on them: the visible opponent closest to where you look is taken (within 40°) and outlined. This also works inside a taijutsu fight, where Ctrl+Space used to be swallowed.
 
 **RU**
 - Анимации тайдзюцу переделаны с нуля. Руки и ноги теперь сгибаются в локте и колене, вместе с ними гнутся скин, броня и предмет в руке. Между ударами бойцы держат стойку, всегда стоят лицом друг к другу и пружинят на ногах.
@@ -25,6 +26,7 @@
 - Прицел куная: без Shift бросок целится только в одного. Раньше бросок Санина в прыжке и рикошет брали всех вокруг, а сведение на нескольких держалось и после отпускания Shift.
 - Прицел куная: с Джонина стойка сама сводится на одного врага, ближайшего к прицелу; раньше ниже Санина без Shift сведение не начиналось. Shift нужен только для нескольких целей. Если шанс попадания по одной цели не сработал, кунай летит по взгляду, как обычный бросок, а не уводится нарочно в сторону.
 - Прицел куная: красная рамка больше не остаётся на экране, когда кунай убран; само сведение тоже сбрасывается сразу.
+- Рывок на чакре во время складывания печатей: Ctrl+пробел уносит к противнику, с зажатой S (и чакрой в глазах) — ему за спину, а уже сложенные печати остаются. Мышь в это время водит колесо, камера стоит, поэтому держать прицел точно на нём не нужно: берётся видимый противник, ближайший к взгляду (в пределах 40°), он подсвечен контуром. Работает и в бою тайдзюцу, где Ctrl+пробел раньше не срабатывал.
 
 ## 0.8.6-alpha
 
