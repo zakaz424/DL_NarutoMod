@@ -27,6 +27,12 @@ public record DuelPayload(int op, int id, int a, float[] f) implements CustomPac
     public static final int START_SURE = 3;
     /** ...и воздушная серия: апперкот, удар ногой вверх, удар в воздухе, добивание вниз. */
     public static final int ANIM_PUNCH = 0, ANIM_KICK = 1, ANIM_SLASH = 2, ANIM_BLOCK = 3, ANIM_UPPERCUT = 4, ANIM_RISING = 5, ANIM_AIR = 6, ANIM_SLAM = 7, ANIM_STAGGER = 8, ANIM_COUNTER = 9;
+    /**
+     * ANIM_HIT — пропустил удар (f[5] — сильный), ANIM_LAUNCHED — летит от удара, ANIM_BLOW — замах перешёл в удар (f[5] — через сколько мс попадёт,
+     * f[6] — вид удара), ANIM_STANCE — стойка боя (f[1] — вкл/выкл, f[2] — противник). Замахи: f[7] — сколько мс противник может отбивать;
+     * ANIM_AIR и ANIM_SLAM: f[5] — через сколько мс попадёт.
+     */
+    public static final int ANIM_HIT = 10, ANIM_LAUNCHED = 11, ANIM_BLOW = 12, ANIM_STANCE = 13;
 
     public static final Type<DuelPayload> TYPE = new Type<>(ChakraJutsuMod.id("duel"));
     public static final StreamCodec<ByteBuf, DuelPayload> STREAM_CODEC = StreamCodec.of(

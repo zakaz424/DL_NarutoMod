@@ -4,6 +4,6 @@
   "package": "net.chakrajutsu.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["EntityWallMixin", "PlayerWallFitMixin", "PowderSnowMixin", "ArrowAccessor"],
-  "client": ["CameraWallMixin", "LocalPlayerWallMixin", "HitboxDebugWallMixin", "MistSilhouetteMixin", "SensedRangeMixin", "HandItemLayerMixin", "ArmorLayerMixin", "PlayerModelMixin", "PlayerNameMixin", "MinecraftGlowMixin", "EntityGlowColorMixin", "LanguageFallbackMixin"],
+  "client": ["CameraWallMixin", "LocalPlayerWallMixin", "HitboxDebugWallMixin", "MistSilhouetteMixin", "SensedRangeMixin", "HandItemLayerMixin", "ArmorLayerMixin", "PlayerModelMixin", "ModelPartMixin", "HandOnForearmMixin", "PlayerNameMixin", "MinecraftGlowMixin", "EntityGlowColorMixin", "LanguageFallbackMixin"],
   "injectors": { "defaultRequire": 1 }
 }

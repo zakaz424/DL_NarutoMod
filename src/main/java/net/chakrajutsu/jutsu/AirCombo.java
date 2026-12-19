@@ -133,6 +133,7 @@ public final class AirCombo {
         Combo c = new Combo(a, d, a.level().getGameTime() + CATCH);
         COMBOS.put(a.getId(), c);
         chase(c, CATCH);
+        anim(d, DuelPayload.ANIM_LAUNCHED, 0f);
         ServerLevel level = d.serverLevel();
         level.sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.5, d.getZ(), 1, 0, 0, 0, 0);
         level.sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 0.1, d.getZ(), 8, 0.3, 0.05, 0.3, 0.03);
@@ -150,7 +151,7 @@ public final class AirCombo {
         c.strikeLast = c.hits >= HITS;
         c.strikeAt = now + TELL;
         c.parried = false;
-        anim(a, c.strikeLast ? DuelPayload.ANIM_SLAM : DuelPayload.ANIM_AIR);
+        anim(a, c.strikeLast ? DuelPayload.ANIM_SLAM : DuelPayload.ANIM_AIR, TELL * 50f);
         PacketDistributor.sendToPlayer(c.defender, DuelPayload.of(DuelPayload.AIR, a.getId(), 2, c.defender.getId(), TELL * 50f));
     }
 
@@ -176,7 +177,7 @@ public final class AirCombo {
             Vec3 mid = d.position().add(a.position()).scale(0.5).add(0, 1.2, 0);
             level.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.2, 0.15, 0.2);
             level.playSound(null, mid.x, mid.y, mid.z, SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 0.7f, 1.3f);
-            anim(d, DuelPayload.ANIM_BLOCK);
+            anim(d, DuelPayload.ANIM_BLOCK, 0f);
             return !last; // погашено добивание — серия кончилась, противник просто падает
         }
         if (Substitution.escape(d, a)) return false; // ушёл подменой: серия кончилась
@@ -187,6 +188,7 @@ public final class AirCombo {
         float base = (float) Math.max(1.0, a.getAttributeValue(Attributes.ATTACK_DAMAGE));
         d.invulnerableTime = 0;
         d.hurt(d.damageSources().playerAttack(a), base * AIR_SHARE);
+        if (d.isAlive()) anim(d, DuelPayload.ANIM_HIT, 0f);
         d.fallDistance = 0;
         ServerLevel level = d.serverLevel();
         level.sendParticles(ParticleTypes.CRIT, d.getX(), d.getY() + 1.2, d.getZ(), 8, 0.25, 0.3, 0.25, 0.25);
@@ -195,8 +197,8 @@ public final class AirCombo {
         return true;
     }
 
-    private static void anim(ServerPlayer p, int anim) {
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, DuelPayload.of(DuelPayload.ANIM, p.getId(), 0, anim, 0f, 1.2f, 0f, 1.2f));
+    private static void anim(ServerPlayer p, int anim, float more) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, DuelPayload.of(DuelPayload.ANIM, p.getId(), 0, anim, 0f, 1.2f, 0f, 1.2f, more));
     }
 
     /** Обоим: камера сбоку (a = 1) или обратно (0). */
@@ -221,6 +223,7 @@ public final class AirCombo {
         c.until = now + SLAM;
         c.slamFrom = d.getY();
         c.power = power;
+        anim(d, DuelPayload.ANIM_LAUNCHED, 0f);
         d.removeEffect(MobEffects.SLOW_FALLING);
         d.setDeltaMovement(0, -SLAM_SPEED * (0.6 + 0.4 * power), 0);
         d.hurtMarked = true;
@@ -278,7 +281,7 @@ public final class AirCombo {
                     }
                     if (c.stage != Stage.AIR || COMBOS.get(a.getId()) != c) continue; // добивание пошло или бой кончился
                     if (c.strikeAt == 0 && (now - c.last > (c.hits == 0 ? FIRST : WINDOW) || now > c.until || d.onGround() || d.isInWater())) { // не успел — слабое добивание
-                        anim(a, DuelPayload.ANIM_SLAM);
+                        anim(a, DuelPayload.ANIM_SLAM, 0f);
                         slam(c, now, WEAK);
                         continue;
                     }

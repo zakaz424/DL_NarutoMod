@@ -297,6 +297,7 @@ public final class Taijutsu {
             st.duelSaturation = x.getFoodData().getSaturationLevel();
             st.duelExhaustion = x.getFoodData().getExhaustionLevel();
             sendState(x, st);
+            stance(x, st.duelWith);
         }
         a.level().playSound(null, a.getX(), a.getY(), a.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.5f, 0.7f);
         // Удар с налёта — первая атака, даром.
@@ -316,6 +317,7 @@ public final class Taijutsu {
         st.duelWith = -1;
         st.duelSureUntil = 0;
         sendState(p, st);
+        stance(p, -1);
         ATTACKS.values().removeIf(at -> {
             if (at.attacker() != p && at.defender() != p) return false;
             if (at.shot() != null) at.shot().duelDrop();
@@ -382,12 +384,29 @@ public final class Taijutsu {
         // Нападающему — своя метка (полупрозрачная зелёная), чтобы не путать с чужими.
         PacketDistributor.sendToPlayer(a, DuelPayload.of(DuelPayload.OUTGOING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f, special > 0 ? 1f : 0f));
         if (shot == null) { // точка — рука, линия — нога, с кунаем — разрез
-            int anim = kunai ? DuelPayload.ANIM_SLASH : kind == DuelPayload.LINE ? DuelPayload.ANIM_KICK : DuelPayload.ANIM_PUNCH;
-            if (special == KICK_UP) anim = DuelPayload.ANIM_RISING; // подброс — удар ногой снизу в подбородок
-            else if (special == UPPERCUT) anim = DuelPayload.ANIM_UPPERCUT;
+            int anim = look(kunai, kind, special);
             // Разрез: кого режут и каким видом удара — чтобы все видели вспышку клинка на его теле.
-            PacketDistributor.sendToPlayersTrackingEntityAndSelf(a, DuelPayload.of(DuelPayload.ANIM, a.getId(), 0, anim, at[0], at[1], at[2], at[3], d.getId(), kind));
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(a, DuelPayload.of(DuelPayload.ANIM, a.getId(), 0, anim, at[0], at[1], at[2], at[3], d.getId(), kind, window * 50f));
         }
+    }
+
+    /** Каким движением бьёт. */
+    private static int look(boolean kunai, int kind, int special) {
+        if (special == KICK_UP) return DuelPayload.ANIM_RISING; // подброс — удар ногой снизу в подбородок
+        if (special == UPPERCUT) return DuelPayload.ANIM_UPPERCUT;
+        return kunai ? DuelPayload.ANIM_SLASH : kind == DuelPayload.LINE ? DuelPayload.ANIM_KICK : DuelPayload.ANIM_PUNCH;
+    }
+
+    /** Замах переходит в сам удар: попадёт через ms. */
+    private static void blow(Attack at, float ms) {
+        if (at.shot() != null) return;
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(at.attacker(), DuelPayload.of(DuelPayload.ANIM, at.attacker().getId(), 0, DuelPayload.ANIM_BLOW,
+                at.at()[0], at.at()[1], at.at()[2], at.at()[3], ms, look(at.kunai(), at.kind(), at.special())));
+    }
+
+    /** Стойка боя видна всем рядом; раз в секунду напоминает — и тем, кто подошёл позже. */
+    private static void stance(ServerPlayer p, int with) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, DuelPayload.of(DuelPayload.ANIM, p.getId(), 0, DuelPayload.ANIM_STANCE, with >= 0 ? 1f : 0f, with, 0f, 0f));
     }
 
     /**
@@ -435,6 +454,7 @@ public final class Taijutsu {
         boolean metal = at.kunai() || p.getMainHandItem().getItem() instanceof KunaiItem;
         if (metal) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 8, 0.1, 0.1, 0.1, 0.3);
         level.playSound(null, mid.x, mid.y, mid.z, metal ? SoundEvents.ANVIL_LAND : SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, metal ? 0.3f : 0.7f, metal ? 2f : 1.3f);
+        blow(at, 80f);
         anim(p, DuelPayload.ANIM_BLOCK, at.at());
         ChakraData c = p.getData(ModAttachments.CHAKRA);
         c.trainArt(Art.TAIJUTSU, LEARN_DEFEND);
@@ -507,6 +527,8 @@ public final class Taijutsu {
         else d.hurt(d.damageSources().playerAttack(a), base * mult * HP_SHARE);
         d.level().playSound(null, d.getX(), d.getY(), d.getZ(), at.kunai() ? SoundEvents.TRIDENT_HIT : SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 0.8f, 1.1f);
         legs(d, st);
+        if (d.isAlive()) PacketDistributor.sendToPlayersTrackingEntityAndSelf(d, DuelPayload.of(DuelPayload.ANIM, d.getId(), 0, DuelPayload.ANIM_HIT,
+                at.at()[0], at.at()[1], at.at()[2], at.at()[3], at.strong() || at.kind() == DuelPayload.LINE ? 1f : 0f));
         ChakraData c = a.getData(ModAttachments.CHAKRA);
         c.trainArt(Art.TAIJUTSU, LEARN_HIT);
         if (at.kunai()) c.trainArt(Art.KENJUTSU, LEARN_HIT);
@@ -533,6 +555,7 @@ public final class Taijutsu {
         }
         for (Attack at : due) { // не отбил: метка краснеет, урон — через LAND_DELAY
             LANDING.put(at, at.defender().level().getGameTime() + LAND_DELAY);
+            blow(at, LAND_DELAY * 50f);
             DuelPayload m = DuelPayload.of(DuelPayload.RESOLVED, at.id(), MISSED);
             PacketDistributor.sendToPlayer(at.defender(), m);
             PacketDistributor.sendToPlayer(at.attacker(), m);
@@ -560,6 +583,7 @@ public final class Taijutsu {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
         long now = p.level().getGameTime();
+        if (st.duelWith >= 0 && p.tickCount % 20 == 0) stance(p, st.duelWith);
         if (st.duelPending >= 0) {
             if (now > st.duelPendingUntil || !(p.level().getEntity(st.duelPending) instanceof ServerPlayer t)) st.duelPending = -1;
             else if (p.distanceTo(t) <= (st.duelSureUntil > now ? END : START)) begin(p, t, true, st.duelPendingKunai);
