@@ -142,6 +142,9 @@ public final class ModNetwork {
         registrar.playToClient(SnapPayload.TYPE, SnapPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> payload.apply(ctx.player().level()));
         });
+        registrar.playToClient(FlickerBehindPayload.TYPE, FlickerBehindPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.FlickerSmear.start(payload));
+        });
         registrar.playToClient(MistPayload.TYPE, MistPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.MistClient.set(payload.clouds()));
         });

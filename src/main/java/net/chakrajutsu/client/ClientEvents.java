@@ -240,6 +240,7 @@ public final class ClientEvents {
         ClientState.clearPoses();
         ClientMovement.reset();
         BodyPose.reset();
+        FlickerSmear.reset();
         bodyKey = techniqueKey = eyesKey = wheelLatch = false;
         ClientState.eyes = ClientState.ally = 0f;
         ClientState.from = Float.NaN;

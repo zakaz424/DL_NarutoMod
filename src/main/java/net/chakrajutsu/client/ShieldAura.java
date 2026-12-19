@@ -66,7 +66,7 @@ public final class ShieldAura {
     private static final float LIMB_POWER = 0.35f, LIMB_FROM = 0.6f;
 
     /** Просвечивает и не пишет в глубину: языки не вырезают друг друга и то, что за ними. Пелена их не гасит: шейдер без тумана. */
-    private static final RenderType TYPE = RenderType.create("chakrajutsu_aura", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
+    static final RenderType TYPE = RenderType.create("chakrajutsu_aura", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1536,
             false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
                     .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.NO_CULL)
                     .setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
