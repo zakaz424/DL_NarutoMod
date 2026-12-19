@@ -33,13 +33,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * Мастерские броски нескольких кунаев.
  * С Джонина в сюрикендзюцу, пока держит стойку с кунаем, прицел понемногу сводится на ближайшего к перекрестью, а с Shift — на всех, кто перед ним (у каждой цели — красная
  * рамка, сама цель чует красные штрихи оттуда, откуда в неё целятся). Бросок пускает по кунаю в каждую цель, пока кунаи в руке есть.
- * Попадание не гарантировано: шанс растёт от 10% на Джонине до 70% на Санине и от того, насколько свёлся прицел.
+ * Попадание не гарантировано: шанс растёт от 10% на Джонине до 90% на Санине и 100% у Бога шиноби и от того, насколько свёлся прицел.
  * Санин в воздухе бросает веером, а в того, чью чакру видит за стеной, — двумя кунаями: второй бьёт в первый и рикошетом уводит его за укрытие.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class KunaiVolley {
-    /** Сводить прицел можно с этого места шкалы (Джонин); шанс попасть на Джонине и на Санине. */
-    public static final float FROM = 3f, CHANCE_LOW = 0.1f, CHANCE_HIGH = 0.7f;
+    /** Сводить прицел можно с этого места шкалы (Джонин); шанс попасть полностью сведённым прицелом у меток Джонина, Санина и Бога шиноби, между ними плавно. */
+    public static final float FROM = 3f;
+    private static final float[] CHANCE = {0.1f, 0.9f, 1f};
     /** Как далеко и в каком конусе от взгляда (градусы) берёт цели; за сколько тиков прицел сводится полностью; сколько целей сразу. */
     private static final double RANGE = 32;
     private static final float CONE = 30f, LOCK_TICKS = 40f, DROP_TICKS = 15f, LOCK_MIN = 0.25f;
@@ -62,7 +63,7 @@ public final class KunaiVolley {
 
     static float chance(float shuriken) {
         float s = Rank.controlScale(shuriken);
-        return s < FROM ? 0f : Mth.lerp(Mth.clamp(s - FROM, 0f, 1f), CHANCE_LOW, CHANCE_HIGH);
+        return s < FROM ? 0f : Rank.along(s - FROM, CHANCE);
     }
 
     @SubscribeEvent
