@@ -165,5 +165,7 @@
   "screen.chakrajutsu.keys.seals": "Печати (в меню печатей)",
   "screen.chakrajutsu.keys.open": "Клавиши Chakra & Jutsu...",
   "key.chakrajutsu.taijutsu_launch": "Тайдзюцу: подброс ногой (короткое нажатие; в подбородок, долгий откат)",
-  "key.chakrajutsu.taijutsu_uppercut": "Тайдзюцу: апперкот (короткое нажатие; оглушает на секунду, откат общий)"
+  "key.chakrajutsu.taijutsu_uppercut": "Тайдзюцу: апперкот (короткое нажатие; оглушает на секунду, откат общий)",
+  "death.attack.chakrajutsu.chakra_exhaustion": "%1$s не рассчитал(а) чакру",
+  "death.attack.chakrajutsu.chakra_exhaustion.player": "%1$s не рассчитал(а) чакру в бою с %2$s"
 }

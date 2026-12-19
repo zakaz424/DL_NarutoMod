@@ -388,8 +388,7 @@ public final class JutsuServer {
         float damage = taken * player.getMaxHealth() / Math.max(1f, chakra.bodyMax());
         float health = player.getHealth() - damage;
         if (chakra.body() <= 0f || health <= 0f) {
-            player.invulnerableTime = 0;
-            player.hurt(player.damageSources().magic(), Float.MAX_VALUE);
+            Exhaustion.die(player);
         } else {
             player.setHealth(health);
         }

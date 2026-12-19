@@ -86,6 +86,16 @@ public final class Exhaustion {
         if (spare > 0f) chakra.drainBody(Math.min(spare, amount * (1f - 0.85f * chakra.agility())));
     }
 
+    /** Своя причина смерти: потратил больше чакры, чем было жизни. */
+    static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> OVERUSE = net.minecraft.resources.ResourceKey.create(
+            net.minecraft.core.registries.Registries.DAMAGE_TYPE, ChakraJutsuMod.id("chakra_exhaustion"));
+
+    /** Не рассчитал чакру: телесная энергия кончилась, а с ней и жизнь. */
+    static void die(ServerPlayer p) {
+        p.invulnerableTime = 0;
+        p.hurt(p.damageSources().source(OVERUSE), Float.MAX_VALUE);
+    }
+
     static boolean tooTired(ChakraData chakra) {
         return chakra.bodyLeft() <= TIRED + 0.01f;
     }

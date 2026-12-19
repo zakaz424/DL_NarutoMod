@@ -598,8 +598,7 @@ public final class Mobility {
         if (deficit > 0f) {
             float health = p.getHealth() - deficit * p.getMaxHealth() / Math.max(1f, chakra.bodyMax());
             if (health <= 0f) {
-                p.invulnerableTime = 0;
-                p.hurt(p.damageSources().magic(), Float.MAX_VALUE);
+                Exhaustion.die(p);
             } else {
                 p.setHealth(health);
             }
