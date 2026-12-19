@@ -122,8 +122,8 @@ final class TargetDash {
         if (e == null && SealWheel.active()) {
             // Руки складывают печати: мышь водит колесо, прицел не навести — годится тот, кто ближе всего к взгляду.
             e = Targeting.towards(p, range + Targeting.GAP);
-            if (e != null && MistClient.hinders(p, e)) e = null;
         }
+        if (e != null && MistClient.hidden(p, e)) e = null;
         Vec3 spot = e == null ? null : Targeting.spot(p, e, behind);
         if (spot == null || behind && MistClient.hinders(p, e)) return false;
         Vec3 from = p.position();
@@ -148,7 +148,7 @@ final class TargetDash {
 
     /** found — рывок за печатями доступен и find только что нашёл противника. */
     static void sealTarget(LocalPlayer p, boolean found) {
-        sealTarget = found && !plan.target.isInvisibleTo(p) && !MistClient.hinders(p, plan.target) ? plan.target : null;
+        sealTarget = found && !plan.target.isInvisibleTo(p) ? plan.target : null;
     }
 
     /** Куда встанет, если сейчас рвануть: редкие искры на этом месте. */
@@ -210,9 +210,15 @@ final class TargetDash {
         return eyes() ? reachable(p) : null;
     }
 
-    /** Кого ударила бы ЛКМ, будь в глазах чакра: ему тусклый контур и подсказка у прицела. */
+    /**
+     * Кого видно, но ЛКМ по нему не ударит, — ему тусклый контур: в глазах мало чакры на удар (тогда и подсказка у прицела)
+     * или он в чужом тумане, где бьёт с налёта только хозяин тумана.
+     */
     static LivingEntity unseen(LocalPlayer p) {
-        return eyes() || !ClientConfig.eyesHint() ? null : reachable(p);
+        if (!eyes()) return ClientConfig.eyesHint() ? reachable(p) : null;
+        if (Rhythm.prey() != null) return null;
+        LivingEntity e = inReach(p, false);
+        return e != null && MistClient.hinders(p, e) ? e : null;
     }
 
     /** В стойке с кунаем (ПКМ или зарядка): кого достанет рывок вслед за броском. Сама стойка рывок не запрещает. */
@@ -225,13 +231,19 @@ final class TargetDash {
     }
 
     private static LivingEntity reachable(LocalPlayer p, boolean stance) {
+        LivingEntity e = inReach(p, stance);
+        return e != null && MistClient.hinders(p, e) ? null : e;
+    }
+
+    /** До кого достаёт бросок; скрытого туманом (MistClient.hidden) не выбирает. */
+    private static LivingEntity inReach(LocalPlayer p, boolean stance) {
         paid = false;
         boolean free = stance ? Minecraft.getInstance().screen == null && !ClientState.faint && !SealWheel.active() : Rhythm.handsFree() && !p.isUsingItem();
         if (!free || !stance && Rhythm.focusing() || active() || ClientMovement.held() || p.isInWater() && !ClientMovement.onWater()
                 || p.isFallFlying() || p.isPassenger()) return null;
         LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED * (ClientMovement.onChakra() ? ClientMovement.threshold() : 1) ? near(p) : null;
         if (e == null) e = far(p);
-        return e != null && MistClient.hinders(p, e) ? null : e;
+        return e != null && MistClient.hidden(p, e) ? null : e;
     }
 
     /** На чакре: противник под прицелом дальше вытянутой руки, но в дальности рывка, и путь к нему свободен. */

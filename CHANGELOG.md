@@ -15,6 +15,8 @@
 - Kunai aim: the red frame no longer stays on screen after you put the kunai away; the lock itself is dropped at once too.
 - Chakra dash while forming seals: Ctrl+Space takes you to the opponent, with S held (and chakra in the eyes) behind their back, and the seals already formed stay. The mouse drives the wheel and the camera stands still, so the crosshair does not have to be exactly on them: the visible opponent closest to where you look is taken (within 40°) and outlined. This also works inside a taijutsu fight, where Ctrl+Space used to be swallowed.
 - Body Flicker by double press (W/A/S/D or Space) now needs legs at least half full of chakra. With less there is no flicker: a dull flash at the feet and a quiet click, and you move as usual. Body Flicker formed with the seal is unchanged.
+- Hidden Mist: without chakra in the eyes nobody is highlighted in the mist or through it, your own mist included. No dash or strike outline, no kunai lock, no silhouettes of those gathering chakra, and nobody there is picked as a target. With chakra in the eyes all of it works; in someone else's mist the outline is dim, because only the owner of the mist can strike with a dash or go behind the back there.
+- New key "Dispel clones only" (H by default, in the mod's key window): your clones vanish in smoke wherever they are, while your body chakra, mist and seals stay. G still dispels everything at once.
 
 **RU**
 - Анимации тайдзюцу переделаны с нуля. Руки и ноги теперь сгибаются в локте и колене, вместе с ними гнутся скин, броня и предмет в руке. Между ударами бойцы держат стойку, всегда стоят лицом друг к другу и пружинят на ногах.
@@ -29,6 +31,8 @@
 - Прицел куная: красная рамка больше не остаётся на экране, когда кунай убран; само сведение тоже сбрасывается сразу.
 - Рывок на чакре во время складывания печатей: Ctrl+пробел уносит к противнику, с зажатой S (и чакрой в глазах) — ему за спину, а уже сложенные печати остаются. Мышь в это время водит колесо, камера стоит, поэтому держать прицел точно на нём не нужно: берётся видимый противник, ближайший к взгляду (в пределах 40°), он подсвечен контуром. Работает и в бою тайдзюцу, где Ctrl+пробел раньше не срабатывал.
 - Шуншин двойным нажатием (W/A/S/D или пробел) теперь требует, чтобы ноги были заполнены чакрой хотя бы наполовину. Если меньше — переноса нет: тусклая вспышка у ступней и тихий щелчок, а ты движешься как обычно. Шуншин через печать не изменился.
+- Туман: без чакры в глазах в тумане и сквозь него никто не подсвечивается, в своём тоже. Нет контура рывка и удара, прицел куная не сводится, силуэтов копящих чакру не видно, и целью там никто не берётся. С чакрой в глазах всё это работает; в чужом тумане контур тусклый, потому что бить с рывка и заходить за спину там может только хозяин тумана.
+- Новая клавиша «Рассеять только клонов» (по умолчанию H, в окне клавиш мода): твои клоны исчезают в дыму, где бы ни были, а чакра в теле, туман и печати остаются. G по-прежнему рассеивает всё сразу.
 
 ## 0.8.6-alpha
 

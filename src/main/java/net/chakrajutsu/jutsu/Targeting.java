@@ -65,6 +65,13 @@ public final class Targeting {
         return best;
     }
 
+    /** Проходит ли взгляд из from в to через туман (mist говорит, есть ли он в точке): и когда один из концов в нём. */
+    public static boolean veiled(Vec3 from, Vec3 to, java.util.function.Predicate<Vec3> mist) {
+        int n = Math.max(1, (int) Math.ceil(to.distanceTo(from)));
+        for (int i = 0; i <= n; i++) if (mist.test(from.lerp(to, (double) i / n))) return true;
+        return false;
+    }
+
     /** Между игроком и противником нет блоков (до груди или до глаз). */
     public static boolean sees(Player p, LivingEntity e) {
         Vec3 eye = p.getEyePosition();

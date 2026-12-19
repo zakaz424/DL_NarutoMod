@@ -606,14 +606,16 @@ public final class Mobility {
         }
     }
 
+    /** Клавиша «рассеять клонов»: свои двойники, где бы в этом мире ни были, исчезают в дыму. Чакра в теле и печати остаются. */
+    public static void dispelClones(ServerPlayer p) {
+        for (CloneEntity clone : CloneEntity.of(p)) clone.hurt(p.damageSources().generic(), 1f);
+    }
+
     /** Кнопка рассеивания: свои клоны исчезают, туман рассеивается, своя земляная стена рядом осыпается, печати распадаются. */
     public static void dispel(ServerPlayer p) {
         ServerLevel level = p.serverLevel();
         UUID id = p.getUUID();
-        for (CloneEntity clone : level.getEntitiesOfClass(CloneEntity.class, p.getBoundingBox().inflate(64),
-                c -> c.ownerId().map(id::equals).orElse(false))) {
-            clone.hurt(level.damageSources().generic(), 1f);
-        }
+        dispelClones(p);
         WorldEffects.removeMists(level, id);
         WorldEffects.dispelWalls(p);
         FireBreath.stop(p);

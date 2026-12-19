@@ -94,7 +94,10 @@ public final class ClientEvents {
             if (mc.screen == null && !SealWheel.active()) ClanScreen.open();
         }
         while (ClientSetup.DISPEL.consumeClick()) {
-            PacketDistributor.sendToServer(DispelPayload.INSTANCE);
+            PacketDistributor.sendToServer(new DispelPayload(false));
+        }
+        while (ClientSetup.DISPEL_CLONES.consumeClick()) {
+            PacketDistributor.sendToServer(new DispelPayload(true));
         }
         // Своя клавиша рывка в воздухе: рывок по нажатию. На одной клавише с чакрой — рывок по отпусканию (ниже), нажатия не в счёт.
         while (ClientSetup.AIR_DASH.consumeClick()) {

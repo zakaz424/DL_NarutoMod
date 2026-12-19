@@ -27,7 +27,7 @@ public final class EnemyGlow {
 
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || Rhythm.unseen() == null || ClientSetup.EYES.isDown()) {
+        if (mc.player == null || Rhythm.unseen() == null || TargetDash.eyes() || ClientSetup.EYES.isDown()) {
             shown = 0f;
             return;
         }

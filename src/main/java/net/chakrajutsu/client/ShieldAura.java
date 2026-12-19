@@ -206,8 +206,10 @@ public final class ShieldAura {
             if (p.isInvisible() || RenderSystem.getProjectionMatrix().m33() != 0f) return;
             AbstractClientPlayer whose = owner.apply(p);
             float s = whose == null ? 0f : strength(whose);
-            // В тумане тело тонет в пелене, а чакра в нём светится.
-            mist = whose != null && MistClient.inMist(p);
+            // В тумане тело тонет в пелене, а чакра в нём светится. Дальше, чем видно тело, — только глазам с чакрой.
+            boolean drowned = whose != null && whose != Minecraft.getInstance().player && MistClient.drowned(p);
+            if (drowned) s = 0f;
+            mist = whose != null && !drowned && MistClient.inMist(p);
             boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && has(whose, BodyStatePayload.LEGS);
             float seen = whose == null ? 0f : sensed(whose, Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.position())));
             if (s <= 0f && !fist && !legs && seen <= 0f) return;

@@ -91,6 +91,7 @@ public final class JutsuEffects {
         }
         if (st.castStrafe == 0f) {
             LivingEntity enemy = Targeting.aimed(p, dist);
+            if (enemy != null && WorldEffects.hidden(p, enemy)) enemy = null;
             // В чужом тумане и без чакры в глазах за спину не зайти: вместо этого обычный перенос назад.
             boolean behind = st.castForward < 0f;
             if (enemy != null && behind && (st.eyes < Mobility.EYES_ATTACK || WorldEffects.hinders(p, enemy))) enemy = null;

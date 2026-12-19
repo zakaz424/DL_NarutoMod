@@ -49,7 +49,9 @@ public final class ModNetwork {
         });
         registrar.playToServer(DispelPayload.TYPE, DispelPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer player) Mobility.dispel(player);
+                if (!(ctx.player() instanceof ServerPlayer player)) return;
+                if (payload.clones()) Mobility.dispelClones(player);
+                else Mobility.dispel(player);
             });
         });
         registrar.playBidirectional(HandPosePayload.TYPE, HandPosePayload.STREAM_CODEC, (payload, ctx) -> {

@@ -242,6 +242,12 @@ public final class WorldEffects {
         return foreignMist(p, p.position()) || foreignMist(p, target.position());
     }
 
+    /** Видна ли цель сквозь туман: без чакры в глазах за пеленой (и в своём тумане) её не выделить и не выбрать. Клиент — MistClient.hidden. */
+    public static boolean hidden(ServerPlayer p, net.minecraft.world.entity.Entity target) {
+        return !MISTS.isEmpty() && p.getData(net.chakrajutsu.chakra.ModAttachments.CAST).eyes < Mobility.EYES_MIN
+                && Targeting.veiled(p.getEyePosition(), target.getBoundingBox().getCenter(), at -> inMist(p.level(), at.add(0, -1, 0)));
+    }
+
     private static boolean foreignMist(ServerPlayer p, Vec3 at) {
         for (Mist m : MISTS) if (!m.owner.equals(p.getUUID()) && m.covers(p.level(), at)) return true;
         return false;

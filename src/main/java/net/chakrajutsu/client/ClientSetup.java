@@ -48,6 +48,10 @@ public final class ClientSetup {
     public static final KeyMapping DISPEL = new KeyMapping("key.chakrajutsu.dispel",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_G, CATEGORY);
 
+    /** Рассеять только своих клонов: чакра в теле, туман и сложенные печати остаются. */
+    public static final KeyMapping DISPEL_CLONES = new KeyMapping("key.chakrajutsu.dispel_clones",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
+
     /** Зажата вместе с клавишей чакры — чакра течёт в глаза. */
     public static final KeyMapping EYES = new KeyMapping("key.chakrajutsu.eyes",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY);

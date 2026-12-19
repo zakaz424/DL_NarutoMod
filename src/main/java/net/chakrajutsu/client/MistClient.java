@@ -33,7 +33,7 @@ import net.neoforged.neoforge.client.event.ViewportEvent;
 /**
  * Киригакуре на экране. Внутри облака мир тонет в белой пелене, как при крошечной дальности прорисовки (создатель
  * видит заметно дальше остальных); снаружи это глухой белый купол: что внутри, не видно. Кто в тумане копит чакру, выдаёт
- * себя силуэтом всем, и снаружи тоже; покров щита, чакра в руке и ногах видны внутри сквозь пелену (ShieldAura).
+ * себя силуэтом тем, у кого чакра в глазах, и снаружи тоже; без неё в тумане никто не подсвечивается (hidden). Покров щита, чакра в руке и ногах видны внутри сквозь пелену (ShieldAura).
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class MistClient {
@@ -112,6 +112,25 @@ public final class MistClient {
     /** Я или противник в чужом тумане: там за спину и рывком с ударом заходит только его хозяин (сервер — WorldEffects.hinders). */
     static boolean hinders(Entity self, Entity target) {
         return foreign(self) || foreign(target);
+    }
+
+    /**
+     * Единая проверка для всех подсветок и выбора цели: без чакры в глазах сквозь туман, чей угодно, противника не выделить.
+     * Сервер — WorldEffects.hidden.
+     */
+    static boolean hidden(Entity self, Entity target) {
+        if (clouds.isEmpty() || ClientState.eyes >= net.chakrajutsu.jutsu.Mobility.EYES_MIN) return false;
+        double now = self.level().getGameTime();
+        return net.chakrajutsu.jutsu.Targeting.veiled(self.getEyePosition(), target.getBoundingBox().getCenter(), at -> {
+            for (Cloud c : clouds) if (depthAt(c, at, now) > 0) return true;
+            return false;
+        });
+    }
+
+    /** Свечение чакры на теле сквозь пелену: без чакры в глазах — не дальше, чем видно само тело. */
+    static boolean drowned(Entity target) {
+        Player self = Minecraft.getInstance().player;
+        return self != null && target != self && hidden(self, target) && target.distanceTo(self) > (hinders(self, target) ? SIGHT : SIGHT_OWN);
     }
 
     private static boolean foreign(Entity e) {
@@ -259,11 +278,11 @@ public final class MistClient {
         return out;
     }
 
-    /** Силуэт: кто-то в тумане копит чакру — в теле, руке или технике. Виден всем, где бы ни стояли. */
+    /** Силуэт: кто-то в тумане копит чакру — в теле, руке или технике. Виден, где бы ни стоял, но только глазам с чакрой. */
     public static boolean silhouette(Entity e) {
         if (clouds.isEmpty() || !(e instanceof Player p)) return false;
         Player self = Minecraft.getInstance().player;
-        if (self == null || p == self || p.distanceTo(self) > 40) return false;
+        if (self == null || p == self || p.distanceTo(self) > 40 || ClientState.eyes < net.chakrajutsu.jutsu.Mobility.EYES_MIN) return false;
         int mode = ClientState.pose(p.getId())[0];
         if ((ClientState.body(p.getId()) & BodyStatePayload.FILLING) == 0 && mode != HandPosePayload.CONCENTRATION && mode != HandPosePayload.HAND_FOCUS) return false;
         double now = p.level().getGameTime();

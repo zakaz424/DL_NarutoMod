@@ -80,6 +80,8 @@ public final class KunaiVolley {
             if (st.locksSent != 0) send(p, st); // рамки у клиента не должны пережить сам прицел
             return;
         }
+        // Цель ушла в туман, а в глазах чакры нет: рамка пропадает сразу, а не догорает.
+        st.locks.keySet().removeIf(id -> p.level().getEntity(id) instanceof LivingEntity e && net.chakrajutsu.jutsu.WorldEffects.hidden(p, e));
         List<LivingEntity> cone = aiming ? inCone(p) : List.of();
         // Несколько целей — только с зажатым Shift (у всех, и у Санина). Без Shift сводится одна — ближайшая к прицелу,
         // а прицел, сведённый раньше на других, сразу пропадает.
@@ -194,7 +196,8 @@ public final class KunaiVolley {
         List<LivingEntity> out = new ArrayList<>();
         for (var e : p.level().getEntities(p, p.getBoundingBox().inflate(aimRange(p)), e -> Targeting.valid(p, e))) {
             Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
-            if (to.length() > aimRange(p) || to.normalize().dot(look) < cos || !Targeting.sees(p, (LivingEntity) e)) continue;
+            if (to.length() > aimRange(p) || to.normalize().dot(look) < cos || !Targeting.sees(p, (LivingEntity) e)
+                    || net.chakrajutsu.jutsu.WorldEffects.hidden(p, e)) continue;
             out.add((LivingEntity) e);
         }
         return out;
