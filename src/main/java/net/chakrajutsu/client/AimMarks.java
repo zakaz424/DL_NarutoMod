@@ -41,7 +41,8 @@ public final class AimMarks {
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || LOCKS.isEmpty() || mc.level == null || mc.options.hideGui) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || LOCKS.isEmpty() || mc.level == null || mc.player == null || mc.options.hideGui) return;
+        if (!(mc.player.getMainHandItem().getItem() instanceof net.chakrajutsu.item.KunaiItem) && !(mc.player.getOffhandItem().getItem() instanceof net.chakrajutsu.item.KunaiItem)) return; // без куная рамок нет
         Vec3 cam = event.getCamera().getPosition();
         PoseStack ps = event.getPoseStack();
         ps.pushPose();

@@ -124,7 +124,8 @@ public final class Duel {
             case DuelPayload.LIMBS -> LimbWounds.set(m.id(), m.f());
             case DuelPayload.STUN -> stunUntil = Util.getMillis() + m.a();
             case DuelPayload.AIR -> {
-                if (m.a() == 2) AirCam.cue(m.f().length > 1 ? (long) m.at(1) : 250L);
+                if (m.a() == 3) chaseFrom((int) m.at(0), (long) m.at(1));
+                else if (m.a() == 2) AirCam.cue(m.f().length > 1 ? (long) m.at(1) : 250L);
                 else AirCam.onPayload(m.id(), m.a() == 1, m.f().length > 0 ? (int) m.at(0) : -1);
             }
             case DuelPayload.INCOMING -> {
@@ -237,6 +238,7 @@ public final class Duel {
         }
         if (p == null || mc.screen != null) return;
         if (!active()) {
+            SPECIAL_KEYS.clear();
             tryStart(mc, p);
             return;
         }
@@ -278,13 +280,66 @@ public final class Duel {
             defend(p, o, false);
             return;
         }
-        if (special >= 0 && launchReady >= 1f) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, special));
+        if (special >= 0 && launchReady < 1f) refuse(); // откат: полоска мигает красным
+        else if (special >= 0) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, special));
         attack(p, o, ClientSetup.isHeld(ClientSetup.DUEL_ATTACK));
         defend(p, o, ClientSetup.isHeld(ClientSetup.DUEL_DEFEND));
     }
 
+    /** Подброс сейчас нельзя: полоска отката краснеет до этого момента (мс), тихий щелчок. */
+    private static long refusedUntil;
+    private static final long REFUSE_MS = 450;
+
+    private static void refuse() {
+        refusedUntil = Util.getMillis() + REFUSE_MS;
+        Minecraft.getInstance().getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                net.minecraft.sounds.SoundEvents.DISPENSER_FAIL, 1.3f, 0.35f));
+    }
+
+    /** Противник подброшен моим ударом: кого и до какого момента (мс) можно догнать рывком (бег + прыжок). */
+    private static int chaseId = -1;
+    private static long chaseUntil;
+
+    private static void chaseFrom(int id, long ms) {
+        chaseId = id;
+        chaseUntil = ms <= 0 ? 0 : Util.getMillis() + ms;
+        chaseRefused = false;
+        Minecraft mc = Minecraft.getInstance();
+        if (ms > 0 && mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.chase",
+                mc.options.keySprint.getTranslatedKeyMessage(), mc.options.keyJump.getTranslatedKeyMessage()), true);
+    }
+
+    private static boolean chaseRefused;
+
+    /** Бег + прыжок, пока подброшенный в воздухе, — рывок за ним. Обычный запрет прыжков в бою его не касается. */
+    private static void tryChase(LocalPlayer p, net.minecraft.client.Options opts) {
+        if (Util.getMillis() >= chaseUntil || !opts.keyJump.isDown() || !opts.keySprint.isDown() || TargetDash.active() || ClientState.faint
+                || p.level() == null || !(p.level().getEntity(chaseId) instanceof LivingEntity e)) return;
+        if (ClientMovement.legs() < net.chakrajutsu.chakra.Limbs.BOOST_MIN) {
+            if (!chaseRefused) {
+                chaseRefused = true;
+                refuse();
+                p.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.chase_legs"), true);
+            }
+            return;
+        }
+        chaseUntil = 0;
+        TargetDash.chase(p, e);
+    }
+
     /** Короче этого (мс) — нажатие клавиши подброса/апперкота считается ударом, дольше — шагом. */
-    private static final long TAP_MS = 150;
+    private static final long TAP_MS = 200;
+
+    /** Нажатия ловятся в самый миг события, а не раз в тик: короткое нажатие между тиками не теряется, длительность точная. */
+    @SubscribeEvent
+    public static void onKey(net.neoforged.neoforge.client.event.InputEvent.Key event) {
+        SPECIAL_KEYS.event(k -> k.matches(event.getKey(), event.getScanCode()), event.getAction());
+    }
+
+    @SubscribeEvent
+    public static void onMouse(net.neoforged.neoforge.client.event.InputEvent.MouseButton.Pre event) {
+        SPECIAL_KEYS.event(k -> k.matchesMouse(event.getButton()), event.getAction());
+    }
 
     /** Клавиши особых ударов: нажатие короче TAP_MS — удар; пока не ясно, шаг вбок не идёт. */
     private static final class Specials {
@@ -293,17 +348,37 @@ public final class Duel {
         private final long[] since = new long[2];
         private final boolean[] down = new boolean[2];
 
-        /** Отпущена после короткого нажатия — какой удар (DuelPayload), иначе -1. */
-        int tick() {
+        /** Короткое нажатие уже было, тик его ещё не забрал; старше KEEP_MS — забыто (например, был в воздухе). */
+        private int tapped = -1;
+        private long tappedAt;
+        private static final long KEEP_MS = 400;
+
+        void event(java.util.function.Predicate<net.minecraft.client.KeyMapping> is, int action) {
             long now = Util.getMillis();
-            int out = -1;
             for (int k = 0; k < 2; k++) {
-                while (keys[k].consumeClick()) { }
-                boolean d = ClientSetup.isHeld(keys[k]);
-                if (d && !down[k]) since[k] = now;
-                if (!d && down[k] && now - since[k] < TAP_MS) out = kinds[k];
-                down[k] = d;
+                if (!is.test(keys[k])) continue;
+                if (action == org.lwjgl.glfw.GLFW.GLFW_PRESS && active() && Minecraft.getInstance().screen == null) {
+                    since[k] = now;
+                    down[k] = true;
+                } else if (action == org.lwjgl.glfw.GLFW.GLFW_RELEASE && down[k]) {
+                    down[k] = false;
+                    if (now - since[k] > TAP_MS) continue;
+                    tapped = kinds[k];
+                    tappedAt = now;
+                }
             }
+        }
+
+        void clear() {
+            tapped = -1;
+            down[0] = down[1] = false;
+        }
+
+        /** Было короткое нажатие — какой удар (DuelPayload), иначе -1. */
+        int tick() {
+            for (var key : keys) while (key.consumeClick()) { }
+            int out = Util.getMillis() - tappedAt <= KEEP_MS ? tapped : -1;
+            tapped = -1;
             return out;
         }
 
@@ -576,6 +651,19 @@ public final class Duel {
             in.leftImpulse = 0f;
             in.up = in.down = in.left = in.right = in.jumping = false;
             return;
+        }
+        if (event.getEntity() instanceof LocalPlayer me) {
+            if (AirCam.active(me)) { // воздушная серия: оба висят, ходить и прыгать нечем
+                in.forwardImpulse = in.leftImpulse = 0f;
+                in.up = in.down = in.left = in.right = in.jumping = false;
+                return;
+            }
+            tryChase(me, opts);
+            if (TargetDash.active()) { // летит: шаг по кругу скорость рывка не перебивает
+                in.forwardImpulse = in.leftImpulse = 0f;
+                in.jumping = false;
+                return;
+            }
         }
         if (in.leftImpulse > 0f && SPECIAL_KEYS.holds(opts.keyLeft) || in.leftImpulse < 0f && SPECIAL_KEYS.holds(opts.keyRight)) in.leftImpulse = 0f; // может, это удар
         float strafe = in.leftImpulse;
@@ -1107,6 +1195,7 @@ public final class Duel {
         if (ready && !launchWasReady) flashLaunch = tNow;
         launchWasReady = ready;
         cell(g, px, py, pw, 3, Mth.clamp(launchReady, 0f, 1f), 1f, ready, 0xC070FF, 0x6A3A90, flashLaunch, tNow, false);
+        if (tNow < refusedUntil && (refusedUntil - tNow) / 90 % 2 == 0) g.fill(px - 1, py - 1, px + pw + 1, py + 4, SpeedLines.argb(0.85f, 0xFF3030));
         AirCam.renderCue(g);
         long now = Util.getMillis();
         if (now < stunUntil) { // оглушён: экран темнеет и «плывёт» по краям

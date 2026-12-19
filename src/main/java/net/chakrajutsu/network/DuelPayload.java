@@ -16,7 +16,7 @@ public record DuelPayload(int op, int id, int a, float[] f) implements CustomPac
     public static final int START = 0, ATTACK = 1, DEFEND = 2, STATE = 3, INCOMING = 4, RESOLVED = 5, WOUNDS = 6, OUTGOING = 7, ANIM = 8,
             /** Раны другого игрока (id — его сущность, f — шесть частей тела) — для крови и дрожи сломанной части. */
             LIMBS = 9,
-            /** Воздушная серия (AirCombo): id — нападающий, a = 1 — началась, 0 — кончилась, 2 — летит удар (f = {защитник, мс до него}). */
+            /** Воздушная серия (AirCombo): id — нападающий, a = 1 — началась, 0 — кончилась, 2 — летит удар (f = {защитник, мс до него}), 3 — противник подброшен, догоняй (f = {защитник, мс}). */
             AIR = 10, STUN = 11;
     /** ATTACK: точка, линия; AIR_HIT — удар в воздушной серии (без метки, просто нажатие); LAUNCH — подброс (метка на подбородке). */
     public static final int POINT = 0, LINE = 1, AIR_HIT = 2, LAUNCH = 3, UPPERCUT = 4;

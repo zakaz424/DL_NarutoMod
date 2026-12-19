@@ -79,7 +79,12 @@ public final class KunaiVolley {
                 && (p.isShiftKeyDown() || Rank.controlScale(shuriken) >= AIM_FREE);
         boolean stance = Mobility.kunaiStance(p);
         if (stance && p.tickCount % 6 == 3) watch(p, st);
-        if (!aiming && st.locks.isEmpty()) return;
+        // Куная в руках нет (сменил слот, выронил) — прицел пропадает сразу. Замах броска уже идёт — не трогает.
+        if (!stance && st.throwAt == 0 && !(p.getMainHandItem().getItem() instanceof KunaiItem) && !(p.getOffhandItem().getItem() instanceof KunaiItem)) st.locks.clear();
+        if (!aiming && st.locks.isEmpty()) {
+            if (st.locksSent != 0) send(p, st); // рамки у клиента не должны пережить сам прицел
+            return;
+        }
         List<LivingEntity> cone = aiming ? inCone(p) : List.of();
         // Несколько целей — только с зажатым Shift (у всех, и у Санина). Без Shift Санин сводит одну — ближайшую к прицелу,
         // а прицел, сведённый раньше на других, сразу пропадает.
@@ -90,13 +95,13 @@ public final class KunaiVolley {
             cone = best == null ? List.of() : List.of(best);
             int keep = best == null ? -1 : best.getId();
             st.locks.keySet().removeIf(id -> id != keep);
-        }
+        } else if (!aiming && !p.isShiftKeyDown()) only(st); // отпустил Shift или стойку: догорает один прицел, а не все
         List<LivingEntity> seen = cone;
         for (LivingEntity e : seen) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
         st.locks.replaceAll((id, v) -> seen.stream().anyMatch(e -> e.getId() == id) ? v : v - 1f / DROP_TICKS);
         st.locks.values().removeIf(v -> v <= 0f);
         while (st.locks.size() > MOST) st.locks.remove(st.locks.entrySet().stream().min(Map.Entry.comparingByValue()).get().getKey());
-        if (p.tickCount % 2 == 0) send(p, st);
+        if (p.tickCount % 2 == 0 || st.locks.size() != st.locksSent) send(p, st);
         if (p.tickCount % 6 == 0) for (var e : st.locks.entrySet()) {
             if (p.level().getEntity(e.getKey()) instanceof ServerPlayer target && e.getValue() >= LOCK_MIN && target.distanceTo(p) <= feel(target)) {
                 Vec3 me = p.position().subtract(target.position());
@@ -104,6 +109,18 @@ public final class KunaiVolley {
                         Clans.same(p, target)));
             }
         }
+    }
+
+    /** Оставляет одну цель — ту, на которой прицел свёлся сильнее. */
+    private static void only(CastState st) {
+        if (st.locks.size() < 2) return;
+        int keep = st.locks.entrySet().stream().max(Map.Entry.comparingByValue()).get().getKey();
+        st.locks.keySet().removeIf(id -> id != keep);
+    }
+
+    /** Насколько близко к прицелу (1 — ровно в нём). */
+    private static double facing(ServerPlayer p, LivingEntity t) {
+        return t.getBoundingBox().getCenter().subtract(p.getEyePosition()).normalize().dot(p.getLookAngle());
     }
 
     private static void send(ServerPlayer p, CastState st) {
@@ -220,12 +237,19 @@ public final class KunaiVolley {
         int left = pool.size(), thrown = 0;
         boolean sannin = KunaiThrow.styleMost(shuriken) >= 2, around = sannin && air, behind = false;
         java.util.Set<Integer> aimed = new java.util.HashSet<>();
+        // Без Shift бросок целится только в одного: в того, на ком сведён прицел, а нет такого — в ближайшего к прицелу.
+        boolean several = p.isShiftKeyDown();
+        if (!several) only(st);
+        boolean locked = !several && st.locks.entrySet().stream().anyMatch(e -> e.getValue() >= LOCK_MIN && level.getEntity(e.getKey()) instanceof LivingEntity t && t.isAlive());
+        List<ServerPlayer> near = new ArrayList<>(level.players());
+        near.sort(Comparator.comparingDouble((ServerPlayer t) -> t == p ? 2 : -facing(p, t)));
         // Рикошет: в каждого, чью чакру видно за стеной (впереди), уходит пара.
-        if (sannin) {
-            for (Player t : level.players()) {
+        if (sannin && !locked) {
+            for (Player t : near) {
+                if (!several && !aimed.isEmpty()) break;
                 if (left < 2 || t == p || !t.isAlive() || t.isSpectator() || !Targeting.valid(p, t) || Targeting.sees(p, t) || !senses(p, t)) continue;
                 Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
-                if (to.length() > RANGE || !around && to.normalize().dot(p.getLookAngle()) < Math.cos(Math.toRadians(75))) continue;
+                if (to.length() > RANGE || !(around && several) && to.normalize().dot(p.getLookAngle()) < Math.cos(Math.toRadians(75))) continue;
                 Vec3 bounce = bounce(p, t);
                 if (bounce == null) continue;
                 ThrownKunai_bounce(p, pool.get(thrown), pool.get(thrown + 1), bounce, t, speed);
@@ -240,6 +264,7 @@ public final class KunaiVolley {
         List<Map.Entry<Integer, Float>> locks = new ArrayList<>(st.locks.entrySet());
         locks.sort(Map.Entry.<Integer, Float>comparingByValue(Comparator.reverseOrder()));
         for (var e : locks) {
+            if (!several && !aimed.isEmpty()) break;
             if (left < 1 || e.getValue() < LOCK_MIN || !(level.getEntity(e.getKey()) instanceof LivingEntity t) || !t.isAlive()) continue;
             boolean hit = p.getRandom().nextFloat() < chance * e.getValue();
             Vec3 aim = lead(p, t, speed);
@@ -255,7 +280,8 @@ public final class KunaiVolley {
         }
         // Санин в прыжке бьёт и по всем вокруг, чью чакру видит, — и за спину, рукой из-за спины.
         if (around) {
-            for (Player t : level.players()) {
+            for (Player t : near) {
+                if (!several && (!aimed.isEmpty() || t != p && facing(p, t) < Math.cos(Math.toRadians(CONE)))) break;
                 if (left < 1 || t == p || aimed.contains(t.getId()) || !t.isAlive() || t.isSpectator() || !Targeting.valid(p, t) || !Targeting.sees(p, t) || !senses(p, t)) continue;
                 Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
                 if (to.length() > RANGE) continue;

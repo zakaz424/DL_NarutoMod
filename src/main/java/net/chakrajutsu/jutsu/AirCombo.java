@@ -1,7 +1,7 @@
 package net.chakrajutsu.jutsu;
 
 import java.util.HashMap;
-import java.util.Iterator;
+import java.util.ArrayList;
 import java.util.Map;
 
 import net.minecraft.core.BlockPos;
@@ -42,14 +42,35 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class AirCombo {
-    /** Догнать за столько тиков; воздух — не дольше AIR; добивание ждёт земли не больше SLAM тиков. */
-    private static final int CATCH = 20, AIR = 140, SLAM = 60;
+    /**
+     * Догнать за столько тиков, пока противник не упал (GROUNDED тиков после подброса он ещё может числиться на земле: связь);
+     * воздух — не дольше AIR; добивание ждёт земли не больше SLAM тиков.
+     */
+    private static final int CATCH = 30, GROUNDED = 8, AIR = 140, SLAM = 60;
+    /** На первое нажатие в воздухе времени больше: камера ещё отъезжает. */
+    private static final int FIRST = 30;
+    /** Висят в воздухе, пока идёт серия: тяготение почти снято. Модификатор временный, в сохранение игрока не попадает. */
+    private static final net.minecraft.resources.ResourceLocation FLOAT_ID = ChakraJutsuMod.id("air_combo_float");
+    private static final double FLOAT = -0.99;
+
+    private static void drift(ServerPlayer p, boolean on) {
+        var g = p.getAttribute(Attributes.GRAVITY);
+        if (g == null) return;
+        g.removeModifier(FLOAT_ID);
+        if (on) g.addTransientModifier(new net.minecraft.world.entity.ai.attributes.AttributeModifier(FLOAT_ID, FLOAT,
+                net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    }
+
+    /** Нападающему: противник в воздухе, столько тиков на догон (0 — уже поздно). */
+    private static void chase(Combo c, int ticks) {
+        PacketDistributor.sendToPlayer(c.attacker, DuelPayload.of(DuelPayload.AIR, c.attacker.getId(), 3, c.defender.getId(), ticks * 50f));
+    }
     /** Ударов в воздухе (последний — вниз); окно на каждое нажатие; не чаще, чем раз в GAP тиков. */
     private static final int HITS = 4, WINDOW = 12, GAP = 6;
     /** Скорость подброса вверх (блоков в тик): новичок — около 4 блоков, Санин — около 6. */
     private static final float LIFT_MIN = 0.85f, LIFT_MAX = 1.05f;
     /** Ближе стольких блоков в воздухе — догнал. */
-    private static final double REACH = 2.6;
+    private static final double REACH = 3.5;
     /** Удар в воздухе — эта доля обычного удара. */
     private static final float AIR_SHARE = 0.3f;
     /** Скорость вниз при добивании; урон от удара о землю: основа, за каждый блок высоты, прибавка Санина. */
@@ -109,7 +130,9 @@ public final class AirCombo {
         d.setDeltaMovement(0, Mth.lerp(tai, LIFT_MIN, LIFT_MAX), 0);
         d.hurtMarked = true;
         d.fallDistance = 0;
-        COMBOS.put(a.getId(), new Combo(a, d, a.level().getGameTime() + CATCH));
+        Combo c = new Combo(a, d, a.level().getGameTime() + CATCH);
+        COMBOS.put(a.getId(), c);
+        chase(c, CATCH);
         ServerLevel level = d.serverLevel();
         level.sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.5, d.getZ(), 1, 0, 0, 0, 0);
         level.sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 0.1, d.getZ(), 8, 0.3, 0.05, 0.3, 0.03);
@@ -185,12 +208,16 @@ public final class AirCombo {
     }
 
     private static void hide(Combo c) {
+        drift(c.attacker, false);
+        drift(c.defender, false);
         if (c.shown) show(c, false);
     }
 
     private static void slam(Combo c, long now, float power) {
         ServerPlayer d = c.defender, a = c.attacker;
         c.stage = Stage.SLAM;
+        drift(a, false);
+        drift(d, false);
         c.until = now + SLAM;
         c.slamFrom = d.getY();
         c.power = power;
@@ -206,27 +233,32 @@ public final class AirCombo {
     @SubscribeEvent
     public static void onServerTick(ServerTickEvent.Post event) {
         if (COMBOS.isEmpty()) return;
-        for (Iterator<Combo> it = COMBOS.values().iterator(); it.hasNext(); ) {
-            Combo c = it.next();
+        // По копии: удар может убить или сработать подмена — тогда серия убирается из COMBOS прямо отсюда (stop).
+        for (Combo c : new ArrayList<>(COMBOS.values())) {
+            if (COMBOS.get(c.attacker.getId()) != c) continue;
             ServerPlayer a = c.attacker, d = c.defender;
             if (a.isRemoved() || d.isRemoved() || !d.isAlive()) {
-                it.remove();
+                COMBOS.remove(a.getId());
                 hide(c);
                 continue;
             }
             long now = d.level().getGameTime();
             switch (c.stage) {
                 case LAUNCHED -> {
-                    if (!a.isAlive() || now > c.until || a.getData(ModAttachments.CAST).duelWith != d.getId()) {
-                        it.remove(); // не догнал — серия оборвалась
+                    if (!a.isAlive() || now > c.until || a.getData(ModAttachments.CAST).duelWith != d.getId()
+                            || d.onGround() && now > c.until - CATCH + GROUNDED) {
+                        COMBOS.remove(a.getId()); // не догнал — серия оборвалась
+                        chase(c, 0);
                         continue;
                     }
                     if (!a.onGround() && !d.onGround() && a.distanceTo(d) <= REACH) { // догнал рывком — зависли
                         c.stage = Stage.AIR;
                         c.until = now + AIR;
                         c.last = now;
+                        chase(c, 0);
                         for (ServerPlayer x : new ServerPlayer[]{a, d}) {
-                            x.setDeltaMovement(x.getDeltaMovement().multiply(0.2, 0, 0.2).add(0, 0.05, 0));
+                            drift(x, true);
+                            x.setDeltaMovement(Vec3.ZERO);
                             x.hurtMarked = true;
                         }
                         d.serverLevel().sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 1, d.getZ(), 6, 0.3, 0.3, 0.3, 0.02);
@@ -235,17 +267,17 @@ public final class AirCombo {
                 }
                 case AIR -> {
                     if (!a.isAlive() || a.getData(ModAttachments.CAST).duelWith != d.getId() || a.onGround() || a.isInWater()) {
-                        it.remove();
+                        COMBOS.remove(a.getId());
                         hide(c);
                         continue;
                     }
                     if (c.strikeAt != 0 && now >= c.strikeAt && !land(c, now)) {
-                        it.remove();
+                        COMBOS.remove(a.getId());
                         hide(c);
                         continue;
                     }
-                    if (c.stage != Stage.AIR) continue; // добивание пошло
-                    if (c.strikeAt == 0 && (now - c.last > WINDOW || now > c.until || d.onGround() || d.isInWater())) { // не успел — слабое добивание
+                    if (c.stage != Stage.AIR || COMBOS.get(a.getId()) != c) continue; // добивание пошло или бой кончился
+                    if (c.strikeAt == 0 && (now - c.last > (c.hits == 0 ? FIRST : WINDOW) || now > c.until || d.onGround() || d.isInWater())) { // не успел — слабое добивание
                         anim(a, DuelPayload.ANIM_SLAM);
                         slam(c, now, WEAK);
                         continue;
@@ -261,7 +293,7 @@ public final class AirCombo {
                     level.sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 1.0, d.getZ(), 2, 0.15, 0.3, 0.15, 0.01);
                     level.sendParticles(ParticleTypes.CRIT, d.getX(), d.getY() + 1.2, d.getZ(), 2, 0.2, 0.4, 0.2, 0.05);
                     if (d.onGround() || d.isInWater() || now > c.until) {
-                        it.remove();
+                        COMBOS.remove(a.getId());
                         if (now <= c.until) impact(c);
                         hide(c);
                     }

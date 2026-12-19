@@ -4,9 +4,19 @@
 
 **EN**
 - New command `/chakra heal [targets]` (operator level 2, like the other `/chakra` commands): red (body) chakra to the maximum, all taijutsu wounds gone (the bleeding and the trembling stop at once), stun removed. Health is restored too: a hurt body cannot hold full body chakra. Without an argument it heals you, with a selector the targets, for example `/chakra heal @a`.
+- Taijutsu launch (D) and uppercut (A): a short press is no longer lost. Presses are timed by the key event itself, up to 0.2 s, instead of once per tick. While the strike is recharging, its bar blinks red with a quiet click, so a refusal is visible.
+- Air combo: Ctrl+Space after a launch now works. It was swallowed by the "no jumps in a fight" rule. The dash flies straight to the launched enemy wherever you look, for up to 1.5 s while they are in the air, and the air phase starts as you get close. It needs leg chakra; with none you are told so.
+- Air combo: both fighters hang in the air instead of dropping out of the combo, the first strike has more time, and a kill or a Substitution in the middle of the combo can no longer crash the server.
+- Kunai aim: without Shift a throw goes for one target only. A Sannin's jump throw and ricochet used to pick everyone around, and locks on several targets lingered after letting go of Shift.
+- Kunai aim: the red frame no longer stays on screen after you put the kunai away; the lock itself is dropped at once too.
 
 **RU**
 - Новая команда `/chakra heal [цели]` (уровень оператора 2, как у остальных `/chakra`): красная (телесная) чакра до максимума, все раны от тайдзюцу сняты (кровь и дрожь прекращаются сразу), оглушение снято. Здоровье тоже восстанавливается: раненое тело не держит полную телесную чакру. Без аргумента — на себя, с селектором — на цели, например `/chakra heal @a`.
+- Подброс (D) и апперкот (A) в тайдзюцу: короткое нажатие больше не теряется. Время берётся из самого нажатия клавиши (до 0,2 с), а не раз в тик. Пока удар откатывается, его полоска мигает красным с тихим щелчком: отказ теперь видно.
+- Воздушная серия: Ctrl+пробел после подброса теперь работает, раньше его съедал запрет прыжков в бою. Рывок летит прямо к подброшенному, куда бы ты ни смотрел, до 1,5 с, пока тот в воздухе; при подлёте сразу начинается воздушный бой. Нужна чакра в ногах, если её нет — появится надпись.
+- Воздушная серия: оба висят в воздухе и не выпадают из серии, на первый удар времени больше, а убийство или подмена посреди серии больше не могут уронить сервер.
+- Прицел куная: без Shift бросок целится только в одного. Раньше бросок Санина в прыжке и рикошет брали всех вокруг, а сведение на нескольких держалось и после отпускания Shift.
+- Прицел куная: красная рамка больше не остаётся на экране, когда кунай убран; само сведение тоже сбрасывается сразу.
 
 ## 0.8.6-alpha
 

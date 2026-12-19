@@ -28,6 +28,8 @@
   "item.chakrajutsu.kunai": "Кунай",
   "item.chakrajutsu.kiriko_kunai": "Кунай Кирико",
   "item.chakrajutsu.leg_weights": "Утяжелители для ног",
+  "msg.chakrajutsu.chase": "%s + %s — рывок за ним!",
+  "msg.chakrajutsu.chase_legs": "В ногах нет чакры, чтобы догнать",
   "command.chakrajutsu.heal": "Тело восстановлено, игроков: %s",
   "command.chakrajutsu.heal.none": "Лечить некого",
   "command.chakrajutsu.level.all": "Все умения",

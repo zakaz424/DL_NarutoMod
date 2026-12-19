@@ -257,6 +257,25 @@ final class TargetDash {
         quiet = true;
     }
 
+    /** Догон подброшенного летит не медленнее этого (блоков в тик), какой бы ни была «Скорость»: иначе новичок не успеет. */
+    private static final double CHASE_SPEED = 1.0;
+
+    /** Тайдзюцу: рывок вверх за подброшенным. Наводиться не нужно — летит к нему сам, чакра ног уходит как обычно. */
+    static void chase(LocalPlayer p, LivingEntity e) {
+        quiet = true;
+        bounce = false;
+        speed = Math.max(CHASE_SPEED, Math.min(MAX_SPEED * ClientMovement.swift(), ClientMovement.strikeDash(p, p.distanceTo(e))));
+        brought = speed;
+        target = e;
+        strike = true;
+        via = null;
+        ticks = 0;
+        left = Double.MAX_VALUE;
+        AimJump.stop();
+        MoveAnim.play(MoveAnim.DASH);
+        step(p);
+    }
+
     static void strike(LocalPlayer p, LivingEntity e) {
         quiet = false;
         bounce = Rhythm.tempo() || !paid;

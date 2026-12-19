@@ -2275,7 +2275,7 @@ public final class ClientMovement {
     /** Отпустил клавишу чакры движения (R) в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
         // Копил чакру с зажатым Shift — рывок к блоку, на который смотрит; не достать — обычный.
-        if (reachTarget != null || TargetDash.active() || KunaiStance.guards(p)) return;
+        if (reachTarget != null || TargetDash.active() || KunaiStance.guards(p) || AirCam.active(p)) return;
         if (inShift && grabDelay == 0 && wallSide < 0 && grabSide < 0 && !p.onGround() && !water && !p.isInWater() && !AimJump.active()
                 && !Rhythm.holding() && !ClientEvents.claimed() && legs() >= Limbs.WALL_MIN) {
             double range = releaseRange(p);
