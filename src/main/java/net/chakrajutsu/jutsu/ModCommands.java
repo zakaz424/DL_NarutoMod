@@ -6,6 +6,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.chakrajutsu.ChakraJutsuMod;
@@ -20,7 +21,7 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
  * Команды из «Команды.md»:
- * /chakra full | clear | set &lt;объём&gt; | add &lt;±запас&gt; и /dev — скрытые значения.
+ * /chakra full | heal [цели] | clear | set &lt;объём&gt; | add &lt;±запас&gt; и /dev — скрытые значения.
  * /dev max | reset, /control [set &lt;0..1&gt;], /agility, /speed и /strength [set &lt;0..1&gt;].
  * В игре чакра цифрами не показывается, поэтому обе команды — для отладки (уровень оператора 2).
  */
@@ -32,6 +33,10 @@ public final class ModCommands {
         d.register(Commands.literal("chakra").requires(s -> s.hasPermission(2))
                 .executes(ModCommands::show)
                 .then(Commands.literal("full").executes(ctx -> change(ctx, c -> c.setSpirit(c.spiritMax()))))
+                .then(Commands.literal("heal")
+                        .executes(ctx -> heal(ctx, java.util.List.of(ctx.getSource().getPlayerOrException())))
+                        .then(Commands.argument("targets", EntityArgument.players())
+                                .executes(ctx -> heal(ctx, EntityArgument.getPlayers(ctx, "targets")))))
                 .then(Commands.literal("clear").executes(ctx -> change(ctx, c -> c.setSpirit(0f))))
                 .then(Commands.literal("set")
                         .then(Commands.argument("max", FloatArgumentType.floatArg(1f, 10000f))
@@ -193,6 +198,28 @@ public final class ModCommands {
         chakra.clearExhausted(); // команды истощение не засчитывают
         JutsuServer.resync(p);
         return show(ctx);
+    }
+
+    /** /chakra heal [цели] — тело как новое: телесная чакра полная, раны и оглушение сняты. */
+    private static int heal(CommandContext<CommandSourceStack> ctx, java.util.Collection<ServerPlayer> targets) {
+        int healed = 0;
+        for (ServerPlayer p : targets) {
+            if (!p.isAlive()) continue;
+            ChakraData c = p.getData(ModAttachments.CHAKRA);
+            p.setHealth(p.getMaxHealth()); // раненое тело держит телесной чакры лишь по доле здоровья (bodyCap)
+            c.setHealthShare(1f);
+            c.setBody(c.bodyMax());
+            Taijutsu.cure(p);
+            resyncAll(p);
+            healed++;
+        }
+        if (healed == 0) {
+            ctx.getSource().sendFailure(Component.translatable("command.chakrajutsu.heal.none"));
+            return 0;
+        }
+        int n = healed;
+        ctx.getSource().sendSuccess(() -> Component.translatable("command.chakrajutsu.heal", n).withStyle(ChatFormatting.GREEN), true);
+        return n;
     }
 
     private static int show(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

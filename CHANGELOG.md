@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.7-alpha
+
+**EN**
+- New command `/chakra heal [targets]` (operator level 2, like the other `/chakra` commands): red (body) chakra to the maximum, all taijutsu wounds gone (the bleeding and the trembling stop at once), stun removed. Health is restored too: a hurt body cannot hold full body chakra. Without an argument it heals you, with a selector the targets, for example `/chakra heal @a`.
+
+**RU**
+- Новая команда `/chakra heal [цели]` (уровень оператора 2, как у остальных `/chakra`): красная (телесная) чакра до максимума, все раны от тайдзюцу сняты (кровь и дрожь прекращаются сразу), оглушение снято. Здоровье тоже восстанавливается: раненое тело не держит полную телесную чакру. Без аргумента — на себя, с селектором — на цели, например `/chakra heal @a`.
+
 ## 0.8.6-alpha
 
 **EN**

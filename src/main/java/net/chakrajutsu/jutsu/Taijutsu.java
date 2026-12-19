@@ -605,6 +605,21 @@ public final class Taijutsu {
         }
     }
 
+    /** Команда /chakra heal: все раны и оглушение сняты, и клиенты узнают об этом сразу (кровь, дрожь и затемнение прекращаются). */
+    static void cure(ServerPlayer p) {
+        CastState st = p.getData(ModAttachments.CAST);
+        java.util.Arrays.fill(st.wounds, 0f);
+        st.woundsSent = 0f;
+        legs(p, st);
+        PacketDistributor.sendToPlayer(p, new DuelPayload(DuelPayload.WOUNDS, 0, 0, st.wounds.clone()));
+        PacketDistributor.sendToPlayersTrackingEntity(p, new DuelPayload(DuelPayload.LIMBS, p.getId(), 0, st.wounds.clone()));
+        if (stunned(p)) {
+            p.removeEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);
+            PacketDistributor.sendToPlayer(p, DuelPayload.of(DuelPayload.STUN, p.getId(), 0));
+        }
+        st.stunUntil = 0;
+    }
+
     /** Начал видеть раненого — узнаёт его раны. */
     @SubscribeEvent
     public static void onStartTracking(net.neoforged.neoforge.event.entity.player.PlayerEvent.StartTracking event) {
