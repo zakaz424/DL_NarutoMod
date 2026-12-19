@@ -110,7 +110,7 @@ public final class Limbs {
 
     /**
      * Самая малая порция на движение (колесом при зажатой R) — одна на всех, хоть у Бога шиноби. Ниже LOW_KNEE чакры движение слабеет
-     * быстрее: на самой малой порции прыжок выше обычного на JUMP_EXTRA_LOW, рывок — DASH_LOW блоков (× «Скорость»).
+     * быстрее: на самой малой порции прыжок выше обычного на JUMP_EXTRA_LOW (× «Скорость», сверх JUMP_LEAST), рывок — DASH_LOW блоков (× «Скорость»).
      */
     public static final float PORTION_MIN = BOOST_MIN, LOW_KNEE = 8f;
     public static final double JUMP_EXTRA_LOW = 0.3, DASH_LOW = 1.5;
@@ -140,9 +140,86 @@ public final class Limbs {
         return (lo + hi) / 2;
     }
 
-    /** Начальная скорость усиленного прыжка: высота обычного прыжка + прибавка (× swift). */
+    /**
+     * Прыжок на чакре сильнее обычного прыжка на бегу у любого новичка и на самой малой порции. Выше — не меньше чем на JUMP_LEAST блоков.
+     * Дальше — с клавишей «вперёд» отталкивается не медленнее JUMP_TAKEOFF и в полёте не теряет скорость ниже JUMP_AIR (блоков в тик;
+     * у обычных прыжков на бегу подряд выходит в среднем 0,356).
+     */
+    public static final double JUMP_LEAST = 0.15, JUMP_TAKEOFF = 0.42, JUMP_AIR = 0.36;
+
+    /** На сколько блоков прыжок на чакре выше обычного. */
+    public static double jumpRise(float legs, float swift) {
+        return JUMP_LEAST + jumpExtra(legs) * swift;
+    }
+
+    /** Обратно: сколько чакры нужно, чтобы прыгнуть на rise выше обычного. */
+    public static float jumpLegs(double rise, float swift) {
+        return (float) (BOOST_MIN + ((rise - JUMP_LEAST) / swift - JUMP_EXTRA_MIN) / (JUMP_EXTRA_FULL - JUMP_EXTRA_MIN) * (BASE_CAP - BOOST_MIN));
+    }
+
+    /** Начальная скорость усиленного прыжка: высота обычного прыжка + прибавка (jumpRise). */
     public static double boostedJumpVelocity(float legs, float swift) {
-        return velocityFor(apex(VANILLA_JUMP) + jumpExtra(legs) * swift);
+        return velocityFor(apex(VANILLA_JUMP) + jumpRise(legs, swift));
+    }
+
+    /** Разгон бегущего на земле и в воздухе за тик, трение земли и воздуха — как в Minecraft. */
+    private static final double RUN_PUSH = 0.1274, AIR_PUSH = 0.0255, GROUND_KEEP = 0.546, AIR_KEEP = 0.91;
+
+    /**
+     * Скорость полёта на чакре в следующий тик: keep — какую долю сохраняет, но не ниже least и не выше most. Без нижней границы
+     * (least = 0), потеряв всё до plain, летит дальше как обычно (0).
+     */
+    public static double airCruise(double cruise, double keep, double least, double most, double plain) {
+        double next = Math.min(most, Math.max(least, cruise * keep));
+        return keep < 1 && least <= 0 && next < plain ? 0 : next;
+    }
+
+    /** Дальность прыжка на чакре по ровному месту: начальная скорость вверх v0, по горизонтали cruise, дальше — как airCruise. */
+    public static double jumpReach(double v0, double cruise, double least, double most, float speed) {
+        double x = 0, y = 0, v = cruise, up = v0;
+        for (int t = 0; t < 200; t++) {
+            x += v + (t == 0 ? RUN_PUSH : AIR_PUSH);
+            y += up;
+            if (y <= 0 && up < 0) break;
+            up = (up - GRAVITY) * DRAG;
+            v = cruise = airCruise(cruise, Access.airKeep(speed, up > 0), least, most, 0);
+        }
+        return x;
+    }
+
+    /** Дальность рывка с земли: distance блоков за ticks тиков, rise — доля подъёма, а потом пологая дуга до земли. */
+    public static double dashReach(double distance, int ticks, double rise, double most, double plain, float speed) {
+        double h = distance * Math.sqrt(1 - rise * rise), x = h, y = distance * rise, v = h / ticks, up = Math.min(0.32, y / ticks * 0.45), cruise = Math.min(most, v);
+        v = cruise;
+        for (int t = 0; t < 200; t++) {
+            x += v + AIR_PUSH;
+            y += up;
+            if (y <= 0 && up < 0) break;
+            v = (v + AIR_PUSH) * 0.97;
+            up = (up - GRAVITY * 0.55) * DRAG;
+            if (cruise > 0) cruise = airCruise(cruise, Access.airKeep(speed, up > 0), 0, most, plain);
+            if (cruise > 0) v = cruise;
+        }
+        return x;
+    }
+
+    /** Обычные прыжки на бегу подряд: {дальность одного, высота}. */
+    public static double[] vanillaRunJump() {
+        double v = 0.153, x = 0;
+        for (int jump = 0; jump < 8; jump++) {
+            double y = 0, up = VANILLA_JUMP;
+            v += 0.2;
+            x = 0;
+            for (int t = 0; t < 200; t++) {
+                v += t == 0 ? RUN_PUSH : AIR_PUSH;
+                x += v;
+                y += up;
+                v *= t == 0 ? GROUND_KEEP : AIR_KEEP;
+                if (y <= 0 && up < 0) break;
+                up = (up - GRAVITY) * DRAG;
+            }
+        }
+        return new double[]{x, apex(VANILLA_JUMP)};
     }
 
     // ---- Рывок: сродни телепорту — сразу полная скорость, она не падает до конца, и резкая остановка.

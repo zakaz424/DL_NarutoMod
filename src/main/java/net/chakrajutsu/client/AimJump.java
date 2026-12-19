@@ -285,8 +285,7 @@ final class AimJump {
                 }
                 if (!free(p, path)) continue;
                 float need = dash ? (float) (legs * Math.min(1, far / reach))
-                        : (float) (Limbs.BOOST_MIN + ((apex - Limbs.apex(Limbs.VANILLA_JUMP)) / ClientMovement.swift() - Limbs.JUMP_EXTRA_MIN)
-                        / (Limbs.JUMP_EXTRA_FULL - Limbs.JUMP_EXTRA_MIN) * (Limbs.BASE_CAP - Limbs.BOOST_MIN));
+                        : Limbs.jumpLegs(apex - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.swift());
                 BlockPos at = BlockPos.containing(to.x, to.y - 0.01, to.z);
                 VoxelShape shape = shape(p, at);
                 if (shape.isEmpty()) shape = shape(p, at = at.below()); // забор выше своего блока

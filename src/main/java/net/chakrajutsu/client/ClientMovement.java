@@ -134,7 +134,9 @@ public final class ClientMovement {
 
     /** Горизонтальная скорость полёта на чакре (0 — летит как обычно), её предел; сколько прошёл по горизонтали за прошлый тик. */
     private static double cruise, strode;
-    private static final double CRUISE_MAX = 2.0, CRUISE_LEAST = 0.42;
+    /** Ниже этой скорости прыжок на чакре вперёд не падает даже у новичка (Limbs.JUMP_AIR); 0 — границы нет (рывок, прыжок на месте). */
+    private static double cruiseLeast;
+    private static final double CRUISE_MAX = 2.0, CRUISE_LEAST = Limbs.JUMP_TAKEOFF;
     /** Такую скорость в воздухе держит и обычный прыжок на бегу. */
     private static final double PLAIN_AIR = 0.3;
 
@@ -145,7 +147,7 @@ public final class ClientMovement {
 
     /**
      * Полёт на чакре с зажатыми клавишами у опытного не тормозит: от взлёта до земли скорость понемногу растёт до следующей ступени
-     * разгона (Rhythm.grow), с неё и начнётся следующий прыжок. Новичок теряет её весь прыжок, около метки Генина — только в падении,
+     * разгона (Rhythm.grow), с неё и начнётся следующий прыжок. Новичок теряет её весь прыжок (но не ниже cruiseLeast), около метки Генина — только в падении,
      * к метке Чунина — уже нет (Access.airKeep). Отпустил клавиши, тянешь назад, задел стену — обычный полёт.
      */
     private static void tickCruise(LocalPlayer p, boolean aimed) {
@@ -156,20 +158,23 @@ public final class ClientMovement {
         }
         if (dashLeft > 0 || cruise <= 0) return;
         Vec3 v = p.getDeltaMovement();
-        double h = v.horizontalDistance(), yaw = Math.toRadians(p.getYRot());
-        Vec3 want = new Vec3(inStrafe * Math.cos(yaw) - inForward * Math.sin(yaw), 0, inForward * Math.cos(yaw) + inStrafe * Math.sin(yaw));
+        double h = v.horizontalDistance();
+        Vec3 want = want(p);
         if (h < 1.0E-3 || want.lengthSqr() < 1.0E-4 || want.normalize().dot(v) / h < -0.3) {
             cruise = 0;
             return;
         }
         double keep = net.chakrajutsu.chakra.Access.airKeep(ClientState.speed, v.y > 0);
-        cruise = Math.min(cruiseMax(), cruise * grow() * keep);
+        cruise = Limbs.airCruise(cruise * grow(), keep, cruiseLeast, cruiseMax(), PLAIN_AIR);
         Rhythm.lose(keep);
-        if (keep < 1 && cruise < PLAIN_AIR) {
-            cruise = 0; // растерял всё: дальше обычный полёт
-            return;
-        }
+        if (cruise <= 0) return; // растерял всё: дальше обычный полёт
         p.setDeltaMovement(v.x * cruise / h, v.y, v.z * cruise / h);
+    }
+
+    /** Куда ведут зажатые клавиши движения (по горизонтали, не единичной длины). */
+    private static Vec3 want(LocalPlayer p) {
+        double yaw = Math.toRadians(p.getYRot());
+        return new Vec3(inStrafe * Math.cos(yaw) - inForward * Math.sin(yaw), 0, inForward * Math.cos(yaw) + inStrafe * Math.sin(yaw));
     }
 
     static boolean onWater() {
@@ -1051,11 +1056,13 @@ public final class ClientMovement {
         p.playSound(SoundEvents.BREEZE_SLIDE, 0.5f, 1.1f);
     }
 
+    /** Вверх рывок слабее: это не полёт. */
+    private static final double UPWARD = 0.65;
+
     /** Сам полёт рывка: длина в блоках, за сколько тиков. Отсюда же считается следующий отскок в ритме. */
     private static void launch(LocalPlayer p, Vec3 dir, double distance, int ticks, boolean sameTick) {
         Vec3 d = dir.normalize();
-        // Вверх рывок слабее: это не полёт.
-        if (d.y > 0) d = new Vec3(d.x, d.y * 0.65, d.z);
+        if (d.y > 0) d = new Vec3(d.x, d.y * UPWARD, d.z);
         fly(p, d, distance, ticks, sameTick);
         // Оттолкнулся от стены, потолка или зацепа — толчок ногами, иначе просто рывок.
         MoveAnim.play(sameTick ? MoveAnim.KICK : MoveAnim.DASH);
@@ -1143,6 +1150,7 @@ public final class ClientMovement {
 
     private static void fly(LocalPlayer p, Vec3 d, double distance, int ticks, boolean sameTick) {
         if (d.y >= RISING) clearCorner(p);
+        cruiseLeast = 0;
         d = alongWall(p, underRoof(p, d, distance, ticks));
         dashVelocity = d.scale(distance / ticks);
         diving = false;
@@ -2218,9 +2226,9 @@ public final class ClientMovement {
     }
 
     /**
-     * Прыжки на чакре в ногах: Shift + прыжок — усиленный прыжок вверх (+1,5…+3 блока);
+     * Прыжки на чакре в ногах: Shift + прыжок — усиленный прыжок (Limbs.jumpRise), всегда выше и дальше обычного прыжка на бегу;
      * Ctrl + прыжок — рывок туда, куда смотришь; если при этом бежал — в 1,3 раза длиннее
-     * и с подбросом вверх (дуга, как прыжки с ветки на ветку).
+     * и с подбросом вверх (дуга, как прыжки с ветки на ветку), а если такой рывок короче прыжка на чакре — вместо него прыжок.
      * Без Shift и Ctrl — обычный прыжок, чакра не тратится.
      */
     @SubscribeEvent
@@ -2247,13 +2255,7 @@ public final class ClientMovement {
                 boost(p, MoveBoostPayload.JUMP, aimed);
                 return;
             }
-            double v0 = Limbs.boostedJumpVelocity(legs, swift()) * pace;
-            Vec3 v = p.getDeltaMovement();
-            // Прыжок с разбега держит скорость, с которой оттолкнулся: с прошлого прыжка подряд она не теряется.
-            double h = v.horizontalDistance();
-            cruise = h < 0.05 || inForward == 0 && inStrafe == 0 ? 0 : Math.min(cruiseMax(), Math.max(h, strode));
-            double k = cruise > 0 ? cruise / h : 1;
-            p.setDeltaMovement(v.x * k, v0, v.z * k);
+            leap(p, legs, pace);
         } else {
             boolean run = p.isSprinting();
             float enemy = dashToEnemy(p, legs, run ? 1.3 : 1.0);
@@ -2279,11 +2281,50 @@ public final class ClientMovement {
                 return;
             }
             double y = Math.max(run ? 0.3 : 0.12, look.y + (run ? 0.2 : 0));
-            launch(p, new Vec3(look.x, Rhythm.chained() ? Math.min(0.5, y) : y, look.z), distance, ticks, false);
+            Vec3 dir = new Vec3(look.x, Rhythm.chained() ? Math.min(0.5, y) : y, look.z);
+            // Слабый рывок с бега короче прыжка с той же чакрой (новичок, малая порция): тогда это и есть прыжок, он выше и дальше.
+            if (run && inForward > 0 && Limbs.dashReach(distance, ticks, dir.normalize().y * UPWARD, cruiseMax(), PLAIN_AIR, ClientState.speed) < leapReach(p, legs)) {
+                Rhythm.start(distance, ticks); // отскоки после него считаются, как после рывка
+                MoveAnim.play(MoveAnim.JUMP);
+                clearCorner(p);
+                leap(p, legs, Rhythm.pace());
+                water = false;
+                boost(p, MoveBoostPayload.JUMP, legs);
+                return;
+            }
+            launch(p, dir, distance, ticks, false);
         }
         water = false;
         boost(p, up ? MoveBoostPayload.JUMP : MoveBoostPayload.DASH, legs);
     }
+
+    /**
+     * Прыжок на чакре: вверх — по чакре, вперёд — с той скоростью, с которой оттолкнулся (с прошлого прыжка подряд она не теряется), но
+     * не медленнее, чем нужно, чтобы улететь дальше обычного прыжка на бегу (Limbs.JUMP_TAKEOFF, JUMP_AIR).
+     */
+    private static void leap(LocalPlayer p, float legs, double pace) {
+        Vec3 v = p.getDeltaMovement(), want = want(p);
+        double h = v.horizontalDistance();
+        boolean ahead = inForward > 0, keys = ahead || inForward < 0 || inStrafe != 0;
+        if (ahead && h < 0.05) { // с места: куда ведут клавиши
+            v = want.normalize();
+            h = 1;
+            cruise = takeoff(p);
+        } else cruise = !keys || h < 0.05 ? 0 : Math.min(cruiseMax(), Math.max(Math.max(h, strode), ahead ? takeoff(p) : 0));
+        cruiseLeast = ahead ? Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p) : 0;
+        double k = cruise > 0 ? cruise / h : 1;
+        p.setDeltaMovement(v.x * k, Limbs.boostedJumpVelocity(legs, swift()) * pace, v.z * k);
+    }
+
+    private static double takeoff(LocalPlayer p) {
+        return Limbs.JUMP_TAKEOFF * net.chakrajutsu.item.LegWeights.pace(p);
+    }
+
+    /** Как далеко по ровному месту унесёт такой прыжок с бега. */
+    private static double leapReach(LocalPlayer p, float legs) {
+        return Limbs.jumpReach(Limbs.boostedJumpVelocity(legs, swift()), takeoff(p), Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p), cruiseMax(), ClientState.speed);
+    }
+
     /** Отпустил клавишу чакры движения (R) в воздухе — рывок туда, куда смотришь. */
     static void onChargeRelease(LocalPlayer p) {
         // Копил чакру с зажатым Shift — рывок к блоку, на который смотрит; не достать — обычный.
