@@ -8,6 +8,7 @@
 - Air combo: Ctrl+Space after a launch now works. It was swallowed by the "no jumps in a fight" rule. The dash flies straight to the launched enemy wherever you look, for up to 1.5 s while they are in the air, and the air phase starts as you get close. It needs leg chakra; with none you are told so.
 - Air combo: both fighters hang in the air instead of dropping out of the combo, the first strike has more time, and a kill or a Substitution in the middle of the combo can no longer crash the server.
 - Kunai aim: without Shift a throw goes for one target only. A Sannin's jump throw and ricochet used to pick everyone around, and locks on several targets lingered after letting go of Shift.
+- Kunai aim: from Jonin the stance alone locks onto the one enemy nearest the crosshair; before, below Sannin nothing locked without Shift. Shift is only for several targets. When the hit chance fails on a single target, the kunai flies where you look like a normal throw instead of being pushed aside on purpose.
 - Kunai aim: the red frame no longer stays on screen after you put the kunai away; the lock itself is dropped at once too.
 
 **RU**
@@ -16,6 +17,7 @@
 - Воздушная серия: Ctrl+пробел после подброса теперь работает, раньше его съедал запрет прыжков в бою. Рывок летит прямо к подброшенному, куда бы ты ни смотрел, до 1,5 с, пока тот в воздухе; при подлёте сразу начинается воздушный бой. Нужна чакра в ногах, если её нет — появится надпись.
 - Воздушная серия: оба висят в воздухе и не выпадают из серии, на первый удар времени больше, а убийство или подмена посреди серии больше не могут уронить сервер.
 - Прицел куная: без Shift бросок целится только в одного. Раньше бросок Санина в прыжке и рикошет брали всех вокруг, а сведение на нескольких держалось и после отпускания Shift.
+- Прицел куная: с Джонина стойка сама сводится на одного врага, ближайшего к прицелу; раньше ниже Санина без Shift сведение не начиналось. Shift нужен только для нескольких целей. Если шанс попадания по одной цели не сработал, кунай летит по взгляду, как обычный бросок, а не уводится нарочно в сторону.
 - Прицел куная: красная рамка больше не остаётся на экране, когда кунай убран; само сведение тоже сбрасывается сразу.
 
 ## 0.8.6-alpha

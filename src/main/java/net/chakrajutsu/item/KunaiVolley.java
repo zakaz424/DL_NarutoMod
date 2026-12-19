@@ -31,7 +31,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Мастерские броски нескольких кунаев.
- * С Джонина в сюрикендзюцу, пока держит стойку с кунаем, прицел понемногу сводится на всех, кто перед ним (у каждой цели — красная
+ * С Джонина в сюрикендзюцу, пока держит стойку с кунаем, прицел понемногу сводится на ближайшего к перекрестью, а с Shift — на всех, кто перед ним (у каждой цели — красная
  * рамка, сама цель чует красные штрихи оттуда, откуда в неё целятся). Бросок пускает по кунаю в каждую цель, пока кунаи в руке есть.
  * Попадание не гарантировано: шанс растёт от 10% на Джонине до 70% на Санине и от того, насколько свёлся прицел.
  * Санин в воздухе бросает веером, а в того, чью чакру видит за стеной, — двумя кунаями: второй бьёт в первый и рикошетом уводит его за укрытие.
@@ -60,9 +60,6 @@ public final class KunaiVolley {
         return 1 + (int) ((AIR_MOST - 1) * Mth.clamp(Rank.controlScale(shuriken) - FROM, 0f, 1f) + 1e-4f);
     }
 
-    /** С этого места шкалы (Санин) прицел сводится без приседа, одной стойкой. */
-    private static final float AIM_FREE = 4f;
-
     static float chance(float shuriken) {
         float s = Rank.controlScale(shuriken);
         return s < FROM ? 0f : Mth.lerp(Mth.clamp(s - FROM, 0f, 1f), CHANCE_LOW, CHANCE_HIGH);
@@ -73,11 +70,9 @@ public final class KunaiVolley {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
         if (st.airThrows > 0 && (p.onGround() || p.isInWater()) && st.throwAt == 0) st.airThrows = 0;
-        // Сводит прицел, когда целится: до Санина — стойка и присед (просто защитная стойка никого не пугает красными штрихами), Санин — сама стойка.
+        // С Джонина стойка сама сводит прицел на одного — ближайшего к перекрестью. Shift нужен только для нескольких целей.
         float shuriken = p.getData(ModAttachments.CHAKRA).shuriken();
-        boolean aiming = Mobility.kunaiStance(p) && chance(shuriken) > 0f
-                && (p.isShiftKeyDown() || Rank.controlScale(shuriken) >= AIM_FREE);
-        boolean stance = Mobility.kunaiStance(p);
+        boolean stance = Mobility.kunaiStance(p), aiming = stance && chance(shuriken) > 0f;
         if (stance && p.tickCount % 6 == 3) watch(p, st);
         // Куная в руках нет (сменил слот, выронил) — прицел пропадает сразу. Замах броска уже идёт — не трогает.
         if (!stance && st.throwAt == 0 && !(p.getMainHandItem().getItem() instanceof KunaiItem) && !(p.getOffhandItem().getItem() instanceof KunaiItem)) st.locks.clear();
@@ -86,7 +81,7 @@ public final class KunaiVolley {
             return;
         }
         List<LivingEntity> cone = aiming ? inCone(p) : List.of();
-        // Несколько целей — только с зажатым Shift (у всех, и у Санина). Без Shift Санин сводит одну — ближайшую к прицелу,
+        // Несколько целей — только с зажатым Shift (у всех, и у Санина). Без Shift сводится одна — ближайшая к прицелу,
         // а прицел, сведённый раньше на других, сразу пропадает.
         if (aiming && !p.isShiftKeyDown()) {
             Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
@@ -268,6 +263,14 @@ public final class KunaiVolley {
             if (left < 1 || e.getValue() < LOCK_MIN || !(level.getEntity(e.getKey()) instanceof LivingEntity t) || !t.isAlive()) continue;
             boolean hit = p.getRandom().nextFloat() < chance * e.getValue();
             Vec3 aim = lead(p, t, speed);
+            if (!hit && !several) { // один под прицелом, но не повезло: обычный бросок по взгляду, не хуже, чем без сведения
+                shoot(p, pool.get(thrown), p.getLookAngle(), speed, spread, false);
+                order++;
+                aimed.add(t.getId());
+                left--;
+                thrown++;
+                continue;
+            }
             if (!hit) {
                 Vec3 side = new Vec3(p.getRandom().nextGaussian(), p.getRandom().nextGaussian() * 0.5, p.getRandom().nextGaussian()).normalize();
                 aim = aim.add(side.scale(Mth.lerp(p.getRandom().nextFloat(), MISS_LOW, MISS_HIGH)));
