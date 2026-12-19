@@ -39,6 +39,14 @@ public final class Limbs {
         return capacity(control) * LEG_MOVES;
     }
 
+    /** Мерцание двойным нажатием: в ногах должно быть не меньше этой доли их вместимости. */
+    public static final float FLICKER_SHARE = 0.5f;
+
+    /** Хватает ли чакры в ногах, чтобы мерцание двойным нажатием сработало. */
+    public static boolean flickerReady(float legs, float control) {
+        return legs >= legCapacity(control) * FLICKER_SHARE;
+    }
+
     /** Скорость, с которой чакра течёт в ноги (в тик). */
     public static float legFillRate(float control) {
         return fillRate(control) * LEG_MOVES / LEG_FILL_TIME;

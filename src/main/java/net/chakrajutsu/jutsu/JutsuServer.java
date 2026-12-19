@@ -13,6 +13,7 @@ import net.chakrajutsu.chakra.Access;
 import net.chakrajutsu.chakra.CastState;
 import net.chakrajutsu.chakra.ChakraData;
 import net.chakrajutsu.chakra.JutsuSkill;
+import net.chakrajutsu.chakra.Limbs;
 import net.chakrajutsu.chakra.ModAttachments;
 import net.chakrajutsu.chakra.Rank;
 import net.chakrajutsu.network.ChakraInfusePayload;
@@ -233,6 +234,7 @@ public final class JutsuServer {
     /**
      * Двойное нажатие клавиши движения или прыжка (вверх). Мерцание без печатей на чакре, уже собранной в ногах: сперва на пару
      * блоков, с владением дальше (Access.flickerReach); чакры уходит по дальности, меньше в ногах — ближе перенос.
+     * Срабатывает, только если ноги полны хотя бы наполовину (Limbs.flickerReady); мерцания печатями это не касается.
      * Переносить ещё рано или нечем: ноги быстро набирают чакру для рывка (Access.quickLegs) — пока мерцание не вошло в тело совсем.
      */
     public static void onQuickFlicker(ServerPlayer player, int forward, int strafe, boolean up) {
@@ -244,7 +246,7 @@ public final class JutsuServer {
         if (!skill.isUnlocked(jutsu)) return;
         float mastery = Rank.jutsuScale(skill.count(jutsu), jutsu.requiredUses()), reach = Access.flickerReach(mastery);
         float control = player.getData(ModAttachments.CHAKRA).control(), price = jutsu.legPrice(control);
-        if (reach <= 0f || st.legs < jutsu.minChakra * price) {
+        if (reach <= 0f || !Limbs.flickerReady(st.legs, control)) {
             Mobility.quickCharge(player, st, mastery);
             return;
         }

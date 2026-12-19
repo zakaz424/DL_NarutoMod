@@ -3,10 +3,13 @@ package net.chakrajutsu.client;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.particles.DustParticleOptions;
+import net.minecraft.sounds.SoundEvents;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.jutsu.Jutsu;
 import net.chakrajutsu.jutsu.Targeting;
 import net.chakrajutsu.chakra.Access;
+import net.chakrajutsu.chakra.Limbs;
 import net.chakrajutsu.chakra.Rank;
 import net.chakrajutsu.network.FlickerPayload;
 import net.neoforged.api.distmarker.Dist;
@@ -19,6 +22,7 @@ import org.lwjgl.glfw.GLFW;
 /**
  * Телесное мерцание без печатей: техника входит в тело постепенно (Access.flickerReach) — двойное нажатие клавиши движения
  * переносит в эту сторону на чакре, собранной в ногах. Противник под прицелом: W W — прямо перед ним, S S — за спину. Прыжок дважды — вверх.
+ * Ноги должны быть полны хотя бы наполовину (Limbs.flickerReady), иначе — отказ: тусклая вспышка у ступней.
  * Пока переносить рано или нечем, двойное нажатие быстро заряжает ноги для рывка. Владение и чакру проверяет сервер.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
@@ -63,12 +67,31 @@ final class QuickFlicker {
         lastAt = now;
         if (!twice || !able(p)) return;
         float mastery = Rank.jutsuScale(ClientState.count(Jutsu.BODY_FLICKER), Jutsu.BODY_FLICKER.requiredUses()), reach = Access.flickerReach(mastery);
-        boolean jump = reach > 0f && ClientMovement.legs() >= Jutsu.BODY_FLICKER.minChakra * Jutsu.BODY_FLICKER.legPrice(ClientState.control);
+        boolean jump = reach > 0f && Limbs.flickerReady(ClientMovement.legs(), ClientState.control);
+        if (reach > 0f && !jump) refuse(p);
         if (!jump && ClientMovement.legs() >= Access.quickLegs(mastery, ClientState.control)) return;
         if (jump) ClientMovement.flickered(key == UP);
         var enemy = jump && key == 2 ? Targeting.aimed(p, reach * ClientMovement.swift()) : null;
         if (enemy != null && TargetDash.eyes() && !MistClient.hinders(p, enemy)) TargetDash.latchBack();
         PacketDistributor.sendToServer(new FlickerPayload(key == 0 ? 1 : key == 2 ? -1 : 0, key == 1 ? 1 : key == 3 ? -1 : 0, key == UP));
+    }
+
+    /** Отказ виден не чаще этого (мс): двойное W — ещё и обычный бег. */
+    private static final long REFUSE_MS = 1000;
+    private static long refusedAt;
+    private static final org.joml.Vector3f DULL = new org.joml.Vector3f(0.28f, 0.36f, 0.44f);
+
+    /** Ноги полны меньше чем наполовину: тусклая вспышка у ступней и тихий щелчок, персонаж движется как обычно. */
+    private static void refuse(LocalPlayer p) {
+        long now = Util.getMillis();
+        if (now - refusedAt < REFUSE_MS) return;
+        refusedAt = now;
+        p.playSound(SoundEvents.DISPENSER_FAIL, 0.3f, 0.8f);
+        var dust = new DustParticleOptions(DULL, 0.8f);
+        for (int i = 0; i < 12; i++) {
+            double a = i * Math.PI / 6;
+            p.level().addParticle(dust, p.getX() + Math.cos(a) * 0.4, p.getY() + 0.08, p.getZ() + Math.sin(a) * 0.4, 0, 0, 0);
+        }
     }
 
     /** Не мешает остальному: на стене, в окне ритма и с руками в печатях клавиши движения значат другое. */
