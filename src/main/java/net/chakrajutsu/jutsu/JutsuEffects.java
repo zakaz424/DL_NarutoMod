@@ -175,21 +175,16 @@ public final class JutsuEffects {
     }
 
     /**
-     * Зашёл за спину. Сам видит то же, что при любом мерцании; остальным ни дыма, ни свиста на новом месте нет: для них он уносится
-     * вверх и чуть погодя падает сверху за противником (FlickerBehindPayload).
+     * Зашёл за спину: уносится вверх и чуть погодя падает сверху за противником, дыма на новом месте нет (FlickerBehindPayload). Так его видят
+     * остальные и он сам от третьего лица; от первого ему клиент показывает то же, что при любом мерцании.
      */
     private static void slipBehind(ServerPlayer p, Vec3 to, float yaw, float pitch) {
         ServerLevel level = p.serverLevel();
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntity(p,
-                new net.chakrajutsu.network.FlickerBehindPayload(p.getId(), p.getX(), p.getY(), p.getZ(), p.getYRot()));
-        level.sendParticles(p, ParticleTypes.CLOUD, false, p.getX(), p.getY() + 1, p.getZ(), 14, 0.3, 0.6, 0.3, 0.03);
-        level.sendParticles(p, ParticleTypes.POOF, false, p.getX(), p.getY() + 0.8, p.getZ(), 8, 0.25, 0.5, 0.25, 0.02);
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(p,
+                new net.chakrajutsu.network.FlickerBehindPayload(p.getId(), p.getX(), p.getY(), p.getZ(), p.getYRot(), to.x, to.y, to.z));
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_SHOOT, SoundSource.PLAYERS, 0.6f, 1.9f);
         p.connection.teleport(to.x, to.y, to.z, yaw, pitch);
         p.resetFallDistance();
-        level.sendParticles(p, ParticleTypes.POOF, false, to.x, to.y + 1, to.z, 12, 0.3, 0.5, 0.3, 0.02);
-        level.sendParticles(p, ParticleTypes.CLOUD, false, to.x, to.y + 0.5, to.z, 8, 0.3, 0.3, 0.3, 0.02);
-        p.playNotifySound(SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8f, 1.6f);
     }
 
     static boolean hazard(ServerLevel level, AABB box) {

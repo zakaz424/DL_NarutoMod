@@ -21,6 +21,8 @@
 - New mode of the training dummy: it launches you, flies after you and strikes in the air, and uses uppercuts. Parry with RMB as each strike comes. After the combo it returns to its place.
 - Teeth: any item except blocks can be held. The empty slot shows a rolled scroll. A held item is shown to the right of the hotbar.
 - Sensing can be set with `/chakrajutsu level сенсорика` (or `sensing`). Its level raises how much chakra the eyes hold, and the more they hold, the farther and brighter you see chakra and feel it being used.
+- Body Flicker behind an enemy's back: in third person (F5, both views) you now see the effect on yourself. The body streaks upwards, is gone for a moment and drops from above behind the enemy, and the camera glides after it. First person is unchanged.
+- Fixed: for other players this effect was cut short, so the drop was missing, if the player had struck or been hit just before. It could also vanish when the server corrected the world time.
 - Fixed: the journal crashed when a skill reached God of Shinobi.
 
 **RU**
@@ -42,6 +44,8 @@
 - Новый режим тренировочного манекена: подбрасывает, взлетает следом и бьёт в воздухе, а ещё бьёт апперкотом. Отбивай ПКМ, когда летит удар. После серии он возвращается на место.
 - Зубы: можно взять любой предмет, кроме блоков. В пустом слоте нарисован свёрнутый свиток. Предмет в зубах виден справа от хотбара.
 - Сенсорику можно прокачать командой `/chakrajutsu level сенсорика` (или `sensing`). От неё растёт, сколько чакры помещается в глаза, а чем её там больше, тем дальше и ярче видно чужую чакру и чувствуется, как её используют.
+- Шуншин за спину: от третьего лица (F5, оба вида) эффект теперь видно и на себе. Тело уносится вверх полосами, на миг пропадает и падает сверху за спиной врага, а камера плавно едет следом. От первого лица всё по-прежнему.
+- Исправлено: у других игроков этот эффект обрывался и падения сверху не было видно, если прямо перед этим игрок ударил или получил удар. Ещё он мог пропасть, когда сервер поправлял время мира.
 - Исправлено: дневник вылетал, если умение дошло до Бога шиноби.
 
 ## 0.8.7.1-alpha

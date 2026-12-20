@@ -32,7 +32,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
- * Мерцание за спину глазами остальных: это не телепорт. Фигура рвётся на вертикальные штрихи и уносится вверх, мгновение её нет
+ * Мерцание за спину со стороны — глазами остальных и своими от третьего лица (камера едет следом, FlickerCam): это не телепорт. Фигура рвётся на вертикальные штрихи и уносится вверх, мгновение её нет
  * нигде, потом она падает сверху уже за противником. Штрихи — столбцы в пиксель шириной из скина (и брони) самого игрока,
  * вытянутые по вертикали. Пока это идёт, настоящая модель не рисуется (FlickerHideMixin). Ударил или получил удар — виден сразу.
  */
@@ -45,7 +45,19 @@ public final class FlickerSmear {
     private static final float PX = 0.9375f / 16f;
     private static final int WIND = 0xEAF4FF, WINDS = 7;
 
-    private record Smear(Vec3 from, float yaw, long start, long seed) {}
+    private static final class Smear {
+        final Vec3 from;
+        final float yaw;
+        final long seed;
+        /** Прошло тиков. Свой счёт: время мира клиенту поправляет сервер, и оно может шагнуть назад. Первый тик — ещё до показа. */
+        int age = -1;
+
+        Smear(Vec3 from, float yaw, long seed) {
+            this.from = from;
+            this.yaw = yaw;
+            this.seed = seed;
+        }
+    }
 
     private static final Map<Integer, Smear> ACTIVE = new HashMap<>();
 
@@ -62,12 +74,37 @@ public final class FlickerSmear {
 
     public static void start(FlickerBehindPayload m) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getEntity(m.entityId()) instanceof AbstractClientPlayer p) || p == mc.player || p.isInvisible() || p.isSpectator()) return;
-        Vec3 from = new Vec3(m.x(), m.y(), m.z());
-        ACTIVE.put(p.getId(), new Smear(from, m.yaw(), mc.level.getGameTime(), p.getRandom().nextLong()));
+        if (mc.level == null || !(mc.level.getEntity(m.entityId()) instanceof AbstractClientPlayer p)) return;
+        Vec3 from = new Vec3(m.x(), m.y(), m.z()), to = new Vec3(m.toX(), m.toY(), m.toZ());
+        if (p == mc.player) {
+            if (mc.options.getCameraType().isFirstPerson() || p.isInvisible()) { // из своих глаз — дым, как при любом мерцании
+                puff(p, ParticleTypes.CLOUD, from.add(0, 1, 0), 14, 0.3, 0.6, 0.03);
+                puff(p, ParticleTypes.POOF, from.add(0, 0.8, 0), 8, 0.25, 0.5, 0.02);
+                puff(p, ParticleTypes.POOF, to.add(0, 1, 0), 12, 0.3, 0.5, 0.02);
+                puff(p, ParticleTypes.CLOUD, to.add(0, 0.5, 0), 8, 0.3, 0.3, 0.02);
+                mc.level.playLocalSound(to.x, to.y + 1, to.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8f, 1.6f, false);
+                return;
+            }
+            FlickerCam.start(mc.player, to);
+        }
+        if (p.isInvisible() || p.isSpectator()) return;
+        ACTIVE.put(p.getId(), new Smear(from, m.yaw(), p.getRandom().nextLong()));
         for (int i = 0; i < 6; i++) { // пыль тянется вверх вслед за ним
             mc.level.addParticle(i % 2 == 0 ? ParticleTypes.CLOUD : ParticleTypes.POOF, from.x + spread(p, 0.35), from.y + 0.1 + i * 0.12, from.z + spread(p, 0.35), 0, 0.12 + 0.05 * i, 0);
         }
+    }
+
+    private static void puff(Entity e, net.minecraft.core.particles.ParticleOptions type, Vec3 at, int n, double wide, double tall, double speed) {
+        var r = e.getRandom();
+        for (int i = 0; i < n; i++) {
+            e.level().addParticle(type, at.x + r.nextGaussian() * wide, at.y + r.nextGaussian() * tall, at.z + r.nextGaussian() * wide,
+                    r.nextGaussian() * speed, r.nextGaussian() * speed, r.nextGaussian() * speed);
+        }
+    }
+
+    /** Ударил или получил удар уже после того, как исчез. Прежние замах и боль (в драке они есть почти всегда) показ не обрывают. */
+    static boolean struck(int age, boolean swinging, int swingTime, int hurtTime, int hurtDuration) {
+        return age > RISE && (swinging && Math.max(0, swingTime) < age || hurtTime > 0 && hurtDuration - hurtTime < age);
     }
 
     private static double spread(Entity e, double most) {
@@ -76,7 +113,7 @@ public final class FlickerSmear {
 
     /** Сейчас рисуются только штрихи (или ничего): саму модель, тень и имя — не рисовать. */
     public static boolean hides(Entity e) {
-        return !ACTIVE.isEmpty() && ACTIVE.containsKey(e.getId()) && e != Minecraft.getInstance().player;
+        return !ACTIVE.isEmpty() && ACTIVE.containsKey(e.getId());
     }
 
     static void reset() {
@@ -91,12 +128,12 @@ public final class FlickerSmear {
             ACTIVE.clear();
             return;
         }
+        if (mc.isPaused()) return;
         ACTIVE.entrySet().removeIf(e -> {
-            long t = mc.level.getGameTime() - e.getValue().start;
-            if (!(mc.level.getEntity(e.getKey()) instanceof AbstractClientPlayer p) || t < 0) return true;
-            if (t == (long) (RISE + GONE)) mc.level.playLocalSound(p.getX(), p.getY() + 1, p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.5f, 1.6f, false);
-            boolean struck = t > RISE && (p.swinging || p.hurtTime > 0);
-            if (t < RISE + GONE + DROP && !struck) return false;
+            int t = ++e.getValue().age;
+            if (!(mc.level.getEntity(e.getKey()) instanceof AbstractClientPlayer p)) return true;
+            if (t == (int) (RISE + GONE)) mc.level.playLocalSound(p.getX(), p.getY() + 1, p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.5f, 1.6f, false);
+            if (t < RISE + GONE + DROP && !struck(t, p.swinging, p.swingTime, p.hurtTime, p.hurtDuration)) return false;
             for (int i = 0; i < 8; i++) { // мягко встал: немного пыли у ступней
                 double a = i * Math.PI / 4;
                 mc.level.addParticle(ParticleTypes.POOF, p.getX() + Math.cos(a) * 0.3, p.getY() + 0.05, p.getZ() + Math.sin(a) * 0.3, Math.cos(a) * 0.05, 0.01, Math.sin(a) * 0.05);
@@ -114,8 +151,8 @@ public final class FlickerSmear {
         PoseStack ps = event.getPoseStack();
         var buffers = mc.renderBuffers().bufferSource();
         ACTIVE.forEach((id, s) -> {
-            if (!(mc.level.getEntity(id) instanceof AbstractClientPlayer p)) return;
-            float t = mc.level.getGameTime() - s.start + pt;
+            if (!(mc.level.getEntity(id) instanceof AbstractClientPlayer p) || p == mc.player && !event.getCamera().isDetached()) return;
+            float t = Math.max(0f, s.age + pt);
             boolean up = t < RISE;
             if (!up && t < RISE + GONE) return;
             float k = Mth.clamp(up ? t / RISE : 1f - (t - RISE - GONE) / DROP, 0f, 1f);

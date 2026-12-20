@@ -70,7 +70,7 @@ final class SenseMarks {
                 alpha = ShieldAura.sensedKunai(k);
                 at = k.getPosition(partial).add(0, 0.1, 0);
             } else if (e instanceof AbstractClientPlayer p) {
-                alpha = ShieldAura.sensedBody(p);
+                alpha = FlickerSmear.hides(p) ? 0f : ShieldAura.sensedBody(p);
                 at = p.getPosition(partial).add(0, p.getBbHeight() * 0.6, 0);
             } else continue;
             if (alpha <= 0f) continue;
