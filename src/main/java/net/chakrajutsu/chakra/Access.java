@@ -113,6 +113,29 @@ public final class Access {
         return AIM_MISS * (1f - precision(agility, control));
     }
 
+    // ---- Рывок к воткнутому кунаю на лету: от ловкости.
+
+    /** Со скоростью падения SLOW (блоков в тик) падение ещё не мешает, с FAST — мешает полностью; с какой ловкостью (шкала) уже не мешает вовсе. */
+    private static final double FALL_SLOW = 0.5, FALL_FAST = 1.5;
+    private static final float FALL_FREE = 3f;
+
+    /** Доля дальности рывка к кунаю, когда падает со скоростью fall блоков в тик: чем быстрее падает и чем слабее ловкость, тем ближе должен быть кунай. 0 — рывков в воздухе ещё нет. */
+    public static float fallReach(float agility, double fall) {
+        if (Limbs.airDashes(agility) <= 0) return 0f;
+        float fast = clamp((float) ((fall - FALL_SLOW) / (FALL_FAST - FALL_SLOW)));
+        return 1f - fast * (1f - clamp(Rank.controlScale(agility) / FALL_FREE));
+    }
+
+    // ---- Тяжёлое приземление: пыль, звук и дрожь камеры.
+
+    /** С такой скорости падения (блоков в тик) приземление тяжёлое — примерно восемь блоков падения или рывок вниз; с LAND_MOST — самое тяжёлое. */
+    private static final double LAND_FROM = 1.0, LAND_MOST = 3.0;
+
+    /** Тяжесть приземления 0…1; −1 — обычное, без пыли. */
+    public static float landing(double fall) {
+        return fall >= LAND_FROM ? clamp((float) ((fall - LAND_FROM) / (LAND_MOST - LAND_FROM))) : -1f;
+    }
+
     // ---- Край блока в темпе: от ловкости.
 
     /** Тиков на каждую метку ловкости: сколько держится на краю; сколько после схода ещё ловится отскок (не больше COYOTE_MAX). */

@@ -296,6 +296,8 @@ public final class ClientMovement {
         Rhythm.tick(p, p.onGround() || water || grip, held(), dashLeft > 0 || AimJump.active() || TargetDash.active(),
                 planned.length(), touch);
         boolean on = p.onGround() || water;
+        // Тяжёлое приземление на чакре; обычные прыжки и падение без чакры — как в ванили.
+        if (p.onGround() && !water && !p.isInWater() && (flew || diving || legs() >= Limbs.BOOST_MIN)) LandingFx.land(p, (float) -planned.y);
         if (dashLeft > 0) Momentum.flying();
         else if (aimed || AimJump.active() || TargetDash.active() || held() || Rhythm.focusing() || Rhythm.clinging() || Rhythm.queued()
                 || !water && (p.isInWater() || p.isInLava()) || p.isFallFlying() || p.onClimbable() || ClientState.horror) Momentum.busy(on);
@@ -318,6 +320,8 @@ public final class ClientMovement {
                 stepAhead(p);
             } else if (!aimed && !AimJump.active() && !TargetDash.active()) clearPath(p);
         }
+        // Ctrl + прыжок на лету: на земле это рывок, а здесь — только к кунаю под прицелом.
+        if (jump && !wasJump && !p.input.shiftKeyDown && Minecraft.getInstance().options.keySprint.isDown()) airToKunai(p);
         grabHint = hints(p) ? grabSideHint(p) : -1;
         previewAim(p);
         planned = p.getDeltaMovement();
@@ -949,15 +953,43 @@ public final class ClientMovement {
     private static float dashToTarget(LocalPlayer p, float legs, double power) {
         float enemy = dashToEnemy(p, legs, power);
         if (enemy >= 0) return enemy;
+        return dashToKunai(p, legs, power);
+    }
+
+    /** Рывок в воздухе к воткнутому кунаю под прицелом; −1 — его там нет или не достать. */
+    private static float dashToKunai(LocalPlayer p, float legs, double power) {
         double distance = dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * power;
         int ticks = Limbs.dashTicks(Limbs.dashLegs(legs, p.getArmorValue()));
-        float used = AimJump.start(p, AimJump.Kind.KUNAI, legs, distance, distance / ticks);
+        float used = AimJump.start(p, AimJump.Kind.KUNAI, legs, distance * fallReach(p), distance / ticks);
         if (used < 0) return -1f;
         dashLeft = 0;
-        glide = diving = false;
+        glide = diving = magnet = false;
         Rhythm.startAimed(distance, ticks);
         airDashDelay = AFTER_DASH;
         return used;
+    }
+
+    /** Какую долю дальности рывка к кунаю оставляет падение (Access.fallReach); на опоре — всю. */
+    private static double fallReach(LocalPlayer p) {
+        return p.onGround() || water ? 1 : net.chakrajutsu.chakra.Access.fallReach(ClientState.agility, -p.getDeltaMovement().y);
+    }
+
+    /** На лету и может рвануть к кунаю: падает, прыгнул или сбежал с края — всё равно. Тратит рывок в воздухе. */
+    private static boolean kunaiFree(LocalPlayer p) {
+        return airDashDelay <= 0 && !p.onGround() && !water && !held() && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && !AimJump.active()
+                && !TargetDash.active() && !Rhythm.committed() && !Rhythm.holding() && !ClientEvents.claimed() && !KunaiStance.guards(p) && !AirCam.active(p)
+                && !Duel.active() && !ClientState.horror && !ClientState.faint && AirDash.left() > 0 && part() >= Limbs.BOOST_MIN;
+    }
+
+    private static boolean airToKunai(LocalPlayer p) {
+        if (!kunaiFree(p)) return false;
+        float used = dashToKunai(p, part(), 1.0);
+        if (used < 0) return false;
+        AirDash.spend();
+        AirDash.puff(p, p.getLookAngle());
+        boost(p, MoveBoostPayload.AIR_DASH, used);
+        MoveAnim.instead(MoveAnim.PUSH + AirDash.number() - 1);
+        return true;
     }
 
     /**
@@ -1215,7 +1247,8 @@ public final class ClientMovement {
         }
         boolean up = o.keyShift.isDown(), stands = (p.onGround() || water) && wallSide < 0 && legs >= Limbs.BOOST_MIN;
         boolean ready = (up || o.keySprint.isDown()) && stands && !SealWheel.active();
-        double reach = dashReach(p, legs);
+        boolean airs = !p.onGround() && !water && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
+        double reach = airs ? dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) : dashReach(p, legs); // на лету бег рывок не удлиняет
         boolean rush = ready && !up || ClientEvents.charging() && !p.onGround() && !water && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
         // Рывок придётся к противнику: место, где встанет, искрит; уступ при этом не светится.
         // Руки складывают печати — рывок к противнику всё равно доступен: он светится, а с зажатым Ctrl искрит и место.
@@ -1223,12 +1256,16 @@ public final class ClientMovement {
         boolean enemy = (rush || seals) && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
         if (seals) TargetDash.sealTarget(p, enemy);
         if (enemy && (rush || o.keySprint.isDown())) TargetDash.mark(p);
-        boolean airs = !p.onGround() && !water && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
-        AimJump.look(p, (stands && !up || airs) && !ready && !rush && !SealWheel.active() && !KunaiStance.guards(p), legs, reach, reach / Limbs.dashTicks(legs));
+        // На лету с зажатым Ctrl: прыжок сейчас унёс бы к кунаю.
+        boolean hook = !rush && !up && o.keySprint.isDown() && !SealWheel.active() && kunaiFree(p);
+        double speed = reach / Limbs.dashTicks(Limbs.dashLegs(legs, p.getArmorValue()));
+        if (airs) reach *= fallReach(p);
+        AimJump.look(p, (stands && !up || airs) && !ready && !rush && !hook && !SealWheel.active() && !KunaiStance.guards(p), legs, reach, speed);
         // Рывок с земли летит с разгоном — на цель под прицелом он считается так же, как в onJump.
         double far = ready && !up ? Rhythm.nextRamp(reach) : reach;
         int natural = Limbs.dashTicks(Limbs.dashLegs(legs, p.getArmorValue())), ticks = ready && !up ? Rhythm.nextRampTicks(far, natural) : natural;
-        AimJump.preview(p, (ready || rush) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, far, far / ticks);
+        AimJump.preview(p, (ready || rush || hook) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, far, ready ? far / ticks : speed);
+        if ((rush || hook) && !ready && !enemy && !AimJump.active() && AimJump.goal() != null) ghost = new JumpPath.End(AimJump.goal(), true); // на лету — на кунае
         // Стоит с зажатым Shift или Ctrl: где окажется, если прыгнуть сейчас.
         if (ready && (up || !KunaiStance.guards(p)) && !Duel.active() && !Lotus.active()) {
             Vec3 goal = enemy ? TargetDash.goal() : AimJump.goal();
@@ -2430,6 +2467,8 @@ public final class ClientMovement {
         // На бегу, сойдя с края без прыжка, рывка нет (магнит к земле): только после прыжка или если уже не бежит.
         // Сразу после взлёта R можно спокойно отпустить: рывок сработает только после отката. Окно темпа рывку не мешает, только уже пойманный отскок.
         // Смотришь вниз и летишь слишком быстро — рывок в землю, чтобы остановиться: его не держит счёт рывков.
+        // Сбежал с края и падает — к кунаю под прицелом всё равно можно.
+        if ((magnet || !jumped && chakraRunning(p)) && airToKunai(p)) return;
         boolean down = p.getXRot() > 45f, halt = down && !Rhythm.committed() && (chakraAir || chakraChain)
                 && Math.max(planned.length(), Rhythm.tempo() ? Rhythm.speed() : 0) >= Momentum.FROM;
         if (airDashDelay > 0 || AimJump.active() || Rhythm.committed() || ClientEvents.claimed() || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;

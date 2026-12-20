@@ -38,6 +38,11 @@
 - Fixed: legs vanished in third person when forming seals while hanging from a wall; leg and arm armour now follows the pose there
 - God of Shinobi is now the very limit of a skill, for every skill: control, agility, speed, strength and the shinobi arts at 1.0 (was 0.97), chakra volume at 800 (was 750). There is nothing above it, and the separate "max" level is gone from `/chakrajutsu level`. God of Shinobi in agility always has all five air dashes. Volume growth near the limit no longer fades to nothing, so the limit can be reached
 - Fixed: a dash to a stuck kunai landed up to a block beside it, and the ghost crosshair pointed there. The dash now goes to the kunai itself, at any skill level: onto it in the floor, on top of it in a wall, right up to it under a ceiling or leaves. The ghost crosshair stays on the kunai. Only if you cannot fit there do you land beside it
+- You can dash to a kunai while falling, after running off an edge, and at any other moment in the air: release R, or press Ctrl + jump. It costs one air dash. The icon and the ghost crosshair show it. The faster you fall, the closer the kunai has to be; agility makes up for it smoothly, and from Jonin on falling no longer matters. Before, running off an edge blocked the dash, and Ctrl + jump did nothing in the air
+- In the air, an enemy or a kunai no longer lights up from farther than the dash really reaches
+- Kunai throws in first person are now clearly different: Jonin throws from the right temple forward, Sannin sweeps both hands apart, God of Shinobi strikes down across the whole screen. In third person the God of Shinobi throw ends lower
+- `/chakrajutsu level`: shurikenjutsu can also be set by its full name, `shurikenjutsu` or `сюрикендзюцу`. Arts that do nothing yet, such as senjutsu, say so in the answer. Shurikenjutsu grown in play reaches your client at once, throws included
+- A hard landing on chakra (a dash down or a fall of about eight blocks) throws up a ring of dust from the block and a heavy thud, stronger the faster you fall; everyone nearby sees and hears it. Your own camera shakes for a moment; the switch is in the mod menu, Screen tab. Ordinary jumps are unchanged
 - Fixed: the journal crashed when a skill reached God of Shinobi.
 
 **RU**
@@ -76,6 +81,11 @@
 - Исправлено: в зацепе за стену при складывании печатей в виде от третьего лица пропадали ноги; броня на руках и ногах там теперь повторяет позу
 - Бог шиноби теперь — самый предел умения, у всех умений: контроль, ловкость, скорость, сила и искусства шиноби — 1,0 (было 0,97), объём чакры — 800 (было 750). Выше ничего нет, отдельный уровень «предел» из `/chakrajutsu level` убран. У Бога шиноби в ловкости всегда все пять рывков в воздухе. Рост объёма у предела больше не затухает совсем, так что до него можно дойти
 - Исправлено: рывок к воткнутому кунаю ставил до блока в стороне от него, и туда же уходил призрачный прицел. Теперь рывок ведёт к самому кунаю при любой прокачке: в полу — прямо на него, в стене — встаёшь сверху, под потолком или листвой — вплотную к нему. Призрачный прицел стоит на кунае. Рядом ставит, только если там не поместиться
+- К кунаю можно рвануть в падении, сбежав с края и вообще в любой момент на лету: отпустить R или нажать Ctrl + прыжок. Тратится один рывок в воздухе. Значок и призрачный прицел это показывают. Чем быстрее падаешь, тем ближе должен быть кунай; ловкость плавно это возмещает, и с Джонина падение уже не мешает. Раньше бег с края запрещал рывок, а Ctrl + прыжок в воздухе не делал ничего
+- В воздухе враг и кунай больше не подсвечиваются дальше, чем рывок достаёт на самом деле
+- Броски куная от первого лица теперь хорошо различаются: Джонин бросает от правого виска вперёд, Санин разводит обе руки, Бог шиноби бьёт сверху вниз через весь экран. В виде от третьего лица бросок Бога шиноби заканчивается ниже
+- `/chakrajutsu level`: сюрикендзюцу можно задать и полным именем, `сюрикендзюцу` или `shurikenjutsu`. Искусства, которые пока ничего не дают (например, сендзюцу), говорят об этом в ответе. Выросшее в игре сюрикендзюцу сразу доходит до клиента, и броски меняются тут же
+- Тяжёлое приземление на чакре (рывок вниз или падение примерно с восьми блоков) поднимает кольцо пыли из блока под ногами с глухим ударом, тем сильнее, чем быстрее падал; это видят и слышат все рядом. Своя камера коротко вздрагивает, выключатель — в меню мода, вкладка «Экран». Обычные прыжки прежние
 - Исправлено: дневник вылетал, если умение дошло до Бога шиноби.
 
 ## 0.8.7.1-alpha

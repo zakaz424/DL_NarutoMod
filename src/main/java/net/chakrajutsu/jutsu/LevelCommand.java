@@ -51,14 +51,25 @@ public final class LevelCommand {
             data("agility", "ловкость", "journal.chakrajutsu.agility", (c, v) -> c.setAgility(Rank.controlAt(v)), ChakraData::agility, Rank::forAgility),
             data("speed", "скорость", "journal.chakrajutsu.speed", (c, v) -> c.setSpeed(Rank.controlAt(v)), ChakraData::speed, Rank::forSpeed),
             data("strength", "сила", "journal.chakrajutsu.strength", (c, v) -> c.setStrength(Rank.controlAt(v)), ChakraData::strength, Rank::forStrength),
-            data("shuriken", "сюрикен", "journal.chakrajutsu.shuriken", (c, v) -> c.setShuriken(Rank.controlAt(v)), ChakraData::shuriken, Rank::forShuriken));
+            named(List.of("shuriken", "shurikenjutsu", "сюрикен", "сюрикендзюцу"),
+                    data("shuriken", "сюрикен", "journal.chakrajutsu.shuriken", (c, v) -> c.setShuriken(Rank.controlAt(v)), ChakraData::shuriken, Rank::forShuriken)));
+
+    private static Skill named(List<String> names, Skill s) {
+        return new Skill(names, s.title, s.set, s.show);
+    }
+
+    /** Искусство-заглушка: уровень ставится, но в ответе сказано, что оно пока ничего не меняет. */
+    private static Skill stub(Skill s) {
+        return new Skill(s.names, s.title, s.set, p -> s.show.apply(p).append(" ").append(Component.translatable("command.chakrajutsu.level.stub").withStyle(ChatFormatting.DARK_GRAY)));
+    }
 
     /** Искусства шиноби, кроме сюрикендзюцу (оно выше). */
     private static List<Skill> arts() {
         List<Skill> out = new ArrayList<>();
         for (net.chakrajutsu.chakra.Art a : net.chakrajutsu.chakra.Art.values()) {
             if (a == net.chakrajutsu.chakra.Art.SHURIKENJUTSU) continue;
-            out.add(data(a.key, a.ru, a.langKey(), (c, v) -> c.setArt(a, Rank.controlAt(v)), c -> c.art(a), Rank::forControl));
+            Skill s = data(a.key, a.ru, a.langKey(), (c, v) -> c.setArt(a, Rank.controlAt(v)), c -> c.art(a), Rank::forControl);
+            out.add(a.works() ? s : stub(s));
         }
         return out;
     }

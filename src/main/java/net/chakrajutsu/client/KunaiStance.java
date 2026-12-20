@@ -62,7 +62,7 @@ public final class KunaiStance {
      */
     private static final float[] CROSSED = {-1.95f, -0.75f, 0f, -0.9f, 0f, 0f}, SPREAD = {-0.55f, 0.3f, 1.1f, 0f, 0f, 0f};
     private static final float[][] DRAWN = {{-1.45f, -0.95f, 0f, 0f, 0f, -1.9f}, {-2.95f, 0.05f, 0.25f, -0.35f, 0f, 0f}, {-2.75f, 0.1f, 0.3f, -1.35f, 0f, 0f}, CROSSED},
-            THROWN = {{-1.5f, 1.25f, 0f, 0f, 0f, 0f}, {-1.35f, 0.5f, 0f, -0.05f, 0f, 0f}, {-0.75f, -0.15f, 0f, -0.05f, 0f, 0f}, SPREAD};
+            THROWN = {{-1.5f, 1.25f, 0f, 0f, 0f, 0f}, {-1.35f, 0.5f, 0f, -0.05f, 0f, 0f}, {-0.3f, -0.25f, 0f, -0.05f, 0f, 0f}, SPREAD};
     /** Вторая рука: согнута у бока, кулак назад; при броске локоть уходит дальше. */
     private static final float[] BACK = {0.7f, 0f, 0.2f, -1.6f, 0f, 0f};
     private static final float[][] BACK_DRAWN = {BACK, BACK, BACK, CROSSED},
@@ -540,23 +540,28 @@ public final class KunaiStance {
 
     /** Кулак перед камерой {вбок от середины, вверх, вперёд со знаком минус, разворот руки°, наклон°}: стойка, замах, бросок; где ждёт за кадром. */
     private static final float[] EYE_GUARD = {0.17f, -0.2f, -0.52f, 15f, 0f};
-    private static final float[][] EYE_DRAWN = {{-0.12f, -0.12f, -0.45f, -40f, 0f}, {0.3f, 0.18f, -0.8f, 20f, 0f}, {0.34f, 0.06f, -0.78f, 25f, 0f}, {-0.04f, 0.04f, -0.6f, -20f, 0f}},
-            EYE_THROWN = {{0.6f, -0.14f, -0.68f, 30f, 0f}, {0.18f, -0.1f, -0.85f, 0f, 0f}, {0.05f, -0.32f, -0.78f, 0f, 0f}, {0.62f, -0.45f, -0.62f, 40f, 0f}};
+    /** По стилям: слева направо; от правого виска вперёд; сверху вниз через весь экран; обе руки от середины в стороны. */
+    private static final float[][] EYE_DRAWN = {{-0.12f, -0.12f, -0.45f, -40f, 0f}, {0.55f, 0.1f, -0.45f, 25f, 0f}, {0.18f, 0.19f, -0.58f, 10f, 0f}, {-0.1f, 0.04f, -0.6f, -20f, 0f}},
+            EYE_THROWN = {{0.6f, -0.14f, -0.68f, 30f, 0f}, {0.06f, -0.06f, -0.8f, 0f, 0f}, {-0.05f, -0.42f, -0.6f, 0f, 0f}, {0.62f, -0.4f, -0.62f, 40f, 0f}};
+    /** Вторая рука у Санина: ждёт за нижним краем экрана. */
+    private static final float[] EYE_AWAY = {0.2f, -1f, -0.55f, 15f, 0f};
     /** Куда смотрит остриё перед камерой: {к середине, вверх, вперёд}. */
     private static final float[] EDGE_GUARD = {-0.85f, -0.1f, -0.35f};
-    private static final float[][] EDGE_DRAWN = {{0.9f, 0.1f, 0.3f}, {0f, 1f, -0.2f}, {0.1f, 0.8f, -0.5f}, {-0.5f, 0.8f, -0.1f}},
-            EDGE_THROWN = {{0.05f, 0.06f, 1f}, {0.05f, 0.06f, 1f}, {0.05f, -0.4f, 1f}, {0.05f, 0.06f, 1f}};
+    private static final float[][] EDGE_DRAWN = {{0.9f, 0.1f, 0.3f}, {0.2f, 0.8f, 0.4f}, {0.1f, 1f, -0.2f}, {-0.5f, 0.8f, -0.1f}},
+            EDGE_THROWN = {{0.05f, 0.06f, 1f}, {0.05f, 0.06f, 1f}, {0.05f, -0.7f, 1f}, {0.05f, 0.06f, 1f}};
 
     /** true — эту руку нарисовала стойка. */
     static boolean renderFirstPerson(RenderHandEvent event, AbstractClientPlayer p) {
         if (!active(p)) return false;
         State s = STATES.get(p.getId());
         HumanoidArm which = event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND ? p.getMainArm() : p.getMainArm().getOpposite();
-        if (which != s.side) return false;
+        // Санин бросает обеими руками: на время броска видна и вторая, если в ней нет чего-то другого.
+        boolean blade = which == s.side;
+        if (!blade && (s.style != 3 || time(s) >= REST || !held(p, which).isEmpty() && !(held(p, which).getItem() instanceof KunaiItem))) return false;
         event.setCanceled(true);
         int side = which == HumanoidArm.RIGHT ? 1 : -1;
         boolean slim = p.getSkin().model() == PlayerSkin.Model.SLIM;
-        float[] at = at(s, EYE_GUARD, EYE_DRAWN[s.style], EYE_THROWN[s.style]), d = at(s, EDGE_GUARD, EDGE_DRAWN[s.style], EDGE_THROWN[s.style]);
+        float[] at = at(s, blade ? EYE_GUARD : EYE_AWAY, EYE_DRAWN[s.style], EYE_THROWN[s.style]), d = at(s, EDGE_GUARD, EDGE_DRAWN[s.style], EDGE_THROWN[s.style]);
         float lift = (1f - ease(s.weight)) * 0.6f;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
@@ -567,11 +572,16 @@ public final class KunaiStance {
         arm.render(ps, event.getMultiBufferSource(), p.getSkin().texture(), event.getPackedLight(), OverlayTexture.NO_OVERLAY,
                 p.isModelPartShown(side > 0 ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE));
         ps.popPose();
-        if (inHand(p, s)) {
-            ps.pushPose();
-            ps.translate(at[0] * side, at[1] - lift, at[2]);
-            blade(ps, event.getMultiBufferSource(), event.getPackedLight(), p, new Vector3f(-d[0] * side, d[1], -d[2]), new Vector3f(0.2f * side, 0.6f, 1f), SIZE_FIRST);
-            ps.popPose();
+        if (inHand(p, s)) { // веер между пальцами — у Санина в обеих руках, у Бога шиноби в одной
+            int all = s.style >= 2 && time(s) < REST ? Math.min(5, net.chakrajutsu.item.KunaiVolley.inHotbar(p)) : 1;
+            int here = s.style != 3 || all < 2 ? blade ? Math.max(1, all) : 0 : blade ? (all + 1) / 2 : all / 2;
+            for (int i = 0; i < here; i++) {
+                float k = here == 1 ? 0f : i / (here - 1f) * 2f - 1f;
+                ps.pushPose();
+                ps.translate(at[0] * side, at[1] - lift, at[2]);
+                blade(ps, event.getMultiBufferSource(), event.getPackedLight(), p, new Vector3f(-d[0] * side + 0.35f * k, d[1], -d[2]), new Vector3f(0.2f * side, 0.6f, 1f), SIZE_FIRST);
+                ps.popPose();
+            }
         }
         return true;
     }

@@ -15,6 +15,8 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.eyes_hint").define("eyesHint", true);
     private static final ModConfigSpec.BooleanValue AIM_PUNCH = BUILDER.comment("Taijutsu: a line that hits you gives the camera a light push.")
             .translation("config.chakrajutsu.aim_punch").define("aimPunch", true);
+    private static final ModConfigSpec.BooleanValue LAND_SHAKE = BUILDER.comment("A hard landing on chakra gives the camera a short light shake.")
+            .translation("config.chakrajutsu.land_shake").define("landShake", true);
     private static final ModConfigSpec.BooleanValue SHIFT_HINT = BUILDER.comment("In the air: show where Shift would pull you.")
             .translation("config.chakrajutsu.shift_hint").define("shiftHint", true);
     private static final ModConfigSpec.BooleanValue JUMP_GHOST = BUILDER.comment("Holding Shift or Ctrl: a ghost crosshair shows where a chakra jump or dash would land.")
@@ -40,7 +42,7 @@ public final class ClientConfig {
     /** Что можно выключить на вкладке «Экран». */
     enum Switch {
         SHIFT_HINT(ClientConfig.SHIFT_HINT), JUMP_GHOST(ClientConfig.JUMP_GHOST), AIR_DASHES(ClientConfig.AIR_DASHES), PORTION(ClientConfig.PORTION),
-        EYES_HINT(ClientConfig.EYES_HINT), AIM_PUNCH(ClientConfig.AIM_PUNCH);
+        EYES_HINT(ClientConfig.EYES_HINT), AIM_PUNCH(ClientConfig.AIM_PUNCH), LAND_SHAKE(ClientConfig.LAND_SHAKE);
 
         private final ModConfigSpec.BooleanValue value;
 

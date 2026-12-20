@@ -497,7 +497,7 @@ public final class JutsuServer {
         boolean changed = force || Float.isNaN(st.sentSpirit)
                 || Math.abs(c.spirit() - st.sentSpirit) >= 0.5f || Math.abs(c.body() - st.sentBody) >= 0.5f
                 || c.spiritMax() != st.sentSpiritMax || c.bodyMax() != st.sentBodyMax
-                || prepared != st.sentPrepared || st.infusing != st.sentInfusing;
+                || prepared != st.sentPrepared || st.infusing != st.sentInfusing || grew(c.shuriken(), st.sentShuriken);
         if (st.skillDirty) {
             st.skillDirty = false;
             PacketDistributor.sendToPlayer(player, SkillSyncPayload.of(player.getData(ModAttachments.SKILL)));
@@ -505,6 +505,7 @@ public final class JutsuServer {
         if (changed) {
             st.sentSpirit = c.spirit();
             st.sentSpiritMax = c.spiritMax();
+            st.sentShuriken = c.shuriken();
             st.sentBody = c.body();
             st.sentBodyMax = c.bodyMax();
             st.sentPrepared = prepared;

@@ -456,6 +456,15 @@ public final class Mobility {
                 SoundSource.PLAYERS, 0.8f, 0.9f);
     }
 
+    /** Тяжело приземлился: пыль и звук — и всем, кто его видит (у самого игрока они уже были). */
+    public static void onLanding(ServerPlayer p, float fall) {
+        CastState st = p.getData(ModAttachments.CAST);
+        long now = p.level().getGameTime();
+        if (!(net.chakrajutsu.chakra.Access.landing(fall) >= 0f) || p.isSpectator() || now - st.landedAt < 4 && now >= st.landedAt) return;
+        st.landedAt = now;
+        PacketDistributor.sendToPlayersTrackingEntity(p, new net.chakrajutsu.network.LandingPayload(p.getId(), Math.min(fall, 5f)));
+    }
+
     /** Клиент сделал усиленный прыжок/рывок: списываем чакру из ног. */
     public static void onBoost(ServerPlayer p, int kind, float used) {
         CastState st = p.getData(ModAttachments.CAST);

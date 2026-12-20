@@ -60,6 +60,12 @@ public final class ModNetwork {
                 else ClientState.setPose(payload.entityId(), payload.mode(), payload.seal());
             });
         });
+        registrar.playBidirectional(LandingPayload.TYPE, LandingPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) Mobility.onLanding(player, payload.fall());
+                else net.chakrajutsu.client.LandingFx.seen(payload.entityId(), payload.fall());
+            });
+        });
         registrar.playBidirectional(KunaiThrowPayload.TYPE, KunaiThrowPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.item.KunaiThrow.start(player, payload.style());
