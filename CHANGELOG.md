@@ -24,9 +24,11 @@
 - Body Flicker behind an enemy's back: in third person (F5, both views) you now see the effect on yourself. The body streaks upwards and at once drops from above behind the enemy, all in a quarter of a second, and the camera glides after it. First person is unchanged.
 - Fixed: for other players this effect was cut short, so the drop was missing, if the player had struck or been hit just before. It could also vanish when the server corrected the world time.
 - Sharingan to try on, looks only: `/chakrajutsu eyes sharingan on` (and `off`, optionally with player names), operator level 2. The eyes glow in stepped pixels, the three tomoe turn and can be made out from afar, a fast turn of the head leaves a trail. Tomoe circle the eyes when you switch them on, and the eyes flash with every technique. Everyone sees them, on your clones too; you see your own in third person (F5). They give nothing in a fight yet.
-- A second kunai can be thrown right after the first: the pause is 0.2 s, and a click made too early is remembered and goes off by itself. When the last kunai leaves your hands, the next one is drawn from the hotbar, then from the teeth.
+- A second kunai can be thrown right after the first: the pause is 0.2 s, and a click made too early is remembered and goes off by itself. When the last kunai leaves your hands, the next one is drawn from the hotbar, then from the teeth. You stay in the stance while RMB is held, and every next throw works at any moment.
 - The teeth key works in inventories and chests like the vanilla off-hand key: over an item it goes to the teeth and the old one takes its place, over an empty slot the held item goes there. Over the teeth slot itself, the off-hand key and the hotbar numbers swap with those slots.
 - Fixed: standing on water on chakra counted as being in the air, so a Sannin threw every kunai at once. Throws from water, from a wall and from a ledge are now the same as from the ground.
+- Training dummy: a new mode in which it neither defends nor attacks, only takes hits. What it is set to is written above its head, seen from 12 blocks and hidden during a fight.
+- Fixed: a kunai thrown while standing on water started from under the water and missed the crosshair; one thrown in a jump or a fall could start too low as well. It now leaves from your eyes.
 - Fixed: the journal crashed when a skill reached God of Shinobi.
 
 **RU**
@@ -51,9 +53,11 @@
 - Шуншин за спину: от третьего лица (F5, оба вида) эффект теперь видно и на себе. Тело уносится вверх полосами и тут же падает сверху за спиной врага, всё за четверть секунды, а камера плавно едет следом. От первого лица всё по-прежнему.
 - Исправлено: у других игроков этот эффект обрывался и падения сверху не было видно, если прямо перед этим игрок ударил или получил удар. Ещё он мог пропасть, когда сервер поправлял время мира.
 - Шаринган на пробу, пока только внешний вид: `/chakrajutsu eyes sharingan on` (и `off`, можно добавить имена игроков), уровень оператора 2. Глаза светятся пиксельными ступенями, три томоэ вращаются и различимы издалека, за резким поворотом головы тянется след. При включении томоэ кружат вокруг глаз, а на каждой технике глаза вспыхивают. Видно всем, и на твоих клонах тоже; свои видно от третьего лица (F5). В бою они пока ничего не дают.
-- Второй кунай можно бросить сразу после первого: пауза 0,2 с, а слишком ранний клик запоминается и срабатывает сам. Ушёл последний кунай из рук — следующий берётся из хотбара, потом из зубов.
+- Второй кунай можно бросить сразу после первого: пауза 0,2 с, а слишком ранний клик запоминается и срабатывает сам. Ушёл последний кунай из рук — следующий берётся из хотбара, потом из зубов. Пока ПКМ зажата, стойка держится, и следующий бросок срабатывает в любой момент.
 - Клавиша зубов работает в инвентаре и сундуках, как ванильная клавиша второй руки: над предметом кладёт его в зубы, а прежний — на его место; над пустым слотом кладёт туда предмет из зубов. Над самим слотом зубов клавиша второй руки и цифры хотбара меняют его с этими слотами.
 - Исправлено: стоящий на воде на чакре считался летящим, и Санин выбрасывал все кунаи разом. Теперь бросок с воды, стены и зацепа такой же, как с земли.
+- Тренировочный манекен: новый режим, в котором он не защищается и не бьёт, а только принимает удары. Что он делает, написано у него над головой: видно с 12 блоков, в бою надпись скрыта.
+- Исправлено: кунай, брошенный стоя на воде, вылетал из-под воды и мимо прицела; в прыжке и падении он тоже мог вылететь ниже, чем надо. Теперь он летит от глаз.
 - Исправлено: дневник вылетал, если умение дошло до Бога шиноби.
 
 ## 0.8.7.1-alpha

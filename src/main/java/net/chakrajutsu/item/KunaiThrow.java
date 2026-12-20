@@ -16,7 +16,7 @@ import net.chakrajutsu.jutsu.HandStrike;
 import net.chakrajutsu.network.KunaiThrowPayload;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Бросок куная: после короткого замаха он вылетает из разгибающейся руки туда, куда игрок смотрит уже в этот миг. */
@@ -29,7 +29,7 @@ public final class KunaiThrow {
     /** Знак в стиле броска (сервер → клиенты): кунай ушёл за спину, вторая рука бросает из-за спины. */
     public static final int BEHIND = 8;
 
-    /** Нажатый раньше времени бросок ждёт не дольше стольких тиков; столько же после броска следующий не требует заново встать в стойку. */
+    /** Нажатый раньше времени бросок ждёт не дольше стольких тиков. */
     private static final int NEXT_TICKS = 12;
 
     /** Кунай в руках: первым идёт тот, что во второй руке. */
@@ -47,7 +47,9 @@ public final class KunaiThrow {
             return;
         }
         boolean charged = st.handCharging && HandStrike.weapon(p).getItem() instanceof KunaiItem;
-        ItemStack stack = charged ? HandStrike.weapon(p) : p.getUseItem().getItem() instanceof KunaiItem ? p.getUseItem() : now < st.throwMore ? inHands(p) : ItemStack.EMPTY;
+        // В стойке ли, знает клиент: ПКМ у него зажата и после броска, а сервер стойку снимает, как только кунай ушёл из руки. Спрашивать её
+        // здесь нельзя — следующий бросок игрок увидел бы, а кунай не вылетел бы.
+        ItemStack stack = charged ? HandStrike.weapon(p) : inHands(p);
         if (!(stack.getItem() instanceof KunaiItem kunai)) return;
         if (p.getCooldowns().isOnCooldown(kunai)) {
             st.throwNext = style;
@@ -56,7 +58,7 @@ public final class KunaiThrow {
         }
         st.throwNext = -1;
         st.throwAt = now + KunaiItem.WINDUP_TICKS;
-        st.throwMore = st.throwAt + NEXT_TICKS;
+
         st.throwHand = stack == p.getMainHandItem() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         st.throwCharged = charged;
         st.throwAir = !net.chakrajutsu.chakra.WallState.stands(p);
@@ -65,9 +67,17 @@ public final class KunaiThrow {
                 Math.min(Math.max(0, style), styleMost(p.getData(ModAttachments.CHAKRA).shuriken()))));
     }
 
+    /**
+     * После тика мира, а не игрока: в своём тике сервер двигает игрока сам (в воздухе и на воде тот всё время «падает») и только потом возвращает
+     * туда, где его видит клиент. Кунай, вылетевший посреди тика, начинал полёт из-под воды.
+     */
     @SubscribeEvent
-    public static void onTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+    public static void onTick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        for (ServerPlayer p : java.util.List.copyOf(level.players())) tick(p);
+    }
+
+    private static void tick(ServerPlayer p) {
         CastState st = p.getData(ModAttachments.CAST);
         if (st.throwAt != 0 && p.level().getGameTime() >= st.throwAt) loose(p, st);
         // Следующий, нажатый раньше времени, — сразу же, в тот же тик.
@@ -88,6 +98,7 @@ public final class KunaiThrow {
         if (!charged) st.weapon = st.weaponStack.getItem() instanceof KunaiItem ? 0f : st.weapon; // печать отпущена раньше броска
         ItemStack stack = p.getItemInHand(st.throwHand);
         if (!(stack.getItem() instanceof KunaiItem) || !p.isAlive() || p.isSpectator() || st.faint) return; // убрал из руки — не бросил
+        boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
         KunaiVolley.warnThrow(p);
         var chakra = p.getData(ModAttachments.CHAKRA);
         float speed = KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
@@ -97,6 +108,7 @@ public final class KunaiThrow {
             chakra.trainShuriken(LEARN * 2);
             p.level().playSound(null, p, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.8f, 1.4f);
             draw(p, st.throwHand);
+            if (stance) keepStance(p);
             return;
         }
         ThrownKunai kunai = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
@@ -112,6 +124,15 @@ public final class KunaiThrow {
         p.awardStat(Stats.ITEM_USED.get(stack.getItem()));
         stack.consume(1, p);
         draw(p, st.throwHand);
+        if (stance) keepStance(p);
+    }
+
+    /** Стоял в стойке и бросил — стоит дальше, уже со следующим кунаем, пока не отпустит ПКМ. */
+    private static void keepStance(ServerPlayer p) {
+        if (p.getUseItem().getItem() instanceof KunaiItem || !(inHands(p).getItem() instanceof KunaiItem)) return;
+        p.stopUsingItem();
+        p.startUsingItem(inHands(p) == p.getOffhandItem() ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
+        KunaiItem.parry(p);
     }
 
     /** Бросил последний кунай из рук — в ту же руку ложится следующий: из хотбара, а если там нет — из зубов. */

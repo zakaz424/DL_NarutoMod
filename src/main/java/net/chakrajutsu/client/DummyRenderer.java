@@ -1,10 +1,13 @@
 package net.chakrajutsu.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.entity.DummyEntity;
@@ -24,7 +27,17 @@ public class DummyRenderer extends LivingEntityRenderer<DummyEntity, PlayerModel
 
     @Override
     protected boolean shouldShowName(DummyEntity dummy) {
-        return dummy.hasCustomName() && super.shouldShowName(dummy);
+        // В бою надпись мешала бы меткам и картинке, а издалека — просто лишняя.
+        return Minecraft.renderNames() && !Duel.active() && entityRenderDispatcher.distanceToSqr(dummy) < LABEL * LABEL;
+    }
+
+    /** Надпись о режиме видно с этого расстояния. */
+    private static final double LABEL = 12;
+
+    /** Вместо имени — что он сейчас делает; своё имя с бирки — перед этим. */
+    @Override
+    protected void renderNameTag(DummyEntity dummy, Component name, PoseStack ps, MultiBufferSource buffers, int light, float partialTick) {
+        super.renderNameTag(dummy, dummy.hasCustomName() ? name.copy().append(" · ").append(dummy.label()) : dummy.label(), ps, buffers, light, partialTick);
     }
 
     @Override

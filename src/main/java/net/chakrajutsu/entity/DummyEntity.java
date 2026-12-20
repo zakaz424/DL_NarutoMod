@@ -38,11 +38,17 @@ import net.chakrajutsu.jutsu.DummyBrain;
  */
 public class DummyEntity extends Mob {
     /** Что делает в бою. AIR — учит защищаться в воздухе: бьёт апперкотами, подбрасывает, догоняет и ведёт воздушную серию, сам не защищается. */
-    public enum Mode { DEFENCE, ATTACK, BOTH, AIR;
+    public enum Mode { DEFENCE, ATTACK, BOTH, AIR,
+        /** Груша: ни одной метки не отбивает и не бьёт сам. */
+        BAG;
         public boolean defends() { return this == DEFENCE || this == BOTH; }
 
-        public boolean attacks() { return this != DEFENCE; }
+        public boolean attacks() { return this != DEFENCE && this != BAG; }
     }
+
+    /** Что он делает и как умело (Mode + 16 · Rank) — клиенту, для надписи над головой. */
+    private static final net.minecraft.network.syncher.EntityDataAccessor<Integer> SETUP =
+            net.minecraft.network.syncher.SynchedEntityData.defineId(DummyEntity.class, net.minecraft.network.syncher.EntityDataSerializers.INT);
 
     /** Через столько тиков после последнего удара и вне боя — снова цел. */
     public static final int RESET = 40;
@@ -83,7 +89,25 @@ public class DummyEntity extends Mob {
     public void set(Mode mode, Rank rank) {
         this.mode = mode;
         this.rank = rank;
+        entityData.set(SETUP, mode.ordinal() + 16 * rank.ordinal());
         train();
+    }
+
+    @Override
+    protected void defineSynchedData(net.minecraft.network.syncher.SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(SETUP, Mode.BOTH.ordinal() + 16 * Rank.GENIN.ordinal());
+    }
+
+    /** Надпись над головой: «не защищается · Чунин». */
+    public Component label() {
+        int v = entityData.get(SETUP);
+        Rank r = Rank.values()[Mth.clamp(v / 16, 0, Rank.values().length - 1)];
+        return describe(Mode.values()[Mth.clamp(v % 16, 0, Mode.values().length - 1)]).append(" · ").append(Component.translatable(r.key()).withStyle(r.color));
+    }
+
+    private static net.minecraft.network.chat.MutableComponent describe(Mode m) {
+        return Component.translatable("msg.chakrajutsu.dummy." + m.name().toLowerCase(java.util.Locale.ROOT));
     }
 
     /** Умение по рангу: от него зависят очки, окно защиты, длина линий — по тем же формулам, что у игрока. */
@@ -213,7 +237,7 @@ public class DummyEntity extends Mob {
 
     /** «Манекен: атакует и защищается · Чунин». */
     public Component describe() {
-        return Component.translatable("msg.chakrajutsu.dummy", Component.translatable("msg.chakrajutsu.dummy." + mode.name().toLowerCase(java.util.Locale.ROOT)),
+        return Component.translatable("msg.chakrajutsu.dummy", describe(mode),
                 Component.translatable(rank.key()).withStyle(rank.color)).withStyle(ChatFormatting.WHITE);
     }
 

@@ -359,6 +359,17 @@ public final class Mobility {
         }
     }
 
+    /**
+     * Стоит на воде на чакре: для сервера он в воздухе, и без этого весь свой тик проваливался бы всё быстрее — под водой оказывались бы его глаза,
+     * прицел и всё, что он выпускает. Вверх (отпрыгнул, подбросило) — не трогает.
+     */
+    @SubscribeEvent
+    public static void onTickPre(net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof ServerPlayer p) || !p.getData(ModAttachments.CAST).waterWalking) return;
+        Vec3 v = p.getDeltaMovement();
+        if (v.y < 0) p.setDeltaMovement(v.x, 0, v.z);
+    }
+
     /** После усиленного прыжка/рывка приземление мягче на ту высоту, что дала чакра. */
     @SubscribeEvent
     public static void onFall(LivingFallEvent event) {

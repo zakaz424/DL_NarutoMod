@@ -111,9 +111,9 @@ public class CastState {
     public float woundsSent = -1f;
     /** Замахнулся кунаем: в этот тик он вылетит из руки (0 — не бросает). */
     public long throwAt;
-    /** Следующий бросок нажат раньше, чем кончился этот: его движение (−1 — нет) и до какого тика ждёт. До throwMore можно бросить и не встав заново в стойку. */
+    /** Следующий бросок нажат раньше, чем кончился этот: его движение (−1 — нет) и до какого тика ждёт. */
     public int throwNext = -1;
-    public long throwNextUntil, throwMore;
+    public long throwNextUntil;
     /** Бросает из-под печати заряда: чакра куная уходит с ним, а не гаснет. */
     public boolean throwCharged;
     public net.minecraft.world.InteractionHand throwHand = net.minecraft.world.InteractionHand.MAIN_HAND;

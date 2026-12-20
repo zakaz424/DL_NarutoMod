@@ -53,12 +53,15 @@ public class KunaiItem extends Item {
         // Кунай есть и во второй руке — первым идёт он, а тот, что в ведущей (на бегу он в зубах), остаётся про запас.
         if (hand == InteractionHand.MAIN_HAND && player.getOffhandItem().getItem() instanceof KunaiItem) return InteractionResultHolder.pass(player.getItemInHand(hand));
         player.startUsingItem(hand);
-        if (!level.isClientSide) {
-            var st = player.getData(ModAttachments.CAST);
-            st.parryFrom = level.getGameTime();
-            st.parryUntil = st.parryFrom < st.parryRest ? st.parryFrom : st.parryFrom + Access.parryTicks(player.getData(ModAttachments.CHAKRA).shuriken());
-        }
+        if (!level.isClientSide) parry(player);
         return InteractionResultHolder.consume(player.getItemInHand(hand));
+    }
+
+    /** Встал в стойку: с этого мига отбивает. Только на сервере. */
+    static void parry(Player player) {
+        var st = player.getData(ModAttachments.CAST);
+        st.parryFrom = player.level().getGameTime();
+        st.parryUntil = st.parryFrom < st.parryRest ? st.parryFrom : st.parryFrom + Access.parryTicks(player.getData(ModAttachments.CHAKRA).shuriken());
     }
 
     @Override
