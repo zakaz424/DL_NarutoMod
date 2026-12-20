@@ -48,6 +48,16 @@ final class KeyIcon {
         g.drawString(font, s, x + (w - font.width(s) + 1) / 2, y + 2, SpeedLines.argb(Math.max(alpha, 0.1f), 0xF2FAFF), false);
     }
 
+    /** У прицела: одна бледная подпись без колпачка, чтобы не спорила с прицелом; мышь — тот же рисунок, но бледный. */
+    static void quiet(GuiGraphics g, KeyMapping key, int x, int y, float alpha) {
+        if (mouse(key)) draw(g, key, x, y, alpha * 0.8f);
+        else if (alpha > 0.05f) g.drawString(Minecraft.getInstance().font, label(key), x, y + 2, SpeedLines.argb(alpha, 0xD8E8F4), false);
+    }
+
+    static int quietWidth(KeyMapping key) {
+        return mouse(key) ? width(key) : Minecraft.getInstance().font.width(label(key));
+    }
+
     /** Колпачок: рамка и кромка общего вида, нижний край толще — как у настоящей клавиши. */
     private static void cap(GuiGraphics g, int x, int y, int w, int h, float alpha) {
         g.fill(x, y, x + w, y + h, SpeedLines.argb(alpha * 0.6f, 0x06070C));

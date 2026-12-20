@@ -57,7 +57,7 @@ public final class KunaiStance {
     private static final float[] GUARD = {-0.85f, -0.2f, 0.1f, -0.9f, -0.35f, 0f};
     /**
      * Три движения броска (KunaiThrow.style): 0 — как Наруто: кунай у другого плеча, рука поперёк груди, хлёст тыльной стороной в сторону;
-     * 1 — как Асума: рука высоко над головой, мах вперёд и в сторону, вторая рука назад; 2 — как Саске и Итачи: из-за головы сверху вниз;
+     * 1 — как Асума: рука высоко над головой, мах вперёд и в сторону, вторая рука назад; 2 — Бог шиноби: с размаха из-за головы сверху вниз, весь веер в одной руке;
      * 3 — веер, как у Итачи: обе руки скрещены перед лицом, кунаи между пальцами, резко разводит руки в стороны и вниз, крутясь вокруг себя.
      */
     private static final float[] CROSSED = {-1.95f, -0.75f, 0f, -0.9f, 0f, 0f}, SPREAD = {-0.55f, 0.3f, 1.1f, 0f, 0f, 0f};
@@ -125,7 +125,7 @@ public final class KunaiStance {
         if (!using && parry && !(held(p, s.side).getItem() instanceof KunaiItem)) parry = false;
         s.weight = Mth.clamp(s.weight + (using || parry || time(s) < HOLD ? dt / ENTER : -dt / LEAVE), 0f, 1f);
         // После веера в воздухе — приземление в низкий присед на одно колено, рука касается земли.
-        if (s.style == 3 && s.air && s.thrown > s.kneelAt && now - s.thrown < KNEEL_WAIT && p.onGround() && time(s) > HOLD) s.kneelAt = now;
+        if (s.style >= 2 && s.air && s.thrown > s.kneelAt && now - s.thrown < KNEEL_WAIT && p.onGround() && time(s) > HOLD) s.kneelAt = now;
         float since = (now - s.kneelAt) / 1000f;
         s.kneel = s.kneelAt == 0 || since > KNEEL_HOLD + KNEEL_OUT ? 0f : since < KNEEL_IN ? since / KNEEL_IN : since < KNEEL_HOLD ? 1f : 1f - (since - KNEEL_HOLD) / KNEEL_OUT;
         if (using) s.kneel = 0f;
@@ -201,7 +201,7 @@ public final class KunaiStance {
     private static void release(AbstractClientPlayer p, KunaiItem kunai) {
         p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
         useLatch = true;
-        int style = net.chakrajutsu.item.KunaiThrow.style(ClientState.shuriken, p.getXRot(), net.chakrajutsu.item.KunaiVolley.inHotbar(p) > 1 && (!p.onGround() || AimMarks.any()));
+        int style = net.chakrajutsu.item.KunaiThrow.style(ClientState.shuriken);
         thrown(p.getId(), style);
         PacketDistributor.sendToServer(new KunaiThrowPayload(p.getId(), style));
     }
@@ -297,7 +297,7 @@ public final class KunaiStance {
     private static final float[] BEHIND = {1.25f, 0.2f, 0.35f, -0.5f, 0f, 0f};
 
     private static float[] backThrow(State s) {
-        return s.style == 3 && s.behind ? BEHIND : BACK_THROW[s.style];
+        return s.style >= 2 && s.behind ? BEHIND : BACK_THROW[s.style];
     }
 
     private static float[] mix(float[] a, float[] b, float k) {
@@ -462,14 +462,14 @@ public final class KunaiStance {
             BentLimb arm = BentLimb.arm(side > 0, slim);
             arm.pose(side > 0 ? m.rightArm : m.leftArm, a[3] * bend, a[4] * bend * side, a[5] * bend * side);
             arm.render(ps, buffers, skin, light, overlay, p.isModelPartShown(side > 0 ? PlayerModelPart.RIGHT_SLEEVE : PlayerModelPart.LEFT_SLEEVE));
-            boolean fan = s.style == 3 && time(s) < REST;
-            if ((blade || fan) && inHand(p, s)) {
+            boolean fan = s.style >= 2 && time(s) < REST;
+            if ((blade || fan && s.style == 3) && inHand(p, s)) {
                 float[] d = at(s, BLADE_GUARD, BLADE_DRAWN[s.style], BLADE_THROWN[s.style]);
                 Vector3f fist = arm.end();
                 // Веер: все кунаи из хотбара между пальцами обеих рук (у чужого игрока видна только стопка в руке), лезвия расходятся.
                 int all = p == Minecraft.getInstance().player ? net.chakrajutsu.item.KunaiVolley.inHotbar(p)
                         : Math.min(held(p, s.side).getCount(), net.chakrajutsu.item.KunaiVolley.FAN_MOST);
-                int here = !fan ? 1 : blade ? (all + 1) / 2 : all / 2;
+                int here = !fan ? 1 : s.style == 2 ? Math.max(1, all) : blade ? (all + 1) / 2 : all / 2;
                 for (int i = 0; i < here; i++) {
                     float k = here == 1 ? 0f : (i / (float) (here - 1)) * 2f - 1f;
                     Vector3f to = new Vector3f(d[0] * side + 0.35f * k * side, -d[1] + 0.2f * k, -d[2]).rotateX(m.head.xRot * at(s, 0.5f, 0.3f, 1f));

@@ -91,7 +91,7 @@ public final class ClientEvents {
         }
         if (SealWheel.active() && (mc.screen != null || !ClientSetup.SEAL_MENU.isDown())) SealWheel.finish();
         while (ClientSetup.CLAN.consumeClick()) {
-            if (mc.screen == null && !SealWheel.active()) ClanScreen.open();
+            if (mc.screen == null && !SealWheel.active()) ModMenuScreen.open();
         }
         while (ClientSetup.DISPEL.consumeClick()) {
             PacketDistributor.sendToServer(new DispelPayload(false));

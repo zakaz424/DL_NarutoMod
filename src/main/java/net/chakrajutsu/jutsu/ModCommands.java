@@ -165,6 +165,7 @@ public final class ModCommands {
         c.setSpeed(1f);
         c.setStrength(1f);
         c.setShuriken(1f);
+        for (net.chakrajutsu.chakra.Art a : net.chakrajutsu.chakra.Art.values()) if (a.works()) c.setArt(a, 1f);
         JutsuSkill skill = p.getData(ModAttachments.SKILL);
         for (HandSeal s : HandSeal.values()) skill.setSealUses(s, 200); // складывание 0,15 с — Санин
         for (Jutsu j : Jutsu.values()) {
@@ -252,6 +253,12 @@ public final class ModCommands {
                 .append(String.format("   телесная сила: %.3f ", c.strength())).append(rank(Rank.forStrength(c.strength())))
                 .append(String.format("   сюрикендзюцу: %.3f ", c.shuriken())).append(rank(Rank.forShuriken(c.shuriken())))
                 .withStyle(ChatFormatting.AQUA), false);
+        var arts = Component.empty();
+        for (net.chakrajutsu.chakra.Art a : net.chakrajutsu.chakra.Art.values()) if (a.works() && a != net.chakrajutsu.chakra.Art.SHURIKENJUTSU) {
+            arts.append(a.title()).append(String.format(": %.3f ", c.art(a))).append(rank(Rank.forControl(c.art(a)))).append("   ");
+        }
+        src.sendSuccess(() -> arts.withStyle(ChatFormatting.AQUA), false);
+        line(src, String.format("Глаза: %.1f / %.1f", st.eyes, net.chakrajutsu.chakra.Limbs.eyeCapacity(c.control(), c.art(net.chakrajutsu.chakra.Art.SENSING))), ChatFormatting.AQUA);
         line(src, String.format("Ноги: %.1f   туловище: %.1f   ладонь: %.1f   оружие: %.1f   концентрация: %s   вода: %s   стена: %s",
                 st.legs, st.torso, st.hand, st.weapon, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
         line(src, String.format("Напряжение: %.2f   ужас: %s", st.tension, yes(p.level().getGameTime() < st.horrorUntil)), ChatFormatting.AQUA);

@@ -170,6 +170,17 @@ public final class Rhythm {
         return Math.min(Math.max(natural, MAX_DISTANCE * ClientMovement.swift()), d);
     }
 
+    /** Во сколько раз следующий прыжок или рывок быстрее обычного, если сделать его сейчас; ничего не меняет (JumpGhost). */
+    static double nextPace() {
+        return STACK[Math.min(combo + 1, STACK.length) - 1];
+    }
+
+    /** Длина, которую дала бы ramp; ничего не меняет. */
+    static double nextRamp(double natural) {
+        double d = distance > 0 ? Math.max(natural * nextPace(), distance * nextPace() / pace()) : natural * nextPace();
+        return Math.min(Math.max(natural, MAX_DISTANCE * ClientMovement.swift()), d);
+    }
+
     /** За сколько тиков пролетает рывок длины d из ramp: скорость не ниже прошлой, но не выше предела. */
     static int rampTicks(double d, int natural) {
         int t = natural;
@@ -248,7 +259,7 @@ public final class Rhythm {
 
     static void reset() {
         stop();
-        prey = unseen = null;
+        prey = unseen = volley = null;
         enough = false;
         jumpLatch = swallow = false;
     }
@@ -279,6 +290,13 @@ public final class Rhythm {
 
     static LivingEntity unseen() {
         return unseen;
+    }
+
+    private static LivingEntity volley;
+
+    /** В стойке с кунаем: ЛКМ сейчас — бросок и рывок следом к этому противнику (Duel.tryStart). null — просто бросок. */
+    static LivingEntity volley() {
+        return volley;
     }
 
     /**
@@ -422,6 +440,8 @@ public final class Rhythm {
         passBy(p, grounded, held || TargetDash.active());
         prey = TargetDash.prey(p);
         unseen = TargetDash.unseen(p);
+        volley = !Duel.active() && Duel.throwsAndDashes(p) ? TargetDash.preyInStance(p) : null;
+        if (!Duel.canFight(volley)) volley = null;
         enough = !grounded && !held && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && focus == 0
                 && (tempo ? !spentOut(KEEP) : (!dashing || dive) && ClientMovement.fallsFast(p, impact()));
     }
@@ -731,17 +751,20 @@ public final class Rhythm {
             else InfuseMarkers.quad(vc, m, 0, 0, band, 0, band, h, 0, h, edge, clear, clear, edge);
             g.flush();
         }
+        if (volley != null && !hang) {
+            volleyMark(g, w / 2f, h / 2f);
+            return;
+        }
         if (prey != null && !hang) {
             // Рывок к врагу доступен (и в темпе, и без него): вместо стрелок — красный значок удара, сходится к прицелу, когда враг рядом.
             shownLead = ARROW_WINDOW;
-            strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(prey)), STRIKE_COLOR, STRIKE_SHADE, 0.5f);
+            strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(prey)), STRIKE_COLOR, 0.5f);
             return;
         }
-        // Рывок приведёт к воткнутому кунаю: тот же значок, но чёрный; кайма белая, а если в кунае есть чакра — синяя.
+        // Рывок приведёт к воткнутому кунаю: тот же значок, но бледно-серый, а если в кунае есть чакра — синий.
         var kunai = hang ? null : AimJump.kunai();
         if (kunai != null) {
-            strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(kunai)), KUNAI_COLOR,
-                    kunai.residue() > 0f ? KUNAI_CHAKRA : KUNAI_EDGE, 0.95f);
+            strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(kunai)), kunai.residue() > 0f ? KUNAI_CHAKRA : KUNAI_PLAIN, 0.4f);
             if (!open && !side) return;
         }
         // Стрелка: голубая неподвижная — скорости хватит на отскок, у земли подходит к прицелу; белая — можно жать.
@@ -753,8 +776,8 @@ public final class Rhythm {
             float gap = hang ? 7f : open ? 9f + 24f * ahead / BEFORE : lead ? still(part, hop)
                     : 7f + 22f * Math.min(1f, hop);
             float a = hop < 1f && !open && !lead && !hang ? (1f - hop) * ARROW_WINDOW : shownLead;
-            if (hop < 1f && !hang) HudStyle.ring(HudStyle.on(g), w / 2f, h / 2f, 26f + 46f * hop, HudStyle.WHITE, 0.8f * (1f - hop)); // отскочил: кольцо разлетается
-            else if (open) HudStyle.ring(HudStyle.on(g), w / 2f, h / 2f, 2f * (gap + 13f), HudStyle.mix(HudStyle.rgb(tint), HudStyle.WHITE, 1f - ahead / BEFORE), 0.75f * a);
+            if (hop < 1f && !hang) HudStyle.ring(HudStyle.on(g), w / 2f, h / 2f, 26f + 46f * hop, HudStyle.WHITE, 0.3f * (1f - hop)); // отскочил: кольцо разлетается
+            else if (open) HudStyle.ring(HudStyle.on(g), w / 2f, h / 2f, 2f * (gap + 13f), HudStyle.mix(HudStyle.rgb(tint), HudStyle.WHITE, 1f - ahead / BEFORE), 0.4f * a);
             arrows(g, m, mc.player, w / 2f, h / 2f, side ? 14f + 20f * (pass - part) / PASS_TICKS : gap, a, open || hang || side, side);
         }
     }
@@ -779,27 +802,29 @@ public final class Rhythm {
         arrow(g, m, cx, cy, r, main, 1f, a, back(main) ? ARROW_BACK : can ? 0xFFFFFF : 0x9FD8FF);
     }
 
-    private static final int STRIKE_COLOR = HudStyle.RED, STRIKE_SHADE = 0x200404, KUNAI_COLOR = 0x08080A, KUNAI_EDGE = 0xF4F8FF, KUNAI_CHAKRA = HudStyle.CHAKRA;
+    static final int STRIKE_COLOR = 0xE05050, KUNAI_PLAIN = 0xC8D0DA, KUNAI_CHAKRA = 0x6FBEFF;
 
-    /** Значок цели рывка: четыре клина по диагонали остриём к прицелу, с каймой и свечением. Враг — красные, кунай — чёрные. */
-    static void strikeMark(GuiGraphics g, Matrix4f m, float cx, float cy, float r, int color, int edge, float edgeAlpha) {
-        float[] glow = HudStyle.rgb(color == KUNAI_COLOR ? edge : color);
+    /** Значок цели рывка: четыре тонких клина по диагонали остриём к прицелу, полупрозрачные, без каймы и свечения. Враг — красные. */
+    static void strikeMark(GuiGraphics g, Matrix4f m, float cx, float cy, float r, int color, float alpha) {
+        VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
+        float wide = 1.5f, tall = 6f;
+        int c = SpeedLines.argb(alpha, color), tip = SpeedLines.argb(alpha * 0.5f, color);
         for (int i = 0; i < 4; i++) {
             double a = Math.PI / 4 + i * Math.PI / 2;
-            HudStyle.sprite(g, HudStyle.GLOW, cx + (r + 6f) * (float) Math.sin(a), cy - (r + 6f) * (float) Math.cos(a), 20f, 20f, 0f, glow, color == KUNAI_COLOR && edge == KUNAI_EDGE ? 0.2f : 0.5f);
+            float sin = (float) Math.sin(a), cos = (float) Math.cos(a), mid = r + tall * 0.75f, out = r + tall;
+            // Остриё к прицелу, самое широкое место у дальнего конца.
+            InfuseMarkers.quad(vc, m, cx + r * sin, cy - r * cos, cx + mid * sin - wide * cos, cy - mid * cos - wide * sin,
+                    cx + out * sin, cy - out * cos, cx + mid * sin + wide * cos, cy - mid * cos + wide * sin, tip, c, c, c);
         }
-        VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
-        for (int shade = 1; shade >= 0; shade--) {
-            float grow = shade, wide = 2.4f + grow, tall = 9f + grow;
-            int c = shade == 1 ? SpeedLines.argb(edgeAlpha, edge) : SpeedLines.argb(0.9f, color);
-            for (int i = 0; i < 4; i++) {
-                double a = Math.PI / 4 + i * Math.PI / 2;
-                float sin = (float) Math.sin(a), cos = (float) Math.cos(a), in = r - grow, mid = r + tall * 0.75f, out = r + tall;
-                // Остриё к прицелу, самое широкое место у дальнего конца.
-                InfuseMarkers.quad(vc, m, cx + in * sin, cy - in * cos, cx + mid * sin - wide * cos, cy - mid * cos - wide * sin,
-                        cx + out * sin, cy - out * cos, cx + mid * sin + wide * cos, cy - mid * cos + wide * sin, c, c, c, c);
-            }
-        }
+        g.flush();
+    }
+
+    /** Под прицелом в стойке с кунаем: бросок, а за ним и рывок к подсвеченному противнику — маленький кунай и два уголка следом. */
+    static void volleyMark(GuiGraphics g, float cx, float cy) {
+        HudStyle.Ink ink = HudStyle.on(g);
+        float[] c = HudStyle.mix(HudStyle.rgb(STRIKE_COLOR), HudStyle.WHITE, 0.35f);
+        ink.put(HudStyle.KUNAI, cx - 5f, cy + 15f, 10f, c, 0.6f);
+        for (int i = 0; i < 2; i++) HudStyle.arrow(ink, cx + 4f + i * 5f, cy + 15f, 7f, 0f, c, 0.6f - 0.15f * i, false);
         g.flush();
     }
 
@@ -824,11 +849,11 @@ public final class Rhythm {
         return Math.min(d, 2 * Math.PI - d);
     }
 
-    /** Одна стрелка остриём наружу; главная — со свечением. */
+    /** Одна стрелка остриём наружу. */
     private static void arrow(GuiGraphics g, Matrix4f m, float cx, float cy, float r, double angle, float size, float a, int color) {
         float d = r + 1.5f;
-        HudStyle.arrow(HudStyle.on(g), cx + (float) Math.sin(angle) * d, cy - (float) Math.cos(angle) * d, 17f * size, (float) (angle - Math.PI / 2),
-                HudStyle.rgb(color), a, size >= 1f);
+        HudStyle.arrow(HudStyle.on(g), cx + (float) Math.sin(angle) * d, cy - (float) Math.cos(angle) * d, 13f * size, (float) (angle - Math.PI / 2),
+                HudStyle.rgb(color), a * 0.75f, false);
         g.flush();
     }
 

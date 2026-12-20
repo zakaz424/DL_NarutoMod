@@ -1,16 +1,14 @@
 package net.chakrajutsu.item;
 
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemNameBlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -33,11 +31,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class Teeth {
-    /** Что можно взять в зубы: оружие, инструменты, свитки и прочее нетяжёлое. Блоки — никогда, даже если их сюда впишут. */
-    public static final TagKey<Item> TAG = TagKey.create(Registries.ITEM, ChakraJutsuMod.id("teeth"));
-
+    /**
+     * В зубы можно взять любой предмет, кроме блока. Семена, морковь, нить, редстоун и прочее, что ставится, но блоком не выглядит и не
+     * называется (ItemNameBlockItem), — предметы.
+     */
     public static boolean fits(ItemStack s) {
-        return !s.isEmpty() && !(s.getItem() instanceof BlockItem) && s.is(TAG);
+        return !s.isEmpty() && (!(s.getItem() instanceof BlockItem) || s.getItem() instanceof ItemNameBlockItem);
     }
 
     public static ItemStack get(Player p) {

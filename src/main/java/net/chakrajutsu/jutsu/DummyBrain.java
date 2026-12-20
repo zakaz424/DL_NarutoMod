@@ -29,6 +29,12 @@ public final class DummyBrain {
     /** Доли: линия вместо точки, сильный удар, апперкот; контратака точным повтором линии. */
     private static final float[] LINES = {0.15f, 0.25f, 0.35f, 0.45f, 0.5f}, STRONG = {0.05f, 0.1f, 0.18f, 0.26f, 0.35f},
             UPPER = {0f, 0f, 0.08f, 0.12f, 0.18f}, COUNTER = {0f, 0f, 0.06f, 0.15f, 0.3f};
+    /** В режиме AIR: пауза между апперкотами и подбросами, доля подбросов; через столько тиков после подброса взлетает следом. */
+    private static final float[] AIR_PAUSE = {80f, 70f, 60f, 50f, 42f};
+    private static final float LAUNCHES = 0.7f;
+    private static final int CHASE_AFTER = 7;
+    /** В воздухе: первый удар — когда камера противника уже встала за спиной; дальше — через столько тиков (+ до SWAY), чтобы был ритм. */
+    private static final int AIR_FIRST = 18, AIR_GAP = 9, AIR_SWAY = 3;
     /** Куда бьёт: голова, тело, руки, ноги (u, v на теле). */
     private static final float[][] SPOTS = {{0f, 1.7f}, {0f, 1.15f}, {0.38f, 1.1f}, {-0.38f, 1.1f}, {0.12f, 0.4f}, {-0.12f, 0.4f}};
 
@@ -36,8 +42,10 @@ public final class DummyBrain {
 
     private final DummyEntity self;
     private final List<Parry> parries = new ArrayList<>();
-    private long nextAttack;
-    private boolean fighting;
+    private long nextAttack, nextAir, over;
+    /** Дольше стольких тиков после серии вниз не опускается: под ним может быть яма. */
+    private static final int DOWN = 60;
+    private boolean fighting, flying;
 
     public DummyBrain(DummyEntity self) {
         this.self = self;
@@ -73,6 +81,7 @@ public final class DummyBrain {
     }
 
     public void tick() {
+        air(self.level().getGameTime());
         Entity foe = foe(self);
         if (!(foe instanceof LivingEntity)) {
             fighting = false;
@@ -93,8 +102,33 @@ public final class DummyBrain {
             Taijutsu.defend(self, p.id(), p.counter());
         }
         if (self.mode().attacks() && now >= nextAttack && attack(now)) {
-            float pause = at(PAUSE, self.rank());
+            float pause = at(self.mode() == DummyEntity.Mode.AIR ? AIR_PAUSE : PAUSE, self.rank());
             nextAttack = now + Math.round(pause * (0.7f + 0.6f * self.getRandom().nextFloat()));
+        }
+    }
+
+    /** Подбросил — взлетает следом и бьёт в ритм; серия кончилась — обратно на место. */
+    private void air(long now) {
+        if (self.mode() == DummyEntity.Mode.AIR && AirCombo.launched(self, CHASE_AFTER) instanceof LivingEntity up && !up.onGround()) {
+            self.chase(up);
+            return;
+        }
+        if (AirCombo.strikes(self)) {
+            if (!flying) nextAir = now + AIR_FIRST;
+            flying = true;
+            if (now < nextAir) return;
+            AirCombo.strike(self);
+            nextAir = now + AIR_GAP + self.getRandom().nextInt(AIR_SWAY);
+            return;
+        }
+        if (flying) over = now;
+        flying = false;
+        if (self.away() && !AirCombo.holds(self)) {
+            // Последний удар отбит — падают оба рядом, и бой не кончается из-за расстояния; противник уже на земле — сразу на место.
+            self.fallDistance = 0;
+            if (foe(self) instanceof LivingEntity foe && !foe.onGround() && !self.onGround() && now - over < DOWN) return;
+            self.comeBack();
+            nextAttack = Math.max(nextAttack, now + 50); // дать противнику подняться
         }
     }
 
@@ -103,6 +137,13 @@ public final class DummyBrain {
         CastState st = self.getData(ModAttachments.CAST);
         if (st.duelWith < 0 || Taijutsu.stunned(self) || AirCombo.holds(self)) return false;
         RandomSource r = self.getRandom();
+        if (self.mode() == DummyEntity.Mode.AIR) {
+            Entity foe = foe(self);
+            if (foe == null || !foe.onGround() || foe instanceof LivingEntity l && Taijutsu.stunned(l)) return false;
+            st.launchReadyAt = 0; // на тренировке отката нет: темп задаёт AIR_PAUSE
+            send(r.nextFloat() < LAUNCHES ? DuelPayload.LAUNCH : DuelPayload.UPPERCUT, 0f, 1.55f, 0f, 1.55f, 0f);
+            return true;
+        }
         if (now >= st.launchReadyAt && r.nextFloat() < at(UPPER, self.rank())) {
             send(DuelPayload.UPPERCUT, 0f, 1.55f, 0f, 1.55f, 0f);
             return true;

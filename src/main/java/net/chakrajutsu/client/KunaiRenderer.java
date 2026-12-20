@@ -26,8 +26,10 @@ final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
 
     private final ItemRenderer items;
 
-    /** Летящий кунай поворачивается вокруг своей оси на столько градусов за тик. */
-    private static final float SPIN = 70f;
+    /** Как он повёрнут вокруг своей оси (градусы) — от броска и до конца одинаково. */
+    static float roll(long bits) {
+        return (bits >> 20 & 0x3FF) / 1024f * 360f;
+    }
 
     KunaiRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -36,16 +38,14 @@ final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
 
     @Override
     public void render(ThrownKunai kunai, float yaw, float partial, PoseStack ps, MultiBufferSource buffers, int light) {
-        float turn = Mth.lerp(partial, kunai.yRotO, kunai.getYRot()), pitch = Mth.lerp(partial, kunai.xRotO, kunai.getXRot()), roll = 45f;
+        // Вокруг себя в полёте не крутится: каждый летит и торчит повёрнутым по-своему.
+        long bits = kunai.getUUID().getLeastSignificantBits();
+        float turn = Mth.lerp(partial, kunai.yRotO, kunai.getYRot()), pitch = Mth.lerp(partial, kunai.xRotO, kunai.getXRot()), roll = roll(bits);
         if (kunai.stuck()) {
-            long bits = kunai.getUUID().getLeastSignificantBits();
             float a = (bits & 0x3FF) / 1023f * Mth.TWO_PI, much = (bits >> 10 & 0x3FF) / 1023f;
-            roll = (bits >> 20 & 0x3FF) / 1024f * 360f;
             float tilt = TILT * Mth.sqrt(much) * room(kunai, turn, pitch, a);
             turn += tilt * Mth.cos(a) / Math.max(0.3f, Mth.cos(pitch * Mth.DEG_TO_RAD));
             pitch += tilt * Mth.sin(a);
-        } else {
-            roll += (kunai.tickCount + partial) * SPIN; // в полёте вращается вокруг себя
         }
         ps.pushPose();
         ps.mulPose(Axis.YP.rotationDegrees(turn - 90f));

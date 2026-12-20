@@ -58,7 +58,7 @@ public final class ClientSetup {
     /** Предмет из руки — в зубы, из зубов — в руку (item.Teeth). */
     public static final KeyMapping TEETH = new KeyMapping("key.chakrajutsu.teeth",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY);
-    /** Меню клана. */
+    /** Меню мода: клан, экран, кровь, клавиши; в лотосе — изученные техники (ModMenuScreen). */
     public static final KeyMapping CLAN = new KeyMapping("key.chakrajutsu.clan",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);
 

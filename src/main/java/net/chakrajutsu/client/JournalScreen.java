@@ -22,7 +22,7 @@ import org.joml.Matrix4f;
  */
 public class JournalScreen extends Screen {
     private static final int W = 230, H = 190;
-    private static final int[] RANK_COLOR = {0xFF5A5A5A, 0xFF1E7A1E, 0xFF16707E, 0xFF2A3FA8, 0xFFA87000};
+    static final int[] RANK_COLOR = {0xFF5A5A5A, 0xFF1E7A1E, 0xFF16707E, 0xFF2A3FA8, 0xFFA87000, 0xFF8A2A8A};
     private static final int INK = 0xFF1E1A16;
 
     private int page;

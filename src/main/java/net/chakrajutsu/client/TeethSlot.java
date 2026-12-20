@@ -33,6 +33,33 @@ public final class TeethSlot {
     /** Уже этого окно инвентаря с открытой книгой рецептов не показывает само тело и слоты (как в ванилле). */
     private static final int NARROW = 379;
 
+    private static final ResourceLocation HOTBAR = ResourceLocation.withDefaultNamespace("hud/hotbar_offhand_right");
+    /** Ширина ванильной ячейки второй руки у хотбара и места индикатора атаки рядом с ним. */
+    private static final int CELL = 29, ATTACK = 24;
+
+    /** Что в зубах — ячейкой справа от хотбара, как вторая рука слева; пусто — ячейки нет. */
+    static void renderHotbar(GuiGraphics g, net.minecraft.client.DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || !(mc.getCameraEntity() instanceof net.minecraft.world.entity.player.Player p) || p.isSpectator()) return;
+        ItemStack in = TeethItem.slot(p);
+        if (in.isEmpty()) return;
+        boolean left = p.getMainArm() == net.minecraft.world.entity.HumanoidArm.LEFT;
+        drawHotbar(g, in, g.guiWidth() / 2 + 91 + aside(left, !p.getOffhandItem().isEmpty(), mc.options.attackIndicator().get() == net.minecraft.client.AttackIndicatorStatus.HOTBAR), g.guiHeight());
+    }
+
+    /** На сколько отступить от хотбара: у левши справа вторая рука, у правши — индикатор атаки, если он включён у хотбара. */
+    static int aside(boolean lefty, boolean offhand, boolean indicator) {
+        return lefty ? offhand ? CELL : 0 : indicator ? ATTACK : 0;
+    }
+
+    static void drawHotbar(GuiGraphics g, ItemStack in, int x, int bottom) {
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        g.blitSprite(HOTBAR, x, bottom - 23, CELL, 24);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        g.renderItem(in, x + 10, bottom - 19);
+        g.renderItemDecorations(Minecraft.getInstance().font, in, x + 10, bottom - 19);
+    }
+
     /** Место слота относительно угла инвентаря или null — этого слота на экране нет. */
     private static int[] place(Screen s) {
         if (s instanceof InventoryScreen i) return i.width < NARROW && i.getRecipeBookComponent().isVisible() ? null : new int[]{77, 44};

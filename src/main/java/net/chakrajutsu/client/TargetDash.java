@@ -138,6 +138,11 @@ final class TargetDash {
         return true;
     }
 
+    /** Куда встанет рывок к противнику, только что найденному find (ступни). */
+    static Vec3 goal() {
+        return plan == null ? null : plan.spot;
+    }
+
     /** Пока складывает печати: к кому сейчас унесёт Ctrl+прыжок — его контур светится (EnemyGlow). */
     private static LivingEntity sealTarget;
 
@@ -210,7 +215,7 @@ final class TargetDash {
      * или он в чужом тумане, где бьёт с налёта только хозяин тумана.
      */
     static LivingEntity unseen(LocalPlayer p) {
-        if (!eyes()) return ClientConfig.eyesHint() ? reachable(p) : null;
+        if (!eyes()) return ClientConfig.eyesHint() ? reachable(p, KunaiStance.guards(p)) : null;
         if (Rhythm.prey() != null) return null;
         LivingEntity e = inReach(p, false);
         return e != null && MistClient.hinders(p, e) ? e : null;

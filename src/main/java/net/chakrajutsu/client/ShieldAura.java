@@ -95,18 +95,25 @@ public final class ShieldAura {
     private static float sensed(AbstractClientPlayer whose, double dist) {
         if (whose == Minecraft.getInstance().player || ClientState.eyes < Mobility.EYES_MIN) return 0f;
         double radius = Mobility.senseRadius(ClientState.eyes, ClientState.control, has(whose, BodyStatePayload.LEGS), shielded(whose), has(whose, BodyStatePayload.HAND));
-        return dist > radius ? 0f : 1f - (1f - SENSED_FADE) * (float) (dist / radius);
+        return dist > radius ? 0f : bright() * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
+    }
+
+    /** Чем больше чакры в глазах, тем ярче видна чужая (Mobility.eyesBright). */
+    private static float bright() {
+        return Mobility.eyesBright(ClientState.eyes, ClientState.control);
     }
 
     /** Заряженный кунай: во столько раз тусклее конечностей, виден во весь радиус чутья; его свечение — вдоль оси X, в блоках. */
     private static final float KUNAI_DIM = 0.85f, KUNAI_LONG = 0.5f, KUNAI_THICK = 0.1f, KUNAI_AIMED = 2.2f;
 
-    /** Насколько ярко чуется чакра в этом кунае: 0 — никак. */
+    /** Насколько ярко чуется чакра в этом кунае: 0 — никак. Видно её не ближе, чем достаёт рывок к нему: светится — значит, можно прыгнуть. */
     static float sensedKunai(net.chakrajutsu.entity.ThrownKunai kunai) {
         float left = kunai.trace();
         if (left <= 0f || ClientState.eyes < Mobility.EYES_MIN) return 0f;
         double dist = distance(kunai), radius = Mobility.senseRadius(ClientState.eyes, ClientState.control, false, false, false);
-        return dist > radius ? 0f : left * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
+        var me = Minecraft.getInstance().player;
+        if (me != null) radius = Math.max(radius, KunaiMark.reach(me, kunai) + 2);
+        return dist > radius ? 0f : bright() * left * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
     }
 
     /** То же о человеке с чакрой, собранной в теле. */

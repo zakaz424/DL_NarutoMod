@@ -50,6 +50,8 @@ public class KunaiItem extends Item {
 
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        // Кунай есть и во второй руке — первым идёт он, а тот, что в ведущей (на бегу он в зубах), остаётся про запас.
+        if (hand == InteractionHand.MAIN_HAND && player.getOffhandItem().getItem() instanceof KunaiItem) return InteractionResultHolder.pass(player.getItemInHand(hand));
         player.startUsingItem(hand);
         if (!level.isClientSide) {
             var st = player.getData(ModAttachments.CAST);

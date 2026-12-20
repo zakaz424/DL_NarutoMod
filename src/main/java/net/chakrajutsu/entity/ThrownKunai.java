@@ -24,6 +24,7 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -61,9 +62,12 @@ public class ThrownKunai extends AbstractArrow {
     /** Воткнулся. Клиент, который удара не видел, сам этого не поймёт — и не даст подобрать. */
     private static final EntityDataAccessor<Boolean> STUCK = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.BOOLEAN);
 
-    /** Сколько тиков после удара в блок остаток чакры заряженного куная ещё чуется; сколько прибавки к урону даёт самый яркий след. */
-    private static final int RESIDUE_TICKS = 1200;
-    private static final float RESIDUE_FULL = 12f;
+    /**
+     * Остаток чакры держится в воткнутом столько же, сколько он сам лежит (5 минут), и всё это время его видно и к нему можно рвануть: за это время он
+     * тускнеет только до RESIDUE_LAST, а потом гаснет разом — вместе со свечением. Сколько прибавки к урону даёт самый яркий след.
+     */
+    private static final int RESIDUE_TICKS = LIE_TICKS;
+    private static final float RESIDUE_FULL = 12f, RESIDUE_LAST = 0.6f;
     /** Яркость этого следа (0…1) в миг удара и игровое время, когда он угаснет совсем. */
     private static final EntityDataAccessor<Float> RESIDUE = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Long> RESIDUE_END = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.LONG);
@@ -111,7 +115,29 @@ public class ThrownKunai extends AbstractArrow {
 
     /** Остаток чакры в воткнутом (0…1), его видит сенсорика: понемногу угасает. */
     public float residue() {
-        return stuck() ? entityData.get(RESIDUE) * Mth.clamp((entityData.get(RESIDUE_END) - level().getGameTime()) / (float) RESIDUE_TICKS, 0f, 1f) : 0f;
+        if (!stuck()) return 0f;
+        float left = (entityData.get(RESIDUE_END) - level().getGameTime()) / (float) RESIDUE_TICKS;
+        return left <= 0f ? 0f : entityData.get(RESIDUE) * Mth.lerp(Math.min(1f, left), RESIDUE_LAST, 1f);
+    }
+
+    /** Воткнутый — опора: верх её на столько выше острия, в стороны — на BEAR. Стоять можно на том, что торчит из стены: на полу это был бы лишний порожек. */
+    public static final double TOP = 0.12, BEAR = 0.22;
+
+    @Override
+    protected AABB makeBoundingBox() {
+        if (!stuck()) return super.makeBoundingBox();
+        Vec3 at = position();
+        return new AABB(at.x - BEAR, at.y - 0.1, at.z - BEAR, at.x + BEAR, at.y + TOP, at.z + BEAR);
+    }
+
+    /** Торчит из стены, и под ним пусто. */
+    public boolean inWall() {
+        return stuck() && !level().getBlockCollisions(null, new AABB(position(), position()).inflate(0.01).expandTowards(0, -0.4, 0)).iterator().hasNext();
+    }
+
+    /** Держит этого игрока: тот стоит на нём или опускается сверху. Снизу и сбоку кунай никому не мешает. */
+    public boolean bears(Entity who) {
+        return who instanceof Player p && !p.isSpectator() && p.getY() >= getY() + TOP - 0.02 && stuck() && inWall();
     }
 
     /** Летит с чакрой. Только на сервере. */
@@ -140,6 +166,7 @@ public class ThrownKunai extends AbstractArrow {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
+        if (STUCK.equals(key)) setBoundingBox(makeBoundingBox());
         if (LAUNCH.equals(key) && level().isClientSide && tickCount == 0 && hastened()) setDeltaMovement(new Vec3(entityData.get(LAUNCH)));
     }
 

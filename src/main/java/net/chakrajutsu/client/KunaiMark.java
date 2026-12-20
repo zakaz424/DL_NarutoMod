@@ -64,11 +64,41 @@ final class KunaiMark {
     private static boolean seen(LocalPlayer p, Vec3 eye, ThrownKunai k) {
         if (k.residue() > 0f && ClientState.eyes >= Mobility.EYES_MIN) return true;
         HitResult hit = p.level().clip(new ClipContext(eye, center(k), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
-        return hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceToSqr(center(k)) < 0.3 * 0.3;
+        return hit.getType() == HitResult.Type.MISS || hit.getLocation().distanceToSqr(center(k)) < 0.5 * 0.5;
     }
 
-    /** Куда встать рядом с кунаем: на пол, где свободно и не горит, не в воду. Пусто — негде. */
+    /** Отсюда к этому кунаю ещё достал бы рывок с обычной порцией полных ног: ближе этого его чакру видно всегда. */
+    static double reach(LocalPlayer p, ThrownKunai k) {
+        return ClientMovement.dashReach(p, net.chakrajutsu.chakra.Limbs.capacity(ClientState.control)) * pull(k) * 1.15 + BESIDE;
+    }
+
+    /** Торчит из стены выше пола на столько — сперва встаёт на сам кунай, а не под ним. */
+    private static final double HIGH = 1.5;
+    private static final double OUT = 0.3;
+
+    /** Куда встать: на пол рядом с кунаем, а если он торчит высоко в стене — на него самого, спиной к стене. Пусто — негде. */
     static List<Vec3> spots(LocalPlayer p, ThrownKunai k) {
+        List<Vec3> floor = floor(p, k), top = on(p, k);
+        if (top.isEmpty()) return floor;
+        floor.removeIf(v -> k.getY() - v.y > HIGH);
+        floor.addAll(top);
+        return floor;
+    }
+
+    /** Стоя на кунае: у самой стены, из которой он торчит. */
+    private static List<Vec3> on(LocalPlayer p, ThrownKunai k) {
+        List<Vec3> out = new ArrayList<>();
+        if (!k.inWall()) return out;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            Vec3 feet = k.position().add(d.getStepX() * OUT, ThrownKunai.TOP, d.getStepZ() * OUT);
+            AABB body = p.getDimensions(Pose.STANDING).makeBoundingBox(feet).move(0, 0.01, 0);
+            if (p.level().noBlockCollision(p, body)) out.add(feet);
+        }
+        return out;
+    }
+
+    /** На полу: где свободно и не горит, не в воде. */
+    private static List<Vec3> floor(LocalPlayer p, ThrownKunai k) {
         Vec3 side = p.position().subtract(k.position()).multiply(1, 0, 1);
         side = side.lengthSqr() < 0.01 ? new Vec3(1, 0, 0) : side.normalize().scale(BESIDE);
         List<Vec3> spots = new ArrayList<>();

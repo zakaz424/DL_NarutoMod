@@ -246,6 +246,7 @@ public final class Duel {
         }
         // Воздушная серия: меток нет. Нападающий жмёт атаку в ритм — каждое нажатие удар; у защитника клавиши боя молчат.
         if (AirCam.active(p)) {
+            AirCam.face(p);
             boolean press = false;
             while (ClientSetup.DUEL_ATTACK.consumeClick()) press = true;
             while (mc.options.keyAttack.consumeClick()) { }
@@ -415,12 +416,21 @@ public final class Duel {
         return e instanceof Player p ? p : e instanceof net.chakrajutsu.entity.DummyEntity d && !Minecraft.getInstance().options.keyShift.isDown() ? d : null;
     }
 
+    static boolean canFight(Entity e) {
+        return foe(e) != null;
+    }
+
+    /** В стойке с кунаем, и бросить можно прямо сейчас: ЛКМ по противнику в дальности рывка — бросок и рывок следом. */
+    static boolean throwsAndDashes(LocalPlayer p) {
+        return net.chakrajutsu.jutsu.HandStrike.weapon(p).getItem() instanceof KunaiItem kunai && KunaiStance.guards(p) && !p.getCooldowns().isOnCooldown(kunai);
+    }
+
     private static void tryStart(Minecraft mc, LocalPlayer p) {
         // С кунаем в руке ПКМ — только стойка, в бой не входит. Без стойки ЛКМ по подсвеченному врагу — обычный рывок с ударом (Rhythm).
         // В стойке (ПКМ или зарядка куная) рывков нет, кроме одного: ЛКМ по врагу в дальности рывка — бросок и рывок следом, и этот рывок
         // всегда начинает тайдзюцу. Защитнику придётся отбить и кунай, и удар с налёта. Врага нет — просто бросок (KunaiStance).
-        if (p.getMainHandItem().getItem() instanceof KunaiItem kunai) {
-            if (!KunaiStance.guards(p) || p.getCooldowns().isOnCooldown(kunai)) return;
+        if (p.getMainHandItem().getItem() instanceof KunaiItem || KunaiStance.guards(p)) {
+            if (!throwsAndDashes(p) || !(net.chakrajutsu.jutsu.HandStrike.weapon(p).getItem() instanceof KunaiItem kunai)) return;
             LivingEntity prey = TargetDash.preyInStance(p);
             if (foe(prey) instanceof LivingEntity target && mc.options.keyAttack.consumeClick()) {
                 while (mc.options.keyAttack.consumeClick()) { }

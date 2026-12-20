@@ -13,9 +13,8 @@ import net.chakrajutsu.chakra.Access;
  */
 final class Portion {
 
-    /** Столбик сбоку от прицела: отступ, ширина и высота. */
-    private static final int ASIDE = 12, WIDE = 4, HIGH = 18;
-    private static long setAt;
+    /** Тонкая шкала сбоку от прицела: отступ, половина высоты и ширина ползунка. */
+    private static final int ASIDE = 12, HALF = 8, MARK = 3, COLOR = 0xBFEFFF;
 
     private static int set;
     private static float shown, at;
@@ -40,29 +39,29 @@ final class Portion {
     /** Колесо повернули на delta. true — оно изменило порцию, предметы не листает. */
     static boolean scroll(double delta) {
         if (!open()) return false;
-        setAt = net.minecraft.Util.getMillis();
         set = Mth.clamp(set + (int) Math.signum(delta), -Access.PORTION_DOWN, Access.bigger(ClientState.control) ? Access.PORTION_UP : 0);
         return true;
     }
 
-    /** Столбик у прицела, только пока клавиша чакры зажата: засечка посередине — обычная порция, заливка — выбранная. */
+    /** Тонкая шкала у прицела, только пока клавиша чакры зажата: засечка посередине — обычная порция, ползунок — выбранная. */
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui || ClientState.hudOff) return;
         float k = Math.min(1f, delta.getRealtimeDeltaTicks() * 0.4f);
-        shown += ((open() ? 1f : 0f) - shown) * k;
+        shown += ((open() && ClientConfig.Switch.PORTION.on() ? 1f : 0f) - shown) * k;
         at += (along(set) - at) * Math.min(1f, k * 2f);
         if (shown < 0.03f) return;
-        long now = net.minecraft.Util.getMillis();
-        draw(g, g.guiWidth() / 2 + ASIDE, g.guiHeight() / 2 - HIGH / 2, at, Access.bigger(ClientState.control), shown, setAt, now);
+        draw(g, g.guiWidth() / 2 + ASIDE, g.guiHeight() / 2, at, shown);
     }
 
-    /** at — −1 (наименьшая) … 0 (обычная, засечка) … 1 (наибольшая); недоступная половина затемнена. */
-    static void draw(GuiGraphics g, int x, int y, float at, boolean bigger, float alpha, long changed, long now) {
-        HudStyle.cell(g, x, y, WIDE, HIGH, (at + 1f) / 2f, bigger ? 1f : 0.5f, at > 0.98f, HudStyle.CHAKRA, HudStyle.CHAKRA_LOW, 0L, now, true, alpha * 0.9f);
-        int mark = y + HIGH - Math.round(HIGH * (at + 1f) / 2f);
-        g.fill(x - 2, y + HIGH / 2, x + WIDE + 2, y + HIGH / 2 + 1, SpeedLines.argb(alpha * 0.55f, 0xE8F0FF));
-        g.fill(x - 1, mark - 1, x + WIDE + 1, mark + 1, SpeedLines.argb(alpha * (0.85f + 0.15f * HudStyle.flash(changed, now)), HudStyle.flash(changed, now) > 0f ? 0xFFFFFF : HudStyle.CHAKRA_LIGHT));
+    /** at — −1 (наименьшая) … 0 (обычная, засечка) … 1 (наибольшая); y — середина шкалы. */
+    static void draw(GuiGraphics g, int x, int y, float at, float alpha) {
+        int mark = y - Math.round(at * HALF);
+        g.fill(x, y - HALF, x + 1, y + HALF + 1, SpeedLines.argb(alpha * 0.22f, COLOR));
+        g.fill(x - 1, y, x + 2, y + 1, SpeedLines.argb(alpha * 0.3f, COLOR));
+        // От обычной порции до выбранной — ярче.
+        g.fill(x, Math.min(y, mark), x + 1, Math.max(y, mark) + 1, SpeedLines.argb(alpha * 0.5f, COLOR));
+        g.fill(x - 1, mark, x - 1 + MARK, mark + 1, SpeedLines.argb(alpha * 0.9f, COLOR));
     }
 
     private Portion() {}

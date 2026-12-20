@@ -11,22 +11,21 @@ import net.chakrajutsu.network.ClanActionPayload;
 import net.chakrajutsu.network.ClanPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 
-/** Меню клана, пока черновое: слева кто в клане, справа кого можно позвать; без клана — создать свой или принять приглашение. */
-public class ClanScreen extends Screen {
-    private static final int W = 260, H = 190, ROWS = 7, ROW = 18;
-    private static final int PAPER = 0xF0E8DCC0, INK = 0xFF1E1A16, FADED = 0xFF8A7C68;
+/** Меню мода, вкладка «Клан», пока черновая: слева кто в клане, справа кого можно позвать; без клана — создать свой или принять приглашение. */
+public final class ClanScreen extends ModMenuScreen {
+    private static final int ROWS = 7, ROW = 18;
 
     private static ClanPayload clan = ClanPayload.NONE;
     private String typed = "";
     /** С какого из свободных игроков показан список справа и с какого члена — слева. */
     private int from;
 
-    public ClanScreen() {
-        super(Component.translatable("screen.chakrajutsu.clan"));
+    ClanScreen(Screen parent) {
+        super(parent, Tab.CLAN);
     }
 
-    static void open() {
-        Minecraft.getInstance().setScreen(new ClanScreen());
+    /** Спросить у сервера свежий список. */
+    static void ask() {
         act(ClanActionPayload.ASK, "");
     }
 
@@ -44,17 +43,8 @@ public class ClanScreen extends Screen {
         PacketDistributor.sendToServer(new ClanActionPayload(kind, text));
     }
 
-    private int left() {
-        return (width - W) / 2;
-    }
-
-    private int top() {
-        return (height - H) / 2;
-    }
-
     @Override
-    protected void init() {
-        int x = left(), y = top();
+    void fill(int x, int y) {
         if (clan.name().isEmpty()) {
             EditBox box = new EditBox(font, x + 20, y + 50, W - 110, 18, Component.translatable("screen.chakrajutsu.clan.name"));
             box.setMaxLength(Clans.NAME_MAX);
@@ -94,30 +84,9 @@ public class ClanScreen extends Screen {
     }
 
     @Override
-    public boolean keyPressed(int key, int scan, int modifiers) {
-        // Та же клавиша закрывает меню — если сейчас не набирают название.
-        if (!(getFocused() instanceof EditBox) && ClientSetup.CLAN.matches(key, scan)) {
-            onClose();
-            return true;
-        }
-        return super.keyPressed(key, scan, modifiers);
-    }
-
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
-
-    @Override
-    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.renderBackground(g, mouseX, mouseY, partialTick);
-        int x = left(), y = top();
-        g.fill(x - 1, y - 1, x + W + 1, y + H + 1, INK);
-        g.fill(x, y, x + W, y + H, PAPER);
+    void paint(GuiGraphics g, int x, int y, int mouseX, int mouseY) {
         boolean none = clan.name().isEmpty();
-        Component head = none ? title : Component.literal(clan.name());
-        g.drawString(font, head, x + (W - font.width(head)) / 2, y + 10, INK, false);
-        g.fill(x + 20, y + 22, x + W - 20, y + 23, 0x60201A14);
+        head(g, none ? Component.translatable("screen.chakrajutsu.clan") : Component.literal(clan.name()), x, y);
         if (none) {
             g.drawString(font, Component.translatable("screen.chakrajutsu.clan.none"), x + 20, y + 34, INK, false);
             if (!clan.invite().isEmpty()) {

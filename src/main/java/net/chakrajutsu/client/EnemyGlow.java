@@ -8,7 +8,8 @@ import net.minecraft.world.entity.Entity;
 
 /**
  * Контур противника, до которого достанет рывок с ударом (ЛКМ): видит только сам игрок, рисует ванильное свечение (миксины).
- * Пока складывает печати — того, к кому унесёт Ctrl+прыжок (TargetDash.sealTarget).
+ * Пока складывает печати — того, к кому унесёт Ctrl+прыжок (TargetDash.sealTarget), в стойке с кунаем — того, к кому бросок унесёт следом
+ * (Rhythm.volley).
  * Мешает лишь то, что в глазах нет чакры, — контур тусклый, а под прицелом подсказка, чем её набрать (можно выключить, ClientConfig).
  */
 public final class EnemyGlow {
@@ -18,11 +19,11 @@ public final class EnemyGlow {
     private static float shown;
 
     public static boolean lit(Entity e) {
-        return e != null && (e == Rhythm.prey() || e == Rhythm.unseen() || e == TargetDash.sealTarget()) && e.isAlive();
+        return e != null && (e == Rhythm.prey() || e == Rhythm.volley() || e == Rhythm.unseen() || e == TargetDash.sealTarget()) && e.isAlive();
     }
 
     public static int color(Entity e) {
-        return e == Rhythm.prey() || e == TargetDash.sealTarget() && TargetDash.eyes() ? COLOR : DIM;
+        return e == Rhythm.prey() || e == Rhythm.volley() || e == TargetDash.sealTarget() && TargetDash.eyes() ? COLOR : DIM;
     }
 
     static void render(GuiGraphics g, DeltaTracker delta) {
@@ -34,7 +35,9 @@ public final class EnemyGlow {
         shown = Math.min(WAIT + SHOW, shown + delta.getGameTimeDeltaTicks());
         if (shown <= WAIT || mc.options.hideGui) return;
         Component text = Component.translatable("hint.chakrajutsu.eyes", ClientSetup.EYES.getTranslatedKeyMessage(), ClientSetup.CHAKRA_INFUSE.getTranslatedKeyMessage());
-        HudStyle.label(g, mc.font, text, g.guiWidth() / 2f, g.guiHeight() / 2f + 14, HudStyle.TEXT_CHAKRA, 0.85f * (shown - WAIT) / SHOW, HudStyle.POP_MS);
+        // Без плашки: у прицела только бледные слова.
+        float a = 0.6f * (shown - WAIT) / SHOW;
+        if (a > 0.05f) g.drawString(mc.font, text, (g.guiWidth() - mc.font.width(text)) / 2, g.guiHeight() / 2 + 16, SpeedLines.argb(a, HudStyle.TEXT_CHAKRA), false);
     }
 
     private EnemyGlow() {}

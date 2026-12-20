@@ -15,6 +15,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -22,6 +23,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.chakra.Art;
 import net.chakrajutsu.chakra.ChakraData;
 import net.chakrajutsu.chakra.ModAttachments;
@@ -35,9 +37,9 @@ import net.chakrajutsu.jutsu.DummyBrain;
  * боя снова цел. Shift + ПКМ пустой рукой меняет, что он делает, с предметом в руке — умение; Shift + удар пустой рукой убирает его обратно в предмет.
  */
 public class DummyEntity extends Mob {
-    /** Что делает в бою. */
-    public enum Mode { DEFENCE, ATTACK, BOTH;
-        public boolean defends() { return this != ATTACK; }
+    /** Что делает в бою. AIR — учит защищаться в воздухе: бьёт апперкотами, подбрасывает, догоняет и ведёт воздушную серию, сам не защищается. */
+    public enum Mode { DEFENCE, ATTACK, BOTH, AIR;
+        public boolean defends() { return this == DEFENCE || this == BOTH; }
 
         public boolean attacks() { return this != DEFENCE; }
     }
@@ -51,6 +53,8 @@ public class DummyEntity extends Mob {
     private boolean harmed;
     /** Куда смотрел, когда поставили: после боя поворачивается обратно. */
     private float home;
+    /** Откуда взлетел за подброшенным; null — стоит на своём месте. */
+    private Vec3 spot;
     private final DummyBrain brain = new DummyBrain(this);
 
     public DummyEntity(EntityType<? extends DummyEntity> type, Level level) {
@@ -123,6 +127,44 @@ public class DummyEntity extends Mob {
         }
     }
 
+    /** Взлетает за подброшенным: оказывается рядом с ним, на той же высоте. */
+    public void chase(LivingEntity to) {
+        if (spot == null) spot = position();
+        Vec3 back = spot.subtract(to.position()).multiply(1, 0, 1);
+        back = back.lengthSqr() < 0.01 ? Vec3.directionFromRotation(0, to.getYRot()) : back.normalize();
+        for (int i = 0; i < 8; i++) { // со своей стороны, а занято — с другой
+            Vec3 at = to.position().add(back.yRot((i % 2 == 0 ? 1 : -1) * (i + 1) / 2 * Mth.HALF_PI / 2).scale(BESIDE));
+            if (!level().noCollision(this, getDimensions(getPose()).makeBoundingBox(at).deflate(0.01))) continue;
+            puff();
+            moveTo(at.x, at.y, at.z, getYRot(), 0f);
+            setOnGround(false);
+            setDeltaMovement(Vec3.ZERO);
+            puff();
+            return;
+        }
+    }
+
+    /** Серия кончилась — обратно на своё место. */
+    public void comeBack() {
+        if (spot == null) return;
+        puff();
+        moveTo(spot.x, spot.y, spot.z, getYRot(), 0f);
+        setDeltaMovement(Vec3.ZERO);
+        fallDistance = 0;
+        spot = null;
+        puff();
+    }
+
+    public boolean away() {
+        return spot != null;
+    }
+
+    private static final double BESIDE = 1.8;
+
+    private void puff() {
+        ((ServerLevel) level()).sendParticles(ParticleTypes.CLOUD, getX(), getY(0.5), getZ(), 8, 0.2, 0.4, 0.2, 0.02);
+    }
+
     /** Снова цел: раны, оглушение и всё, что на нём повисло. */
     public void mend() {
         harmed = false;
@@ -181,6 +223,7 @@ public class DummyEntity extends Mob {
         tag.putInt("Mode", mode.ordinal());
         tag.putInt("Mastery", rank.ordinal());
         tag.putFloat("Home", home);
+        if (spot != null) tag.put("Spot", newDoubleList(spot.x, spot.y, spot.z));
     }
 
     @Override
@@ -190,6 +233,8 @@ public class DummyEntity extends Mob {
             set(Mode.values()[Mth.clamp(tag.getInt("Mode"), 0, Mode.values().length - 1)], Rank.values()[Mth.clamp(tag.getInt("Mastery"), 0, Rank.SANNIN.ordinal())]);
         }
         home = tag.contains("Home") ? tag.getFloat("Home") : getYRot();
+        var at = tag.getList("Spot", net.minecraft.nbt.Tag.TAG_DOUBLE);
+        spot = at.size() == 3 ? new Vec3(at.getDouble(0), at.getDouble(1), at.getDouble(2)) : null;
         setPersistenceRequired();
     }
 

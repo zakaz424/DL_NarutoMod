@@ -5,19 +5,23 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
+import net.chakrajutsu.chakra.WallState;
 
 /**
- * Значок у прицела после рывка в воздухе: Shift сейчас притянет к ближайшей стене, даже если на неё не смотришь. Справа от перекрестья — клавиша
- * (как назначена), рядом — стенка и уголок в ту сторону, где она.
+ * Значок у прицела в полёте: Shift сейчас притянет к стене, низу или верху блока — во всех случаях, когда он и правда это сделает
+ * (ClientMovement.grabHint), даже если на блок не смотришь. Справа от перекрестья — бледное название клавиши (как назначена), рядом — черта
+ * стены и уголок в ту сторону, где она.
  */
 final class ShiftHint {
-    private static final int RIGHT = 24;
+    private static final int RIGHT = 14;
+    /** Бледнее прицела: видно, но не отвлекает. */
+    private static final float QUIET = 0.42f;
     private static float shown;
     private static int side = -1;
 
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || ClientState.hudOff) {
+        if (mc.player == null || mc.options.hideGui || ClientState.hudOff || !ClientConfig.Switch.SHIFT_HINT.on()) {
             shown = 0f;
             return;
         }
@@ -26,27 +30,34 @@ final class ShiftHint {
         shown = Mth.clamp(shown + (now >= 0 ? 0.35f : -0.25f) * delta.getRealtimeDeltaTicks(), 0f, 1f);
         if (shown < 0.05f) return;
         var key = mc.options.keyShift;
-        int x = g.guiWidth() / 2 + RIGHT, y = g.guiHeight() / 2 - KeyIcon.HEIGHT / 2;
-        KeyIcon.draw(g, key, x, y, shown * 0.9f);
-        wall(g, x + KeyIcon.width(key) + 10, y + KeyIcon.HEIGHT / 2f, turn(mc.player.getYRot(), side), shown * 0.95f);
+        draw(g, key, g.guiWidth() / 2 + RIGHT, g.guiHeight() / 2 - KeyIcon.HEIGHT / 2, turn(mc.player.getYRot(), side), shown);
     }
 
-    /** Где стена относительно взгляда: 0 впереди, 1 справа, 2 сзади, 3 слева, 4 — потолок. */
+    static void draw(GuiGraphics g, net.minecraft.client.KeyMapping key, int x, int y, int turn, float shown) {
+        KeyIcon.quiet(g, key, x, y, shown * QUIET);
+        wall(g, x + KeyIcon.quietWidth(key) + 4, y + 2, turn, shown * QUIET);
+    }
+
+    /** Где стена относительно взгляда: 0 впереди, 1 справа, 2 сзади, 3 слева, 4 — потолок (или низ блока), 5 — верх блока внизу. */
     static int turn(float yaw, int side) {
-        if (side > 3) return 4;
+        if (side > 3) return side == WallState.CEILING ? 4 : 5;
         return Math.round(Mth.wrapDegrees(Direction.from2DDataValue(side).toYRot() - yaw) / 90f) & 3;
     }
 
-    /** Полоса стены и стрелка к ней вокруг (x, y); потолок — прямая стрелка вверх. */
-    static void wall(GuiGraphics g, float x, float y, int turn, float alpha) {
-        float rot = (float) Math.PI / 2 * ((turn & 3) - 1);
-        float dx = Mth.cos(rot), dy = Mth.sin(rot);
-        HudStyle.Ink ink = HudStyle.on(g);
-        float[] c = HudStyle.mix(HudStyle.rgb(HudStyle.CHAKRA), HudStyle.WHITE, 0.45f);
-        HudStyle.ribbon(ink, new float[]{x + dx * 6 - dy * 6, y + dy * 6 + dx * 6}, new float[]{x + dx * 6 + dy * 6, y + dy * 6 - dx * 6}, 4f, HudStyle.rgb(HudStyle.TEXT), alpha, true);
-        if (turn == 4) ink.put(HudStyle.UP, x, y + 1.5f, 10f, c, alpha);
-        else HudStyle.arrow(ink, x - dx, y - dy, 11f, rot, c, alpha, true);
-        g.flush();
+    /** Черта стены и уголок к ней в квадрате 7×7 точек с углом в (x, y); у потолка черта сверху, у верха блока — снизу. */
+    static void wall(GuiGraphics g, int x, int y, int turn, float alpha) {
+        int c = SpeedLines.argb(alpha, 0xD8E8F4);
+        int way = turn == 4 ? 0 : turn == 5 ? 2 : turn;
+        for (int i = 0; i < 7; i++) dot(g, x, y, i, 0, way, c);
+        for (int i = 0; i < 3; i++) {
+            dot(g, x, y, 3 - i, 3 + i, way, c);
+            if (i > 0) dot(g, x, y, 3 + i, 3 + i, way, c);
+        }
+    }
+
+    private static void dot(GuiGraphics g, int x, int y, int a, int b, int way, int color) {
+        int dx = way == 0 ? a : way == 1 ? 6 - b : way == 2 ? 6 - a : b, dy = way == 0 ? b : way == 1 ? a : way == 2 ? 6 - b : 6 - a;
+        g.fill(x + dx, y + dy, x + dx + 1, y + dy + 1, color);
     }
 
     private ShiftHint() {}

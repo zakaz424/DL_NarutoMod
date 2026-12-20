@@ -874,15 +874,20 @@ public final class ClientMovement {
 
     /** Ухватиться руками за низ блока над головой и повиснуть. Чакра не нужна; Ctrl потом переведёт в ходьбу по потолку. */
     private static boolean startHang(LocalPlayer p) {
+        Grip g = hangOn(p);
+        if (g == null) return false;
+        ledge = false;
+        grabbed(p, WallState.CEILING, g.delta, g.at);
+        return true;
+    }
+
+    private static Grip hangOn(LocalPlayer p) {
         Vec3 from = p.position().add(0, 1.0, 0);
         var hit = p.level().clip(new net.minecraft.world.level.ClipContext(from, p.position().add(0, HANG_REACH, 0),
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
-        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.getDirection() != Direction.DOWN) return false;
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.getDirection() != Direction.DOWN) return null;
         Vec3 delta = new Vec3(0, hit.getLocation().y - HANG - p.getY(), 0);
-        if (!p.level().noCollision(p, p.getBoundingBox().move(delta).deflate(0.01))) return false;
-        ledge = false;
-        grabbed(p, WallState.CEILING, delta, hit.getBlockPos());
-        return true;
+        return p.level().noCollision(p, p.getBoundingBox().move(delta).deflate(0.01)) ? new Grip(delta, false, 0, hit.getBlockPos()) : null;
     }
     /** Твёрдый ли блок прямо над точкой (ступнями на потолке). */
     private static boolean solidAbove(LocalPlayer p, Vec3 feet) {
@@ -1259,6 +1264,7 @@ public final class ClientMovement {
     private static void previewAim(LocalPlayer p) {
         var o = Minecraft.getInstance().options;
         float legs = part();
+        ghost = null;
         TargetDash.sealTarget(p, false);
         if (Rhythm.holding()) {
             AimJump.look(p, false, legs, 0, 0);
@@ -1278,6 +1284,50 @@ public final class ClientMovement {
         boolean airs = !p.onGround() && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
         AimJump.look(p, (stands && !up || airs) && !ready && !rush && !SealWheel.active() && !KunaiStance.guards(p), legs, reach, reach / Limbs.dashTicks(legs));
         AimJump.preview(p, (ready || rush) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
+        // Стоит с зажатым Shift или Ctrl: где окажется, если прыгнуть сейчас.
+        if (ready && (up || !KunaiStance.guards(p)) && !Duel.active() && !Lotus.active()) ghost = enemy ? TargetDash.goal() : AimJump.goal() != null ? AimJump.goal() : landing(p, up, legs);
+    }
+
+    /** Куда сейчас унесёт прыжок с зажатым Shift или Ctrl (ступни); null — такого прыжка не будет (JumpGhost). */
+    private static Vec3 ghost;
+
+    static Vec3 ghost() {
+        return ghost;
+    }
+
+    /** Где приземлится прыжок (up) или рывок без цели: тот же расчёт, что в onJump, но без самого прыжка. */
+    private static Vec3 landing(LocalPlayer p, boolean up, float legs) {
+        boolean keys = inForward != 0 || inStrafe != 0;
+        float agile = ClientState.agility;
+        if (!up) {
+            boolean run = p.isSprinting();
+            float eff = Limbs.dashLegs(legs, p.getArmorValue());
+            double distance = Rhythm.nextRamp(dashDistance(eff) * (run ? 1.3 : 1.0));
+            int ticks = Math.max(Limbs.dashTicks(eff), (int) Math.ceil(distance / Rhythm.fastest()));
+            Vec3 dir = groundDash(p, run, Rhythm.chained());
+            if (!asJump(p, run, dir, distance, ticks, legs)) {
+                Vec3 d = dir.y > 0 ? new Vec3(dir.x, dir.y * UPWARD, dir.z) : dir;
+                return net.chakrajutsu.chakra.JumpPath.dash(p.level(), p, p.position(), d, distance, ticks, keys, cruiseMax(), PLAIN_AIR, ClientState.speed, agile);
+            }
+        }
+        Leap l = leapOf(p, legs, Rhythm.nextPace());
+        return net.chakrajutsu.chakra.JumpPath.leap(p.level(), p, p.position(), l.v, l.cruise, l.least, cruiseMax(), ClientState.speed, agile, keys);
+    }
+
+    /** Направление рывка с земли: на бегу — с подбросом вверх, не в землю. Единичное. */
+    private static Vec3 groundDash(LocalPlayer p, boolean run, boolean chained) {
+        Vec3 look = p.getLookAngle();
+        double y = Math.max(run ? 0.3 : 0.12, look.y + (run ? 0.2 : 0));
+        return new Vec3(look.x, chained ? Math.min(0.5, y) : y, look.z).normalize();
+    }
+
+    /**
+     * Вместо рывка — прыжок: слабый рывок с бега короче прыжка с той же чакрой (новичок, малая порция) или вплотную уступ в блок, а рывок слишком
+     * медленный, чтобы его переступить.
+     */
+    private static boolean asJump(LocalPlayer p, boolean run, Vec3 dir, double distance, int ticks, float legs) {
+        return run && inForward > 0 && Limbs.dashReach(distance, ticks, dir.y * UPWARD, cruiseMax(), PLAIN_AIR, ClientState.speed) < leapReach(p, legs)
+                || distance / ticks < LEDGE_DASH && ledgeAhead(p) > 0;
     }
 
     /** Складывает печати, и Ctrl+прыжок сейчас унесёт к противнику (back — за спину): в бою запрет прыжков его не держит. */
@@ -1636,12 +1686,17 @@ public final class ClientMovement {
      * Чакра не нужна, ориентация не меняется: персонаж подтягивается к стене и висит вертикально.
      */
     private static boolean startGrab(LocalPlayer p) {
+        Direction d = grabSideOf(p);
+        return d != null && grabToward(p, d);
+    }
+
+    /** Сторона, в которую смотрит (угол с нормалью стены меньше 60°), или null — смотрит вверх, вниз или вкось. */
+    private static Direction grabSideOf(LocalPlayer p) {
         Vec3 look = p.getLookAngle();
         double hl = Math.sqrt(look.x * look.x + look.z * look.z);
-        if (hl < 0.2) return false;
+        if (hl < 0.2) return null;
         Direction d = Direction.getNearest(look.x, 0, look.z);
-        if ((look.x * d.getStepX() + look.z * d.getStepZ()) / hl < 0.5) return false;
-        return grabToward(p, d);
+        return (look.x * d.getStepX() + look.z * d.getStepZ()) / hl < 0.5 ? null : d;
     }
 
     /** За что держатся руки: настоящая грань блока (не всегда край клетки: забор, ствол, плита), где встать вдоль неё, низ и верх. */
@@ -1668,6 +1723,18 @@ public final class ClientMovement {
 
     /** Зацепиться за стену в стороне d, если она в пределах блока: тело вплотную к настоящей грани. */
     private static boolean grabToward(LocalPlayer p, Direction d) {
+        Grip g = grip(p, d);
+        if (g == null) return false;
+        ledge = g.ledge;
+        ledgeTop = g.top;
+        grabbed(p, d.get2DDataValue(), g.delta, g.at);
+        return true;
+    }
+
+    /** Куда сдвинется, зацепившись; уступ ли это и где его верх; за какой блок. */
+    private record Grip(Vec3 delta, boolean ledge, double top, BlockPos at) {}
+
+    private static Grip grip(LocalPlayer p, Direction d) {
         boolean xAxis = d.getAxis() == Direction.Axis.X;
         int step = xAxis ? d.getStepX() : d.getStepZ();
         for (double far : new double[]{0.1, 1.0}) {
@@ -1682,13 +1749,10 @@ public final class ClientMovement {
                 double y = isLedge ? k.high - 1.55 : alignHands(p.getY(), k.low, k.high), out = k.face - step * 0.3001;
                 Vec3 delta = (xAxis ? new Vec3(out, y, k.along) : new Vec3(k.along, y, out)).subtract(p.position());
                 if (!p.level().noCollision(p, p.getBoundingBox().move(delta).deflate(0.01))) continue;
-                ledge = isLedge;
-                ledgeTop = k.high;
-                grabbed(p, d.get2DDataValue(), delta, k.at);
-                return true;
+                return new Grip(delta, isLedge, k.high, k.at);
             }
         }
-        return false;
+        return null;
     }
 
     private static boolean empty(LocalPlayer p, Vec3 at) {
@@ -1893,17 +1957,42 @@ public final class ClientMovement {
         return grabHint;
     }
 
-    /** Был рывок в воздухе, ни за что не держится — Shift притянул бы к стене. */
+    /** Столько тиков в воздухе — уже полёт, а не шаг со ступеньки. */
+    private static final int ALOFT = 3;
+    private static int aloft;
+
+    /** В воздухе и ни за что не держится: нажатый сейчас Shift сработал бы (те же условия, что в tickWall). */
     private static boolean hints(LocalPlayer p) {
-        return AirDash.used() && !inShift && !p.onGround() && !water && !held() && wallCooldown == 0 && !p.isInWater() && !p.isInLava() && !p.isFallFlying()
+        aloft = p.onGround() || water ? 0 : aloft + 1;
+        return aloft >= ALOFT && !inShift && !held() && wallCooldown == 0 && !p.isInWater() && !p.isInLava() && !p.isFallFlying()
                 && !AimJump.active() && !TargetDash.active() && !ClientState.horror && !SealWheel.active();
     }
 
+    /** К чему притянет Shift, нажатый сейчас: те же попытки и в том же порядке, что в tickWall, но без самого зацепа. */
     private static int grabSideHint(LocalPlayer p) {
+        boolean fresh = part() >= Limbs.WALL_MIN && !ClientEvents.charging();
+        if (fresh) {
+            for (Vec3 look : aims(p)) {
+                var hit = sight(p, reachRange(), look);
+                if (hit == null) continue;
+                if (hit.getDirection() == Direction.UP) break;
+                Vec3 target = reachPoint(p, look, hit, true);
+                if (target == null) continue;
+                if (target.subtract(p.position()).horizontalDistance() > 1.0) return reachDir;
+                break;
+            }
+        }
+        if (p.getXRot() < -35f && hangOn(p) != null) return WallState.CEILING;
+        Direction ahead = grabSideOf(p);
+        if (ahead != null && grip(p, ahead) != null) return ahead.get2DDataValue();
         var hit = sight(p, reachRange(), p.getLookAngle());
         if (hit != null && reachPoint(p, p.getLookAngle(), hit, false) != null) return reachDir;
         Beside b = nearest(p);
-        return b == null || b.feet == null ? -1 : b.side.get2DDataValue();
+        if (b != null) {
+            if ((b.feet == null || b.dist > 1.0) && hangOn(p) != null) return WallState.CEILING;
+            if (b.feet != null) return b.side.get2DDataValue();
+        }
+        return fresh && p.getDeltaMovement().y <= FALLING && standPoint(p, reachRange()) != null ? STAND : -1;
     }
 
     /** Напротив блока, не за его углом. */
@@ -2348,7 +2437,6 @@ public final class ClientMovement {
                 return;
             }
             // На бегу — длиннее и с подбросом вверх: дуга, как прыжки ниндзя с ветки на ветку. С земли — не в землю.
-            Vec3 look = p.getLookAngle();
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
             // Рывки подряд после приземления разгоняют: каждый следующий быстрее.
             double distance = Rhythm.ramp(dashDistance(eff) * (run ? 1.3 : 1.0));
@@ -2363,12 +2451,8 @@ public final class ClientMovement {
                 boost(p, MoveBoostPayload.DASH, aimed);
                 return;
             }
-            double y = Math.max(run ? 0.3 : 0.12, look.y + (run ? 0.2 : 0));
-            Vec3 dir = new Vec3(look.x, Rhythm.chained() ? Math.min(0.5, y) : y, look.z);
-            // Слабый рывок с бега короче прыжка с той же чакрой (новичок, малая порция): тогда это и есть прыжок, он выше и дальше.
-            boolean shorter = run && inForward > 0 && Limbs.dashReach(distance, ticks, dir.normalize().y * UPWARD, cruiseMax(), PLAIN_AIR, ClientState.speed) < leapReach(p, legs);
-            // Вплотную уступ в блок, а рывок слишком медленный, чтобы его переступить, — запрыгивает.
-            if (shorter || distance / ticks < LEDGE_DASH && ledgeAhead(p) > 0) {
+            Vec3 dir = groundDash(p, run, Rhythm.chained());
+            if (asJump(p, run, dir, distance, ticks, legs)) {
                 Rhythm.start(distance, ticks); // отскоки после него считаются, как после рывка
                 MoveAnim.play(MoveAnim.JUMP);
                 clearCorner(p);
@@ -2388,7 +2472,18 @@ public final class ClientMovement {
      * не медленнее, чем нужно, чтобы улететь дальше обычного прыжка на бегу (Limbs.JUMP_TAKEOFF, JUMP_AIR).
      */
     private static void leap(LocalPlayer p, float legs, double pace) {
+        Leap l = leapOf(p, legs, pace);
+        cruise = l.cruise;
+        cruiseLeast = l.least;
+        p.setDeltaMovement(l.v);
+    }
+
+    /** Начальная скорость прыжка, скорость полёта вперёд (0 — не держится) и ниже какой она не падает. */
+    private record Leap(Vec3 v, double cruise, double least) {}
+
+    private static Leap leapOf(LocalPlayer p, float legs, double pace) {
         Vec3 v = p.getDeltaMovement(), want = want(p);
+        double cruise;
         double h = v.horizontalDistance();
         boolean ahead = inForward > 0, keys = ahead || inForward < 0 || inStrafe != 0;
         if (ahead && h < 0.05) { // с места: куда ведут клавиши
@@ -2396,9 +2491,8 @@ public final class ClientMovement {
             h = 1;
             cruise = takeoff(p);
         } else cruise = !keys || h < 0.05 ? 0 : Math.min(cruiseMax(), Math.max(Math.max(h, strode), ahead ? takeoff(p) : 0));
-        cruiseLeast = ahead ? Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p) : 0;
         double k = cruise > 0 ? cruise / h : 1;
-        p.setDeltaMovement(v.x * k, Limbs.boostedJumpVelocity(legs, swift()) * pace, v.z * k);
+        return new Leap(new Vec3(v.x * k, Limbs.boostedJumpVelocity(legs, swift()) * pace, v.z * k), cruise, ahead ? Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p) : 0);
     }
 
     private static double takeoff(LocalPlayer p) {

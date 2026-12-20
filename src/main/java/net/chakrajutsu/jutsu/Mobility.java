@@ -126,7 +126,7 @@ public final class Mobility {
         }
 
         tickHand(p, chakra, st, cap);
-        tickEyes(chakra, st, cap);
+        tickEyes(chakra, st, Limbs.eyeCapacity(chakra.control(), chakra.art(net.chakrajutsu.chakra.Art.SENSING)));
         // На стене и на зацепе не падают: высота спуска по стене не копится в урон.
         if (st.wallWalking || st.grabSide > 0) p.resetFallDistance();
 
@@ -251,10 +251,15 @@ public final class Mobility {
     /** Сколько чакры уходит из глаз за тик, когда её не доливают: полного заряда хватает примерно на минуту. */
     private static final float EYES_FADE = 0.025f;
 
+    /** Сенсорика растёт, пока чакра течёт в глаза (за единицу) и пока они чувствуют, как рядом копит чакру другой (за проверку, раз в 4 тика). */
+    private static final float SENSING_FILL = 0.0001f, SENSING_FEEL = 0.0002f;
+
     /** Чакра в глазах (левый Alt + клавиша чакры): пока держишь, течёт; отпустил — понемногу рассеивается. Нужна чутью (sense). */
     private static void tickEyes(ChakraData chakra, CastState st, float cap) {
         if (st.eyesCharging && !st.faint && !st.lotus && !st.infusing) {
-            st.eyes += chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - st.eyes)));
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - st.eyes)));
+            st.eyes += got;
+            chakra.trainArt(net.chakrajutsu.chakra.Art.SENSING, got * SENSING_FILL);
         } else {
             st.eyes -= EYES_FADE;
         }
@@ -537,10 +542,18 @@ public final class Mobility {
         event.setConsumeAirAmount(whole);
     }
 
-    /** С какого расстояния чует того, у кого заряжены эти конечности: чакра в глазах (eyes) удваивает радиус. Общее с клиентом (ShieldAura). */
+    /** Чем больше чакры в глазах, тем ярче видна чужая: глаза, полные без сенсорики, — 1, с ней — до 1,6. */
+    public static float eyesBright(float eyes, float control) {
+        return 0.6f + 0.4f * eyes / Limbs.capacity(control);
+    }
+
+    /**
+     * С какого расстояния чует того, у кого заряжены эти конечности: полные глаза удваивают радиус, а больше чакры, чем в них помещается без
+     * сенсорики, — раздвигает его дальше в той же мере. Общее с клиентом (ShieldAura).
+     */
     public static double senseRadius(float eyes, float control, boolean legs, boolean torso, boolean hand) {
         int limbs = (legs ? 1 : 0) + (torso ? 1 : 0) + (hand ? 1 : 0);
-        return SENSE_RADIUS * (1 + EYES_RADIUS * Math.min(1f, eyes / Limbs.capacity(control))) * (1 + LIMB_RADIUS * limbs);
+        return SENSE_RADIUS * (1 + EYES_RADIUS * eyes / Limbs.capacity(control)) * (1 + LIMB_RADIUS * limbs);
     }
 
     /**
@@ -549,7 +562,7 @@ public final class Mobility {
      */
     public static void sense(ServerPlayer observer, ChakraData own, CastState st) {
         float tension = 0f, ally = 0f;
-        boolean horror = false;
+        boolean horror = false, feels = false;
         java.util.List<ServerPlayer> scarers = new java.util.ArrayList<>();
         long now = observer.level().getGameTime();
         double fromX = 0, fromZ = 0;
@@ -563,6 +576,7 @@ public final class Mobility {
             float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs / Limbs.LEG_MOVES + ss.torso : 0f)
                     + (ss.handCharging ? Math.max(ss.hand, ss.weapon) : 0f);
             if (amount <= 0f) continue;
+            feels = true;
             // Чем больше объём и контроль противника относительно своих, тем сильнее давит его чакра.
             float ratio = s.getData(ModAttachments.CHAKRA).might() / ownMight;
             float press = amount / 60f * ratio * (float) (1.0 - dist / radius);
@@ -579,6 +593,7 @@ public final class Mobility {
                 scarers.add(s);
             }
         }
+        if (feels && st.eyes >= EYES_MIN) own.trainArt(net.chakrajutsu.chakra.Art.SENSING, SENSING_FEEL);
         st.tension = Math.min(1f, tension);
         st.ally = Math.min(1f, ally);
         st.from = st.eyes < EYES_MIN || tension <= 0f ? Float.NaN : (float) Math.toDegrees(Math.atan2(-fromX, fromZ));

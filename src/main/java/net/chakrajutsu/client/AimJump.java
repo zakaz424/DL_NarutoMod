@@ -74,6 +74,11 @@ final class AimJump {
         rest = 0;
     }
 
+    /** Куда приведёт подсвеченный прыжок (ступни) или null. */
+    static Vec3 goal() {
+        return shown == null ? null : shown.path.get(shown.path.size() - 1);
+    }
+
     /** Цель сейчас подсвечена. */
     static boolean lit() {
         return shown != null;
@@ -91,20 +96,24 @@ final class AimJump {
     /** Промах неопытного: путь в точку рядом с целью. Туда не пролететь — ближе к цели, совсем никак — точно на неё. */
     private static Plan astray(LocalPlayer p, Plan found, Kind kind, float legs) {
         double most = Access.miss(ClientState.agility, ClientState.control);
-        if (most < 0.05) return found;
+        if (most < 0.05 || found.kunai != null && found.kunai.inWall()) return found; // на кунай в стене — точно: мимо него только вниз
         Vec3 to = found.path.get(found.path.size() - 1);
         double angle = p.getRandom().nextDouble() * Math.PI * 2, off = most * Math.sqrt(p.getRandom().nextDouble());
         for (double part = 1; part > 0.2; part /= 2) {
             Vec3 near = to.add(Math.cos(angle) * off * part, 0, Math.sin(angle) * off * part);
-            Plan path = route(p, near, kind, legs, found.reach, high(kind, legs, found.reach), found.speed);
+            Plan path = found.kunai != null ? route(p, near, kind, legs, found.reach, found.reach * CLIMB_KUNAI, found.speed, CLIMB_KUNAI)
+                    : route(p, near, kind, legs, found.reach, high(kind, legs, found.reach), found.speed);
             if (path != null) return path.at(found.top, found.kunai);
         }
         return found;
     }
 
+    /** Вверх рывок достаёт на такую долю своей длины; к воткнутому кунаю он тянет, и вверх — почти так же далеко, как вперёд. */
+    private static final double CLIMB = 0.65, CLIMB_KUNAI = 0.95;
+
     /** На какую высоту можно запрыгнуть. */
     private static double high(Kind kind, float legs, double reach) {
-        return kind != Kind.JUMP ? reach * 0.65 : Limbs.apex(Limbs.boostedJumpVelocity(legs, ClientMovement.swift()));
+        return kind != Kind.JUMP ? reach * CLIMB : Limbs.apex(Limbs.boostedJumpVelocity(legs, ClientMovement.swift()));
     }
 
     /**
@@ -189,7 +198,7 @@ final class AimJump {
         for (ThrownKunai k : KunaiMark.aimed(p, reach)) {
             double pull = KunaiMark.pull(k), far = reach * pull;
             for (Vec3 to : KunaiMark.spots(p, k)) {
-                Plan path = route(p, to, kind, legs, far, high(kind, legs, far), speed * Math.sqrt(pull));
+                Plan path = route(p, to, kind, legs, far, far * CLIMB_KUNAI, speed * Math.sqrt(pull), CLIMB_KUNAI);
                 if (path != null) return path.at(new AABB(k.position(), k.position()).inflate(0.25, 0, 0.25).move(0, 0.12, 0), k);
             }
         }
@@ -269,22 +278,26 @@ final class AimJump {
 
     /** Самая низкая дуга, которая проходит без столкновений: прямо, с набором высоты вначале или сперва вверх, потом на край. */
     private static Plan route(LocalPlayer p, Vec3 to, Kind kind, float legs, double reach, double high, double speed) {
+        return route(p, to, kind, legs, reach, high, speed, CLIMB);
+    }
+
+    private static Plan route(LocalPlayer p, Vec3 to, Kind kind, float legs, double reach, double high, double speed, double climb) {
         boolean dash = kind != Kind.JUMP;
         Vec3 from = p.position();
         double dy = to.y - from.y, h = to.subtract(from).horizontalDistance();
-        double far = Math.sqrt(h * h + Math.pow(Math.max(0, dy) / 0.65, 2));
+        double far = Math.sqrt(h * h + Math.pow(Math.max(0, dy) / climb, 2));
         if (dy + 0.2 > high || dash && far > reach * 1.15) return null;
         // Рывок и отскок летят по дуге со своей полной скоростью; не проходит (слишком резкий поворот) — чуть медленнее.
         for (double slow : dash ? new double[]{1, 1.4, 2} : new double[]{1}) {
-            Plan path = arc(p, from, to, dash, legs, reach, high, speed / slow);
+            Plan path = arc(p, from, to, dash, legs, reach, high, speed / slow, climb);
             if (path != null) return path;
         }
         return null;
     }
 
-    private static Plan arc(LocalPlayer p, Vec3 from, Vec3 to, boolean dash, float legs, double reach, double high, double speed) {
+    private static Plan arc(LocalPlayer p, Vec3 from, Vec3 to, boolean dash, float legs, double reach, double high, double speed, double climb) {
         double dy = to.y - from.y, h = to.subtract(from).horizontalDistance(), g = Limbs.GRAVITY;
-        double far = Math.sqrt(h * h + Math.pow(Math.max(0, dy) / 0.65, 2));
+        double far = Math.sqrt(h * h + Math.pow(Math.max(0, dy) / climb, 2));
         for (double apex = Math.max(dy, 0) + 0.2; apex <= high + 0.01; apex += 0.3) {
             double up = Math.sqrt(2 * apex / g), time = up + Math.sqrt(2 * (apex - dy) / g);
             if (!dash && h > time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.swift())) continue; // с такой высоты не долететь — выше

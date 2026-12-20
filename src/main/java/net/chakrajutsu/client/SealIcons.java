@@ -19,11 +19,11 @@ import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.jutsu.HandSeal;
 import net.neoforged.neoforge.common.TranslatableEnum;
 
-/** Картинка печати в колесе: животное, нарисованные руки или свои же руки в своём скине (настройка «Вид печатей»), и подсказки о кнопках мыши. */
+/** Картинка печати: животное или свои же руки в своём скине (настройка «Вид печатей»), и подсказки о кнопках мыши в колесе. */
 final class SealIcons {
     /** Вид печатей в колесе. */
     public enum Style implements TranslatableEnum {
-        ANIMALS, HANDS, HANDS_3D;
+        ANIMALS, HANDS_3D;
 
         @Override
         public Component getTranslatedName() {
@@ -31,14 +31,13 @@ final class SealIcons {
         }
     }
 
-    private static final int SEALS = HandSeal.values().length, PIXELS = 32;
-    private static final ResourceLocation[][] TEXTURES = new ResourceLocation[2][SEALS];
+    private static final int SEALS = HandSeal.values().length, PIXELS = 48;
+    private static final ResourceLocation[] TEXTURES = new ResourceLocation[SEALS];
 
     static {
         for (HandSeal s : HandSeal.values()) {
             String name = s.name().toLowerCase(Locale.ROOT);
-            TEXTURES[0][s.ordinal()] = ChakraJutsuMod.id("textures/gui/seal/animal_" + name + ".png");
-            TEXTURES[1][s.ordinal()] = ChakraJutsuMod.id("textures/gui/seal/hands_" + name + ".png");
+            TEXTURES[s.ordinal()] = ChakraJutsuMod.id("textures/gui/seal/animal_" + name + ".png");
         }
     }
 
@@ -60,7 +59,7 @@ final class SealIcons {
         }
         double gui = Minecraft.getInstance().getWindow().getGuiScale();
         float side = side(most, gui);
-        HudStyle.image(g, TEXTURES[style == Style.HANDS ? 1 : 0][seal], (float) (Math.round((cx - side / 2) * gui) / gui), (float) (Math.round((cy - side / 2) * gui) / gui), side, side, 1f, false);
+        HudStyle.image(g, TEXTURES[seal], (float) (Math.round((cx - side / 2) * gui) / gui), (float) (Math.round((cy - side / 2) * gui) / gui), side, side, 1f, false);
         return side;
     }
 

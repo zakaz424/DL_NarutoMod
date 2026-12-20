@@ -44,8 +44,14 @@ public final class KunaiVolley {
     private static final float[] CHANCE = {0.1f, 0.9f, 1f};
     /** Как далеко и в каком конусе от взгляда (градусы) берёт цели; за сколько тиков прицел сводится полностью; сколько целей сразу. */
     private static final double RANGE = 32;
-    private static final float CONE = 30f, LOCK_TICKS = 40f, DROP_TICKS = 15f, LOCK_MIN = 0.25f;
+    private static final float CONE = 30f, LOCK_TICKS = 40f, DROP_TICKS = 15f, LOCK_MIN = 0.1f;
+    /** Сколько целей сразу: без чакры в глазах MOST, и ещё по одной за каждые EYES_EACH чакры в них. Кунаев у игрока может быть сколько угодно. */
     private static final int MOST = 5;
+    private static final float EYES_EACH = 5f;
+
+    public static int most(float eyes) {
+        return MOST + (int) (Math.max(0f, eyes) / EYES_EACH + 1e-3f);
+    }
     /** Промах уводит кунай от цели на столько блоков. */
     private static final double MISS_LOW = 0.9, MISS_HIGH = 2.4;
     /** Веер Санина: сколько кунаев и как широко (градусы). */
@@ -89,7 +95,8 @@ public final class KunaiVolley {
         for (LivingEntity e : seen) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
         st.locks.replaceAll((id, v) -> seen.stream().anyMatch(e -> e.getId() == id) ? v : v - 1f / DROP_TICKS);
         st.locks.values().removeIf(v -> v <= 0f);
-        while (st.locks.size() > MOST) st.locks.remove(st.locks.entrySet().stream().min(Map.Entry.comparingByValue()).get().getKey());
+        int most = most(st.eyes);
+        while (st.locks.size() > most) st.locks.remove(st.locks.entrySet().stream().min(Map.Entry.comparingByValue()).get().getKey());
         if (p.tickCount % 2 == 0 || st.locks.size() != st.locksSent) send(p, st);
         if (p.tickCount % 6 == 0) for (var e : st.locks.entrySet()) {
             if (p.level().getEntity(e.getKey()) instanceof ServerPlayer target && e.getValue() >= LOCK_MIN && target.distanceTo(p) <= feel(target)) {
@@ -209,12 +216,15 @@ public final class KunaiVolley {
         CastState st0 = p.getData(ModAttachments.CAST);
         order = 0;
         boolean air = st0.throwAir || !p.onGround();
+        // По кунаю в каждую цель, на которой свёлся, — сколько бы их ни было; веером без прицела — не больше FAN_MOST.
+        int marked = (int) st0.locks.values().stream().filter(v -> v >= LOCK_MIN).count(), budget = Math.min(pool.size(), FAN_MOST);
         if (air && chance > 0f) { // в прыжке кунаи делятся на несколько бросков
             int rest = Math.max(1, airThrows(shuriken) - st0.airThrows);
             st0.airThrows++;
-            int budget = (pool.size() + rest - 1) / rest;
-            if (pool.size() > budget) pool = new ArrayList<>(pool.subList(0, budget));
+            budget = (budget + rest - 1) / rest;
         }
+        budget = Math.max(budget, marked);
+        if (pool.size() > budget) pool = new ArrayList<>(pool.subList(0, budget));
         if (chance <= 0f || pool.size() < 2 && p.getData(ModAttachments.CAST).locks.isEmpty()) return false;
         CastState st = p.getData(ModAttachments.CAST);
         ServerLevel level = p.serverLevel();
@@ -226,10 +236,10 @@ public final class KunaiVolley {
         boolean aims = p.isShiftKeyDown() || !st.locks.isEmpty();
         List<ServerPlayer> near = new ArrayList<>(level.players());
         near.sort(Comparator.comparingDouble((ServerPlayer t) -> t == p ? 2 : -facing(p, t)));
-        // Рикошет: в каждого, чью чакру видно за стеной (впереди), уходит пара.
+        // Рикошет: в каждого, чью чакру видно за стеной (впереди), уходит пара — из тех кунаев, что не нужны целям на виду.
         if (sannin && aims) {
             for (Player t : near) {
-                if (left < 2 || t == p || !t.isAlive() || t.isSpectator() || !Targeting.valid(p, t) || Targeting.sees(p, t) || !senses(p, t)) continue;
+                if (left - marked < 2 || t == p || !t.isAlive() || t.isSpectator() || !Targeting.valid(p, t) || Targeting.sees(p, t) || !senses(p, t)) continue;
                 Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
                 if (to.length() > RANGE || !around && to.normalize().dot(p.getLookAngle()) < Math.cos(Math.toRadians(75))) continue;
                 Vec3 bounce = bounce(p, t);
@@ -247,14 +257,7 @@ public final class KunaiVolley {
         locks.sort(Map.Entry.<Integer, Float>comparingByValue(Comparator.reverseOrder()));
         for (var e : locks) {
             if (left < 1 || e.getValue() < LOCK_MIN || !(level.getEntity(e.getKey()) instanceof LivingEntity t) || !t.isAlive()) continue;
-            boolean hit = p.getRandom().nextFloat() < chance * e.getValue();
-            Vec3 aim = lead(p, t, speed);
-
-            if (!hit) {
-                Vec3 side = new Vec3(p.getRandom().nextGaussian(), p.getRandom().nextGaussian() * 0.5, p.getRandom().nextGaussian()).normalize();
-                aim = aim.add(side.scale(Mth.lerp(p.getRandom().nextFloat(), MISS_LOW, MISS_HIGH)));
-            }
-            shoot(p, pool.get(thrown), aim.subtract(p.getEyePosition()), speed, 0f, false);
+            shootAt(p, pool.get(thrown), t, p.getRandom().nextFloat() < chance * e.getValue(), speed);
             order++;
             aimed.add(t.getId());
             left--;
@@ -266,12 +269,7 @@ public final class KunaiVolley {
                 if (left < 1 || t == p || aimed.contains(t.getId()) || !t.isAlive() || t.isSpectator() || !Targeting.valid(p, t) || !Targeting.sees(p, t) || !senses(p, t)) continue;
                 Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
                 if (to.length() > RANGE) continue;
-                Vec3 aim = lead(p, t, speed);
-                if (p.getRandom().nextFloat() >= chance) {
-                    Vec3 side = new Vec3(p.getRandom().nextGaussian(), p.getRandom().nextGaussian() * 0.5, p.getRandom().nextGaussian()).normalize();
-                    aim = aim.add(side.scale(Mth.lerp(p.getRandom().nextFloat(), MISS_LOW, MISS_HIGH)));
-                }
-                shoot(p, pool.get(thrown), aim.subtract(p.getEyePosition()), speed, 0f, false);
+                shootAt(p, pool.get(thrown), t, p.getRandom().nextFloat() < chance, speed);
                 order++;
                 aimed.add(t.getId());
                 behind |= to.normalize().dot(p.getLookAngle()) < 0;
@@ -297,23 +295,28 @@ public final class KunaiVolley {
         return true;
     }
 
-    /** Сколько кунаев Санин держит веером: все из хотбара, но не больше этого. */
+    /** Сколько кунаев Санин держит веером: все, что под рукой, но не больше этого. Залпа по целям это не ограничивает. */
     public static final int FAN_MOST = 8;
 
-    /** Кунаи в хотбаре (сначала тот, что в руке) по одному: какие полетят, если бросать все. */
+    /** Все кунаи под рукой по одному, в том порядке, в каком летят. */
     private static List<net.minecraft.world.item.ItemStack> pool(ServerPlayer p, net.minecraft.world.item.ItemStack held) {
         List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
-        for (var s : stacks(p, held)) for (int i = 0; i < s.getCount() && out.size() < FAN_MOST; i++) out.add(s.copyWithCount(1));
+        for (var s : stacks(p, held)) for (int i = 0; i < s.getCount(); i++) out.add(s.copyWithCount(1));
         return out;
     }
 
+    /** Откуда берутся кунаи: тот, которым замахнулся, вторая рука, хотбар, а последним — из ведущей руки. Подсумок, когда появится, — сюда же. */
     private static List<net.minecraft.world.item.ItemStack> stacks(Player p, net.minecraft.world.item.ItemStack held) {
         List<net.minecraft.world.item.ItemStack> out = new ArrayList<>();
         if (held.getItem() instanceof KunaiItem) out.add(held);
+        var off = p.getOffhandItem();
+        var main = p.getMainHandItem();
+        if (off.getItem() instanceof KunaiItem && off != held) out.add(off);
         for (int i = 0; i < 9; i++) {
             var s = p.getInventory().getItem(i);
-            if (s.getItem() instanceof KunaiItem && s != held) out.add(s);
+            if (s.getItem() instanceof KunaiItem && s != held && s != main) out.add(s);
         }
+        if (main.getItem() instanceof KunaiItem && main != held) out.add(main);
         return out;
     }
 
@@ -347,18 +350,32 @@ public final class KunaiVolley {
         k.shoot(dir.x, dir.y, dir.z, speed, spread);
         if (straight) k.setNoGravity(true);
         if (order == 0) p.level().addFreshEntity(k);
-        else QUEUE.add(new Queued(k, p, p.getEyePosition(), p.serverLevel().getGameTime() + (long) order * STAGGER));
+        else QUEUE.add(new Queued(k, p, p.getEyePosition(), p.serverLevel().getGameTime() + (long) order * STAGGER, null, Vec3.ZERO, speed));
         return k;
+    }
+
+    /** В цель, на которой свёлся; hit — точно, иначе рядом с ней. Вылетает не первым — прицелится заново, когда полетит. */
+    private static void shootAt(ServerPlayer p, net.minecraft.world.item.ItemStack stack, LivingEntity t, boolean hit, float speed) {
+        Vec3 off = hit ? Vec3.ZERO : new Vec3(p.getRandom().nextGaussian(), p.getRandom().nextGaussian() * 0.5, p.getRandom().nextGaussian()).normalize()
+                .scale(Mth.lerp(p.getRandom().nextFloat(), MISS_LOW, MISS_HIGH));
+        Vec3 dir = lead(p, t, speed).add(off).subtract(p.getEyePosition());
+        if (order == 0) {
+            shoot(p, stack, dir, speed, 0f, false);
+            return;
+        }
+        ThrownKunai k = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
+        k.shoot(dir.x, dir.y, dir.z, speed, 0f);
+        QUEUE.add(new Queued(k, p, p.getEyePosition(), p.serverLevel().getGameTime() + (long) order * STAGGER, t, off, speed));
     }
 
     /** Несколько кунаев за один бросок вылетают друг за другом, а не разом: столько тиков между соседними. */
     public static final int STAGGER = 2;
     /** Который по счёту кунай этого броска (0 — летит сразу). */
     private static int order;
-    private record Queued(ThrownKunai k, ServerPlayer owner, Vec3 eye, long due) {}
+    private record Queued(ThrownKunai k, ServerPlayer owner, Vec3 eye, long due, LivingEntity at, Vec3 off, float speed) {}
     private static final List<Queued> QUEUE = new ArrayList<>();
 
-    /** Выпускает кунаи из очереди, когда подошёл их тик: из того места, где бросающий сейчас (направление прежнее). */
+    /** Выпускает кунаи из очереди, когда подошёл их тик: из того места, где бросающий сейчас; летящий в цель — туда, где она теперь. */
     @SubscribeEvent
     public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
         if (QUEUE.isEmpty()) return;
@@ -368,8 +385,13 @@ public final class KunaiVolley {
             if (q.k().level().getGameTime() < q.due()) continue;
             it.remove();
             // Ушёл из мира — кунай всё равно летит (уже списан), но с того места, где был бросок.
-            if (!q.owner().isRemoved() && q.owner().level() == q.k().level())
+            if (!q.owner().isRemoved() && q.owner().level() == q.k().level()) {
                 q.k().setPos(q.k().position().add(q.owner().getEyePosition().subtract(q.eye())));
+                if (q.at() != null && q.at().isAlive() && q.at().level() == q.k().level()) {
+                    Vec3 dir = lead(q.owner(), q.at(), q.speed()).add(q.off()).subtract(q.owner().getEyePosition());
+                    q.k().shoot(dir.x, dir.y, dir.z, q.speed(), 0f);
+                }
+            }
             q.k().level().addFreshEntity(q.k());
         }
     }

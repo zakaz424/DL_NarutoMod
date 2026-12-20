@@ -5,7 +5,7 @@ import java.util.Locale;
 import net.minecraft.network.chat.Component;
 
 /**
- * Искусства шиноби — скрытые навыки 0…1 с рангами, как контроль. Работают пока тайдзюцу, кендзюцу и сюрикендзюцу (последнее хранится
+ * Искусства шиноби — скрытые навыки 0…1 с рангами, как контроль. Работают пока тайдзюцу, кендзюцу, сенсорика и сюрикендзюцу (последнее хранится
  * отдельным полем ChakraData.shuriken); остальные — заглушки на будущее: видны в дневнике и команде уровней, но ничего не дают.
  */
 public enum Art {
@@ -21,7 +21,9 @@ public enum Art {
     KUCHIYOSE("kuchiyose", "кучиёсе"),
     DOJUTSU("dojutsu", "додзюцу"),
     KUGUTSU("kugutsu", "кугуцу"),
-    JUINJUTSU("juinjutsu", "дзюиндзюцу");
+    JUINJUTSU("juinjutsu", "дзюиндзюцу"),
+    /** Чутьё на чакру: сколько её помещается в глаза (Limbs.eyeCapacity) — а от неё, как далеко и ярко видно чужую. */
+    SENSING("sensing", "сенсорика");
 
     public final String key, ru;
 
@@ -32,7 +34,7 @@ public enum Art {
 
     /** Работает ли навык уже сейчас (остальные — заглушки). */
     public boolean works() {
-        return this == TAIJUTSU || this == KENJUTSU || this == SHURIKENJUTSU;
+        return this == TAIJUTSU || this == KENJUTSU || this == SHURIKENJUTSU || this == SENSING;
     }
 
     public String langKey() {

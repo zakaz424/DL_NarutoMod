@@ -77,29 +77,22 @@ public final class KunaiThrow {
         stack.consume(1, p);
     }
 
-    /** Движение броска по сюрикендзюцу: с Джонина — ещё из-за головы, с Санина — сверху вниз. */
-    public static final float STYLE_OVERHEAD = 3f, STYLE_DOWN = 4f;
+    /** Движение броска по сюрикендзюцу: с Джонина, с Санина и с Бога шиноби. */
+    public static final float STYLE_OVERHEAD = 3f, STYLE_CROSSED = 4f, STYLE_DOWN = 5f;
 
-    /** Самое мастерское движение, какое уже по силам (2 и 3 — у Санина). */
+    /** Самое мастерское движение, какое уже по силам (2 и 3 — у Санина и выше). */
     public static int styleMost(float shuriken) {
         float s = net.chakrajutsu.chakra.Rank.controlScale(shuriken);
-        return s >= STYLE_DOWN ? 3 : s >= STYLE_OVERHEAD ? 1 : 0;
-    }
-
-    /** Каким движением бросить: новичок хлещет тыльной стороной; Джонин, целясь вверх, бросает из-за головы; Санин — сверху вниз. */
-    public static int style(float shuriken, float pitch) {
-        return style(shuriken, pitch, false);
+        return s >= STYLE_CROSSED ? 3 : s >= STYLE_OVERHEAD ? 1 : 0;
     }
 
     /**
-     * Санин и выше бросают всегда как Итачи: руки скрещены перед лицом, разводит их в стороны (3), и на земле, и в воздухе, куда бы ни целился.
-     * Джонин, целясь вверх, — из-за головы, как Асума (1); иначе и до Джонина — хлёст тыльной стороной (0). fan оставлен для вызовов.
+     * Каким движением бросить, куда бы ни целился, — у каждого своё: до Джонина — хлёст тыльной стороной (0); Джонин — из-за головы, как
+     * Асума (1); Санин — руки скрещены перед лицом, разводит их в стороны, как Итачи (3); Бог шиноби — с размаха сверху вниз (2).
      */
-    public static int style(float shuriken, float pitch, boolean fan) {
-        int most = styleMost(shuriken);
-        if (most == 3) return 3;
-        if (most == 0) return 0;
-        return pitch < -10f ? 1 : 0;
+    public static int style(float shuriken) {
+        float s = net.chakrajutsu.chakra.Rank.controlScale(shuriken);
+        return s >= STYLE_DOWN ? 2 : styleMost(shuriken);
     }
 
     private KunaiThrow() {}

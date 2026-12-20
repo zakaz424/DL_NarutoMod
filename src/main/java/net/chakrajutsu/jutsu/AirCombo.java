@@ -34,8 +34,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * Дошёл (не отбит) — противник взлетает на 4–6 блоков, выше с тайдзюцу, плавно.</li>
  * <li>Догнать: рывком на чакре (Ctrl+пробел к противнику) за CATCH тиков. Пока он летит, бой из-за расстояния не кончается.
  * Не догнал — серия оборвалась, противник просто падает.</li>
- * <li>Воздух: оба медленно падают, камера у обоих — неподвижно сбоку (AirCam у клиентов). Меток нет, противник не защищается:
- * нападающий жмёт атаку в ритм, каждое нажатие — удар. На каждое — WINDOW тиков.</li>
+ * <li>Воздух: оба медленно падают, камера у каждого — из-за своей спины, чуть сбоку (AirCam у клиентов). Меток нет: нападающий жмёт атаку
+ * в ритм, каждое нажатие — удар (на каждое — WINDOW тиков), защитник гасит удар нажатием защиты, пока тот летит (TELL).</li>
  * <li>Добивание: HITS-й удар — удар вниз, противник с силой летит в землю и получает урон от удара о неё, нападающий мягко
  * приземляется. Не успел нажать вовремя — серия кончается тем же ударом вниз, но вдвое слабее.</li>
  * </ol>
@@ -202,7 +202,19 @@ public final class AirCombo {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, DuelPayload.of(DuelPayload.ANIM, p.getId(), 0, anim, 0f, 1.2f, 0f, 1.2f, more));
     }
 
-    /** Обоим: камера сбоку (a = 1) или обратно (0). */
+    /** Кого a подбросил и ещё не догнал; null — никого. С подброса прошло не меньше after тиков. */
+    static LivingEntity launched(LivingEntity a, int after) {
+        Combo c = COMBOS.get(a.getId());
+        return c != null && c.stage == Stage.LAUNCHED && a.level().getGameTime() - (c.until - CATCH) >= after ? c.defender : null;
+    }
+
+    /** Бьёт ли a сейчас противника в воздухе. */
+    static boolean strikes(LivingEntity a) {
+        Combo c = COMBOS.get(a.getId());
+        return c != null && c.stage == Stage.AIR;
+    }
+
+    /** Обоим: камера за спину (a = 1) или обратно (0). */
     private static void show(Combo c, boolean on) {
         DuelPayload m = DuelPayload.of(DuelPayload.AIR, c.attacker.getId(), on ? 1 : 0, c.defender.getId());
         Taijutsu.send(c.attacker, m);

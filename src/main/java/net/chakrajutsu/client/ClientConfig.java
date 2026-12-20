@@ -5,11 +5,9 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
-import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.ModConfigSpec;
 
-/** Настройки у самого игрока: меню модов → Chakra & Jutsu → настройки (файл chakrajutsu-client.toml). */
+/** Настройки у самого игрока, файл chakrajutsu-client.toml; меняют их в меню мода (ModMenuScreen). */
 @Mod(value = ChakraJutsuMod.MODID, dist = Dist.CLIENT)
 public final class ClientConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
@@ -17,7 +15,15 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.eyes_hint").define("eyesHint", true);
     private static final ModConfigSpec.BooleanValue AIM_PUNCH = BUILDER.comment("Taijutsu: a line that hits you gives the camera a light push.")
             .translation("config.chakrajutsu.aim_punch").define("aimPunch", true);
-    private static final ModConfigSpec.EnumValue<SealIcons.Style> SEAL_STYLE = BUILDER.comment("Seal pictures in the wheel: animals, drawn hands or your own arms in your skin.")
+    private static final ModConfigSpec.BooleanValue SHIFT_HINT = BUILDER.comment("In the air: show where Shift would pull you.")
+            .translation("config.chakrajutsu.shift_hint").define("shiftHint", true);
+    private static final ModConfigSpec.BooleanValue JUMP_GHOST = BUILDER.comment("Holding Shift or Ctrl: a ghost crosshair shows where a chakra jump or dash would land.")
+            .translation("config.chakrajutsu.jump_ghost").define("jumpGhost", true);
+    private static final ModConfigSpec.BooleanValue AIR_DASHES = BUILDER.comment("Dots under the crosshair: air dashes left.")
+            .translation("config.chakrajutsu.air_dashes").define("airDashes", true);
+    private static final ModConfigSpec.BooleanValue PORTION = BUILDER.comment("Thin scale by the crosshair: the share of chakra one move takes.")
+            .translation("config.chakrajutsu.portion").define("portion", true);
+    private static final ModConfigSpec.EnumValue<SealIcons.Style> SEAL_STYLE = BUILDER.comment("Seal pictures in the wheel: animals or your own arms in your skin.")
             .translation("config.chakrajutsu.seal_style").defineEnum("sealStyle", SealIcons.Style.ANIMALS);
     private static final ModConfigSpec.EnumValue<BloodColor.Preset> MY_BLOOD = BUILDER.comment("Colour of your own blood. Others see it if they turned on \"theirBlood\".")
             .translation("config.chakrajutsu.my_blood").defineEnum("myBlood", BloodColor.Preset.DARK_RED);
@@ -30,6 +36,77 @@ public final class ClientConfig {
     private static final ModConfigSpec.BooleanValue THEIR_BLOOD = BUILDER.comment("Show every player's blood in the colour that player chose.")
             .translation("config.chakrajutsu.their_blood").define("theirBlood", false);
     private static final ModConfigSpec SPEC = BUILDER.build();
+
+    /** Что можно выключить на вкладке «Экран». */
+    enum Switch {
+        SHIFT_HINT(ClientConfig.SHIFT_HINT), JUMP_GHOST(ClientConfig.JUMP_GHOST), AIR_DASHES(ClientConfig.AIR_DASHES), PORTION(ClientConfig.PORTION),
+        EYES_HINT(ClientConfig.EYES_HINT), AIM_PUNCH(ClientConfig.AIM_PUNCH);
+
+        private final ModConfigSpec.BooleanValue value;
+
+        Switch(ModConfigSpec.BooleanValue value) {
+            this.value = value;
+        }
+
+        String key() {
+            return "config.chakrajutsu." + name().toLowerCase(java.util.Locale.ROOT);
+        }
+
+        boolean on() {
+            return SPEC.isLoaded() ? value.get() : value.getDefault();
+        }
+
+        void set(boolean on) {
+            put(value, on);
+        }
+    }
+
+    /** Записать и сразу сохранить в файл. */
+    private static <T> void put(ModConfigSpec.ConfigValue<T> value, T to) {
+        if (!SPEC.isLoaded()) return;
+        value.set(to);
+        SPEC.save();
+    }
+
+    static void sealStyle(SealIcons.Style to) {
+        put(SEAL_STYLE, to);
+    }
+
+    static BloodColor.Preset myPreset() {
+        return SPEC.isLoaded() ? MY_BLOOD.get() : BloodColor.Preset.DARK_RED;
+    }
+
+    static void myPreset(BloodColor.Preset to) {
+        put(MY_BLOOD, to);
+    }
+
+    static String myHex() {
+        return SPEC.isLoaded() ? MY_BLOOD_HEX.get() : MY_BLOOD_HEX.getDefault();
+    }
+
+    static void myHex(String to) {
+        put(MY_BLOOD_HEX, to);
+    }
+
+    static BloodColor.Preset enemyPreset() {
+        return SPEC.isLoaded() ? ENEMY_BLOOD.get() : BloodColor.Preset.DARK_RED;
+    }
+
+    static void enemyPreset(BloodColor.Preset to) {
+        put(ENEMY_BLOOD, to);
+    }
+
+    static String enemyHex() {
+        return SPEC.isLoaded() ? ENEMY_BLOOD_HEX.get() : ENEMY_BLOOD_HEX.getDefault();
+    }
+
+    static void enemyHex(String to) {
+        put(ENEMY_BLOOD_HEX, to);
+    }
+
+    static void theirBlood(boolean to) {
+        put(THEIR_BLOOD, to);
+    }
 
     static SealIcons.Style sealStyle() {
         return SPEC.isLoaded() ? SEAL_STYLE.get() : SealIcons.Style.ANIMALS;
@@ -49,7 +126,6 @@ public final class ClientConfig {
 
     public ClientConfig(ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT, SPEC);
-        container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
     }
 
     /** Тусклый контур и подсказка, когда до врага достал бы рывок с ударом, но в глазах нет чакры. */

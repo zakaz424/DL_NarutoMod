@@ -14,17 +14,22 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 
 /**
- * Камера воздушной серии тайдзюцу (AirCombo): у обоих бойцов — неподвижно сбоку, от третьего лица, чуть сверху. Не вращается
- * (мышь камеру не крутит, чтобы не кружилась голова), плавно отъезжает из глаз в начале и возвращается в конце; потом прежний вид.
+ * Камера воздушной серии тайдзюцу (AirCombo): у каждого из бойцов — из-за своей спины, немного сбоку, от третьего лица: свой персонаж впереди,
+ * противник за ним. Мышь её не крутит, она сама мягко следит за противником; плавно отъезжает из глаз в начале и возвращается в конце; потом
+ * прежний вид.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class AirCam {
-    /** Вход и выход (мс); отъезд (блоки); наклон вниз (градусы). */
-    private static final float BLEND_MS = 350f, DISTANCE = 5.5f, PITCH = 12f;
+    /** Вход и выход (мс); отъезд (блоки); наклон вниз и насколько камера сбоку от прямой «я — противник» (градусы). */
+    private static final float BLEND_MS = 350f, DISTANCE = 4.2f, PITCH = 10f, SIDE = 28f;
+    /** За сколько камера догоняет противника (мс); ближе стольких блоков по горизонтали сторону не меняет: он прямо над или под. */
+    private static final float FOLLOW_MS = 140f;
+    private static final double OVERHEAD = 0.6;
 
     private static int attacker = -1, defender = -1;
     private static long since, until;
-    private static float yaw;
+    private static float yaw, pitch, aside;
+    private static long followed;
     private static CameraType before;
     private static boolean on;
 
@@ -35,13 +40,17 @@ public final class AirCam {
             attacker = attackerId;
             defender = defenderId;
             Entity a = mc.level == null ? null : mc.level.getEntity(attackerId), d = mc.level == null ? null : mc.level.getEntity(defenderId);
-            float view = mc.player == null ? 0f : mc.player.getYRot();
-            if (a != null && d != null) {
-                // Смотрит поперёк линии между бойцами — из двух сторон та, что ближе к нынешнему взгляду.
-                float line = (float) (Mth.atan2(d.getZ() - a.getZ(), d.getX() - a.getX()) * Mth.RAD_TO_DEG) - 90f;
-                float left = line + 90f, right = line - 90f;
-                yaw = Math.abs(Mth.wrapDegrees(left - view)) < Math.abs(Mth.wrapDegrees(right - view)) ? left : right;
-            } else yaw = view;
+            yaw = mc.player == null ? 0f : mc.player.getYRot();
+            aside = SIDE;
+            Entity foe = mc.player == null ? null : a == mc.player ? d : a;
+            if (foe != null) {
+                // Из двух сторон — та, что ближе к нынешнему взгляду.
+                float line = toward(mc.player.position(), foe.position(), yaw);
+                aside = Mth.wrapDegrees(yaw - line) < 0 ? -SIDE : SIDE;
+                yaw = line + aside;
+            }
+            pitch = PITCH;
+            followed = Util.getMillis();
             if (!on) before = mc.options.getCameraType();
             on = true;
             since = Util.getMillis();
@@ -50,6 +59,40 @@ public final class AirCam {
         } else if (on && until == 0) {
             until = Util.getMillis() + (long) BLEND_MS;
         }
+    }
+
+    /** Куда повернуться, чтобы смотреть от me на foe; он почти над или под — прежний поворот now. */
+    static float toward(net.minecraft.world.phys.Vec3 me, net.minecraft.world.phys.Vec3 foe, float now) {
+        double dx = foe.x - me.x, dz = foe.z - me.z;
+        return dx * dx + dz * dz < OVERHEAD * OVERHEAD ? now : (float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90f;
+    }
+
+    private static Entity foe(Minecraft mc) {
+        if (mc.player == null || mc.level == null) return null;
+        return mc.level.getEntity(mc.player.getId() == attacker ? defender : attacker);
+    }
+
+    /** Персонаж сам поворачивается лицом к противнику: спина — к камере. Раз в тик. */
+    static void face(net.minecraft.client.player.LocalPlayer p) {
+        Entity foe = foe(Minecraft.getInstance());
+        if (foe == null) return;
+        p.setYRot(p.getYRot() + Mth.wrapDegrees(toward(p.position(), foe.position(), p.getYRot()) - p.getYRot()) * 0.5f);
+        p.setXRot(p.getXRot() * 0.6f);
+    }
+
+    /** Камера мягко догоняет противника: он смещается, а по высоте расходятся — она слегка наклоняется вслед. */
+    private static void follow(float partial) {
+        Minecraft mc = Minecraft.getInstance();
+        long now = Util.getMillis();
+        float k = 1f - (float) Math.exp(-(now - followed) / FOLLOW_MS);
+        followed = now;
+        Entity foe = foe(mc);
+        if (foe == null || until != 0) return;
+        var me = mc.player.getPosition(partial);
+        var at = foe.getPosition(partial);
+        yaw += Mth.wrapDegrees(toward(me, at, yaw - aside) + aside - yaw) * k;
+        double flat = Math.max(1.5, Math.hypot(at.x - me.x, at.z - me.z));
+        pitch += (Mth.clamp(PITCH + (float) (Mth.atan2(me.y - at.y, flat) * Mth.RAD_TO_DEG) * 0.5f, -15f, 45f) - pitch) * k;
     }
 
     private static long cueSince, cueUntil;
@@ -86,7 +129,7 @@ public final class AirCam {
         return on && until == 0 && (p.getId() == attacker || p.getId() == defender);
     }
 
-    /** Насколько камера ушла в бок (0…1). */
+    /** Насколько камера ушла за спину (0…1). */
     private static float weight() {
         long now = Util.getMillis();
         float in = Mth.clamp((now - since) / BLEND_MS, 0f, 1f);
@@ -111,10 +154,11 @@ public final class AirCam {
             return;
         }
         if (!event.getCamera().isDetached()) return;
+        follow((float) event.getPartialTick());
         float w = weight();
         float from = event.getYaw();
         event.setYaw(from + Mth.wrapDegrees(yaw - from) * w);
-        event.setPitch(Mth.lerp(w, event.getPitch(), PITCH));
+        event.setPitch(Mth.lerp(w, event.getPitch(), pitch));
     }
 
     @SubscribeEvent

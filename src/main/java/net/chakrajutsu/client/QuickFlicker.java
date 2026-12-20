@@ -79,11 +79,39 @@ final class QuickFlicker {
     /** Отказ виден не чаще этого (мс): двойное W — ещё и обычный бег. */
     private static final long REFUSE_MS = 1000;
     private static long refusedAt;
+
+    /** Ноги в схеме тела мигают после отказа столько (мс); пустеющие ноги напоминают о себе ещё столько после того, как чакра в них кончилась. */
+    private static final long BLINK_MS = 900, DRY_MS = 4000;
+    private static long triedAt, hadAt;
+
+    /**
+     * Насколько красны сейчас ноги в схеме тела (0…1): мерцание двойным нажатием уже умеет, а чакры в ногах на него не хватает. Пока в них что-то
+     * есть или только что было — медленно и неярко; попробовал и не вышло — часто и ярко. Стоит без чакры — не мигает.
+     */
+    static float warning(long now) {
+        if (!ClientState.isUnlocked(Jutsu.BODY_FLICKER)
+                || Access.flickerReach(Rank.jutsuScale(ClientState.count(Jutsu.BODY_FLICKER), Jutsu.BODY_FLICKER.requiredUses())) <= 0f) return 0f;
+        float legs = ClientMovement.legs();
+        if (Limbs.flickerReady(legs, ClientState.control)) {
+            hadAt = now;
+            return 0f;
+        }
+        if (legs > 0.5f) hadAt = now;
+        return blink(now - triedAt, now - hadAt);
+    }
+
+    /** tried — сколько мс назад не вышло, had — сколько мс назад в ногах ещё была чакра. */
+    static float blink(long tried, long had) {
+        if (tried >= 0 && tried < BLINK_MS) return tried / 150 % 2 == 0 ? 0.9f : 0f;
+        if (had < 0 || had >= DRY_MS) return 0f;
+        return 0.55f * (0.5f - 0.5f * (float) Math.cos(had == 0 ? Util.getMillis() / 900.0 * Math.PI * 2 : had / 900.0 * Math.PI * 2));
+    }
     private static final org.joml.Vector3f DULL = new org.joml.Vector3f(0.28f, 0.36f, 0.44f);
 
     /** Ноги полны меньше чем наполовину: тусклая вспышка у ступней и тихий щелчок, персонаж движется как обычно. */
     private static void refuse(LocalPlayer p) {
         long now = Util.getMillis();
+        triedAt = now;
         if (now - refusedAt < REFUSE_MS) return;
         refusedAt = now;
         p.playSound(SoundEvents.DISPENSER_FAIL, 0.3f, 0.8f);

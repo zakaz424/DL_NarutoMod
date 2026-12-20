@@ -35,6 +35,13 @@ public final class Limbs {
     public static final float LEG_AIR_FILL = 1f / 3f;
 
     /** Вместимость ног: запас на LEG_MOVES движений. */
+    /** Сколько чакры помещается в глаза: как в любую часть тела, а сенсорика прибавляет ещё — до EYES_SENSING такой же меры. */
+    public static final float EYES_SENSING = 1.5f;
+
+    public static float eyeCapacity(float control, float sensing) {
+        return capacity(control) * (1f + EYES_SENSING * Math.max(0f, Math.min(1f, sensing)));
+    }
+
     public static float legCapacity(float control) {
         return capacity(control) * LEG_MOVES;
     }
@@ -173,7 +180,7 @@ public final class Limbs {
     }
 
     /** Разгон бегущего на земле и в воздухе за тик, трение земли и воздуха — как в Minecraft. */
-    private static final double RUN_PUSH = 0.1274, AIR_PUSH = 0.0255, GROUND_KEEP = 0.546, AIR_KEEP = 0.91;
+    static final double RUN_PUSH = 0.1274, AIR_PUSH = 0.0255, GROUND_KEEP = 0.546, AIR_KEEP = 0.91;
 
     /**
      * Скорость полёта на чакре в следующий тик: keep — какую долю сохраняет, но не ниже least и не выше most. Без нижней границы

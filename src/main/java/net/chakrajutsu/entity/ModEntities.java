@@ -27,7 +27,7 @@ public final class ModEntities {
             () -> EntityType.Builder.<ThrownKunai>of(ThrownKunai::new, MobCategory.MISC)
                     .sized(0.4f, 0.4f)
                     .eyeHeight(0.13f)
-                    .clientTrackingRange(6)
+                    .clientTrackingRange(10)
                     .updateInterval(20)
                     .build("kunai"));
 

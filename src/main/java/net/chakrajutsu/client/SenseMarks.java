@@ -33,7 +33,7 @@ import org.joml.Matrix4f;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 final class SenseMarks {
     /** Наименьший поперечник искры на экране высотой 1080 (на других — в той же доле) и её настоящий размер в блоках. */
-    static final float LEAST = 10f, SCREEN = 1080f, KUNAI_SIZE = 0.16f, BODY_SIZE = 0.3f;
+    static final float LEAST = 7f, SCREEN = 1080f, KUNAI_SIZE = 0.16f, BODY_SIZE = 0.3f;
     /** С какого расстояния метка проявляется и где уже видна полностью: у куная и у человека (он сам крупнее). */
     private static final float KUNAI_FROM = 5f, KUNAI_FULL = 14f, BODY_FROM = 26f, BODY_FULL = 48f;
     /** Кайма и мягкий тёмный ореол — во столько раз шире искры; за стеной метка бледнее. */
@@ -75,7 +75,9 @@ final class SenseMarks {
             } else continue;
             if (alpha <= 0f) continue;
             double dist = at.distanceTo(cam);
-            alpha = shown(dist, body) * (0.55f + 0.45f * alpha);
+            // Метка куная тише: она лишь не даёт ему потеряться вдали; ярче — когда к нему сейчас привёл бы рывок.
+            alpha = shown(dist, body) * Math.min(1f, 0.55f + 0.45f * alpha);
+            if (e instanceof ThrownKunai k && !AimJump.aimsAt(k)) alpha *= 0.75f;
             if (alpha < 0.02f) continue;
             if (mc.level.clip(new ClipContext(cam, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player)).getType() != HitResult.Type.MISS) alpha *= HIDDEN;
             if (b == null) b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
@@ -102,8 +104,8 @@ final class SenseMarks {
 
     /** Искра радиусом r: тёмный ореол, тёмная кайма, синий ромб, светлая середина. На снегу её держит кайма, в темноте — сам цвет. */
     static void spark(VertexConsumer b, Matrix4f m, float r, float alpha) {
-        disc(b, m, r * HALO, SpeedLines.argb(alpha * 0.4f, DARK), SpeedLines.argb(0f, DARK));
-        star(b, m, r * EDGE, SpeedLines.argb(alpha * 0.9f, DARK));
+        disc(b, m, r * HALO, SpeedLines.argb(alpha * 0.25f, DARK), SpeedLines.argb(0f, DARK));
+        star(b, m, r * EDGE, SpeedLines.argb(alpha * 0.55f, DARK));
         star(b, m, r, SpeedLines.argb(alpha, BLUE));
         star(b, m, r * 0.45f, SpeedLines.argb(alpha, CORE));
     }

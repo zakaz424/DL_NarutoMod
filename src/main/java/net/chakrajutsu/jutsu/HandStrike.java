@@ -78,9 +78,10 @@ public final class HandStrike {
                 || item instanceof ProjectileWeaponItem;
     }
 
-    /** Оружие, в которое сейчас пойдёт чакра: в ведущей руке, а она пуста — во второй. Пусто — чакра идёт в ладонь. */
+    /** Оружие, в которое сейчас пойдёт чакра: в ведущей руке, а она пуста или кунаи в обеих — во второй. Пусто — чакра идёт в ладонь. */
     public static ItemStack weapon(Player p) {
-        ItemStack held = p.getMainHandItem().isEmpty() ? p.getOffhandItem() : p.getMainHandItem();
+        boolean both = p.getMainHandItem().getItem() instanceof KunaiItem && p.getOffhandItem().getItem() instanceof KunaiItem;
+        ItemStack held = both || p.getMainHandItem().isEmpty() ? p.getOffhandItem() : p.getMainHandItem();
         return isWeapon(held) ? held : ItemStack.EMPTY;
     }
 
