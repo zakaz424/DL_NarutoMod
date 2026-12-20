@@ -35,9 +35,10 @@ public enum Rank {
 
     // ---- Шкала: 0 — новичок, 1 — метка Генина, 2 — Чунина, 3 — Джонина, 4 — Санина, 5 — Бога шиноби; между метками растёт плавно.
     // Ранг — только слово у метки: сила, скорость и пределы считаются от места на шкале (along), а не от ранга.
+    // Бог шиноби — сам предел умения: выше него ничего нет.
 
     private static final float[] JUTSU = {0.25f, 0.6f, 1f, 3f, 8f}, SEAL = {0.15f, 0.4f, 0.7f, 0.99f, 0.999f},
-            CONTROL = {0.1f, 0.3f, 0.55f, 0.85f, 0.97f}, MEDITATION = {500f, 2000f, 6000f, 15000f, 40000f}, VOLUME = {150f, 250f, 400f, 600f, 750f};
+            CONTROL = {0.1f, 0.3f, 0.55f, 0.85f, 1f}, MEDITATION = {500f, 2000f, 6000f, 15000f, 40000f}, VOLUME = {150f, 250f, 400f, 600f, ChakraData.SPIRIT_CAP};
 
     private static float scale(float v, float[] marks) {
         float from = 0f;
@@ -133,34 +134,33 @@ public enum Rank {
         return forControl(shuriken);
     }
 
-    // ---- Обратно: сколько нужно для места на шкале 0…6 (4 — метка Санина, 5 — Бога шиноби, 6 — самый предел). Для команды уровней.
+    // ---- Обратно: сколько нужно для места на шкале 0…5 (4 — метка Санина, 5 — Бога шиноби, он же предел). Для команды уровней.
 
-    private static float value(float scale, float start, float[] marks, float most) {
-        return along(scale, start, marks[0], marks[1], marks[2], marks[3], marks[4], most);
+    private static float value(float scale, float start, float[] marks) {
+        return along(scale, start, marks[0], marks[1], marks[2], marks[3], marks[4]);
     }
 
     /** Контроль, ловкость, скорость, телесная сила, сюрикендзюцу. */
     public static float controlAt(float scale) {
-        return value(scale, 0f, CONTROL, 1f);
+        return value(scale, 0f, CONTROL);
     }
 
     public static float volumeAt(float scale) {
-        return value(scale, ChakraData.DEFAULT_MAX, VOLUME, ChakraData.SPIRIT_CAP);
+        return value(scale, ChakraData.DEFAULT_MAX, VOLUME);
     }
 
     public static float meditationAt(float scale) {
-        return value(scale, 0f, MEDITATION, MEDITATION[4]);
+        return value(scale, 0f, MEDITATION);
     }
 
     public static int jutsuAt(float scale, int required) {
-        return (int) Math.ceil(value(scale, 0f, JUTSU, JUTSU[4]) * required - 1.0E-3f);
+        return (int) Math.ceil(value(scale, 0f, JUTSU) * required - 1.0E-3f);
     }
 
-    /** Столько раз сложенная печать уже у самого предела скорости. */
+    /** Столько раз сложенная печать уже точно у предела скорости. */
     private static final int SEAL_MOST = 400;
 
     public static int sealAt(float scale) {
-        if (scale >= 6f) return SEAL_MOST;
         int uses = 0;
         while (uses < SEAL_MOST && sealScale(uses) < scale - 1.0E-5f) uses++;
         return uses;

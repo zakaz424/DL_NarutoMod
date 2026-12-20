@@ -486,6 +486,11 @@ public final class JutsuServer {
     /** В медитации красная (телесная) чакра копится во столько раз быстрее; здоровье — столько за раз (раз в HEAL_PERIOD тиков). */
     public static final float MEDITATION_BODY_MULT = 3f, MEDITATION_HEAL = 0.25f;
 
+    /** Умение 0…1 заметно изменилось или дошло до самого предела (там метка Бога шиноби). */
+    private static boolean grew(float now, float sent) {
+        return Math.abs(now - sent) >= 0.002f || (now >= 1f) != (sent >= 1f);
+    }
+
     /** Отправляет клиенту запас энергий, если он заметно изменился (или force). */
     public static void sync(ServerPlayer player, ChakraData c, CastState st, boolean force) {
         int prepared = st.prepared == null ? -1 : st.prepared.ordinal();
@@ -512,8 +517,8 @@ public final class JutsuServer {
         boolean limbs = force || Float.isNaN(st.sentLegs)
                 || Math.abs(st.legs - st.sentLegs) >= 0.25f || Math.abs(st.torso - st.sentTorso) >= 0.25f
                 || (st.legs == 0f) != (st.sentLegs == 0f) || (st.torso == 0f) != (st.sentTorso == 0f)
-                || Math.abs(c.control() - st.sentControl) >= 0.002f || Math.abs(c.agility() - st.sentAgility) >= 0.002f
-                || Math.abs(c.speed() - st.sentSpeed) >= 0.002f || Math.abs(c.strength() - st.sentStrength) >= 0.002f
+                || grew(c.control(), st.sentControl) || grew(c.agility(), st.sentAgility)
+                || grew(c.speed(), st.sentSpeed) || grew(c.strength(), st.sentStrength)
                 || Math.abs(st.hand - st.sentHand) >= 0.25f || (st.hand == 0f) != (st.sentHand == 0f)
                 || Math.abs(st.weapon - st.sentWeapon) >= 0.25f || (st.weapon == 0f) != (st.sentWeapon == 0f)
                 || Math.abs(st.eyes - st.sentEyes) >= 0.25f || (st.eyes == 0f) != (st.sentEyes == 0f) || Math.abs(st.ally - st.sentAlly) >= 0.02f

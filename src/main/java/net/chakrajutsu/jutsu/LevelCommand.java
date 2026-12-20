@@ -31,13 +31,13 @@ import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 /**
  * /chakrajutsu level [игрок] &lt;умение|all&gt; &lt;уровень&gt; и /chakrajutsu level [игрок] get — уровни прокачки для операторов; без игрока — себе.
- * Уровень — метка словом (академия, генин, чунин, джонин, санин, предел; по-русски или по-английски), можно с долей пути
+ * Уровень — метка словом (академия, генин, чунин, джонин, санин, бог — он же предел; по-русски или по-английски), можно с долей пути
  * к следующей («чунин 50%»), или число 0…5: те же метки по порядку, 2.5 — на полпути от Чунина к Джонину.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class LevelCommand {
-    private static final float MOST = 6f;
-    private static final String[] RU = {"академия", "генин", "чунин", "джонин", "санин", "бог", "предел"}, EN = {"academy", "genin", "chunin", "jonin", "sannin", "god", "max"};
+    private static final float MOST = 5f;
+    private static final String[] RU = {"академия", "генин", "чунин", "джонин", "санин", "бог"}, EN = {"academy", "genin", "chunin", "jonin", "sannin", "god"};
     private static final SimpleCommandExceptionType BAD = new SimpleCommandExceptionType(Component.translatable("command.chakrajutsu.level.bad"));
 
     /** Умение: имена в команде, название, как задать место на шкале 0…5 и что показать. */
@@ -171,7 +171,6 @@ public final class LevelCommand {
 
     private static Component name(float level) {
         int i = (int) level;
-        if (i >= MOST) return Component.translatable("command.chakrajutsu.level.max").withStyle(ChatFormatting.GOLD);
         Rank r = Rank.values()[Math.min(i, Rank.values().length - 1)];
         MutableComponent word = r.text().withStyle(r.color);
         return level == i ? word : word.append(String.format(Locale.ROOT, " %.0f%%", (level - i) * 100));

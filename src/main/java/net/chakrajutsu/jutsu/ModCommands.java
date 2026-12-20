@@ -151,7 +151,7 @@ public final class ModCommands {
         return 1;
     }
 
-    /** /dev max — всё на максимум: объём 800, контроль 1, печати и техники на Санина, концентрация Санин. */
+    /** /dev max — всё на максимум: у каждого умения метка Бога шиноби. */
     private static int devMax(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         ChakraData c = p.getData(ModAttachments.CHAKRA);
@@ -159,21 +159,21 @@ public final class ModCommands {
         c.setSpirit(c.spiritMax());
         c.setBody(c.bodyMax());
         c.setControl(1f);
-        c.setMeditation(15000f);
-        c.setHandFocus(15000f);
+        c.setMeditation(Rank.meditationAt(Rank.GOD.ordinal()));
+        c.setHandFocus(Rank.meditationAt(Rank.GOD.ordinal()));
         c.setAgility(1f);
         c.setSpeed(1f);
         c.setStrength(1f);
         c.setShuriken(1f);
         for (net.chakrajutsu.chakra.Art a : net.chakrajutsu.chakra.Art.values()) if (a.works()) c.setArt(a, 1f);
         JutsuSkill skill = p.getData(ModAttachments.SKILL);
-        for (HandSeal s : HandSeal.values()) skill.setSealUses(s, 200); // складывание 0,15 с — Санин
+        for (HandSeal s : HandSeal.values()) skill.setSealUses(s, Rank.sealAt(Rank.GOD.ordinal())); // складывание 0,15 с
         for (Jutsu j : Jutsu.values()) {
             skill.unlock(j);
-            skill.setCount(j, j.requiredUses() * 3);
+            skill.setCount(j, Rank.jutsuAt(Rank.GOD.ordinal(), j.requiredUses()));
         }
         resyncAll(p);
-        ctx.getSource().sendSuccess(() -> Component.literal("Всё прокачано до максимума (Санин).").withStyle(ChatFormatting.GOLD), false);
+        ctx.getSource().sendSuccess(() -> Component.literal("Всё прокачано до максимума (Бог шиноби).").withStyle(ChatFormatting.GOLD), false);
         return 1;
     }
 

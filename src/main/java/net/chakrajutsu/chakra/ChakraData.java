@@ -10,7 +10,7 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
  */
 public class ChakraData {
     public static final float DEFAULT_MAX = 100f;
-    /** Предел роста объёма (ранг Санин начинается с 600). */
+    /** Предел роста объёма, он же метка Бога шиноби (Санин начинается с 600). */
     public static final float SPIRIT_CAP = 800f;
 
     /** Поля "chakra"/"max" — из версии 0.1 (тогда шкала была одна, она стала синей). */
@@ -272,9 +272,9 @@ public class ChakraData {
         return taken;
     }
 
-    /** Множитель замедления роста у предела: 1 − max/800. */
+    /** Множитель замедления роста у предела: 1 − max/800, но не меньше 1/16 — иначе до самого предела, метки Бога шиноби, объём не дошёл бы никогда. */
     public float growthFactor() {
-        return Math.max(0f, 1f - spiritMax / SPIRIT_CAP);
+        return Math.max(1f / 16f, 1f - spiritMax / SPIRIT_CAP);
     }
 
     /**
