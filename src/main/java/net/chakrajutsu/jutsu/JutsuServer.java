@@ -208,6 +208,8 @@ public final class JutsuServer {
         }
         st.wallRun = st.wallWalking && (flags & MovementStatePayload.WALL_RUN) != 0;
         st.grabSide = (flags >> MovementStatePayload.GRAB_SHIFT) & 7;
+        int portion = (flags >> MovementStatePayload.PORTION_SHIFT) & MovementStatePayload.PORTION_MASK;
+        st.portion = portion == 0 ? 0f : net.chakrajutsu.chakra.Access.portionAlong(portion - MovementStatePayload.PORTION_ZERO);
         st.move = (flags >> MovementStatePayload.MOVE_SHIFT) & MovementStatePayload.MOVE_MASK;
         boolean lotus = (flags & MovementStatePayload.LOTUS) != 0 && (player.onGround() || st.waterWalking && !st.lavaWalking) && !st.infusing;
         if (lotus && !st.lotus) st.charging = st.handCharging = false;

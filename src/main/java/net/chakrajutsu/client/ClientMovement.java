@@ -668,8 +668,7 @@ public final class ClientMovement {
         float f = inForward, s = inStrafe;
         if (p.input.shiftKeyDown) f = s = 0f; // висеть
         Vec3 move = BodyPose.wallMove(p, wallSide, f, s);
-        double speed = Minecraft.getInstance().options.keySprint.isDown() ? 0.22 : 0.13;
-        move = move.scale(speed);
+        move = upToEdge(p, side, ceiling, move.scale(WallState.pace(p, Minecraft.getInstance().options.keySprint.isDown())));
 
         if (ceiling) {
             if (!ceilingAt(p)) {
@@ -893,7 +892,11 @@ public final class ClientMovement {
 
     /** Есть ли потолок под ступнями (центр или любой край — как у обычного пола). */
     private static boolean ceilingAt(LocalPlayer p) {
-        Vec3 f = p.position();
+        return ceilingAt(p, Vec3.ZERO);
+    }
+
+    private static boolean ceilingAt(LocalPlayer p, Vec3 by) {
+        Vec3 f = p.position().add(by);
         for (double dx : new double[]{0, -0.25, 0.25}) {
             for (double dz : new double[]{0, -0.25, 0.25}) if (solidAbove(p, f.add(dx, 0, dz))) return true;
         }
@@ -2250,10 +2253,27 @@ public final class ClientMovement {
         return wallAt(p, d, 0);
     }
 
+    /** Быстрее этого за тик край грани можно проскочить: последний шаг до него короче. */
+    private static final double EDGE_STEP = 0.2;
+
+    /** Бежит быстро: у края грани шаг укорачивается, чтобы перейти на соседнюю, а не улететь мимо. */
+    private static Vec3 upToEdge(LocalPlayer p, Direction side, boolean ceiling, Vec3 move) {
+        double len = move.length();
+        for (double d = EDGE_STEP; d < len; d += EDGE_STEP / 2) {
+            Vec3 at = move.scale(d / len);
+            if (!(ceiling ? ceilingAt(p, at) : wallAt(p, side, at))) return at;
+        }
+        return move;
+    }
+
     private static boolean wallAt(LocalPlayer p, Direction d, double up) {
+        return wallAt(p, d, new Vec3(0, up, 0));
+    }
+
+    private static boolean wallAt(LocalPlayer p, Direction d, Vec3 by) {
         double[] heights = wallSide >= 0 ? new double[]{-0.25, 0.25} : new double[]{0.2, 1.2};
         for (double dy : heights) {
-            BlockPos pos = BlockPos.containing(p.getX() + d.getStepX() * 0.5, p.getY() + up + dy, p.getZ() + d.getStepZ() * 0.5);
+            BlockPos pos = BlockPos.containing(p.getX() + by.x + d.getStepX() * 0.5, p.getY() + by.y + dy, p.getZ() + by.z + d.getStepZ() * 0.5);
             if (!p.level().getBlockState(pos).getCollisionShape(p.level(), pos).isEmpty()) return true;
         }
         return false;
@@ -2457,7 +2477,8 @@ public final class ClientMovement {
                 | (edge ? MovementStatePayload.EDGE : 0)
                 | (Lotus.active() ? MovementStatePayload.LOTUS : 0)
                 | (grabSide >= 0 ? (grabSide + 1) << MovementStatePayload.GRAB_SHIFT : 0)
-                | MoveAnim.flags() << MovementStatePayload.MOVE_SHIFT;
+                | MoveAnim.flags() << MovementStatePayload.MOVE_SHIFT
+                | Portion.set() + MovementStatePayload.PORTION_ZERO << MovementStatePayload.PORTION_SHIFT;
         if (flags != sentFlags || !sentAny) {
             sentFlags = flags;
             sentAny = true;

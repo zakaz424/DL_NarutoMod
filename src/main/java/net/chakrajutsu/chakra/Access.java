@@ -73,6 +73,23 @@ public final class Access {
         return 1f + (edge - 1f) * clamp(Math.abs(set));
     }
 
+    /** Щелчков колеса от обычной порции до самой большой и до самой малой (вниз больше, чтобы малую было удобно поставить точно). */
+    public static final int PORTION_UP = 4, PORTION_DOWN = 8;
+
+    /** Щелчки колеса → −1 … 1. */
+    public static float portionAlong(int set) {
+        return set < 0 ? Math.max(-1f, (float) set / PORTION_DOWN) : Math.min(1f, (float) set / PORTION_UP);
+    }
+
+    /** Бег на чакре при самой малой порции — чуть быстрее обычного спринта; при самой большой — во столько раз сильнее обычной. */
+    private static final float RUN_LEAST = 0.1f, RUN_MOST = 1.3f;
+
+    /** Во сколько раз порция меняет прибавку к скорости бега (и её цену): плавно от RUN_LEAST через 1 до RUN_MOST. */
+    public static float runShare(float set, float control) {
+        if (set <= 0) return RUN_LEAST + (1f - RUN_LEAST) * (1f - clamp(-set));
+        return 1f + (RUN_MOST - 1f) * (portion(set, control) - 1f) / (MORE_FULL - 1f);
+    }
+
     // ---- Прыжок на цель: от худшего из ловкости и контроля.
 
     /** Цель видна с AIM_FROM, промах до AIM_MISS блоков сходит на нет к AIM_TRUE. */

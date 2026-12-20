@@ -18,6 +18,25 @@ import net.minecraft.world.phys.Vec3;
  * Сторона 4 (CEILING) — потолок: полная инверсия, ступни на потолке, голова вниз.
  */
 public final class WallState {
+    /** Прибавка бега на чакре к скорости (ставит сервер, Mobility) и ванильный спринт. */
+    public static final net.minecraft.resources.ResourceLocation RUN_ID = net.chakrajutsu.ChakraJutsuMod.id("chakra_sprint");
+    private static final net.minecraft.resources.ResourceLocation SPRINT = net.minecraft.resources.ResourceLocation.withDefaultNamespace("sprinting");
+    private static final double SPRINT_BOOST = 0.3;
+
+    /**
+     * Скорость на стене и потолке (блоков в тик): та же, с какой этот игрок шёл бы или бежал по ровной земле, — со всеми прибавками и помехами.
+     * Ванильный спринт на стене не держится, поэтому его прибавка считается сама.
+     */
+    public static double pace(net.minecraft.world.entity.LivingEntity e, boolean runs) {
+        double speed = e.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        var attr = e.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED);
+        boolean sprint = attr != null && attr.hasModifier(SPRINT);
+        if (runs && !sprint) speed *= 1 + SPRINT_BOOST;
+        if (!runs && sprint) speed /= 1 + SPRINT_BOOST;
+        if (!runs && attr != null && attr.hasModifier(RUN_ID)) speed /= 1 + attr.getModifier(RUN_ID).amount();
+        return Limbs.groundPace(speed);
+    }
+
     public static final int CEILING = 4;
     public static final double EYE = 1.62, LENGTH = 1.8, HALF = 0.3;
     /**

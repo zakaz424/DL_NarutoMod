@@ -7,13 +7,12 @@ import net.minecraft.util.Mth;
 import net.chakrajutsu.chakra.Access;
 
 /**
- * Порция чакры на одно движение. Пока чакра течёт в тело (клавиша чакры зажата), колесо мыши меняет её: больше — прыжок и рывок сильнее и
+ * Порция чакры на одно движение. Пока чакра течёт в тело (клавиша чакры зажата), колесо мыши меняет её: больше — бег быстрее, прыжок и рывок сильнее и
  * быстрее, но полных ног хватит на меньшее их число; меньше — слабее и экономнее. Уменьшать её можно с самого начала, увеличивать — с метки
  * Чунина в контроле; размах растёт плавно (Access.portion).
  */
 final class Portion {
-    /** Щелчков колеса от обычной порции до самой большой или самой малой. */
-    private static final int STEPS = 4, STEPS_DOWN = 8;
+
     /** Шкала сбоку от прицела: отступ, половина высоты, длина засечек. */
     private static final int ASIDE = 12, HALF = 8, MARK = 3;
     private static final int COLOR = 0xBFEFFF;
@@ -25,9 +24,13 @@ final class Portion {
         return Access.portion(along(set), ClientState.control);
     }
 
-    /** −1 … 1: вниз шагов больше (STEPS_DOWN), чтобы малую порцию было удобно поставить точно. */
     private static float along(int set) {
-        return set < 0 ? (float) set / STEPS_DOWN : (float) set / STEPS;
+        return Access.portionAlong(set);
+    }
+
+    /** Щелчки колеса от обычной порции: их знает и сервер — порция меняет и скорость бега (Mobility). */
+    static int set() {
+        return set;
     }
 
     private static boolean open() {
@@ -37,7 +40,7 @@ final class Portion {
     /** Колесо повернули на delta. true — оно изменило порцию, предметы не листает. */
     static boolean scroll(double delta) {
         if (!open()) return false;
-        set = Mth.clamp(set + (int) Math.signum(delta), -STEPS_DOWN, Access.bigger(ClientState.control) ? STEPS : 0);
+        set = Mth.clamp(set + (int) Math.signum(delta), -Access.PORTION_DOWN, Access.bigger(ClientState.control) ? Access.PORTION_UP : 0);
         return true;
     }
 

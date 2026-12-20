@@ -162,6 +162,16 @@ public final class Limbs {
         return velocityFor(apex(VANILLA_JUMP) + jumpRise(legs, swift));
     }
 
+    /** Бег на чакре: на сколько он быстрее обычного спринта. Чакры в ногах меньше BASE_CAP — слабее; share — порция (Access.runShare). */
+    public static double runBoost(float legs, float swift, float share) {
+        return (0.3 + 0.7 * Math.min(1f, legs / BASE_CAP)) * swift * share;
+    }
+
+    /** Сколько блоков в тик бежит по ровной земле тот, у кого такая скорость (атрибут movement_speed): разгон против трения. */
+    public static double groundPace(double speed) {
+        return 0.98 * speed / (1 - GROUND_KEEP);
+    }
+
     /** Разгон бегущего на земле и в воздухе за тик, трение земли и воздуха — как в Minecraft. */
     private static final double RUN_PUSH = 0.1274, AIR_PUSH = 0.0255, GROUND_KEEP = 0.546, AIR_KEEP = 0.91;
 

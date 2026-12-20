@@ -26,6 +26,8 @@ public class CastState {
     public boolean charging, techniqueKey;
     /** Когда нажата общая клавиша чакры (одна на тело и технику), что сейчас копит в теле: −1000 — не нажата (JutsuServer.onSeals). */
     public long anyAt = -1000;
+    /** Порция чакры на движение, выбранная колесом: −1 … 1 (Access.portionAlong). */
+    public float portion;
     /** Чакра в ведущей руке (печать концентрации чакры в руке) и складывается ли сейчас эта печать. */
     public float hand;
     public boolean handCharging;

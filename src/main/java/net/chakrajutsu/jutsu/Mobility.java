@@ -41,7 +41,7 @@ import net.chakrajutsu.network.HandPosePayload;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class Mobility {
-    private static final ResourceLocation SPRINT_ID = ChakraJutsuMod.id("chakra_sprint");
+    private static final ResourceLocation SPRINT_ID = net.chakrajutsu.chakra.WallState.RUN_ID;
     /** Радиус, в котором чувствуется чужая чакра; полные чакры глаза прибавляют к нему столько же раз. */
     public static final double SENSE_RADIUS = 32, EYES_RADIUS = 1;
     /** Чакра в конечностях выдаёт издалека: ноги, туловище и рука — каждая прибавляет к радиусу такую долю. */
@@ -133,12 +133,14 @@ public final class Mobility {
         // Усиленный бег.
         AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
-            if (p.isSprinting() && st.legs > 1f && !Exhaustion.tooTired(chakra)) {
-                double amount = (0.3 + 0.7 * Math.min(1f, st.legs / Limbs.BASE_CAP)) * Limbs.swift(chakra.speed());
+            // По стене и потолку бежит так же, как по земле (ванильного спринта там нет), и тратит столько же.
+            if ((p.isSprinting() || st.wallRun) && st.legs > 1f && !Exhaustion.tooTired(chakra)) {
+                float share = net.chakrajutsu.chakra.Access.runShare(st.portion, chakra.control());
+                double amount = Limbs.runBoost(st.legs, Limbs.swift(chakra.speed()), share);
                 if (moving) chakra.trainSpeed(SPEED_RUN);
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 if (p.level().getGameTime() > st.hopUntil) {
-                    st.legs -= 0.25f;
+                    st.legs -= 0.25f * share;
                     Exhaustion.tire(chakra, Exhaustion.RUN_TIRE);
                 }
             } else if (speed.hasModifier(SPRINT_ID)) {
