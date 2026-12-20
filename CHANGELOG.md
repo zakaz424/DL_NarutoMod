@@ -37,6 +37,7 @@
 - On a wall or ceiling and while hanging from a ledge, hand seals are formed with one hand and take twice as long; the other hand holds on or hangs down
 - Fixed: legs vanished in third person when forming seals while hanging from a wall; leg and arm armour now follows the pose there
 - God of Shinobi is now the very limit of a skill, for every skill: control, agility, speed, strength and the shinobi arts at 1.0 (was 0.97), chakra volume at 800 (was 750). There is nothing above it, and the separate "max" level is gone from `/chakrajutsu level`. God of Shinobi in agility always has all five air dashes. Volume growth near the limit no longer fades to nothing, so the limit can be reached
+- Fixed: a dash to a stuck kunai landed up to a block beside it, and the ghost crosshair pointed there. The dash now goes to the kunai itself, at any skill level: onto it in the floor, on top of it in a wall, right up to it under a ceiling or leaves. The ghost crosshair stays on the kunai. Only if you cannot fit there do you land beside it
 - Fixed: the journal crashed when a skill reached God of Shinobi.
 
 **RU**
@@ -74,6 +75,7 @@
 - На стене, потолке и в зацепе печати складываются одной рукой и вдвое медленнее; вторая рука держится или опущена
 - Исправлено: в зацепе за стену при складывании печатей в виде от третьего лица пропадали ноги; броня на руках и ногах там теперь повторяет позу
 - Бог шиноби теперь — самый предел умения, у всех умений: контроль, ловкость, скорость, сила и искусства шиноби — 1,0 (было 0,97), объём чакры — 800 (было 750). Выше ничего нет, отдельный уровень «предел» из `/chakrajutsu level` убран. У Бога шиноби в ловкости всегда все пять рывков в воздухе. Рост объёма у предела больше не затухает совсем, так что до него можно дойти
+- Исправлено: рывок к воткнутому кунаю ставил до блока в стороне от него, и туда же уходил призрачный прицел. Теперь рывок ведёт к самому кунаю при любой прокачке: в полу — прямо на него, в стене — встаёшь сверху, под потолком или листвой — вплотную к нему. Призрачный прицел стоит на кунае. Рядом ставит, только если там не поместиться
 - Исправлено: дневник вылетал, если умение дошло до Бога шиноби.
 
 ## 0.8.7.1-alpha

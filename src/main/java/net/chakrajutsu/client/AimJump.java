@@ -23,6 +23,7 @@ import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.Access;
 import net.chakrajutsu.chakra.Limbs;
 import net.chakrajutsu.entity.ThrownKunai;
+import net.chakrajutsu.jutsu.KunaiSpots;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -74,7 +75,7 @@ final class AimJump {
         rest = 0;
     }
 
-    /** Куда на самом деле приведёт подсвеченный прыжок (ступни): у неопытного — с его промахом. null — не подсвечен. */
+    /** Куда на самом деле приведёт подсвеченный прыжок: ступни (у неопытного — с его промахом) или сам кунай. null — не подсвечен. */
     static Vec3 goal() {
         return shown == null ? null : goal;
     }
@@ -97,17 +98,16 @@ final class AimJump {
         return Access.aims(ClientState.agility, ClientState.control);
     }
 
-    /** Промах неопытного: путь в точку рядом с целью. Туда не пролететь — ближе к цели, совсем никак — точно на неё. */
+    /** Промах неопытного: путь в точку рядом с целью. Туда не пролететь — ближе к цели, совсем никак — точно на неё. К кунаю — всегда точно. */
     private static Plan astray(LocalPlayer p, Plan found, Kind kind, float legs) {
         double most = Access.miss(ClientState.agility, ClientState.control);
-        if (most < 0.05 || found.kunai != null && found.kunai.inWall()) return found; // на кунай в стене — точно: мимо него только вниз
+        if (most < 0.05 || found.kunai != null) return found;
         Vec3 to = found.path.get(found.path.size() - 1);
         double angle = missAngle, off = most * missFar;
         for (double part = 1; part > 0.2; part /= 2) {
             Vec3 near = to.add(Math.cos(angle) * off * part, 0, Math.sin(angle) * off * part);
-            Plan path = found.kunai != null ? route(p, near, kind, legs, found.reach, found.reach * CLIMB_KUNAI, found.speed, CLIMB_KUNAI)
-                    : route(p, near, kind, legs, found.reach, high(kind, legs, found.reach), found.speed);
-            if (path != null) return path.at(found.top, found.kunai);
+            Plan path = route(p, near, kind, legs, found.reach, high(kind, legs, found.reach), found.speed);
+            if (path != null) return path.at(found.top, null);
         }
         return found;
     }
@@ -203,7 +203,7 @@ final class AimJump {
     private static Plan toKunai(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
         for (ThrownKunai k : KunaiMark.aimed(p, reach)) {
             double pull = KunaiMark.pull(k), far = reach * pull;
-            for (Vec3 to : KunaiMark.spots(p, k)) {
+            for (Vec3 to : KunaiSpots.spots(p, k)) {
                 Plan path = route(p, to, kind, legs, far, far * CLIMB_KUNAI, speed * Math.sqrt(pull), CLIMB_KUNAI);
                 if (path != null) return path.at(new AABB(k.position(), k.position()).inflate(0.25, 0, 0.25).move(0, 0.12, 0), k);
             }
@@ -354,7 +354,7 @@ final class AimJump {
             shown = find(p, kind, legs, reach, speed);
             if (shown != null) {
                 List<Vec3> path = astray(p, shown, kind, legs).path;
-                goal = path.get(path.size() - 1);
+                goal = shown.kunai != null ? KunaiSpots.center(shown.kunai) : path.get(path.size() - 1); // рывок к кунаю — прицел на самом кунае
             }
         }
     }
