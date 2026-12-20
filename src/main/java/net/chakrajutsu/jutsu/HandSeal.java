@@ -21,6 +21,13 @@ public enum HandSeal {
         return id >= 0 && id < VALUES.length ? VALUES[id] : null;
     }
 
+    /** На стене, потолке и в зацепе печать складывает одна рука — во столько раз дольше. */
+    public static final float ONE_HAND = 2f;
+
+    public static long holdMs(int uses, boolean oneHand) {
+        return Math.round(holdMs(uses) * (oneHand ? ONE_HAND : 1f));
+    }
+
     /** Время удержания печати после uses успешных техник, где она встречалась. */
     public static long holdMs(int uses) {
         return HOLD_MASTER_MS + Math.round((HOLD_NOVICE_MS - HOLD_MASTER_MS) * Math.exp(-uses / HOLD_LEARN_USES));

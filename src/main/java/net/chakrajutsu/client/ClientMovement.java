@@ -99,6 +99,11 @@ public final class ClientMovement {
         return grabSide;
     }
 
+    /** Стоит на стене или потолке либо держится за край: для печатей свободна одна рука. */
+    static boolean clings() {
+        return wallSide >= 0 || grabSide >= 0;
+    }
+
     /** Доля взбирания на уступ 0…1, −1 — не взбирается. */
     static float climb() {
         return climbTicks < 0 ? -1f : Math.min(1f, climbTicks / (float) CLIMB_TIME);

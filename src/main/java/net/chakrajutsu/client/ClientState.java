@@ -113,7 +113,7 @@ public final class ClientState {
         int uses = seal.ordinal() < sealUses.length ? sealUses[seal.ordinal()] : 0;
         // Раненые руки складывают печати дольше.
         float arm = Math.max(wounds[2], wounds[3]);
-        return (long) (HandSeal.holdMs(uses) * (1f + net.chakrajutsu.jutsu.Taijutsu.ARM_SEALS * arm));
+        return (long) (HandSeal.holdMs(uses, ClientMovement.clings()) * (1f + net.chakrajutsu.jutsu.Taijutsu.ARM_SEALS * arm));
     }
 
     private ClientState() {}

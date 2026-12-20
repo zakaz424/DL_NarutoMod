@@ -34,6 +34,8 @@
 - On a wall or ceiling, chakra charging particles appear at your feet, body and hands
 - Third person: the item always stays in the hand while running with chakra and hanging from a ledge, and armour sleeves follow the arms. While eating or drinking on the run, the hand goes to the mouth; a bow, crossbow or shield keeps its usual pose
 - From a distance the sharingan drawing is slightly smaller; the glow is unchanged
+- On a wall or ceiling and while hanging from a ledge, hand seals are formed with one hand and take twice as long; the other hand holds on or hangs down
+- Fixed: legs vanished in third person when forming seals while hanging from a wall; leg and arm armour now follows the pose there
 - Fixed: the journal crashed when a skill reached God of Shinobi.
 
 **RU**
@@ -68,6 +70,8 @@
 - На стене и потолке частицы зарядки чакры появляются у ступней, тела и рук
 - Вид от третьего лица: предмет всегда остаётся в кисти при беге на чакре и в зацепе, рукава брони идут за руками. Когда ешь или пьёшь на бегу, рука подносится ко рту; с луком, арбалетом и щитом поза обычная
 - Издалека рисунок шарингана чуть меньше, свет прежний
+- На стене, потолке и в зацепе печати складываются одной рукой и вдвое медленнее; вторая рука держится или опущена
+- Исправлено: в зацепе за стену при складывании печатей в виде от третьего лица пропадали ноги; броня на руках и ногах там теперь повторяет позу
 - Исправлено: дневник вылетал, если умение дошло до Бога шиноби.
 
 ## 0.8.7.1-alpha

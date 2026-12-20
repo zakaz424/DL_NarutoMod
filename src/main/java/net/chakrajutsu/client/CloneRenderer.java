@@ -59,7 +59,7 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
                 if (pose[0] == HandPosePayload.NONE || clone.isInvisible()) return;
                 ItemStack held = clone.getMainHandItem().isEmpty() ? clone.getOffhandItem() : clone.getMainHandItem();
                 if (bites.isEmpty()) TeethItem.renderOnHead(ps, buffers, light, clone, held, getParentModel());
-                HandAnimation.SealArmsLayer.renderSeal(ps, buffers, light, skin(clone), true, getOverlayCoords(clone, 0f), getParentModel(), pose, age);
+                HandAnimation.SealArmsLayer.renderSeal(ps, buffers, light, skin(clone), true, getOverlayCoords(clone, 0f), getParentModel(), pose, age, 0);
             }
         });
         addLayer(new ShieldAura.Layer<>(this, CloneRenderer::owner));
