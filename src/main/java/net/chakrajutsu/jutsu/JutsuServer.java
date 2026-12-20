@@ -139,13 +139,13 @@ public final class JutsuServer {
         ServerLevel level = player.serverLevel();
         if (jutsu == null) {
             player.displayClientMessage(Component.translatable("msg.chakrajutsu.seals_wrong"), true);
-            CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.4, player.getZ(), 6, 0.2, 0.1, 0.2, 0.01);
+            CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 6, 0.2, 0.1, 0.2, 0.01);
             return;
         }
         if (!player.getData(ModAttachments.SKILL).isUnlocked(jutsu)) {
             // Без свитка невыученная техника не складывается.
             player.displayClientMessage(Component.translatable("msg.chakrajutsu.seals_unknown"), true);
-            CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.4, player.getZ(), 8, 0.25, 0.1, 0.25, 0.01);
+            CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 8, 0.25, 0.1, 0.25, 0.01);
             return;
         }
         st.prepared = jutsu;
@@ -198,7 +198,7 @@ public final class JutsuServer {
         if (side != st.wallSide) {
             // Тот же перенос ступней, что сделал клиент: на стену, на потолок и обратно (хитбокс поворачивается).
             net.minecraft.world.phys.Vec3 to = (flags & MovementStatePayload.EDGE) == 0 ? null
-                    : net.chakrajutsu.chakra.WallState.overAhead(player, player.position(), st.wallSide - 1, side - 1);
+                    : net.chakrajutsu.chakra.WallState.overAhead(player, player.position(), st.wallSide - 1, side - 1, (flags & MovementStatePayload.INNER) != 0);
             if (to == null) to = net.chakrajutsu.chakra.WallState.transition(player, player.position(), st.wallSide - 1, side - 1);
             st.wallSide = side;
             player.setPos(to);
@@ -229,7 +229,7 @@ public final class JutsuServer {
                 // Осечка: половина влитой чакры рассеивается, остальное возвращается.
                 chakra.regenSpirit(infused * jutsu.costFactor(player) * 0.5f);
                 player.displayClientMessage(Component.translatable("msg.chakrajutsu.misfire"), true);
-                CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.4, player.getZ(), 14, 0.3, 0.2, 0.3, 0.03);
+                CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 14, 0.3, 0.2, 0.3, 0.03);
                 player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.9f);
                 return;
             }
@@ -238,7 +238,7 @@ public final class JutsuServer {
         } else {
             // Чакры не хватило: она рассеивается, техника не выходит.
             player.displayClientMessage(Component.translatable("msg.chakrajutsu.not_enough_chakra"), true);
-            CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.4, player.getZ(), 10, 0.3, 0.2, 0.3, 0.02);
+            CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 10, 0.3, 0.2, 0.3, 0.02);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.5f, 1.2f);
         }
     }
@@ -366,8 +366,8 @@ public final class JutsuServer {
             boolean training = player.getData(ModAttachments.SKILL).training() == st.prepared;
             st.reset();
             player.displayClientMessage(Component.translatable(training ? "msg.chakrajutsu.unstable_training" : "msg.chakrajutsu.unstable"), true);
-            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getEyeY() - 0.5, player.getZ(), 24, 0.4, 0.3, 0.4, 0.12);
-            CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getEyeY() - 0.5, player.getZ(), 12, 0.3, 0.2, 0.3, 0.05);
+            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + player.getEyeHeight() - 0.5, player.getZ(), 24, 0.4, 0.3, 0.4, 0.12);
+            CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.5, player.getZ(), 12, 0.3, 0.2, 0.3, 0.05);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.8f);
             return;
@@ -382,7 +382,7 @@ public final class JutsuServer {
         // Вместо шкалы — ощущение: чем больше влито, тем плотнее свечение у рук.
         if (level.getGameTime() % 3 == 0) {
             int count = 1 + (int) (st.infused / 10f);
-            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getEyeY() - 0.6, player.getZ(),
+            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + player.getEyeHeight() - 0.6, player.getZ(),
                     count, 0.25, 0.2, 0.25, 0.005);
         }
     }

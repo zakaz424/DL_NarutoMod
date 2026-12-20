@@ -111,6 +111,20 @@ public final class WallState {
         return new AABB(Math.min(x0, x1), feet.y - HALF, Math.min(z0, z1), Math.max(x0, x1), feet.y + HALF, Math.max(z0, z1));
     }
 
+    /** Сдвиг, заданный для стоящего на полу (y — вверх от ступней), — для стоящего на этой стене или потолке: y — от неё. */
+    public static Vec3 turn(Vec3 v, int side) {
+        if (side < 0) return v;
+        return new Vec3(WallFrame.turn(WallFrame.up(-1), WallFrame.up(side), new org.joml.Vector3f(1, 0, 0)).transform(v.toVector3f()));
+    }
+
+    /** Куда повёрнут корпус (градусы), если мысленно поставить игрока на пол: вместе с turn даёт место у его тела на любой опоре. */
+    public static float bodyYaw(Player p) {
+        int side = side(p);
+        if (side < 0) return p.yBodyRot;
+        var look = WallFrame.turn(WallFrame.up(-1), WallFrame.up(side), new org.joml.Vector3f(1, 0, 0)).conjugate().transform(p.getLookAngle().toVector3f());
+        return (float) Math.toDegrees(Math.atan2(-look.x, look.z));
+    }
+
     public static Vec3 eye(Vec3 feet, int side) {
         return feet.add(out(side).scale(EYE));
     }
@@ -145,8 +159,8 @@ public final class WallState {
     private static final double INSET = 0.1, PAST = 0.9;
 
     /**
-     * Дошёл до края грани или упёрся в соседний блок и идёт дальше: точка ступней на следующей грани или null, если её там нет.
-     * from, to — стороны (−1 — верх блока, обычная стойка). Считают и клиент, и сервер — с одной и той же позиции.
+     * Дошёл до края грани и идёт дальше: точка ступней на следующей грани или null, если её там нет.
+     * from, to — стороны (−1 — верх блока, обычная стойка).
      */
     public static Vec3 over(Entity e, Vec3 feet, int from, int to) {
         Direction in = from < 0 ? Direction.DOWN : into(from), next = to < 0 ? Direction.DOWN : into(to);
@@ -156,15 +170,25 @@ public final class WallState {
         Vec3 back = new Vec3(next.getStepX(), next.getStepY(), next.getStepZ());
         var hit = e.level().clip(new net.minecraft.world.level.ClipContext(deep.subtract(back.scale(0.05)), deep.add(back.scale(PAST)),
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
-        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.isInside() || hit.getDirection() != next.getOpposite()) return inner(e, feet, from, to);
+        if (hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK || hit.isInside() || hit.getDirection() != next.getOpposite()) return null;
         return to == CEILING ? hit.getLocation().add(0, -0.001, 0) : hit.getLocation();
     }
 
-    /** Насколько клиент мог уйти за край дальше, чем уже знает сервер: шаг бега по стене с запасом. */
-    private static final double AHEAD = 0.3;
+    /**
+     * Насколько клиент мог уйти за край дальше, чем уже знает сервер: шаг самого быстрого бега по стене с запасом. Не нашёл грань — сервер ставил
+     * игрока не туда и отбрасывал назад, а тот снова бежал к краю: экран качало между двумя гранями.
+     */
+    private static final double AHEAD = 1.2;
 
-    /** То же для сервера: последний шаг клиента за край до него мог ещё не дойти — пробует и чуть дальше по ходу. */
-    public static Vec3 overAhead(Entity e, Vec3 feet, int from, int to) {
+    /**
+     * То же для сервера: последний шаг клиента до него мог ещё не дойти — смотрит и дальше по ходу. inner — клиент не зашёл за край, а упёрся
+     * в соседний блок: искать надо в другую сторону.
+     */
+    public static Vec3 overAhead(Entity e, Vec3 feet, int from, int to, boolean inner) {
+        if (inner) {
+            Vec3 at = inner(e, feet, from, to, PAST + AHEAD);
+            return at != null && fits(e, at, to) ? at : null;
+        }
         Direction next = to < 0 ? Direction.DOWN : into(to);
         for (double more = 0; more <= AHEAD; more += 0.05) {
             Vec3 at = over(e, feet.add(-next.getStepX() * more, -next.getStepY() * more, -next.getStepZ() * more), from, to);
@@ -174,11 +198,15 @@ public final class WallState {
     }
 
     /** Внутренний угол: со стены — на стену соседнего блока, в которую упёрся; тело по высоте не сдвигается. */
-    private static Vec3 inner(Entity e, Vec3 feet, int from, int to) {
+    public static Vec3 inner(Entity e, Vec3 feet, int from, int to) {
+        return inner(e, feet, from, to, PAST);
+    }
+
+    private static Vec3 inner(Entity e, Vec3 feet, int from, int to, double reach) {
         if (from < 0 || to < 0 || from == CEILING || to == CEILING) return null;
         Direction next = into(to);
         Vec3 start = feet.add(out(from).scale(HALF + 0.01));
-        var hit = e.level().clip(new net.minecraft.world.level.ClipContext(start, start.add(next.getStepX() * PAST, 0, next.getStepZ() * PAST),
+        var hit = e.level().clip(new net.minecraft.world.level.ClipContext(start, start.add(next.getStepX() * reach, 0, next.getStepZ() * reach),
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && !hit.isInside() && hit.getDirection() == next.getOpposite() ? hit.getLocation() : null;
     }

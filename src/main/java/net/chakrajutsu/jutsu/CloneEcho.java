@@ -12,10 +12,17 @@ import net.chakrajutsu.entity.CloneEntity;
  * считают только игроков. Ауру щита двойнику рисует клиент (ShieldAura).
  */
 final class CloneEcho {
-    /** Частицы у игрока и такие же, на том же месте относительно тела, у каждого его двойника. Параметры — как у sendParticles. */
+    /**
+     * Частицы у игрока и такие же, на том же месте относительно тела, у каждого его двойника. Параметры — как у sendParticles, а место и разброс — как
+     * для стоящего на полу: на стене и потолке они поворачиваются вместе с телом, иначе «над ступнями» оказывалось бы сбоку вдоль стены.
+     */
     static void particles(ServerPlayer p, ParticleOptions type, double x, double y, double z, int count, double dx, double dy, double dz, double speed) {
         ServerLevel level = p.serverLevel();
-        level.sendParticles(type, x, y, z, count, dx, dy, dz, speed);
+        int side = net.chakrajutsu.chakra.WallState.side(p);
+        Vec3 own = net.chakrajutsu.chakra.WallState.turn(new Vec3(x, y, z).subtract(p.position()), side).add(p.position());
+        Vec3 wide = net.chakrajutsu.chakra.WallState.turn(new Vec3(dx, dy, dz), side);
+        level.sendParticles(type, own.x, own.y, own.z, count, count == 0 ? wide.x : Math.abs(wide.x), count == 0 ? wide.y : Math.abs(wide.y),
+                count == 0 ? wide.z : Math.abs(wide.z), speed);
         for (CloneEntity clone : CloneEntity.of(p)) {
             // Двойник смотрит в свою сторону: место поворачивается вместе с ним.
             float turn = (float) Math.toRadians(p.yBodyRot - clone.yBodyRot);

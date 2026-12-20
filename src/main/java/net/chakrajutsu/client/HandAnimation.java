@@ -156,7 +156,7 @@ public final class HandAnimation {
         }
         if (event.getHand() == InteractionHand.MAIN_HAND && charges(player) && player.getRandom().nextFloat() < 0.6f) {
             // Чакра течёт в оружие: синие искры вдоль него.
-            Vec3 look = player.getViewVector(event.getPartialTick()), right = look.cross(new Vec3(0, 1, 0)).normalize();
+            Vec3 look = player.getViewVector(event.getPartialTick()), right = look.cross(overhead(player)).normalize();
             boolean main = !player.getMainHandItem().isEmpty() == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT);
             double up = player.getRandom().nextDouble();
             Vec3 at = player.getEyePosition(event.getPartialTick()).add(look.scale(0.8)).add(right.scale((main ? 1 : -1) * (0.5 - 0.1 * up)))
@@ -196,7 +196,7 @@ public final class HandAnimation {
             if (player.getRandom().nextFloat() < 0.5f) {
                 Vec3 eye = player.getEyePosition(event.getPartialTick());
                 Vec3 look = player.getViewVector(event.getPartialTick());
-                Vec3 at = eye.add(look.scale(0.6)).add(0, -0.3, 0);
+                Vec3 at = eye.add(look.scale(0.6)).add(overhead(player).scale(-0.3));
                 player.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x + (player.getRandom().nextDouble() - 0.5) * 0.2,
                         at.y, at.z + (player.getRandom().nextDouble() - 0.5) * 0.2, 0, 0.01, 0);
             }
@@ -209,8 +209,8 @@ public final class HandAnimation {
             if (player.getRandom().nextFloat() < 0.6f) {
                 Vec3 eye = player.getEyePosition(event.getPartialTick());
                 Vec3 look = player.getViewVector(event.getPartialTick());
-                Vec3 right = look.cross(new Vec3(0, 1, 0)).normalize();
-                Vec3 at = eye.add(look.scale(0.55)).add(right.scale(0.08)).add(0, -0.18, 0);
+                Vec3 right = look.cross(overhead(player)).normalize();
+                Vec3 at = eye.add(look.scale(0.55)).add(right.scale(0.08)).add(overhead(player).scale(-0.18));
                 player.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x + (player.getRandom().nextDouble() - 0.5) * 0.1,
                         at.y + (player.getRandom().nextDouble() - 0.5) * 0.1, at.z + (player.getRandom().nextDouble() - 0.5) * 0.1, 0, 0.015, 0);
             }
@@ -327,9 +327,10 @@ public final class HandAnimation {
         PlayerModel<AbstractClientPlayer> m = event.getRenderer().getModel();
         // Лотос: прямые ноги прячем, скрещённые рисует слой.
         if (BodyPose.sit(player) > 0.5f) m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = false;
-        if (poseOf(player)[0] == 0 && BodyPose.run(player) <= 0.02f) return;
-        // Ванильные руки не рисуем: их нарисует слой в позе печати.
-        m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
+        int mode = poseOf(player)[0];
+        if (mode == HandPosePayload.NONE) return;
+        // Руки в печати рисует слой: у них свои кисти.
+        if (mode != HandPosePayload.GRAB) m.leftArm.visible = m.rightArm.visible = m.leftSleeve.visible = m.rightSleeve.visible = false;
         int grab = grabSide(player);
         if (grab >= 0 && grab != net.chakrajutsu.chakra.WallState.CEILING && BodyPose.run(player) <= 0.02f) {
             m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = false;
@@ -357,6 +358,73 @@ public final class HandAnimation {
             event.getEntity().yBodyRot = savedBody;
             event.getEntity().yBodyRotO = savedBodyO;
         }
+    }
+
+    /** Рука у рта при еде на бегу, по игрокам: правая, левая (0…1), время прошлого кадра. */
+    private static final java.util.Map<Integer, float[]> EATING = new java.util.HashMap<>();
+
+
+    /**
+     * Руки в беге ниндзя и в зацепе. Ставятся на самой модели (PlayerModelMixin), а не в слое: предмет в руке и броня рисуются раньше нашего слоя
+     * и берут руку с модели — иначе они остаются там, где рука была бы у ванильного бегуна.
+     */
+    public static void arms(PlayerModel<?> m, net.minecraft.world.entity.player.Player player) {
+        if (!(player instanceof AbstractClientPlayer p) || !MoveAnim.drawing(p)) return;
+        int mode = poseOf(p)[0];
+        if (mode == HandPosePayload.GRAB) {
+            float climb = p == Minecraft.getInstance().player ? Math.max(0f, ClientMovement.climb()) : 0f;
+            grabArms(m, grabSide(p) == net.chakrajutsu.chakra.WallState.CEILING, climb, turned(p));
+        } else if (mode == HandPosePayload.NONE && BodyPose.run(p) > 0.02f && !KunaiStance.active(p)) {
+            boolean using = p.isUsingItem(), right = using && (p.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND) == (p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT);
+            net.minecraft.world.item.UseAnim use = using ? p.getUseItem().getUseAnimation() : net.minecraft.world.item.UseAnim.NONE;
+            boolean eats = use == net.minecraft.world.item.UseAnim.EAT || use == net.minecraft.world.item.UseAnim.DRINK;
+            long now = net.minecraft.Util.getMillis();
+            float[] lift = EATING.computeIfAbsent(p.getId(), k -> new float[]{0f, 0f, now % 1_000_000});
+            float step = Math.min(1f, Math.max(0f, now % 1_000_000 - lift[2]) / 120f);
+            lift[2] = now % 1_000_000;
+            lift[0] += ((eats && right ? 1f : 0f) - lift[0]) * step;
+            lift[1] += ((eats && !right ? 1f : 0f) - lift[1]) * step;
+            // Лук, арбалет, щит, труба: рука (или обе) остаётся в своей позе, назад не уходит.
+            boolean both = m.rightArmPose.isTwoHanded() || m.leftArmPose.isTwoHanded(), busy = using && !eats;
+            runArms(m, BodyPose.run(p), both || busy && right, both || busy && !right, lift[0], lift[1], (float) Math.sin(now / 45.0));
+        } else return;
+        m.rightSleeve.copyFrom(m.rightArm);
+        m.leftSleeve.copyFrom(m.leftArm);
+    }
+
+    /** Бег ниндзя: руки вытянуты назад (~75°) и чуть разведены; переход от ванильной позы. Занятая рука остаётся как есть, жующая — у рта. */
+    static void runArms(PlayerModel<?> m, float run, boolean rightBusy, boolean leftBusy, float rightEats, float leftEats, float chew) {
+        for (int side = 1; side >= -1; side -= 2) {
+            if (side > 0 ? rightBusy : leftBusy) continue;
+            ModelPart arm = side > 0 ? m.rightArm : m.leftArm;
+            float eat = side > 0 ? rightEats : leftEats;
+            toward(arm, run, 1.3f, 0f, 0.18f * side);
+            toward(arm, eat, -1.75f + m.head.xRot * 0.8f + 0.05f * chew, -0.62f * side + m.head.yRot * 0.8f, 0f);
+        }
+    }
+
+    /** Зацеп: руки вцепились в стену над головой; взбирается на уступ — опираются о край и выжимают тело наверх; под блоком — прямо вверх. */
+    static void grabArms(PlayerModel<?> m, boolean ceiling, float climb, float turn) {
+        if (ceiling) {
+            toward(m.rightArm, 1f, -3.1f, 0f, 0.08f);
+            toward(m.leftArm, 1f, -3.1f, 0f, -0.08f);
+            return;
+        }
+        float x = -2.95f + 2.45f * climb;
+        // Отвернулся от стены: ближняя к ней рука держится и тянется вбок, дальняя отпущена и висит.
+        float right = Math.max(0f, turn), left = Math.max(0f, -turn);
+        toward(m.rightArm, 1f, x, -0.12f, 0.12f);
+        toward(m.rightArm, right, 0.1f, 0f, 0.15f);
+        toward(m.rightArm, left, m.rightArm.xRot, m.rightArm.yRot, -0.35f);
+        toward(m.leftArm, 1f, x, 0.12f, -0.12f);
+        toward(m.leftArm, left, 0.1f, 0f, -0.15f);
+        toward(m.leftArm, right, m.leftArm.xRot, m.leftArm.yRot, 0.35f);
+    }
+
+    private static void toward(ModelPart part, float w, float x, float y, float z) {
+        part.xRot += (x - part.xRot) * w;
+        part.yRot += (y - part.yRot) * w;
+        part.zRot += (z - part.zRot) * w;
     }
 
     @SubscribeEvent
@@ -387,33 +455,11 @@ public final class HandAnimation {
                 KunaiStance.render(ps, buffers, light, player, m);
                 return;
             }
-            if (pose[0] == 0) {
-                float run = BodyPose.run(player);
-                if (run <= 0.02f) return;
-                // Бег ниндзя: руки вытянуты назад (~75°) и чуть разведены; переход от ванильной позы.
-                float back = 1.3f, spread = 0.18f;
-                set(m.rightArm, lerp(m.rightArm.xRot, back, run), lerp(m.rightArm.yRot, 0f, run), lerp(m.rightArm.zRot, spread, run));
-                set(m.leftArm, lerp(m.leftArm.xRot, back, run), lerp(m.leftArm.yRot, 0f, run), lerp(m.leftArm.zRot, -spread, run));
-                renderArms(ps, buffers, light, player, m);
-                return;
-            }
+            if (pose[0] == 0) return; // руки в беге ставит arms: их рисует сама модель
             if (pose[0] == HandPosePayload.GRAB) {
-                // Зацеп: руки вцепились в стену над головой, тело и ноги прижаты к ней.
-                // Взбирается на уступ: руки опираются о край и выжимают тело наверх.
-                if (grabSide(player) == net.chakrajutsu.chakra.WallState.CEILING) {
-                    // Висит под блоком: руки прямо вверх, ноги свободно свисают (их рисует модель).
-                    set(m.rightArm, -3.1f, 0f, 0.08f);
-                    set(m.leftArm, -3.1f, 0f, -0.08f);
-                    renderArms(ps, buffers, light, player, m);
-                    return;
-                }
-                float c = player == Minecraft.getInstance().player ? Math.max(0f, ClientMovement.climb()) : 0f;
-                float armX = lerp(-2.95f, -0.5f, c);
-                // Отвернулся от стены: ближняя к ней рука держится и тянется вбок, дальняя отпущена и висит.
+                // Под блоком ноги свободно свисают (их рисует модель), на стене — прижаты к ней.
+                if (grabSide(player) == net.chakrajutsu.chakra.WallState.CEILING) return;
                 float turn = turned(player), right = Math.max(0f, turn), left = Math.max(0f, -turn);
-                set(m.rightArm, lerp(armX, 0.1f, right), lerp(-0.12f, 0f, right), lerp(lerp(0.12f, 0.15f, right), -0.35f, left));
-                set(m.leftArm, lerp(armX, 0.1f, left), lerp(0.12f, 0f, left), lerp(lerp(-0.12f, -0.15f, left), 0.35f, right));
-                renderArms(ps, buffers, light, player, m);
                 set(m.rightLeg, 0.02f, 0.1f, lerp(0.2f, 0.12f, left));
                 set(m.leftLeg, 0.1f, -0.1f, lerp(-0.07f, -0.12f, right));
                 renderLegs(ps, buffers, light, player, m);
@@ -452,24 +498,6 @@ public final class HandAnimation {
             return a + (b - a) * t;
         }
 
-        private static void renderArms(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer player,
-                                       PlayerModel<AbstractClientPlayer> m) {
-            m.rightSleeve.copyFrom(m.rightArm);
-            m.leftSleeve.copyFrom(m.leftArm);
-            ResourceLocation skin = player.getSkin().texture();
-            int overlay = LivingEntityRenderer.getOverlayCoords(player, 0f);
-            VertexConsumer solid = buffers.getBuffer(RenderType.entitySolid(skin));
-            for (ModelPart arm : new ModelPart[]{m.rightArm, m.leftArm}) {
-                arm.visible = true;
-                arm.render(ps, solid, light, overlay);
-            }
-            VertexConsumer wear = buffers.getBuffer(RenderType.entityTranslucent(skin));
-            boolean showSleeves = player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_SLEEVE);
-            for (ModelPart sleeve : new ModelPart[]{m.rightSleeve, m.leftSleeve}) {
-                sleeve.visible = showSleeves;
-                if (showSleeves) sleeve.render(ps, wear, light, overlay);
-            }
-        }
 
         /** Руки с отдельными кистями: предплечья в позе модели, кисти повёрнуты в запястье на печать. */
         private static void renderSplit(PoseStack ps, MultiBufferSource buffers, int light, PlayerSkin look, boolean sleeves, int overlay,
@@ -513,4 +541,9 @@ public final class HandAnimation {
     }
 
     private HandAnimation() {}
+
+    /** Где у него «над головой»: на стене и потолке — от них. */
+    private static Vec3 overhead(net.minecraft.world.entity.player.Player p) {
+        return net.chakrajutsu.chakra.WallState.turn(new Vec3(0, 1, 0), net.chakrajutsu.chakra.WallState.side(p));
+    }
 }

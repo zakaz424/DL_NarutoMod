@@ -26,6 +26,8 @@ public record MovementStatePayload(int flags) implements CustomPacketPayload {
     public static final int EDGE = 1 << 17;
     /** Биты 18–21: порция чакры на движение — щелчки колеса + PORTION_ZERO (0 — клиент её не прислал, обычная). */
     public static final int PORTION_SHIFT = 18, PORTION_MASK = 15, PORTION_ZERO = 9;
+    /** Бит 22: вместе с EDGE — не зашёл за край, а упёрся в соседний блок (WallState.inner). */
+    public static final int INNER = 1 << 22;
     public static final Type<MovementStatePayload> TYPE = new Type<>(ChakraJutsuMod.id("movement_state"));
     public static final StreamCodec<ByteBuf, MovementStatePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MovementStatePayload::flags, MovementStatePayload::new);

@@ -237,7 +237,7 @@ public final class Mobility {
         float held = Math.max(st.hand, st.weapon);
         long now = p.level().getGameTime();
         if (held > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
-            Vec3 at = handPos(p, st.handCharging && !arms);
+            Vec3 at = hand(p, st.handCharging && !arms);
             int n = 1 + (int) (held / 15f);
             // Заряжено оружие — светится оно, а не только ладонь.
             double along = st.weapon < st.hand ? 0.06 : 0.16;
@@ -268,7 +268,12 @@ public final class Mobility {
 
     /** Где ведущая (правая) рука: поднята перед грудью при печати, иначе опущена сбоку. */
     public static Vec3 handPos(ServerPlayer p, boolean raised) {
-        double yaw = Math.toRadians(p.yBodyRot);
+        return net.chakrajutsu.chakra.WallState.turn(hand(p, raised).subtract(p.position()), net.chakrajutsu.chakra.WallState.side(p)).add(p.position());
+    }
+
+    /** То же, будто он стоит на полу: на стену это место поворачивает CloneEcho. */
+    private static Vec3 hand(ServerPlayer p, boolean raised) {
+        double yaw = Math.toRadians(net.chakrajutsu.chakra.WallState.bodyYaw(p));
         Vec3 fwd = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
         return raised ? p.position().add(fwd.scale(0.42)).add(right.scale(0.1)).add(0, 1.3, 0)
@@ -360,12 +365,14 @@ public final class Mobility {
     }
 
     /**
-     * Стоит на воде на чакре: для сервера он в воздухе, и без этого весь свой тик проваливался бы всё быстрее — под водой оказывались бы его глаза,
-     * прицел и всё, что он выпускает. Вверх (отпрыгнул, подбросило) — не трогает.
+     * Стоит на воде на чакре, на стене или держится за край: для сервера он в воздухе, и без этого весь свой тик проваливался бы всё быстрее — под водой
+     * или ниже по стене оказывались бы его глаза, прицел, частицы и всё, что он выпускает. Вверх (отпрыгнул, подбросило) — не трогает.
      */
     @SubscribeEvent
     public static void onTickPre(net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || !p.getData(ModAttachments.CAST).waterWalking) return;
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        CastState st = p.getData(ModAttachments.CAST);
+        if (!st.waterWalking && st.wallSide == 0 && st.grabSide == 0) return;
         Vec3 v = p.getDeltaMovement();
         if (v.y < 0) p.setDeltaMovement(v.x, 0, v.z);
     }

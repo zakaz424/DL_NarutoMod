@@ -19,6 +19,7 @@ import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.JumpPath;
 import net.chakrajutsu.chakra.Limbs;
 import net.chakrajutsu.chakra.WallState;
+import net.chakrajutsu.chakra.WallStep;
 import net.chakrajutsu.network.MoveBoostPayload;
 import net.chakrajutsu.network.MovementStatePayload;
 import net.neoforged.api.distmarker.Dist;
@@ -669,14 +670,16 @@ public final class ClientMovement {
         float f = inForward, s = inStrafe;
         if (p.input.shiftKeyDown) f = s = 0f; // висеть
         Vec3 move = BodyPose.wallMove(p, wallSide, f, s);
-        move = upToEdge(p, side, ceiling, move.scale(WallState.pace(p, Minecraft.getInstance().options.keySprint.isDown())));
+        move = WallStep.upToEdge(p, wallSide, move.scale(WallState.pace(p, Minecraft.getInstance().options.keySprint.isDown())));
 
         if (ceiling) {
             if (!ceilingAt(p)) {
                 if (turnEdge(p, wallSide, way(p, move))) return;
-                detach(p, move.scale(0.6)); // потолок кончился — падение
-                wallCooldown = 10;
-                return;
+                if (!WallStep.gap(p, wallSide)) {
+                    detach(p, move.scale(0.6)); // потолок кончился — падение
+                    wallCooldown = 10;
+                    return;
+                }
             }
             if (p.horizontalCollision && move.lengthSqr() > 1.0E-4) {
                 // Упёрся в стену, идя по потолку, — переходит на неё и спускается.
@@ -708,10 +711,12 @@ public final class ClientMovement {
         if (turnInner(p, move)) return;
         if (!wallAt(p, side)) {
             if (turnEdge(p, wallSide, way(p, move))) return;
-            // Дальше идти некуда (на новой грани не хватает места): наверху — запрыгнуть на край, иначе — падение.
-            detach(p, move.y > 0.01 ? out.scale(-0.25).add(0, 0.45, 0) : p.getDeltaMovement());
-            wallCooldown = 10;
-            return;
+            if (!WallStep.gap(p, wallSide)) { // ямку в блок шириной перешагивает
+                // Дальше идти некуда (на новой грани не хватает места): наверху — запрыгнуть на край, иначе — падение.
+                detach(p, move.y > 0.01 ? out.scale(-0.25).add(0, 0.45, 0) : p.getDeltaMovement());
+                wallCooldown = 10;
+                return;
+            }
         }
         if ((p.onGround() && move.y < -0.01) || move.y < -0.01 && waterUnder(p, out) || !p.level().noCollision(p, WallState.below(p.position(), wallSide))) {
             // Спустился низко (до земли меньше 1,4 от линии тела): встаёт на землю вертикально, камера плавно возвращается.
@@ -720,7 +725,7 @@ public final class ClientMovement {
             return;
         }
         // Лёгкий прижим к стене (хитбокс и так упирается в неё); гравитацию гасит то, что скорость задаётся каждый тик.
-        p.setDeltaMovement(move.add(out.scale(-0.02)));
+        p.setDeltaMovement(WallStep.gap(p, wallSide) ? move : move.add(out.scale(-0.02))); // над ямкой не прижимается: затянуло бы в неё
         p.resetFallDistance();
         wall = true;
         wallFeedback(p, side, move.length() > 0.01);
@@ -744,22 +749,19 @@ public final class ClientMovement {
 
     /** Упёрся на стене в соседний блок сбоку: переходит на его стену. */
     private static boolean turnInner(LocalPlayer p, Vec3 move) {
-        Vec3 flat = new Vec3(move.x, 0, move.z);
-        if (flat.length() < 0.01) return false;
-        Direction d = Direction.getNearest(flat.x, 0, flat.z);
-        if (d.getAxis() == WallState.into(wallSide).getAxis() || p.level().noCollision(p, p.getBoundingBox().deflate(0.01).move(d.getStepX() * 0.06, 0, d.getStepZ() * 0.06))) return false;
-        int next = d.get2DDataValue();
-        Vec3 feet = WallState.over(p, p.position(), wallSide, next);
-        if (feet == null || !WallState.fits(p, feet, next)) return false;
-        stepOver(p, next, feet);
+        WallStep.To to = WallStep.inner(p, wallSide, move);
+        if (to == null) return false;
+        stepOver(p, to);
         p.setDeltaMovement(Vec3.ZERO);
         return true;
     }
 
     /** Переход на соседнюю грань: ступни — в feet, взгляд относительно тела прежний. */
-    private static void stepOver(LocalPlayer p, int side, Vec3 feet) {
-        Vec3 moved = p.position().subtract(feet);
+    private static void stepOver(LocalPlayer p, WallStep.To to) {
+        int side = to.side();
+        Vec3 feet = to.feet(), moved = p.position().subtract(feet);
         edge = true;
+        inner = to.inner();
         wallSide = side;
         wall = side >= 0;
         crest = side < 0;
@@ -784,6 +786,8 @@ public final class ClientMovement {
 
     /** Последняя смена опоры — переход через край (сервер повторит его так же). */
     private static boolean edge;
+    /** Последний такой переход — в соседний блок, в который упёрся. */
+    private static boolean inner;
     /** Вышел со стены на верх блока и идёт по нему шагом: у другого края не упадёт, а пойдёт вниз по стене. */
     private static boolean crest;
 
@@ -809,33 +813,17 @@ public final class ClientMovement {
      * Взгляд относительно тела не меняется, поэтому «вперёд» остаётся «вперёд».
      */
     private static boolean turnEdge(LocalPlayer p, int from, Vec3 way) {
+        WallStep.To to = WallStep.edge(p, from, way);
+        if (to == null) return false;
         Direction in = from < 0 ? Direction.DOWN : WallState.into(from);
-        double best = 2;
-        for (int i = 0; i < 2; i++) {
-            // Сначала сторона, куда идёт быстрее, потом другая (у угла блока).
-            Direction to = null;
-            double most = 0.01;
-            for (Direction d : Direction.values()) {
-                double v = way.x * d.getStepX() + way.y * d.getStepY() + way.z * d.getStepZ();
-                if (d.getAxis() == in.getAxis() || v <= most || v >= best) continue;
-                to = d;
-                most = v;
-            }
-            if (to == null) return false;
-            best = most;
-            int side = to == Direction.UP ? -1 : to == Direction.DOWN ? WallState.CEILING : to.getOpposite().get2DDataValue();
-            Vec3 feet = WallState.over(p, p.position(), from, side);
-            if (feet == null || !WallState.fits(p, feet, side)) continue;
-            stepOver(p, side, feet);
-            // На верху блока — обычный шаг дальше от края, на стене скорость задаёт следующий тик.
-            p.setDeltaMovement(side < 0 ? new Vec3(in.getStepX() * 0.1, -0.08, in.getStepZ() * 0.1) : Vec3.ZERO);
-            if (side < 0) {
-                p.setOnGround(true);
-                wallCooldown = 10;
-            }
-            return true;
+        stepOver(p, to);
+        // На верху блока — обычный шаг дальше от края, на стене скорость задаёт следующий тик.
+        p.setDeltaMovement(to.side() < 0 ? new Vec3(in.getStepX() * 0.1, -0.08, in.getStepZ() * 0.1) : Vec3.ZERO);
+        if (to.side() < 0) {
+            p.setOnGround(true);
+            wallCooldown = 10;
         }
-        return false;
+        return true;
     }
 
     /** Встал на стену: «низ» — в стену, ступни на её поверхности, хитбокс повёрнут (WallState). */
@@ -892,21 +880,12 @@ public final class ClientMovement {
     }
     /** Твёрдый ли блок прямо над точкой (ступнями на потолке). */
     private static boolean solidAbove(LocalPlayer p, Vec3 feet) {
-        BlockPos pos = BlockPos.containing(feet.x, feet.y + 0.1, feet.z);
-        return !p.level().getBlockState(pos).getCollisionShape(p.level(), pos).isEmpty();
+        return WallStep.solidAbove(p, feet);
     }
 
     /** Есть ли потолок под ступнями (центр или любой край — как у обычного пола). */
     private static boolean ceilingAt(LocalPlayer p) {
-        return ceilingAt(p, Vec3.ZERO);
-    }
-
-    private static boolean ceilingAt(LocalPlayer p, Vec3 by) {
-        Vec3 f = p.position().add(by);
-        for (double dx : new double[]{0, -0.25, 0.25}) {
-            for (double dz : new double[]{0, -0.25, 0.25}) if (solidAbove(p, f.add(dx, 0, dz))) return true;
-        }
-        return false;
+        return WallStep.ceilingAt(p, Vec3.ZERO);
     }
 
     private static boolean solidToward(LocalPlayer p, Direction d, double y) {
@@ -2293,30 +2272,8 @@ public final class ClientMovement {
         return wallAt(p, d, 0);
     }
 
-    /** Быстрее этого за тик край грани можно проскочить: последний шаг до него короче. */
-    private static final double EDGE_STEP = 0.2;
-
-    /** Бежит быстро: у края грани шаг укорачивается, чтобы перейти на соседнюю, а не улететь мимо. */
-    private static Vec3 upToEdge(LocalPlayer p, Direction side, boolean ceiling, Vec3 move) {
-        double len = move.length();
-        for (double d = EDGE_STEP; d < len; d += EDGE_STEP / 2) {
-            Vec3 at = move.scale(d / len);
-            if (!(ceiling ? ceilingAt(p, at) : wallAt(p, side, at))) return at;
-        }
-        return move;
-    }
-
     private static boolean wallAt(LocalPlayer p, Direction d, double up) {
-        return wallAt(p, d, new Vec3(0, up, 0));
-    }
-
-    private static boolean wallAt(LocalPlayer p, Direction d, Vec3 by) {
-        double[] heights = wallSide >= 0 ? new double[]{-0.25, 0.25} : new double[]{0.2, 1.2};
-        for (double dy : heights) {
-            BlockPos pos = BlockPos.containing(p.getX() + by.x + d.getStepX() * 0.5, p.getY() + by.y + dy, p.getZ() + by.z + d.getStepZ() * 0.5);
-            if (!p.level().getBlockState(pos).getCollisionShape(p.level(), pos).isEmpty()) return true;
-        }
-        return false;
+        return WallStep.wallAt(p, d, new Vec3(0, up, 0), wallSide >= 0);
     }
 
     /** Частицы блока стены и чакры у ступней, шаги по стене. */
@@ -2519,7 +2476,7 @@ public final class ClientMovement {
                 | (water ? MovementStatePayload.WATER : 0) | (water && lava ? MovementStatePayload.LAVA : 0) | (wall ? MovementStatePayload.WALL : 0)
                 | (wall && wallSide >= 0 ? (wallSide + 1) << MovementStatePayload.SIDE_SHIFT : 0)
                 | (wall && wallRunning() ? MovementStatePayload.WALL_RUN : 0)
-                | (edge ? MovementStatePayload.EDGE : 0)
+                | (edge ? MovementStatePayload.EDGE | (inner ? MovementStatePayload.INNER : 0) : 0)
                 | (Lotus.active() ? MovementStatePayload.LOTUS : 0)
                 | (grabSide >= 0 ? (grabSide + 1) << MovementStatePayload.GRAB_SHIFT : 0)
                 | MoveAnim.flags() << MovementStatePayload.MOVE_SHIFT

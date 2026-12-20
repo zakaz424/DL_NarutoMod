@@ -29,6 +29,11 @@
 - Fixed: standing on water on chakra counted as being in the air, so a Sannin threw every kunai at once. Throws from water, from a wall and from a ledge are now the same as from the ground.
 - Training dummy: a new mode in which it neither defends nor attacks, only takes hits. What it is set to is written above its head, seen from 12 blocks and hidden during a fight.
 - Fixed: a kunai thrown while standing on water started from under the water and missed the crosshair; one thrown in a jump or a fall could start too low as well. It now leaves from your eyes.
+- Running along an uneven wall no longer jerks the screen. One-block bumps, pits and steps keep the camera level with the wall; it turns smoothly only on a real corner, ceiling or floor. The server no longer throws you back at block edges
+- Narrow one-block pits in a wall or ceiling are stepped over
+- On a wall or ceiling, chakra charging particles appear at your feet, body and hands
+- Third person: the item always stays in the hand while running with chakra and hanging from a ledge, and armour sleeves follow the arms. While eating or drinking on the run, the hand goes to the mouth; a bow, crossbow or shield keeps its usual pose
+- From a distance the sharingan drawing is slightly smaller; the glow is unchanged
 - Fixed: the journal crashed when a skill reached God of Shinobi.
 
 **RU**
@@ -58,6 +63,11 @@
 - Исправлено: стоящий на воде на чакре считался летящим, и Санин выбрасывал все кунаи разом. Теперь бросок с воды, стены и зацепа такой же, как с земли.
 - Тренировочный манекен: новый режим, в котором он не защищается и не бьёт, а только принимает удары. Что он делает, написано у него над головой: видно с 12 блоков, в бою надпись скрыта.
 - Исправлено: кунай, брошенный стоя на воде, вылетал из-под воды и мимо прицела; в прыжке и падении он тоже мог вылететь ниже, чем надо. Теперь он летит от глаз.
+- Бег по неровной стене больше не дёргает экран. Выступы, ямки и ступеньки в один блок не поворачивают камеру; плавно она поворачивается только на настоящем углу, потолке и полу. Сервер больше не отбрасывает назад на краях блоков
+- Узкие ямки в один блок на стене и потолке перешагиваются
+- На стене и потолке частицы зарядки чакры появляются у ступней, тела и рук
+- Вид от третьего лица: предмет всегда остаётся в кисти при беге на чакре и в зацепе, рукава брони идут за руками. Когда ешь или пьёшь на бегу, рука подносится ко рту; с луком, арбалетом и щитом поза обычная
+- Издалека рисунок шарингана чуть меньше, свет прежний
 - Исправлено: дневник вылетал, если умение дошло до Бога шиноби.
 
 ## 0.8.7.1-alpha

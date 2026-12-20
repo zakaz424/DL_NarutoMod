@@ -49,6 +49,8 @@ public final class EyeGlow {
     /** Ступень сияния; сетка точного рисунка; ближе NEAR блоков рисунок крупнее, дальше FAR — три точки; дальше GONE глаз не светится. */
     private static final float STEP = 0.5f, NEAR = 4f, FAR = 8f, WIDEST = 15f, GONE = 96f;
     private static final int GRID = 21;
+    /** Рисунок (не свет): вплотную крупный, от CLOSE до CLOSE + 1 блока уменьшается до DRAWN; три точки издалека — во столько же раз меньше прежнего. */
+    private static final float CLOSE = 2.5f, SMALLER = 0.8f, DRAWN = 2.7f * SMALLER;
     /** Слои: обычное смешивание, сложение света и чернила рисунка поверх всего. */
     static final int LIGHT = 0, ADD = 1, DRAWING = 2;
     /** Сколько секунд держится след за поворотом. */
@@ -197,7 +199,7 @@ public final class EyeGlow {
             if (pass != DRAWING) spot(x, y, 0f, false, 1f);
             if (far) {
                 if (pass == DRAWING) dots(x, y);
-            } else pattern(x, y, near ? 2.9f : 2.7f, near ? 1f : 0.6f);
+            } else pattern(x, y, near ? 2.9f : 2.7f, Mth.lerp(Mth.clamp(dist - CLOSE, 0f, 1f), 2.9f, DRAWN), near ? 1f : 0.6f);
             if (pass == LIGHT && sign > 0.03f) orbit(x, y);
         }
 
@@ -255,17 +257,16 @@ public final class EyeGlow {
         }
 
         /** Точный рисунок: зрачок и три томоэ; веки срезают верх и низ, к краю растворяется в сиянии. */
-        private void pattern(float x, float y, float size, float alpha) {
+        private void pattern(float x, float y, float light, float drawn, float alpha) {
             if (pass == ADD) return;
-            float s = size / GRID;
+            float s = (pass == DRAWING ? drawn : light) / GRID;
             for (int j = 0; j < GRID; j++) for (int i = 0; i < GRID; i++) {
                 float px = i - 10, py = 10 - j;
                 if (Math.abs(py) > 6) continue;
-                boolean ink = ink(px, py / 0.74f, t * 1.2f);
                 float r = Mth.sqrt(px * px + py * py) / 9.4f;
-                if (ink) {
-                    if (pass == DRAWING) flat(x + px * s, y + py * s, 4.72f, s * 1.02f, s * 1.02f, INK, 1f, 0f);
-                } else if (pass == LIGHT && r < 0.98f) {
+                if (pass == DRAWING) {
+                    if (ink(px, py / 0.74f, t * 1.2f)) flat(x + px * s, y + py * s, 4.72f, s * 1.02f, s * 1.02f, INK, 1f, 0f);
+                } else if (r < 0.98f) {
                     float e = alpha * Math.min(1f, (1 - r) * 3.2f);
                     if (e > 0.05f) flat(x + px * s, y + py * s, 4.7f, s * 1.02f, s * 1.02f, lighter(RED, 0.5f * (1 - r)), e, 0f);
                 }
@@ -291,9 +292,9 @@ public final class EyeGlow {
         private void dots(float x, float y) {
             for (int i = 0; i < 3; i++) {
                 float a = t * 1.2f + Mth.HALF_PI + i * TAU / 3;
-                dot(x, y, a, 0.74f, 0.343f);
-                dot(x, y, a - 0.3f, 0.78f, 0.312f);
-                dot(x, y, a - 0.6f, 0.84f, 0.265f);
+                dot(x, y, a, 0.74f * SMALLER, 0.343f * SMALLER);
+                dot(x, y, a - 0.3f, 0.78f * SMALLER, 0.312f * SMALLER);
+                dot(x, y, a - 0.6f, 0.84f * SMALLER, 0.265f * SMALLER);
             }
         }
 

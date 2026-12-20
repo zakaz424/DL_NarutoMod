@@ -1,0 +1,89 @@
+package net.chakrajutsu.chakra;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * Где у идущего по стене «низ». Ступни обходят каждую грань, но камера и тело держатся плоскости стены: выступ, ямка или ступенька в один блок
+ * её не меняют, иначе на неровной скале экран крутило бы на 90° туда и обратно по несколько раз в секунду. Настоящий угол, грань глубже блока,
+ * пол и потолок меняют сразу; застрял на боку выступа — тоже, через WAIT.
+ */
+public final class WallFrame {
+    /** Глубина выступа (блоков), который ещё не новая стена; сколько тиков можно простоять на его боку. */
+    private static final double BUMP = 1.1;
+    private static final int WAIT = 14;
+
+    /** Грань под ступнями и та, по которой стоит камера (−1 — пол). */
+    private int side = -1, view = -1;
+    private long since;
+    /** Поворот с пола на грань под ступнями, пройденный по всем граням по очереди: «вперёд» на каждом ребре остаётся «вперёд». */
+    private final Quaternionf path = new Quaternionf();
+
+    public int side() {
+        return side;
+    }
+
+    public int view() {
+        return view;
+    }
+
+    public Quaternionf path() {
+        return new Quaternionf(path);
+    }
+
+    /** На боку выступа: камера стоит по прежней плоскости. */
+    public boolean held() {
+        return side != view;
+    }
+
+    public static Vector3f up(int side) {
+        return side < 0 ? new Vector3f(0, 1, 0) : WallState.out(side).toVector3f();
+    }
+
+    /** Кратчайший поворот, который приводит «верх» from в to; ровно назад — вокруг flip. */
+    public static Quaternionf turn(Vector3f from, Vector3f to, Vector3f flip) {
+        float angle = (float) Math.acos(Math.max(-1f, Math.min(1f, from.dot(to))));
+        if (angle < 1.0E-3f) return new Quaternionf();
+        return new Quaternionf().rotationAxis(angle, angle > (float) Math.PI - 0.05f ? flip : from.cross(to, new Vector3f()).normalize());
+    }
+
+    /** Теперь под ступнями грань next; flip — куда он смотрит (ось кувырка пол ↔ потолок). Возвращает грань для камеры. */
+    public int update(Entity e, int next, Vector3f flip) {
+        long now = e.level().getGameTime();
+        if (next != side) {
+            path.premul(turn(up(side), up(next), flip)).normalize();
+            side = next;
+            since = now;
+        }
+        if (side != view && !(now - since < WAIT && bump(e, e.position(), side, view))) view = side;
+        return view;
+    }
+
+    /** На полу поворота нет: остаток вокруг вертикали ушёл во взгляд. */
+    public void upright() {
+        path.identity();
+    }
+
+    /** Грань side — бок выступа, ямки или ступеньки не глубже блока на стене view. */
+    public static boolean bump(Entity e, Vec3 feet, int side, int view) {
+        if (side < 0 || view < 0) return false;
+        Direction in = WallState.into(view), into = WallState.into(side);
+        if (in.getAxis() == into.getAxis()) return false;
+        Vec3 out = WallState.out(side), start = feet.add(out.scale(0.05)), deep = feet.add(out.scale(-0.1)), back = WallState.out(view);
+        BlockHitResult floor = e.level().clip(new ClipContext(start, start.add(back.scale(-BUMP)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, e));
+        if (floor.getType() != HitResult.Type.BLOCK || floor.isInside() || floor.getDirection() != in.getOpposite()) return false;
+        double left = BUMP - floor.getLocation().distanceTo(start);
+        for (double d = 0; d <= left; d += 0.05) {
+            BlockPos pos = BlockPos.containing(deep.add(back.scale(d)));
+            if (e.level().getBlockState(pos).getCollisionShape(e.level(), pos).isEmpty()) return true;
+        }
+        return false;
+    }
+}
