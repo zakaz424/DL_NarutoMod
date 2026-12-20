@@ -36,6 +36,8 @@
   "command.chakrajutsu.level.seals": "All seals",
   "command.chakrajutsu.level.techniques": "All techniques",
   "command.chakrajutsu.level.max": "Limit",
+  "command.chakrajutsu.eyes.sharingan": "%s: Sharingan on",
+  "command.chakrajutsu.eyes.off": "%s: ordinary eyes",
   "command.chakrajutsu.level.bad": "Level: academy, genin, chunin, jonin, sannin, god, max (\"chunin 50%%\" works too) or a number from 0 to 6",
   "tooltip.chakrajutsu.leg_weights": "Heavy to walk in, but your legs learn faster",
   "entity.chakrajutsu.kunai": "Kunai",

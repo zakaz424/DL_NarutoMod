@@ -20,10 +20,10 @@ import net.chakrajutsu.chakra.ModAttachments;
  * ЛКМ — бросок (KunaiThrow).
  */
 public class KunaiItem extends Item {
-    /** После короткого нажатия ПКМ отбивает не дольше стольких тиков с него; вышел из стойки — столько отдыхает. */
+    /** После короткого нажатия ПКМ отбивает не дольше стольких тиков с него; вышел из стойки — столько новая не отбивает. */
     public static final int PARRY_TICKS = 8, PARRY_REST = 12;
     /** Рука столько тиков заносит кунай и идёт дугой вперёд, потом он летит (KunaiThrow); следующий бросок не раньше THROW_REST. */
-    public static final int WINDUP_TICKS = 4, THROW_REST = 8;
+    public static final int WINDUP_TICKS = 4, THROW_REST = 4;
     /** Скорость броска (блоков в тик) и разброс: быстро и почти точно в прицел. */
     public static final float THROW_SPEED = 3.2f;
     static final float THROW_SPREAD = 0.3f;
@@ -56,13 +56,16 @@ public class KunaiItem extends Item {
         if (!level.isClientSide) {
             var st = player.getData(ModAttachments.CAST);
             st.parryFrom = level.getGameTime();
-            st.parryUntil = st.parryFrom + Access.parryTicks(player.getData(ModAttachments.CHAKRA).shuriken());
+            st.parryUntil = st.parryFrom < st.parryRest ? st.parryFrom : st.parryFrom + Access.parryTicks(player.getData(ModAttachments.CHAKRA).shuriken());
         }
         return InteractionResultHolder.consume(player.getItemInHand(hand));
     }
 
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity entity, int timeLeft) {
-        if (entity instanceof Player player && !player.getCooldowns().isOnCooldown(this)) player.getCooldowns().addCooldown(this, PARRY_REST);
+        // Отдых — только у отбивания: откат самого предмета не давал бы сразу бросить следующий кунай.
+        if (!level.isClientSide && entity instanceof Player player && !player.getCooldowns().isOnCooldown(this)) {
+            player.getData(ModAttachments.CAST).parryRest = level.getGameTime() + PARRY_REST;
+        }
     }
 }

@@ -29,15 +29,37 @@ public final class KunaiThrow {
     /** Знак в стиле броска (сервер → клиенты): кунай ушёл за спину, вторая рука бросает из-за спины. */
     public static final int BEHIND = 8;
 
+    /** Нажатый раньше времени бросок ждёт не дольше стольких тиков; столько же после броска следующий не требует заново встать в стойку. */
+    private static final int NEXT_TICKS = 12;
+
+    /** Кунай в руках: первым идёт тот, что во второй руке. */
+    private static ItemStack inHands(ServerPlayer p) {
+        return p.getOffhandItem().getItem() instanceof KunaiItem ? p.getOffhandItem() : p.getMainHandItem();
+    }
+
     public static void start(ServerPlayer p, int style) {
         CastState st = p.getData(ModAttachments.CAST);
+        long now = p.level().getGameTime();
+        if (st.faint) return;
+        if (st.throwAt != 0) { // ещё замахивается прошлым
+            st.throwNext = style;
+            st.throwNextUntil = now + NEXT_TICKS;
+            return;
+        }
         boolean charged = st.handCharging && HandStrike.weapon(p).getItem() instanceof KunaiItem;
-        ItemStack stack = charged ? HandStrike.weapon(p) : p.getUseItem();
-        if (st.throwAt != 0 || st.faint || !charged && !p.isUsingItem() || !(stack.getItem() instanceof KunaiItem kunai) || p.getCooldowns().isOnCooldown(kunai)) return;
-        st.throwAt = p.level().getGameTime() + KunaiItem.WINDUP_TICKS;
-        st.throwHand = !charged ? p.getUsedItemHand() : stack == p.getMainHandItem() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        ItemStack stack = charged ? HandStrike.weapon(p) : p.getUseItem().getItem() instanceof KunaiItem ? p.getUseItem() : now < st.throwMore ? inHands(p) : ItemStack.EMPTY;
+        if (!(stack.getItem() instanceof KunaiItem kunai)) return;
+        if (p.getCooldowns().isOnCooldown(kunai)) {
+            st.throwNext = style;
+            st.throwNextUntil = now + NEXT_TICKS;
+            return;
+        }
+        st.throwNext = -1;
+        st.throwAt = now + KunaiItem.WINDUP_TICKS;
+        st.throwMore = st.throwAt + NEXT_TICKS;
+        st.throwHand = stack == p.getMainHandItem() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         st.throwCharged = charged;
-        st.throwAir = !p.onGround();
+        st.throwAir = !net.chakrajutsu.chakra.WallState.stands(p);
         p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
         PacketDistributor.sendToPlayersTrackingEntity(p, new KunaiThrowPayload(p.getId(),
                 Math.min(Math.max(0, style), styleMost(p.getData(ModAttachments.CHAKRA).shuriken()))));
@@ -47,7 +69,19 @@ public final class KunaiThrow {
     public static void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
-        if (st.throwAt == 0 || p.level().getGameTime() < st.throwAt) return;
+        if (st.throwAt != 0 && p.level().getGameTime() >= st.throwAt) loose(p, st);
+        // Следующий, нажатый раньше времени, — сразу же, в тот же тик.
+        if (st.throwAt != 0 || st.throwNext < 0) return;
+        if (p.level().getGameTime() > st.throwNextUntil) st.throwNext = -1;
+        else if (!(inHands(p).getItem() instanceof KunaiItem k) || !p.getCooldowns().isOnCooldown(k)) {
+            int style = st.throwNext;
+            st.throwNext = -1;
+            start(p, style);
+        }
+    }
+
+    /** Замах кончился — кунай вылетает. */
+    private static void loose(ServerPlayer p, CastState st) {
         st.throwAt = 0;
         boolean charged = st.throwCharged;
         st.throwCharged = false;
@@ -57,10 +91,12 @@ public final class KunaiThrow {
         KunaiVolley.warnThrow(p);
         var chakra = p.getData(ModAttachments.CHAKRA);
         float speed = KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
+        var used = stack.getItem();
         if (KunaiVolley.release(p, stack, speed, spread)) {
+            p.awardStat(Stats.ITEM_USED.get(used));
             chakra.trainShuriken(LEARN * 2);
             p.level().playSound(null, p, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.8f, 1.4f);
-            p.awardStat(Stats.ITEM_USED.get(stack.getItem()));
+            draw(p, st.throwHand);
             return;
         }
         ThrownKunai kunai = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
@@ -75,6 +111,24 @@ public final class KunaiThrow {
         p.level().playSound(null, kunai, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.7f, 1.6f);
         p.awardStat(Stats.ITEM_USED.get(stack.getItem()));
         stack.consume(1, p);
+        draw(p, st.throwHand);
+    }
+
+    /** Бросил последний кунай из рук — в ту же руку ложится следующий: из хотбара, а если там нет — из зубов. */
+    private static void draw(ServerPlayer p, InteractionHand hand) {
+        if (!p.getItemInHand(hand).isEmpty() || inHands(p).getItem() instanceof KunaiItem) return;
+        var bag = p.getInventory();
+        for (int i = 0; i < 9; i++) {
+            ItemStack s = bag.getItem(i);
+            if (!(s.getItem() instanceof KunaiItem)) continue;
+            bag.setItem(i, ItemStack.EMPTY);
+            p.setItemInHand(hand, s);
+            return;
+        }
+        ItemStack bitten = Teeth.get(p);
+        if (!(bitten.getItem() instanceof KunaiItem)) return;
+        Teeth.set(p, ItemStack.EMPTY);
+        p.setItemInHand(hand, bitten);
     }
 
     /** Движение броска по сюрикендзюцу: с Джонина, с Санина и с Бога шиноби. */

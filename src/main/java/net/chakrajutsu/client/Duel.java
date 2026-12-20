@@ -263,7 +263,7 @@ public final class Duel {
             return;
         }
         // В воздухе (отскок, рывок, прыжок) бой клавиш не трогает: ЛКМ — снова отскок, как вне боя.
-        if (!p.onGround() && !p.isInWater()) return;
+        if (!p.onGround() && !p.isInWater() && !ClientMovement.onWater()) return;
         // В бою ванильные ЛКМ и ПКМ ничего не делают: всё на своих клавишах.
         while (mc.options.keyUse.consumeClick()) { }
         while (mc.options.keyAttack.consumeClick()) { }

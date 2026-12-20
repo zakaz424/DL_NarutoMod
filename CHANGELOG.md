@@ -5,47 +5,55 @@
 **EN**
 - The clan menu is now the mod menu. Key: K by default; also the button in the top left corner of Options, and Mods → Chakra & Jutsu → Config. Tabs: Clan, Screen (seal pictures with a preview, and switches for the crosshair hints), Blood (your own and your opponents', with a drop of the chosen colour), Keys.
 - In the lotus pose the same key opens Techniques: what you have mastered at least to Genin, with the seals in order.
-- Seal animals are redrawn: stern, black and white, each with one colour of its own. The snake has green scales, the tiger an orange brow, the dog blue eyes. The pixel hands are gone; animals and your own 3D arms remain.
+- Seal animals are redrawn: stern, black and white, each with one colour of its own. The snake is a cobra with a green hood, the tiger has an orange brow, the dog bright blue eyes, the rat yellow ones. The pixel hands are gone; animals and your own 3D arms remain.
 - Kunai throws differ by rank again: Jonin throws from behind the head, Sannin sweeps crossed arms apart, God of Shinobi strikes from above.
 - A locked-on throw now sends a kunai at every locked target as long as you have enough. Chakra in your eyes raises the number of targets: 5 without it, one more for every 5 chakra, with no upper limit.
 - A kunai in the off hand is thrown first.
 - A kunai no longer spins in flight; each one flies at its own angle.
 - You can dash to a kunai stuck in a wall, above you too, and stand on it or jump off it.
 - Chakra in a stuck kunai lasts as long as the kunai itself, 5 minutes instead of 1. Its glow and particles go out at the very moment you can no longer sense it or dash to it. The mark on it can be seen from the full dash range.
-- Ghost crosshair: while Shift or Ctrl is held, a pale second crosshair leaves the centre and settles where a chakra jump or dash would land with the current portion.
+- Ghost crosshair: while Shift or Ctrl is held, a pale second crosshair leaves the centre and settles where a chakra jump or dash would land with the current portion. It follows the real flight: lifts over obstacles, walls, ceilings and a beginner's miss. With nothing to land on it turns into four corners.
 - Throw + dash: when LMB in the kunai stance would throw and dash after it, the enemy is outlined and a small sign appears by the crosshair.
 - Icons by the crosshair are small, pale and have no bright edges. The dash dots, the portion scale and the body figure look as they did before 0.8.7.1.
 - The Shift hint appears whenever Shift would really carry you to a wall, a ceiling or a block, with no dash needed first.
-- When the legs hold less than half of their chakra and Body Flicker is not available, they blink red on the body figure.
+- When you try Body Flicker and the legs do not hold enough chakra for it, they blink red on the body figure, twice and only then.
 - Third-person view in the air combo: each fighter is seen from behind their own back, slightly to the side.
 - New mode of the training dummy: it launches you, flies after you and strikes in the air, and uses uppercuts. Parry with RMB as each strike comes. After the combo it returns to its place.
 - Teeth: any item except blocks can be held. The empty slot shows a rolled scroll. A held item is shown to the right of the hotbar.
 - Sensing can be set with `/chakrajutsu level сенсорика` (or `sensing`). Its level raises how much chakra the eyes hold, and the more they hold, the farther and brighter you see chakra and feel it being used.
-- Body Flicker behind an enemy's back: in third person (F5, both views) you now see the effect on yourself. The body streaks upwards, is gone for a moment and drops from above behind the enemy, and the camera glides after it. First person is unchanged.
+- Body Flicker behind an enemy's back: in third person (F5, both views) you now see the effect on yourself. The body streaks upwards and at once drops from above behind the enemy, all in a quarter of a second, and the camera glides after it. First person is unchanged.
 - Fixed: for other players this effect was cut short, so the drop was missing, if the player had struck or been hit just before. It could also vanish when the server corrected the world time.
+- Sharingan to try on, looks only: `/chakrajutsu eyes sharingan on` (and `off`, optionally with player names), operator level 2. The eyes glow in stepped pixels, the three tomoe turn and can be made out from afar, a fast turn of the head leaves a trail. Tomoe circle the eyes when you switch them on, and the eyes flash with every technique. Everyone sees them, on your clones too; you see your own in third person (F5). They give nothing in a fight yet.
+- A second kunai can be thrown right after the first: the pause is 0.2 s, and a click made too early is remembered and goes off by itself. When the last kunai leaves your hands, the next one is drawn from the hotbar, then from the teeth.
+- The teeth key works in inventories and chests like the vanilla off-hand key: over an item it goes to the teeth and the old one takes its place, over an empty slot the held item goes there. Over the teeth slot itself, the off-hand key and the hotbar numbers swap with those slots.
+- Fixed: standing on water on chakra counted as being in the air, so a Sannin threw every kunai at once. Throws from water, from a wall and from a ledge are now the same as from the ground.
 - Fixed: the journal crashed when a skill reached God of Shinobi.
 
 **RU**
 - Меню клана стало меню мода. Клавиша K по умолчанию; ещё оно открывается кнопкой в левом верхнем углу «Настроек» и через «Моды → Chakra & Jutsu → Настройки». Вкладки: «Клан», «Экран» (вид печатей сразу с картинками и переключатели подсказок у прицела), «Кровь» (своя и противников, рядом капля выбранного цвета), «Клавиши».
 - В позе лотоса та же клавиша открывает «Техники»: всё, что освоено хотя бы до Генина, с печатями по порядку.
-- Животные печатей нарисованы заново: строгие, чёрно-белые, у каждого один свой цвет. У змеи зелёная чешуя, у тигра рыжий лоб, у собаки голубые глаза. Пиксельные руки убраны, остались животные и свои 3D-руки.
+- Животные печатей нарисованы заново: строгие, чёрно-белые, у каждого один свой цвет. Змея — кобра с зелёным капюшоном, у тигра рыжий лоб, у собаки ярко-голубые глаза, у крысы жёлтые. Пиксельные руки убраны, остались животные и свои 3D-руки.
 - Броски куная снова разные: Джонин бросает из-за головы, Санин разводит скрещенные руки, Бог шиноби бьёт с размаха сверху.
 - Бросок со сведённым прицелом пускает кунай в каждую цель, на которой свёлся, пока хватает кунаев. Чакра в глазах даёт больше целей: без неё 5, и ещё по одной за каждые 5 чакры, без верхнего предела.
 - Кунай из второй руки летит первым.
 - Кунай не крутится в полёте: каждый летит под своим углом.
 - К кунаю в стене можно рвануть, и к тому, что выше тебя тоже. На нём можно стоять и от него можно отпрыгнуть.
 - Чакра в воткнутом кунае держится столько же, сколько лежит сам кунай: 5 минут вместо одной. Свечение и частицы гаснут ровно тогда, когда его больше нельзя почуять и рвануть к нему. Метку на нём видно со всего расстояния рывка.
-- Призрачный прицел: пока зажат Shift или Ctrl, бледное второе перекрестье уходит из центра туда, куда приземлишься прыжком или рывком на чакре с нынешней порцией.
+- Призрачный прицел: пока зажат Shift или Ctrl, бледное второе перекрестье уходит из центра туда, куда приземлишься прыжком или рывком на чакре с нынешней порцией. Считает настоящий полёт: подъём над препятствиями, стены, потолки и промах новичка. Встать не на что — вместо перекрестья четыре уголка.
 - Бросок с рывком: если ЛКМ в стойке с кунаем бросит его и рванёт следом, враг обведён, а у прицела появляется маленький значок.
 - Значки у прицела маленькие, бледные и без ярких краёв. Точки рывков, шкала порции и схема тела выглядят как до 0.8.7.1.
 - Подсказка Shift появляется всегда, когда Shift действительно унесёт к стене, потолку или блоку; рывок перед этим не нужен.
-- Когда в ногах меньше половины чакры и Шуншин недоступен, ноги на схеме тела мигают красным.
+- Попробовал Шуншин, а чакры в ногах на него не хватило — ноги на схеме тела дважды мигнут красным. В остальное время не мигают.
 - Вид от третьего лица в воздушном бою: у каждого из-за своей спины, немного сбоку.
 - Новый режим тренировочного манекена: подбрасывает, взлетает следом и бьёт в воздухе, а ещё бьёт апперкотом. Отбивай ПКМ, когда летит удар. После серии он возвращается на место.
 - Зубы: можно взять любой предмет, кроме блоков. В пустом слоте нарисован свёрнутый свиток. Предмет в зубах виден справа от хотбара.
 - Сенсорику можно прокачать командой `/chakrajutsu level сенсорика` (или `sensing`). От неё растёт, сколько чакры помещается в глаза, а чем её там больше, тем дальше и ярче видно чужую чакру и чувствуется, как её используют.
-- Шуншин за спину: от третьего лица (F5, оба вида) эффект теперь видно и на себе. Тело уносится вверх полосами, на миг пропадает и падает сверху за спиной врага, а камера плавно едет следом. От первого лица всё по-прежнему.
+- Шуншин за спину: от третьего лица (F5, оба вида) эффект теперь видно и на себе. Тело уносится вверх полосами и тут же падает сверху за спиной врага, всё за четверть секунды, а камера плавно едет следом. От первого лица всё по-прежнему.
 - Исправлено: у других игроков этот эффект обрывался и падения сверху не было видно, если прямо перед этим игрок ударил или получил удар. Ещё он мог пропасть, когда сервер поправлял время мира.
+- Шаринган на пробу, пока только внешний вид: `/chakrajutsu eyes sharingan on` (и `off`, можно добавить имена игроков), уровень оператора 2. Глаза светятся пиксельными ступенями, три томоэ вращаются и различимы издалека, за резким поворотом головы тянется след. При включении томоэ кружат вокруг глаз, а на каждой технике глаза вспыхивают. Видно всем, и на твоих клонах тоже; свои видно от третьего лица (F5). В бою они пока ничего не дают.
+- Второй кунай можно бросить сразу после первого: пауза 0,2 с, а слишком ранний клик запоминается и срабатывает сам. Ушёл последний кунай из рук — следующий берётся из хотбара, потом из зубов.
+- Клавиша зубов работает в инвентаре и сундуках, как ванильная клавиша второй руки: над предметом кладёт его в зубы, а прежний — на его место; над пустым слотом кладёт туда предмет из зубов. Над самим слотом зубов клавиша второй руки и цифры хотбара меняют его с этими слотами.
+- Исправлено: стоящий на воде на чакре считался летящим, и Санин выбрасывал все кунаи разом. Теперь бросок с воды, стены и зацепа такой же, как с земли.
 - Исправлено: дневник вылетал, если умение дошло до Бога шиноби.
 
 ## 0.8.7.1-alpha

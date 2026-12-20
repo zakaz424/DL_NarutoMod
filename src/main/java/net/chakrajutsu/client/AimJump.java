@@ -74,10 +74,14 @@ final class AimJump {
         rest = 0;
     }
 
-    /** Куда приведёт подсвеченный прыжок (ступни) или null. */
+    /** Куда на самом деле приведёт подсвеченный прыжок (ступни): у неопытного — с его промахом. null — не подсвечен. */
     static Vec3 goal() {
-        return shown == null ? null : shown.path.get(shown.path.size() - 1);
+        return shown == null ? null : goal;
     }
+
+    private static Vec3 goal;
+    /** Промах следующего прыжка на цель: куда и какая доля от наибольшего. Известен заранее, чтобы призрачный прицел не врал (JumpGhost). */
+    private static double missAngle, missFar = 0.5;
 
     /** Цель сейчас подсвечена. */
     static boolean lit() {
@@ -98,7 +102,7 @@ final class AimJump {
         double most = Access.miss(ClientState.agility, ClientState.control);
         if (most < 0.05 || found.kunai != null && found.kunai.inWall()) return found; // на кунай в стене — точно: мимо него только вниз
         Vec3 to = found.path.get(found.path.size() - 1);
-        double angle = p.getRandom().nextDouble() * Math.PI * 2, off = most * Math.sqrt(p.getRandom().nextDouble());
+        double angle = missAngle, off = most * missFar;
         for (double part = 1; part > 0.2; part /= 2) {
             Vec3 near = to.add(Math.cos(angle) * off * part, 0, Math.sin(angle) * off * part);
             Plan path = found.kunai != null ? route(p, near, kind, legs, found.reach, found.reach * CLIMB_KUNAI, found.speed, CLIMB_KUNAI)
@@ -124,6 +128,8 @@ final class AimJump {
         Plan found = find(p, kind, legs, reach, speed);
         if (found == null) return -1f;
         found = astray(p, found, kind, legs);
+        missAngle = p.getRandom().nextDouble() * Math.PI * 2;
+        missFar = Math.sqrt(p.getRandom().nextDouble());
         plan = found;
         step = 0;
         rest = 0;
@@ -344,7 +350,13 @@ final class AimJump {
         if (rest > 0) rest--;
         if (plan != null) shown = plan;
         else if (!ready) shown = null;
-        else if (p.tickCount % 2 == 0) shown = find(p, kind, legs, reach, speed);
+        else {
+            shown = find(p, kind, legs, reach, speed);
+            if (shown != null) {
+                List<Vec3> path = astray(p, shown, kind, legs).path;
+                goal = path.get(path.size() - 1);
+            }
+        }
     }
 
     @SubscribeEvent

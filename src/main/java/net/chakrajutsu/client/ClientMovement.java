@@ -16,6 +16,7 @@ import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.ChakraJutsuMod;
+import net.chakrajutsu.chakra.JumpPath;
 import net.chakrajutsu.chakra.Limbs;
 import net.chakrajutsu.chakra.WallState;
 import net.chakrajutsu.network.MoveBoostPayload;
@@ -372,7 +373,7 @@ public final class ClientMovement {
             double into = look.x * d.getStepX() + look.z * d.getStepZ();
             if (into <= most) continue;
             var box = p.getBoundingBox().deflate(0.01).move(d.getStepX() * AGAINST, 0.1, d.getStepZ() * AGAINST);
-            if (p.level().noCollision(p, box) || p.level().noCollision(p, box.move(0, LIFT_HEIGHT - 0.1, 0))) continue;
+            if (p.level().noCollision(p, box) || p.level().noCollision(p, box.move(0, net.chakrajutsu.chakra.Ledge.LIFT_HEIGHT - 0.1, 0))) continue;
             best = d;
             most = into;
         }
@@ -1078,7 +1079,6 @@ public final class ClientMovement {
 
     /** Рывок вверх, начатый вплотную к стене: летит вдоль неё, а не бьётся. С какого подъёма (доля длины) рывок — вверх. */
     private static boolean skim;
-    private static final double RISING = 0.2, STRAIGHT_UP = 0.65;
 
     static boolean skimming() {
         return skim && dashLeft > 0;
@@ -1086,78 +1086,36 @@ public final class ClientMovement {
 
     /** Стены вплотную, в которые направлен рывок вверх: скорость в них уходит в подъём. Над краем стены он снова летит вперёд. */
     private static Vec3 alongWall(LocalPlayer p, Vec3 d) {
-        skim = false;
-        if (d.y < RISING) return d;
-        double into = 0;
-        for (Vec3 side : new Vec3[]{new Vec3(Math.signum(d.x), 0, 0), new Vec3(0, 0, Math.signum(d.z))}) {
-            double v = d.dot(side);
-            if (v < 0.01 || p.level().noCollision(p, p.getBoundingBox().deflate(0.001).move(side.scale(0.15)))) continue;
-            into += v * v;
-        }
-        if (into <= 0) return d;
-        skim = true;
-        return new Vec3(d.x, Math.max(d.y, Math.min(STRAIGHT_UP, Math.sqrt(d.y * d.y + into * STRAIGHT_UP * STRAIGHT_UP))), d.z);
+        Vec3 along = net.chakrajutsu.chakra.Ledge.alongWall(p, p.getBoundingBox(), d);
+        skim = along != d;
+        return along;
     }
 
     /** Рывок вверх задел стену или потолок по пути: вдоль стены летит дальше вверх, под потолком — с той же скоростью вперёд. */
     private static boolean skims(LocalPlayer p) {
-        if (Rhythm.tempo() && !skim || dashVelocity.y <= 0) return false;
-        if (p.verticalCollision && !p.verticalCollisionBelow) {
-            double h = dashVelocity.horizontalDistance();
-            if (h < 0.2 || p.horizontalCollision) return false;
-            dashVelocity = new Vec3(dashVelocity.x, 0, dashVelocity.z).scale(dashVelocity.length() / h);
-            return true;
-        }
-        return dashVelocity.y >= RISING * dashVelocity.length();
+        Vec3 on = net.chakrajutsu.chakra.Ledge.skims(dashVelocity, p.horizontalCollision, p.verticalCollision && !p.verticalCollisionBelow, Rhythm.tempo() && !skim);
+        if (on != null) dashVelocity = on;
+        return on != null;
     }
 
     /** Сколько свободно над головой, но не больше most. */
     private static double headroom(LocalPlayer p, double most) {
-        return net.minecraft.world.entity.Entity.collideBoundingBox(p, new Vec3(0, most, 0), p.getBoundingBox().deflate(0.001), p.level(), java.util.List.of()).y;
+        return net.chakrajutsu.chakra.Ledge.headroom(p, p.getBoundingBox(), most);
     }
-
-    /** На сколько сдвинуться вбок, чтобы не зацепить головой угол блока; какой высоты проход над головой ищет. */
-    private static final double NUDGE = 0.35, NUDGE_UP = 1.5;
 
     /** Прыгает вверх, а над краем макушки угол блока: чуть отступает из-под него. */
     private static void clearCorner(LocalPlayer p) {
-        if (headroom(p, NUDGE_UP) > NUDGE_UP - 0.01) return;
-        for (double r = 0.05; r <= NUDGE; r += 0.05) {
-            for (int k = 0; k < 8; k++) {
-                Vec3 by = new Vec3(Math.signum(Math.round(Math.cos(k * Math.PI / 4) * 10)) * r, 0, Math.signum(Math.round(Math.sin(k * Math.PI / 4) * 10)) * r);
-                var at = p.getBoundingBox().deflate(0.001).move(by);
-                if (!clear(p, p.getBoundingBox(), by) || !p.level().noCollision(p, at.expandTowards(0, NUDGE_UP, 0))) continue;
-                p.setPos(p.position().add(by));
-                return;
-            }
-        }
+        Vec3 by = net.chakrajutsu.chakra.Ledge.corner(p, p.getBoundingBox());
+        if (by != Vec3.ZERO) p.setPos(p.position().add(by));
     }
 
     /** По пути над головой блок: летит под ним — ниже, зато на ту же длину и с той же скоростью. */
     private static Vec3 underRoof(LocalPlayer p, Vec3 d, double distance, int ticks) {
-        for (int pass = 0; pass < 3 && d.y > 0.01 && d.horizontalDistance() > 0.1; pass++) {
-            Vec3 step = d.scale(distance / ticks);
-            var start = p.getBoundingBox().deflate(0.001);
-            var at = start;
-            double rise = -1;
-            for (int k = 0; k < ticks; k++) {
-                double up = net.minecraft.world.entity.Entity.collideBoundingBox(p, new Vec3(0, step.y, 0), at, p.level(), java.util.List.of()).y;
-                at = at.move(0, up, 0);
-                if (up < step.y - 1.0E-4) {
-                    rise = Math.max(0, at.minY - start.minY - 0.05);
-                    break;
-                }
-                at = at.move(net.minecraft.world.entity.Entity.collideBoundingBox(p, new Vec3(step.x, 0, step.z), at, p.level(), java.util.List.of()));
-            }
-            if (rise < 0) return d;
-            double y = Math.min(d.y, rise / distance), h = Math.sqrt(Math.max(0, d.lengthSqr() - y * y)) / d.horizontalDistance();
-            d = new Vec3(d.x * h, y, d.z * h);
-        }
-        return d;
+        return net.chakrajutsu.chakra.Ledge.underRoof(p, p.getBoundingBox(), d, distance, ticks);
     }
 
     private static void fly(LocalPlayer p, Vec3 d, double distance, int ticks, boolean sameTick) {
-        if (d.y >= RISING) clearCorner(p);
+        if (d.y >= net.chakrajutsu.chakra.Ledge.RISING) clearCorner(p);
         cruiseLeast = 0;
         d = alongWall(p, underRoof(p, d, distance, ticks));
         dashVelocity = d.scale(distance / ticks);
@@ -1274,44 +1232,58 @@ public final class ClientMovement {
         boolean up = o.keyShift.isDown(), stands = (p.onGround() || water) && wallSide < 0 && legs >= Limbs.BOOST_MIN;
         boolean ready = (up || o.keySprint.isDown()) && stands && !SealWheel.active();
         double reach = dashReach(p, legs);
-        boolean rush = ready && !up || ClientEvents.charging() && !p.onGround() && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
+        boolean rush = ready && !up || ClientEvents.charging() && !p.onGround() && !water && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
         // Рывок придётся к противнику: место, где встанет, искрит; уступ при этом не светится.
         // Руки складывают печати — рывок к противнику всё равно доступен: он светится, а с зажатым Ctrl искрит и место.
         boolean seals = SealWheel.active() && stands && !up && !KunaiStance.guards(p);
         boolean enemy = (rush || seals) && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
         if (seals) TargetDash.sealTarget(p, enemy);
         if (enemy && (rush || o.keySprint.isDown())) TargetDash.mark(p);
-        boolean airs = !p.onGround() && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
+        boolean airs = !p.onGround() && !water && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
         AimJump.look(p, (stands && !up || airs) && !ready && !rush && !SealWheel.active() && !KunaiStance.guards(p), legs, reach, reach / Limbs.dashTicks(legs));
-        AimJump.preview(p, (ready || rush) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
+        // Рывок с земли летит с разгоном — на цель под прицелом он считается так же, как в onJump.
+        double far = ready && !up ? Rhythm.nextRamp(reach) : reach;
+        int natural = Limbs.dashTicks(Limbs.dashLegs(legs, p.getArmorValue())), ticks = ready && !up ? Rhythm.nextRampTicks(far, natural) : natural;
+        AimJump.preview(p, (ready || rush) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, far, far / ticks);
         // Стоит с зажатым Shift или Ctrl: где окажется, если прыгнуть сейчас.
-        if (ready && (up || !KunaiStance.guards(p)) && !Duel.active() && !Lotus.active()) ghost = enemy ? TargetDash.goal() : AimJump.goal() != null ? AimJump.goal() : landing(p, up, legs);
+        if (ready && (up || !KunaiStance.guards(p)) && !Duel.active() && !Lotus.active()) {
+            Vec3 goal = enemy ? TargetDash.goal() : AimJump.goal();
+            ghost = goal != null ? new JumpPath.End(goal, true) : enemy ? null : landing(p, up, legs);
+        }
     }
 
     /** Куда сейчас унесёт прыжок с зажатым Shift или Ctrl (ступни); null — такого прыжка не будет (JumpGhost). */
-    private static Vec3 ghost;
+    private static JumpPath.End ghost;
 
-    static Vec3 ghost() {
+    static JumpPath.End ghost() {
         return ghost;
     }
 
     /** Где приземлится прыжок (up) или рывок без цели: тот же расчёт, что в onJump, но без самого прыжка. */
-    private static Vec3 landing(LocalPlayer p, boolean up, float legs) {
-        boolean keys = inForward != 0 || inStrafe != 0;
-        float agile = ClientState.agility;
+    private static JumpPath.End landing(LocalPlayer p, boolean up, float legs) {
+        Vec3 want = want(p), from = p.position();
+        if (want.lengthSqr() > 1) want = want.normalize();
+        boolean runs = p.isSprinting() && inForward > 0 && legs() - legs > 1f, tempo = Rhythm.tempo();
+        double pace = Rhythm.nextPace(), full = Rhythm.nextGrow();
         if (!up) {
             boolean run = p.isSprinting();
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
             double distance = Rhythm.nextRamp(dashDistance(eff) * (run ? 1.3 : 1.0));
-            int ticks = Math.max(Limbs.dashTicks(eff), (int) Math.ceil(distance / Rhythm.fastest()));
-            Vec3 dir = groundDash(p, run, Rhythm.chained());
+            int ticks = Rhythm.nextRampTicks(distance, Limbs.dashTicks(eff));
+            tempo = Rhythm.nextTempo(distance, ticks);
+            Vec3 dir = groundDash(p, run, Rhythm.running());
             if (!asJump(p, run, dir, distance, ticks, legs)) {
                 Vec3 d = dir.y > 0 ? new Vec3(dir.x, dir.y * UPWARD, dir.z) : dir;
-                return net.chakrajutsu.chakra.JumpPath.dash(p.level(), p, p.position(), d, distance, ticks, keys, cruiseMax(), PLAIN_AIR, ClientState.speed, agile);
+                return JumpPath.dash(p.level(), p, from, d, distance, ticks, new JumpPath.Rules(want, 0, cruiseMax(), PLAIN_AIR, ClientState.speed,
+                        ClientState.agility, pace, full, tempo, inShift, runs, run, LIFT_BUDGET));
             }
         }
-        Leap l = leapOf(p, legs, Rhythm.nextPace());
-        return net.chakrajutsu.chakra.JumpPath.leap(p.level(), p, p.position(), l.v, l.cruise, l.least, cruiseMax(), ClientState.speed, agile, keys);
+        // Перед самим прыжком игра толкает бегущего вперёд (LivingEntity.jumpFromGround) — от этой скорости он и считается.
+        Vec3 v = p.getDeltaMovement();
+        if (p.isSprinting()) v = v.add(Vec3.directionFromRotation(0, p.getYRot()).scale(0.2));
+        Leap l = leapOf(p, v, legs, pace);
+        return JumpPath.leap(p.level(), p, from.add(net.chakrajutsu.chakra.Ledge.corner(p, p.getBoundingBox())), l.v, l.cruise, new JumpPath.Rules(want, l.least,
+                cruiseMax(), PLAIN_AIR, ClientState.speed, ClientState.agility, pace, full, tempo, inShift, runs, p.isSprinting(), liftLeft));
     }
 
     /** Направление рывка с земли: на бегу — с подбросом вверх, не в землю. Единичное. */
@@ -1501,7 +1473,6 @@ public final class ClientMovement {
         return wallSide < 0 && grabSide < 0 && reachTarget == null && (Rhythm.tempo() || Momentum.active() || dashLeft > 0 || glide || chakraRunning(p));
     }
 
-    private static final double STEP = 1.0625, STEP_MAX = 2.2;
     /** Медленнее этого (блоков в тик) рывок на уступ не переносит. */
     private static final double LEDGE_DASH = 0.5;
 
@@ -1510,9 +1481,8 @@ public final class ClientMovement {
         Vec3 want = want(p);
         return net.chakrajutsu.chakra.Ledge.ahead(p, p.getBoundingBox(), want.lengthSqr() < 1.0E-4 ? p.getLookAngle() : want);
     }
-    /** Полёт огибает препятствие впереди: на сколько тиков смотреть, какой высоты оно может быть, сколько всего поднять за полёт. */
-    private static final int LOOK_AHEAD = 8;
-    private static final double LIFT_HEIGHT = 3.25, LIFT_SPEED = 0.9, LIFT_BUDGET = 5;
+    /** Сколько блоков за полёт можно подняться над препятствиями (Ledge.lift). */
+    private static final double LIFT_BUDGET = 5;
     private static double liftLeft;
 
     /** Чтобы не упираться на скорости: заранее приподнять траекторию, а ступеньку вплотную — переступить. */
@@ -1523,40 +1493,18 @@ public final class ClientMovement {
 
     /**
      * Полёт просчитывается на несколько тиков вперёд. Впереди невысокое препятствие, а приземлиться до него не успеть —
-     * траектория плавно поднимается заранее, чтобы пройти над ним. Стена выше LIFT_HEIGHT остаётся стеной; рывок вниз
+     * траектория плавно поднимается заранее, чтобы пройти над ним. Стена выше Ledge.LIFT_HEIGHT остаётся стеной; рывок вниз
      * и Shift (зацеп) не исправляются.
      */
     private static void riseOver(LocalPlayer p) {
         Vec3 v = p.getDeltaMovement();
         double len = v.horizontalDistance();
-        if (liftLeft <= 0 || !fast(p) || inShift || len < 0.4 || p.isInWater() || p.isFallFlying() || p.onGround() && v.y <= 0
+        if (liftLeft <= 0 || !fast(p) || inShift || len < net.chakrajutsu.chakra.Ledge.LIFT_FROM || p.isInWater() || p.isFallFlying() || p.onGround() && v.y <= 0
                 || dashLeft > 0 && dashVelocity.y < -0.4) return;
-        int n = (int) Math.ceil(len / 0.8);
-        Vec3 part = new Vec3(v.x / n, 0, v.z / n);
-        var start = p.getBoundingBox();
-        var at = start;
-        double vy = v.y;
-        for (int k = 1; k <= LOOK_AHEAD; k++) {
-            double dy = net.minecraft.world.entity.Entity.collideBoundingBox(p, new Vec3(0, vy, 0), at, p.level(), java.util.List.of()).y;
-            if (vy < 0 && dy > vy + 1.0E-4) return; // раньше приземлится
-            at = at.move(0, dy, 0);
-            for (int i = 0; i < n; i++) {
-                if (!clear(p, at, part)) {
-                    double r = 0.125;
-                    while (r <= LIFT_HEIGHT && !clear(p, at.move(0, r, 0), part)) r += 0.125;
-                    double rise = at.minY + r - start.minY + 0.1;
-                    if (r > LIFT_HEIGHT || rise > LIFT_HEIGHT) return;
-                    double need = Math.min(LIFT_SPEED, rise / k);
-                    if (need > v.y) {
-                        liftLeft -= need - Math.max(0, v.y);
-                        p.setDeltaMovement(v.x, need, v.z);
-                    }
-                    return;
-                }
-                at = at.move(part);
-            }
-            if (k >= dashLeft) vy = (vy - p.getGravity() * 0.55) * Limbs.DRAG;
-        }
+        double need = net.chakrajutsu.chakra.Ledge.lift(p, p.getBoundingBox(), v, dashLeft, p.getGravity());
+        if (need <= 0 || need <= v.y) return; // 0 — поднимать незачем: падение не трогает
+        liftLeft -= need - Math.max(0, v.y);
+        p.setDeltaMovement(v.x, need, v.z);
     }
 
     /**
@@ -1567,8 +1515,8 @@ public final class ClientMovement {
     private static void stepAhead(LocalPlayer p) {
         Vec3 v = p.getDeltaMovement();
         if (!fast(p) || inShift || p.isInWater() || p.isFallFlying() || p.onGround() && v.y <= 0 && v.horizontalDistance() < 0.8) return;
-        if (v.horizontalDistance() < 0.15) return;
-        double lift = net.chakrajutsu.chakra.Ledge.step(p, p.getBoundingBox(), v, STEP, STEP_MAX);
+        if (v.horizontalDistance() < net.chakrajutsu.chakra.Ledge.STEP_FROM) return;
+        double lift = net.chakrajutsu.chakra.Ledge.step(p, p.getBoundingBox(), v, net.chakrajutsu.chakra.Ledge.STEP_UP, net.chakrajutsu.chakra.Ledge.STEP_MOST);
         if (lift <= 0) return;
         p.setPos(p.getX(), p.getY() + lift, p.getZ());
         if (v.y < 0) p.setDeltaMovement(v.x, 0, v.z);
@@ -2472,7 +2420,7 @@ public final class ClientMovement {
      * не медленнее, чем нужно, чтобы улететь дальше обычного прыжка на бегу (Limbs.JUMP_TAKEOFF, JUMP_AIR).
      */
     private static void leap(LocalPlayer p, float legs, double pace) {
-        Leap l = leapOf(p, legs, pace);
+        Leap l = leapOf(p, p.getDeltaMovement(), legs, pace);
         cruise = l.cruise;
         cruiseLeast = l.least;
         p.setDeltaMovement(l.v);
@@ -2481,8 +2429,8 @@ public final class ClientMovement {
     /** Начальная скорость прыжка, скорость полёта вперёд (0 — не держится) и ниже какой она не падает. */
     private record Leap(Vec3 v, double cruise, double least) {}
 
-    private static Leap leapOf(LocalPlayer p, float legs, double pace) {
-        Vec3 v = p.getDeltaMovement(), want = want(p);
+    private static Leap leapOf(LocalPlayer p, Vec3 v, float legs, double pace) {
+        Vec3 want = want(p);
         double cruise;
         double h = v.horizontalDistance();
         boolean ahead = inForward > 0, keys = ahead || inForward < 0 || inStrafe != 0;

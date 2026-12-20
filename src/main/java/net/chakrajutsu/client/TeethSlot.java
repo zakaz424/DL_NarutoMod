@@ -133,7 +133,44 @@ public final class TeethSlot {
     }
 
     private static void send(int kind, ItemStack s) {
-        PacketDistributor.sendToServer(new TeethActionPayload(kind, s));
+        PacketDistributor.sendToServer(new TeethActionPayload(kind, s, 0));
+    }
+
+    /**
+     * Клавиша зубов над ячейкой любого окна — как ванильная «взять во вторую руку»: предмет уходит в зубы, а в пустую ячейку ложится то, что в
+     * зубах. Над самим слотом зубов так же работают ванильные клавиши второй руки и хотбара. После окна: набираешь текст в поиске — не сработает.
+     */
+    @SubscribeEvent
+    public static void onKey(ScreenEvent.KeyPressed.Post event) {
+        if (press(event.getScreen(), k -> k.matches(event.getKeyCode(), event.getScanCode()))) event.setCanceled(true);
+    }
+
+    @SubscribeEvent
+    public static void onMouseKey(ScreenEvent.MouseButtonPressed.Pre event) {
+        if (event.getButton() > 1 && press(event.getScreen(), k -> k.matchesMouse(event.getButton()))) event.setCanceled(true);
+    }
+
+    private static boolean press(Screen screen, java.util.function.Predicate<net.minecraft.client.KeyMapping> key) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(screen instanceof AbstractContainerScreen<?> s) || mc.player == null || !s.getMenu().getCarried().isEmpty()) return false;
+        int[] at = place(screen);
+        double x = mc.mouseHandler.xpos() * mc.getWindow().getGuiScaledWidth() / mc.getWindow().getScreenWidth(),
+                y = mc.mouseHandler.ypos() * mc.getWindow().getGuiScaledHeight() / mc.getWindow().getScreenHeight();
+        if (at != null && over(s, at, x, y)) {
+            int bag = key.test(mc.options.keySwapOffhand) ? net.minecraft.world.entity.player.Inventory.SLOT_OFFHAND : -1;
+            for (int i = 0; i < 9; i++) if (key.test(mc.options.keyHotbarSlots[i])) bag = i;
+            if (bag < 0) return false;
+            PacketDistributor.sendToServer(new TeethActionPayload(TeethActionPayload.BAG, ItemStack.EMPTY, bag));
+            return true;
+        }
+        var slot = s.getSlotUnderMouse();
+        if (slot == null || !key.test(ClientSetup.TEETH)) return false;
+        if (slot.container == mc.player.getInventory()) {
+            PacketDistributor.sendToServer(new TeethActionPayload(TeethActionPayload.BAG, ItemStack.EMPTY, slot.getContainerSlot()));
+        } else if (s instanceof CreativeModeInventoryScreen) { // вещь из творческого списка: её копия — в зубы
+            if (Teeth.fits(slot.getItem())) send(TeethActionPayload.CREATIVE, slot.getItem().copyWithCount(1));
+        } else PacketDistributor.sendToServer(new TeethActionPayload(TeethActionPayload.SLOT, ItemStack.EMPTY, slot.index));
+        return true;
     }
 
     private TeethSlot() {}

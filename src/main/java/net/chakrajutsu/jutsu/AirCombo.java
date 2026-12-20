@@ -262,12 +262,12 @@ public final class AirCombo {
             switch (c.stage) {
                 case LAUNCHED -> {
                     if (!a.isAlive() || now > c.until || a.getData(ModAttachments.CAST).duelWith != d.getId()
-                            || d.onGround() && now > c.until - CATCH + GROUNDED) {
+                            || net.chakrajutsu.chakra.WallState.stands(d) && now > c.until - CATCH + GROUNDED) {
                         COMBOS.remove(a.getId()); // не догнал — серия оборвалась
                         chase(c, 0);
                         continue;
                     }
-                    if (!a.onGround() && !d.onGround() && a.distanceTo(d) <= REACH) { // догнал рывком — зависли
+                    if (!net.chakrajutsu.chakra.WallState.stands(a) && !net.chakrajutsu.chakra.WallState.stands(d) && a.distanceTo(d) <= REACH) { // догнал рывком — зависли
                         c.stage = Stage.AIR;
                         c.until = now + AIR;
                         c.last = now;
@@ -282,7 +282,7 @@ public final class AirCombo {
                     }
                 }
                 case AIR -> {
-                    if (!a.isAlive() || a.getData(ModAttachments.CAST).duelWith != d.getId() || a.onGround() || a.isInWater()) {
+                    if (!a.isAlive() || a.getData(ModAttachments.CAST).duelWith != d.getId() || net.chakrajutsu.chakra.WallState.stands(a) || a.isInWater()) {
                         COMBOS.remove(a.getId());
                         hide(c);
                         continue;
@@ -293,7 +293,7 @@ public final class AirCombo {
                         continue;
                     }
                     if (c.stage != Stage.AIR || COMBOS.get(a.getId()) != c) continue; // добивание пошло или бой кончился
-                    if (c.strikeAt == 0 && (now - c.last > (c.hits == 0 ? FIRST : WINDOW) || now > c.until || d.onGround() || d.isInWater())) { // не успел — слабое добивание
+                    if (c.strikeAt == 0 && (now - c.last > (c.hits == 0 ? FIRST : WINDOW) || now > c.until || net.chakrajutsu.chakra.WallState.stands(d) || d.isInWater())) { // не успел — слабое добивание
                         anim(a, DuelPayload.ANIM_SLAM, 0f);
                         slam(c, now, WEAK);
                         continue;
@@ -308,7 +308,7 @@ public final class AirCombo {
                     ServerLevel level = ((ServerLevel) d.level());
                     level.sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 1.0, d.getZ(), 2, 0.15, 0.3, 0.15, 0.01);
                     level.sendParticles(ParticleTypes.CRIT, d.getX(), d.getY() + 1.2, d.getZ(), 2, 0.2, 0.4, 0.2, 0.05);
-                    if (d.onGround() || d.isInWater() || now > c.until) {
+                    if (net.chakrajutsu.chakra.WallState.stands(d) || d.isInWater() || now > c.until) {
                         COMBOS.remove(a.getId());
                         if (now <= c.until) impact(c);
                         hide(c);

@@ -33,5 +33,12 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** Какие у игрока глаза (jutsu.Dojutsu): 0 — обычные. */
+    public static final Supplier<AttachmentType<Integer>> EYES = ATTACHMENTS.register("eyes",
+            () -> AttachmentType.builder(() -> 0)
+                    .serialize(com.mojang.serialization.Codec.INT, v -> v != 0)
+                    .copyOnDeath()
+                    .build());
+
     private ModAttachments() {}
 }

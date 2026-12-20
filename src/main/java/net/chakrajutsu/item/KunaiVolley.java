@@ -77,7 +77,7 @@ public final class KunaiVolley {
     public static void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
-        if (st.airThrows > 0 && (p.onGround() || p.isInWater()) && st.throwAt == 0) st.airThrows = 0;
+        if (st.airThrows > 0 && (net.chakrajutsu.chakra.WallState.stands(p) || p.isInWater()) && st.throwAt == 0) st.airThrows = 0;
         // Сводит только стойка с кунаем и зажатый Shift.
         float shuriken = p.getData(ModAttachments.CHAKRA).shuriken();
         boolean stance = Mobility.kunaiStance(p), aiming = stance && p.isShiftKeyDown() && chance(shuriken) > 0f;
@@ -215,7 +215,7 @@ public final class KunaiVolley {
         List<net.minecraft.world.item.ItemStack> pool = pool(p, held);
         CastState st0 = p.getData(ModAttachments.CAST);
         order = 0;
-        boolean air = st0.throwAir || !p.onGround();
+        boolean air = st0.throwAir || !net.chakrajutsu.chakra.WallState.stands(p);
         // По кунаю в каждую цель, на которой свёлся, — сколько бы их ни было; веером без прицела — не больше FAN_MOST.
         int marked = (int) st0.locks.values().stream().filter(v -> v >= LOCK_MIN).count(), budget = Math.min(pool.size(), FAN_MOST);
         if (air && chance > 0f) { // в прыжке кунаи делятся на несколько бросков

@@ -128,7 +128,7 @@ public final class JutsuEffects {
         }
         Vec3 v = p.getDeltaMovement();
         vanish(p, best, p.getYRot(), p.getXRot());
-        if (!p.onGround()) {
+        if (!net.chakrajutsu.chakra.WallState.stands(p)) {
             p.setDeltaMovement(v);
             p.hurtMarked = true;
         }

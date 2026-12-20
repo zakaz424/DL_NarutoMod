@@ -109,7 +109,7 @@ public final class DummyBrain {
 
     /** Подбросил — взлетает следом и бьёт в ритм; серия кончилась — обратно на место. */
     private void air(long now) {
-        if (self.mode() == DummyEntity.Mode.AIR && AirCombo.launched(self, CHASE_AFTER) instanceof LivingEntity up && !up.onGround()) {
+        if (self.mode() == DummyEntity.Mode.AIR && AirCombo.launched(self, CHASE_AFTER) instanceof LivingEntity up && !net.chakrajutsu.chakra.WallState.stands(up)) {
             self.chase(up);
             return;
         }
@@ -126,7 +126,7 @@ public final class DummyBrain {
         if (self.away() && !AirCombo.holds(self)) {
             // Последний удар отбит — падают оба рядом, и бой не кончается из-за расстояния; противник уже на земле — сразу на место.
             self.fallDistance = 0;
-            if (foe(self) instanceof LivingEntity foe && !foe.onGround() && !self.onGround() && now - over < DOWN) return;
+            if (foe(self) instanceof LivingEntity foe && !net.chakrajutsu.chakra.WallState.stands(foe) && !self.onGround() && now - over < DOWN) return;
             self.comeBack();
             nextAttack = Math.max(nextAttack, now + 50); // дать противнику подняться
         }
@@ -139,7 +139,7 @@ public final class DummyBrain {
         RandomSource r = self.getRandom();
         if (self.mode() == DummyEntity.Mode.AIR) {
             Entity foe = foe(self);
-            if (foe == null || !foe.onGround() || foe instanceof LivingEntity l && Taijutsu.stunned(l)) return false;
+            if (foe == null || !net.chakrajutsu.chakra.WallState.stands(foe) || foe instanceof LivingEntity l && Taijutsu.stunned(l)) return false;
             st.launchReadyAt = 0; // на тренировке отката нет: темп задаёт AIR_PAUSE
             send(r.nextFloat() < LAUNCHES ? DuelPayload.LAUNCH : DuelPayload.UPPERCUT, 0f, 1.55f, 0f, 1.55f, 0f);
             return true;

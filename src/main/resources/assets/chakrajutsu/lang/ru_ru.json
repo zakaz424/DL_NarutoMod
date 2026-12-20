@@ -36,6 +36,8 @@
   "command.chakrajutsu.level.seals": "Все печати",
   "command.chakrajutsu.level.techniques": "Все техники",
   "command.chakrajutsu.level.max": "Предел",
+  "command.chakrajutsu.eyes.sharingan": "%s: шаринган включён",
+  "command.chakrajutsu.eyes.off": "%s: обычные глаза",
   "command.chakrajutsu.level.bad": "Уровень: академия, генин, чунин, джонин, санин, бог, предел (можно «чунин 50%%») или число от 0 до 6",
   "tooltip.chakrajutsu.leg_weights": "Тяжело ступать, зато ноги учатся быстрее",
   "entity.chakrajutsu.kunai": "Кунай",

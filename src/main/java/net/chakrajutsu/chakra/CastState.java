@@ -77,6 +77,8 @@ public class CastState {
 
     /** Когда нажал ПКМ с кунаем и до какого игрового времени тот отбивает снаряды спереди (Access.parryTicks). */
     public long parryFrom, parryUntil;
+    /** Вышел из стойки: до этого тика новая стойка не отбивает (но бросать из неё можно сразу). */
+    public long parryRest;
     /** Тренировка на стене: когда соскользнул (−1000 — давно) и отмечена ли прошлая попытка кунаем (следующая учит сильнее). */
     public long slipAt = -1000;
     public boolean wallMarked;
@@ -109,6 +111,9 @@ public class CastState {
     public float woundsSent = -1f;
     /** Замахнулся кунаем: в этот тик он вылетит из руки (0 — не бросает). */
     public long throwAt;
+    /** Следующий бросок нажат раньше, чем кончился этот: его движение (−1 — нет) и до какого тика ждёт. До throwMore можно бросить и не встав заново в стойку. */
+    public int throwNext = -1;
+    public long throwNextUntil, throwMore;
     /** Бросает из-под печати заряда: чакра куная уходит с ним, а не гаснет. */
     public boolean throwCharged;
     public net.minecraft.world.InteractionHand throwHand = net.minecraft.world.InteractionHand.MAIN_HAND;

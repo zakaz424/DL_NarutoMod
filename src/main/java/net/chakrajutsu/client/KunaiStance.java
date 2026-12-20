@@ -84,6 +84,8 @@ public final class KunaiStance {
         float weight;
         long last, since, thrown;
         boolean using, behind;
+        /** Бросил сразу после прошлого броска: рука заносится с того места, где была. */
+        boolean chain;
         int style;
         /** Последний бросок был в воздухе. */
         boolean air;
@@ -125,7 +127,7 @@ public final class KunaiStance {
         if (!using && parry && !(held(p, s.side).getItem() instanceof KunaiItem)) parry = false;
         s.weight = Mth.clamp(s.weight + (using || parry || time(s) < HOLD ? dt / ENTER : -dt / LEAVE), 0f, 1f);
         // После веера в воздухе — приземление в низкий присед на одно колено, рука касается земли.
-        if (s.style >= 2 && s.air && s.thrown > s.kneelAt && now - s.thrown < KNEEL_WAIT && p.onGround() && time(s) > HOLD) s.kneelAt = now;
+        if (s.style >= 2 && s.air && s.thrown > s.kneelAt && now - s.thrown < KNEEL_WAIT && net.chakrajutsu.chakra.WallState.stands(p) && time(s) > HOLD) s.kneelAt = now;
         float since = (now - s.kneelAt) / 1000f;
         s.kneel = s.kneelAt == 0 || since > KNEEL_HOLD + KNEEL_OUT ? 0f : since < KNEEL_IN ? since / KNEEL_IN : since < KNEEL_HOLD ? 1f : 1f - (since - KNEEL_HOLD) / KNEEL_OUT;
         if (using) s.kneel = 0f;
@@ -147,8 +149,9 @@ public final class KunaiStance {
             ItemStack held = held(p, s.side);
             if (!held.isEmpty()) s.stack = held.copy();
         }
+        s.chain = time(s) < REST;
         s.thrown = s.last;
-        s.air = !p.onGround(); // присед на колено — только после веера в прыжке
+        s.air = !net.chakrajutsu.chakra.WallState.stands(p); // присед на колено — только после веера в прыжке
         s.behind = false;
         s.style = Mth.clamp(style, 0, DRAWN.length - 1);
     }
@@ -164,6 +167,20 @@ public final class KunaiStance {
         if (mc.player != null && mc.gameMode != null && mc.player.isUsingItem() && mc.player.getUseItem().getItem() instanceof KunaiItem) mc.gameMode.releaseUsingItem(mc.player);
     }
 
+    /** Нажатый раньше времени бросок ждёт до этого мига (мс); когда был последний и сколько кунаев под рукой было до него. */
+    private static long wanted, released;
+    private static int before;
+    private static final long WANT_MS = 450, MORE_MS = 700;
+
+    /** Есть ли чем бросать: о последнем броске сервер мог ещё не сказать, и кунай в руке — уже улетевший. */
+    private static boolean armed(net.minecraft.client.player.LocalPlayer p, long now) {
+        return p.hasInfiniteMaterials() || count(p) > (now - released < MORE_MS && count(p) >= before ? 1 : 0);
+    }
+
+    private static int count(net.minecraft.client.player.LocalPlayer p) {
+        return net.chakrajutsu.item.KunaiVolley.inHotbar(p) + (TeethItem.slot(p).getItem() instanceof KunaiItem ? 1 : 0);
+    }
+
     /**
      * ЛКМ в стойке — бросок; пока ЛКМ заряжает кунай — бросок по ПКМ, только он и уносит чакру. Вызывается до ванильной обработки клавиш: с занятой рукой ваниль это нажатие просто теряет. */
     static void onClientTickPre(Minecraft mc) {
@@ -171,21 +188,29 @@ public final class KunaiStance {
         else if (SealWheel.active() || ClientState.concentration) sealLatch = true;
         var p = mc.player;
         if (p == null || mc.screen != null || ClientState.faint) return;
+        long now = Util.getMillis();
         if (ClientState.handFocusing && HandStrike.weapon(p).getItem() instanceof KunaiItem kunai) {
-            if (!mc.options.keyUse.consumeClick()) return;
-            while (mc.options.keyUse.consumeClick()) { }
-            sealLatch = true; // ПКМ потрачена на бросок: стойки от неё не будет
-            if (p.getCooldowns().isOnCooldown(kunai)) return;
+            if (mc.options.keyUse.consumeClick()) {
+                while (mc.options.keyUse.consumeClick()) { }
+                sealLatch = true; // ПКМ потрачена на бросок: стойки от неё не будет
+                wanted = now + WANT_MS;
+            }
+            if (now > wanted || p.getCooldowns().isOnCooldown(kunai) || !armed(p, now)) return;
             Rhythm.swallow(mc.options.keyAttack.isDown());
             ClientState.handFocusing = false;
             release(p, kunai);
             return;
         }
-        if (!p.isUsingItem() || !(p.getUseItem().getItem() instanceof KunaiItem kunai)) return;
-        if (!mc.options.keyAttack.consumeClick()) return;
-        while (mc.options.keyAttack.consumeClick()) { }
-        Rhythm.swallow(mc.options.keyAttack.isDown());
-        if (p.getCooldowns().isOnCooldown(kunai)) return;
+        // ПКМ всё ещё зажата после броска — следующий не ждёт, пока рука снова встанет в стойку.
+        ItemStack next = p.isUsingItem() ? p.getUseItem() : mc.options.keyUse.isDown() && !sealLatch && now - released < MORE_MS
+                ? p.getOffhandItem().getItem() instanceof KunaiItem ? p.getOffhandItem() : p.getMainHandItem() : ItemStack.EMPTY;
+        if (!(next.getItem() instanceof KunaiItem kunai)) return;
+        if (mc.options.keyAttack.consumeClick()) {
+            while (mc.options.keyAttack.consumeClick()) { }
+            Rhythm.swallow(mc.options.keyAttack.isDown());
+            wanted = now + WANT_MS;
+        }
+        if (now > wanted || p.getCooldowns().isOnCooldown(kunai) || !armed(p, now)) return;
         release(p, kunai);
     }
 
@@ -198,7 +223,10 @@ public final class KunaiStance {
         release(p, kunai);
     }
 
-    private static void release(AbstractClientPlayer p, KunaiItem kunai) {
+    private static void release(net.minecraft.client.player.LocalPlayer p, KunaiItem kunai) {
+        wanted = 0;
+        released = Util.getMillis();
+        before = count(p);
         p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
         useLatch = true;
         int style = net.chakrajutsu.item.KunaiThrow.style(ClientState.shuriken);
@@ -281,7 +309,7 @@ public final class KunaiStance {
     /** Значение в этом кадре из трёх: стойка, занёс за голову, выбросил. Вперёд рука идёт хлёстом — всё быстрее. */
     private static float at(State s, float guard, float drawn, float thrown) {
         float t = time(s);
-        if (t < PULL) return Mth.lerp(ease(t / PULL), guard, drawn);
+        if (t < PULL) return Mth.lerp(ease(t / PULL), s.chain ? thrown : guard, drawn);
         if (t < OUT) return Mth.lerp(Mth.square((t - PULL) / (OUT - PULL)), drawn, thrown);
         if (t < HOLD || !s.using && t < REST) return thrown;
         return t < REST ? Mth.lerp(ease((t - HOLD) / (REST - HOLD)), thrown, guard) : guard;
@@ -320,7 +348,7 @@ public final class KunaiStance {
 
     /** Заряжает кунай (стойка или печать руки на кунае) в воздухе — летит вниз головой, как Саске и Итачи. */
     private static boolean airCharge(AbstractClientPlayer p) {
-        if (p.onGround() || p.isInWater() || p.isFallFlying() || p.isPassenger() || p.getAbilities().flying || net.chakrajutsu.chakra.WallState.side(p) >= 0) return false;
+        if (net.chakrajutsu.chakra.WallState.stands(p) || p.isInWater() || p.isFallFlying() || p.isPassenger() || p.getAbilities().flying) return false;
         boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
         return (stance || HandAnimation.charges(p) && HandStrike.weapon(p).getItem() instanceof KunaiItem) && high(p);
     }

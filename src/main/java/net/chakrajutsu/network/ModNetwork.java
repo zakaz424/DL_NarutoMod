@@ -144,11 +144,17 @@ public final class ModNetwork {
         });
         registrar.playToServer(TeethActionPayload.TYPE, TeethActionPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.item.Teeth.onAction(player, payload.kind(), payload.stack());
+                if (!(ctx.player() instanceof ServerPlayer player)) return;
+                if (payload.kind() == TeethActionPayload.SLOT || payload.kind() == TeethActionPayload.BAG) {
+                    net.chakrajutsu.item.Teeth.swap(player, payload.slot(), payload.kind() == TeethActionPayload.BAG);
+                } else net.chakrajutsu.item.Teeth.onAction(player, payload.kind(), payload.stack());
             });
         });
         registrar.playToClient(TeethPayload.TYPE, TeethPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.TeethItem.setSlot(payload.entityId(), payload.stack()));
+        });
+        registrar.playToClient(EyesPayload.TYPE, EyesPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.EyeGlow.set(payload));
         });
         registrar.playToClient(AimLocksPayload.TYPE, AimLocksPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.AimMarks.set(payload.ids(), payload.locks()));

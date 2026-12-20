@@ -109,7 +109,7 @@ public final class DuelAnim {
             if (!stance && s.clip == null && !s.stagger) STATES.remove(p.getId());
             return;
         }
-        s.air = Mth.clamp(s.air + (p.onGround() ? -dt : dt) / 180f, 0f, 1f);
+        s.air = Mth.clamp(s.air + (net.chakrajutsu.chakra.WallState.stands(p) ? -dt : dt) / 180f, 0f, 1f);
 
         Pose live = DuelRig.live(now % 3600000L / 1000f, p.getId() * 1.7f, false);
         if (s.air > 0f) live = DuelRig.mix(live, DuelRig.live(now % 3600000L / 1000f, p.getId() * 1.7f, true), s.air);

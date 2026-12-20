@@ -39,7 +39,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class FlickerSmear {
     /** Тиков: уносится вверх, нет нигде, падает. */
-    static final float RISE = 3f, GONE = 4f, DROP = 3f;
+    static final float RISE = 2f, GONE = 1f, DROP = 2f;
     /** С какой высоты падает (блоков). */
     private static final float FALL = 1.75f;
     private static final float PX = 0.9375f / 16f;

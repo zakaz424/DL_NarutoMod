@@ -70,6 +70,20 @@ public final class WallState {
         return p.hasData(ModAttachments.CAST) && p.getData(ModAttachments.CAST).waterWalking;
     }
 
+    /**
+     * Стоит на опоре, а не летит: на земле (в том числе на кунае в стене), на воде или лаве на чакре, на стене или потолке, держится за край.
+     * Для игры стоящий на воде — «не на земле» и всё время падает, поэтому «в воздухе ли» спрашивают здесь, а не у onGround().
+     */
+    public static boolean stands(Entity e) {
+        if (e.onGround() || side(e) >= 0) return true;
+        if (!(e instanceof Player p) || e.level() == null) return false;
+        if (onWater(p)) return true;
+        if (!e.level().isClientSide()) return p.hasData(ModAttachments.CAST) && p.getData(ModAttachments.CAST).grabSide > 0;
+        // Чужой игрок на воде: клиент знает только, что он не падает, а под самыми ступнями — вода.
+        return !p.isLocalPlayer() && !p.isInWater() && Math.abs(p.getY() - p.yo) < 0.02
+                && !p.level().getFluidState(net.minecraft.core.BlockPos.containing(p.getX(), p.getY() - 0.15, p.getZ())).isEmpty();
+    }
+
     public static int side(Entity e) {
         if (!(e instanceof Player p) || e.level() == null) return -1;
         if (e.level().isClientSide()) return CLIENT.getOrDefault(e.getId(), -1);

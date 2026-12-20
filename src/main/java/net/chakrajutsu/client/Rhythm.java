@@ -181,10 +181,29 @@ public final class Rhythm {
         return Math.min(Math.max(natural, MAX_DISTANCE * ClientMovement.swift()), d);
     }
 
+    /** Время, которое дала бы rampTicks после ramp; ничего не меняет. */
+    static int nextRampTicks(double d, int natural) {
+        return rampTicks(d, natural, combo > 0);
+    }
+
+    /** Будет ли темп, если сделать такой рывок сейчас; ничего не меняет. */
+    static boolean nextTempo(double dist, int dashTicks) {
+        return able() && (tempo || dist / dashTicks >= TEMPO_SPEED * ClientMovement.swift());
+    }
+
+    /** Во сколько раз разгонится сам собой полёт следующего прыжка или рывка (grow). */
+    static double nextGrow() {
+        return STACK[Math.min(combo + 2, STACK.length) - 1] / nextPace();
+    }
+
     /** За сколько тиков пролетает рывок длины d из ramp: скорость не ниже прошлой, но не выше предела. */
     static int rampTicks(double d, int natural) {
+        return rampTicks(d, natural, combo > 1);
+    }
+
+    private static int rampTicks(double d, int natural, boolean chained) {
         int t = natural;
-        if (combo > 1 && distance > 0) t = Math.min(t, (int) Math.floor(d / (distance / ticks) + 1.0E-6));
+        if (chained && distance > 0) t = Math.min(t, (int) Math.floor(d / (distance / ticks) + 1.0E-6));
         return Math.max(Math.max(3, t), (int) Math.ceil(d / (MAX_SPEED * ClientMovement.swift()) - 1.0E-6));
     }
 

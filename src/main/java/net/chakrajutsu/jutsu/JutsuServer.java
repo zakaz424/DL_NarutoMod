@@ -277,6 +277,7 @@ public final class JutsuServer {
 
     /** Техника удалась: растут контроль, объём и владение ею. */
     private static void succeed(ServerPlayer player, CastState st, Jutsu jutsu, List<HandSeal> seals) {
+        Dojutsu.flash(player);
         JutsuSkill skill = player.getData(ModAttachments.SKILL);
         ChakraData chakra = player.getData(ModAttachments.CHAKRA);
         // Пока техника тренируется, внутренний объём чакры растёт быстрее.
@@ -585,6 +586,7 @@ public final class JutsuServer {
         st.skillDirty = true;
         WorldEffects.sendMists(p);
         net.chakrajutsu.item.Teeth.sync(p);
+        Dojutsu.sync(p);
         sync(p, p.getData(ModAttachments.CHAKRA), st, true);
     }
 

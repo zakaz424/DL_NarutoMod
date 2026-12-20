@@ -7,6 +7,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemNameBlockItem;
 import net.minecraft.world.item.ItemStack;
@@ -43,7 +44,7 @@ public final class Teeth {
         return p.getData(ModAttachments.TEETH);
     }
 
-    private static void set(ServerPlayer p, ItemStack s) {
+    static void set(ServerPlayer p, ItemStack s) {
         p.setData(ModAttachments.TEETH, s);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, new TeethPayload(p.getId(), s.copy()));
     }
@@ -82,6 +83,42 @@ public final class Teeth {
             }
             default -> { }
         }
+    }
+
+    /**
+     * Клавиша над ячейкой открытого окна, как у ванили «взять во вторую руку»: предмет из ячейки — в зубы, прежний из зубов — в ячейку; пустая
+     * ячейка — в неё ложится то, что в зубах. inventory — index это место в инвентаре игрока (в творческом режиме свои номера ячеек), иначе —
+     * номер ячейки в открытом меню.
+     */
+    public static void swap(ServerPlayer p, int index, boolean inventory) {
+        if (!p.isAlive() || p.isSpectator()) return;
+        Slot slot = null;
+        if (inventory) {
+            for (Slot s : p.inventoryMenu.slots) if (s.container == p.getInventory() && s.getContainerSlot() == index) slot = s;
+        } else if (index >= 0 && index < p.containerMenu.slots.size() && p.containerMenu.stillValid(p)) slot = p.containerMenu.getSlot(index);
+        if (slot == null || !slot.isActive()) return;
+        ItemStack in = get(p), from = slot.getItem();
+        if (from.isEmpty()) {
+            if (in.isEmpty() || !slot.mayPlace(in)) return;
+            set(p, ItemStack.EMPTY);
+            slot.setByPlayer(in);
+        } else {
+            if (!fits(from)) {
+                p.displayClientMessage(Component.translatable("msg.chakrajutsu.teeth_no", from.getHoverName()), true);
+                return;
+            }
+            if (!slot.mayPickup(p)) return;
+            ItemStack one = slot.safeTake(1, 1, p);
+            if (one.isEmpty()) return;
+            set(p, one);
+            if (!in.isEmpty()) {
+                if (slot.getItem().isEmpty() && slot.mayPlace(in) && in.getCount() <= slot.getMaxStackSize(in)) slot.setByPlayer(in);
+                else p.getInventory().placeItemBackInInventory(in);
+            }
+        }
+        sound(p);
+        p.containerMenu.broadcastChanges();
+        if (p.containerMenu != p.inventoryMenu) p.inventoryMenu.broadcastChanges();
     }
 
     /**

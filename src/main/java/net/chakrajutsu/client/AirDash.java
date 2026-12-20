@@ -54,7 +54,7 @@ final class AirDash {
         LocalPlayer p = Minecraft.getInstance().player;
         if (p == null || Minecraft.getInstance().options.hideGui || ClientState.hudOff) return;
         int all = Limbs.airDashes(ClientState.agility);
-        boolean want = all > 0 && ClientConfig.Switch.AIR_DASHES.on() && !SealWheel.active() && !p.onGround() && !ClientMovement.held() && (ClientEvents.charging() || ClientMovement.chakraFlight(p));
+        boolean want = all > 0 && ClientConfig.Switch.AIR_DASHES.on() && !SealWheel.active() && !p.onGround() && !ClientMovement.onWater() && !ClientMovement.held() && (ClientEvents.charging() || ClientMovement.chakraFlight(p));
         shown += ((want ? 1f : 0f) - shown) * 0.2f;
         if (shown < 0.03f || all <= 0) return;
         draw(g, g.guiWidth() / 2, g.guiHeight() / 2 + BELOW, left(), all, shown);
