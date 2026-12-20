@@ -32,7 +32,7 @@ public final class SpeedStrike {
     /** Отбрасывание: база, за блок в тик, предел. */
     public static final double KNOCK_BASE = 0.4, KNOCK_PER_SPEED = 0.3, KNOCK_MAX = 1.6;
     /** С какого расстояния удар засчитывается (с запасом на задержку сети) и сколько тиков между такими ударами. */
-    public static final double REACH = 4.5;
+    public static final double REACH = 6;
     public static final int COOLDOWN = 5;
     /** Насколько названная клиентом скорость может превышать увиденную сервером. */
     public static final float SPEED_SLACK = 1.25f;
@@ -58,6 +58,8 @@ public final class SpeedStrike {
         p.resetFallDistance();
         var swing = p.getAttribute(Attributes.ATTACK_SPEED);
         if (swing != null) swing.addOrUpdateTransientModifier(FULL_SWING);
+        // Неуязвимость после прошлого удара (полсекунды) этот удар не гасит: налетел — значит попал. Спасают только блок и подмена.
+        e.invulnerableTime = 0;
         try {
             p.attack(e);
         } finally {

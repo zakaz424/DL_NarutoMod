@@ -1,0 +1,63 @@
+package net.chakrajutsu.client;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import org.lwjgl.glfw.GLFW;
+
+/** Клавиша, нарисованная как на клавиатуре (колпачок с подписью) или мышь с подсвеченной кнопкой — по тому, что назначено сейчас. */
+final class KeyIcon {
+    static final int HEIGHT = 13;
+
+    /** Короткая подпись: вместо «Левый Shift» — «Shift». */
+    static String label(KeyMapping key) {
+        InputConstants.Key k = key.getKey();
+        if (k.getType() == InputConstants.Type.KEYSYM) switch (k.getValue()) {
+            case GLFW.GLFW_KEY_LEFT_SHIFT, GLFW.GLFW_KEY_RIGHT_SHIFT: return "Shift";
+            case GLFW.GLFW_KEY_LEFT_CONTROL, GLFW.GLFW_KEY_RIGHT_CONTROL: return "Ctrl";
+            case GLFW.GLFW_KEY_LEFT_ALT, GLFW.GLFW_KEY_RIGHT_ALT: return "Alt";
+            default: break;
+        }
+        return key.getTranslatedKeyMessage().getString();
+    }
+
+    private static boolean mouse(KeyMapping key) {
+        return key.getKey().getType() == InputConstants.Type.MOUSE && key.getKey().getValue() <= 2;
+    }
+
+    static int width(KeyMapping key) {
+        return mouse(key) ? 10 : Math.max(13, Minecraft.getInstance().font.width(label(key)) + 7);
+    }
+
+    /** x, y — левый верхний угол. */
+    static void draw(GuiGraphics g, KeyMapping key, int x, int y, float alpha) {
+        if (alpha < 0.05f) return;
+        int w = width(key), face = SpeedLines.argb(alpha * 0.8f, 0x1B2430), rim = SpeedLines.argb(alpha * 0.95f, 0xDCEBF5), low = SpeedLines.argb(alpha * 0.9f, 0x7E93A3);
+        if (mouse(key)) {
+            int lit = SpeedLines.argb(alpha, 0x7FD6FF), b = key.getKey().getValue();
+            cap(g, x, y, w, HEIGHT, face, rim, low);
+            if (b == 0) g.fill(x + 1, y + 1, x + 5, y + 5, lit);
+            else if (b == 1) g.fill(x + 5, y + 1, x + 9, y + 5, lit);
+            else g.fill(x + 4, y + 2, x + 6, y + 5, lit);
+            g.fill(x + 1, y + 5, x + w - 1, y + 6, low);
+            if (b != 2) g.fill(x + (b == 0 ? 5 : 4), y + 1, x + (b == 0 ? 6 : 5), y + 5, low);
+            return;
+        }
+        cap(g, x, y, w, HEIGHT, face, rim, low);
+        var font = Minecraft.getInstance().font;
+        String s = label(key);
+        g.drawString(font, s, x + (w - font.width(s) + 1) / 2, y + 2, SpeedLines.argb(Math.max(alpha, 0.1f), 0xF2FAFF), false);
+    }
+
+    /** Колпачок со срезанными углами; нижний край толще — как у настоящей клавиши. */
+    private static void cap(GuiGraphics g, int x, int y, int w, int h, int face, int rim, int low) {
+        g.fill(x + 1, y + 1, x + w - 1, y + h - 2, face);
+        g.fill(x + 1, y, x + w - 1, y + 1, rim);
+        g.fill(x, y + 1, x + 1, y + h - 2, rim);
+        g.fill(x + w - 1, y + 1, x + w, y + h - 2, rim);
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h, low);
+    }
+
+    private KeyIcon() {}
+}

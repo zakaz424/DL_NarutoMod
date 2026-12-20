@@ -15,6 +15,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.chakra.Limbs;
+import net.chakrajutsu.chakra.TempoFlight;
 import org.joml.Matrix4f;
 
 /**
@@ -22,10 +23,11 @@ import org.joml.Matrix4f;
  * полёте, от взлёта до земли: к концу первого прыжка 110%, второго 120% и дальше понемногу — с неё и начинается следующий;
  * падает персонаж во столько же раз быстрее. Темп включает не счёт, а
  * скорость при приземлении: разогнался рывками, бросился вниз рывком или просто быстро упал. В темпе перед приземлением
- * (или когда коснулся стены или потолка) открывается окно, и ЛКМ в нём останавливает персонажа на треть секунды (ловит
- * концентрацию, игрок выбирает, куда дальше), после чего он отскакивает без чакры с 95% прошлой скорости (от противника — с 80%).
- * Зажаты R, Ctrl, прыжок и движение — игрок хочет рывок на чакре: окна нет, разгон продолжается. Отпустил R — ловит
- * темп, и в окне прыжок с рывком не срабатывают. С одной R (без Ctrl+прыжка) отскок идёт на чакре, не слабее прошлого.
+ * (или когда коснулся стены или потолка) открывается окно, и ЛКМ в нём ловит темп: персонаж долетает до опоры чуть медленнее (игрок
+ * выбирает, куда дальше), касается её и в этот миг отскакивает без чакры с 95% прошлой скорости (от противника — с 80%). Опоры не
+ * коснулся — отскока нет (TempoFlight).
+ * Зажаты R, Ctrl, прыжок и движение — игрок хочет рывок на чакре: окна нет, разгон продолжается. Отпустил R в окне — обычный рывок
+ * в воздухе, окно закрывается. Прыжок в окне (новое нажатие) — отскок на чакре ног, не слабее прошлого.
  */
 public final class Rhythm {
     static final double KEEP = 0.95;
@@ -51,14 +53,12 @@ public final class Rhythm {
     private static final int BEFORE_WALL = 2;
     /** Сошёл с края блока: ещё столько тиков это то же приземление. ЛКМ в них ловится, сколько даёт ловкость (ClientMovement.coyote). */
     private static final int COYOTE = 3;
-    /** Сколько тиков персонаж висит перед отскоком, выбирая направление. */
+    /** Ударил противника: столько тиков плывёт рядом с ним перед отскоком, выбирая направление. */
     private static final int FOCUS = 6;
-    /** Висит только у самой опоры, не дальше этого (блоки). Нажал раньше — сперва долетает и встаёт в HOVER_STOP от неё. */
-    private static final double HOVER_MAX = 1.0, HOVER_STOP = 0.4;
-    /** ЛКМ уже нажата, но до опоры ещё далеко: долетает, и только там замирает; сколько тиков ждёт опору. */
+    /** ЛКМ уже нажата, до опоры ещё летит: куда, за сколько тиков и с какой скоростью летел до этого. */
     private static boolean queued;
-    private static int queuedTicks;
-    private static final int QUEUE_MAX = 10;
+    private static int flyLeft;
+    private static Vec3 flyTo = Vec3.ZERO, carried = Vec3.ZERO;
     /** Стена, о которую ударился: с какой скоростью; на скольжении по земле — держится и стоя на ней. */
     private static double slam;
     private static boolean crashed;
@@ -80,14 +80,14 @@ public final class Rhythm {
     private static int offEdge;
     /** Сколько тиков до опоры (прогноз), −1 — не скоро; её нормаль и скорость, с которой о неё ударится. */
     private static int landing = -1;
-    private static Vec3 landingNormal = UP();
+    private static Vec3 landingNormal = UP(), landingPoint = Vec3.ZERO;
     private static double landingSpeed;
     /** От чего отталкивается отскок: нормаль стены или потолка, null — земля. */
     private static Vec3 surface;
     /** Пролетает в темпе мимо стены: столько тиков (0,7 с) от неё ещё можно оттолкнуться; не нажал — летит дальше как летел. */
     private static final int PASS_TICKS = 14;
     private static int pass, passAway;
-    private static Vec3 passNormal = UP();
+    private static Vec3 passNormal = UP(), passAt = Vec3.ZERO;
     /** От этой стены уже оттолкнулся или её пропустил: окно откроется снова, когда она останется позади. */
     private static boolean passed;
     /** Пробел, зажатый в окне, не прыгает, пока его не отпустят (окно могло уже закрыться). */
@@ -328,7 +328,7 @@ public final class Rhythm {
         return tempo;
     }
 
-    /** Висит перед отскоком. */
+    /** Опоры (или противника) уже коснулся, вот-вот отскочит. */
     static boolean focusing() {
         return focus > 0;
     }
@@ -338,29 +338,43 @@ public final class Rhythm {
         return queued;
     }
 
-    /** Долетает до опоры: последний тик укорачивается, чтобы замереть у неё, а не удариться. */
-    static void approach(LocalPlayer p) {
-        Vec3 pos = p.position(), v = p.getDeltaMovement();
-        BlockHitResult hit = p.level().clip(new ClipContext(pos, pos.add(v), ClipContext.Block.COLLIDER,
-                p.isInWater() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY, p));
-        if (hit.getType() == HitResult.Type.MISS || hit.getDirection() == net.minecraft.core.Direction.DOWN) return;
-        p.setDeltaMovement(hit.getLocation().add(Vec3.atLowerCornerOf(hit.getDirection().getNormal()).scale(HOVER_STOP)).subtract(pos));
+    /** Долетает до опоры: ровно и чуть медленнее, чем летел. */
+    static Vec3 steer(LocalPlayer p) {
+        return TempoFlight.steer(p.position(), flyTo, flyLeft);
     }
 
-    /** Опора, от которой оттолкнётся, не дальше HOVER_MAX. */
-    private static boolean near(LocalPlayer p) {
-        Vec3 to = (surface == null ? UP() : surface).scale(-HOVER_MAX);
-        return !p.level().noCollision(p, p.getBoundingBox().expandTowards(to))
-                || p.level().clip(new ClipContext(p.position(), p.position().add(to), ClipContext.Block.COLLIDER,
-                p.isInWater() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY, p)).getType() != HitResult.Type.MISS;
+    /** Темп пойман в воздухе: летит к опоре, отскок — когда её коснётся. */
+    private static void flyTo(LocalPlayer p, Vec3 to, int time) {
+        carried = p.getDeltaMovement();
+        queued = true;
+        crashed = false;
+        struck = null;
+        flyTo = to;
+        flyLeft = time;
+        ClientMovement.catches(p);
+        p.setDeltaMovement(steer(p));
     }
 
-    /** Замирает у опоры перед отскоком. */
+    /** Опоры уже коснулся: скользит по ней time тиков и отскакивает. */
     private static void hang(LocalPlayer p, int time) {
         queued = crashed = false;
         struck = null;
         focus = time;
         ClientMovement.hover(p);
+    }
+
+    private static void hopNow(LocalPlayer p) {
+        focus = 0;
+        queued = false;
+        if (sprinting) p.setSprinting(true);
+        hopAt = Util.getMillis();
+        ClientMovement.hop(p, nextDistance(), ticks, struck != null ? nextDistance() : distance * grown, surface(p), chakraHop);
+        chakraHop = false;
+    }
+
+    /** Нормаль того, у чего плывёт перед отскоком; null — земля. */
+    static Vec3 normal() {
+        return surface;
     }
 
     /** Несло по земле и ударило о стену: окно отскока от неё. Не оттолкнулся — урон. */
@@ -385,9 +399,9 @@ public final class Rhythm {
         return window || focus > 0 || queued;
     }
 
-    /** Сейчас ловят темп: отпущенная R не должна сбить скорость рывком в воздухе. */
-    static boolean catching() {
-        return holding() || tempo && landing > 0 && landing <= BEFORE;
+    /** Отскок уже выбран и вот-вот будет: отпущенная R его не сбивает. Само окно темпа рывку в воздухе не мешает. */
+    static boolean committed() {
+        return focus > 0 || queued;
     }
 
     /** Зажато всё для рывка на чакре (R, Ctrl, прыжок, движение), и чакры в ногах хватает — он важнее темпа. */
@@ -414,7 +428,7 @@ public final class Rhythm {
 
     /** Окно отскока от стены, мимо которой пролетает: ничего не тормозит и само проходит. */
     private static void passBy(LocalPlayer p, boolean grounded, boolean held) {
-        if (grounded || held || !tempo || window || focus > 0 || cling > 0 || spentOut(KEEP)) {
+        if (grounded || held || !tempo || window || focus > 0 || queued || cling > 0 || spentOut(KEEP)) {
             pass = 0;
             if (grounded || held) passed = false;
             return;
@@ -422,6 +436,8 @@ public final class Rhythm {
         Vec3 wall = ClientMovement.passing(p);
         if (pass > 0) {
             pass--;
+            if (passNormal.equals(wall)) passAt = p.position();
+            if (TempoFlight.wall(p, p.getDeltaMovement(), passNormal, passAt) == null) pass = 0; // уже не дотянуться
             return;
         }
         if (wall == null) {
@@ -430,9 +446,11 @@ public final class Rhythm {
         }
         passAway = 0;
         if (passed) return;
+        if (TempoFlight.wall(p, p.getDeltaMovement(), wall, p.position()) == null) return;
         passed = true;
         pass = PASS_TICKS;
         passNormal = wall;
+        passAt = p.position();
         p.playSound(SoundEvents.NOTE_BLOCK_HAT.value(), 0.25f, 1.2f);
     }
 
@@ -456,20 +474,21 @@ public final class Rhythm {
                 ClientMovement.flyOn(p, flight);
                 return;
             }
-            if (--focus == 0) {
-                if (sprinting) p.setSprinting(true);
-                hopAt = Util.getMillis();
-                ClientMovement.hop(p, nextDistance(), ticks, struck != null ? nextDistance() : distance * grown, surface(p), chakraHop);
-                chakraHop = false;
-            }
+            if (--focus == 0) hopNow(p);
             return;
         }
         if (queued) {
-            if (grounded || touch != null || near(p)) {
-                if (grounded) surface = null;
-                else if (touch != null) surface = touch;
-                hang(p, FOCUS);
-            } else if (++queuedTicks > QUEUE_MAX) queued = false;
+            Vec3 bump = grounded ? null : ClientMovement.bumped(p, flyTo.subtract(p.position()));
+            if (grounded || bump != null) { // коснулся — в этот миг и отскок
+                surface = bump;
+                if (grounded) AirDash.restore(); // земля возвращает рывки в воздухе
+                hopNow(p);
+            } else if (--flyLeft < -TempoFlight.LATE) { // опоры не оказалось — отскока нет
+                queued = landed = false;
+                chakraHop = false;
+                surface = null;
+                p.setDeltaMovement(carried);
+            }
             return;
         }
         if (grounded && !crashed) cling = 0;
@@ -587,6 +606,7 @@ public final class Rhythm {
                     p.isInWater() ? ClipContext.Fluid.NONE : ClipContext.Fluid.ANY, p));
             if (hit.getType() != HitResult.Type.MISS) {
                 landingNormal = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
+                landingPoint = hit.getLocation();
                 landingSpeed = v.length();
                 return i;
             }
@@ -630,25 +650,37 @@ public final class Rhythm {
         boolean tempoPressed = tempoKey.consumeClick();
         while (tempoKey.consumeClick()) { }
         if (!tempoPressed && !jumpPressed) return;
+        // Опора: уже под ногами, впереди по полёту или стена сбоку.
+        boolean touching = window && (cling > 0 || landed);
+        LocalPlayer p = mc.player;
+        Vec3 to = null;
+        int fly = TempoFlight.WALL_TIME;
+        if (!touching && window) {
+            int in = predict(p);
+            if (in > 0) {
+                to = TempoFlight.aim(landingPoint, landingNormal);
+                fly = TempoFlight.time(in);
+            }
+        } else if (!touching) to = TempoFlight.wall(p, p.getDeltaMovement(), passNormal, passAt);
         chakraHop = !tempoPressed && ClientMovement.legs() >= Limbs.BOOST_MIN;
         if (tempoPressed && sameAsAttack) { // на ЛКМ: ванильный удар не бьёт
             while (attack.consumeClick()) { }
             swallow = attack.isDown();
         }
         if (!window) surface = passNormal; // окна у земли нет — отталкивается от стены, мимо которой летит
-        // Далеко от опоры не зависает: сперва долетит. Сошёл с края — отскакивает сразу, без паузы над обрывом.
-        boolean now = !window || cling > 0 || landed || near(mc.player);
-        int time = offEdge > 0 ? 1 : FOCUS;
+        // Сошёл с края — отскакивает сразу, без паузы над обрывом.
+        int time = offEdge > 0 ? 1 : TempoFlight.TOUCHED;
         window = false;
         pass = 0;
         cling = 0;
-        sprinting = mc.player.isSprinting() || ClientMovement.edgeHeld() && ClientMovement.inputForward() > 0;
-        if (now) hang(mc.player, time);
-        else {
-            queued = true;
-            queuedTicks = 0;
+        if (!touching && to == null) { // опоры впереди уже нет
+            chakraHop = false;
+            return;
         }
-        mc.player.playSound(SoundEvents.BREEZE_INHALE, 0.25f, 1.6f);
+        sprinting = p.isSprinting() || ClientMovement.edgeHeld() && ClientMovement.inputForward() > 0;
+        if (touching) hang(p, time);
+        else flyTo(p, to, fly);
+        p.playSound(SoundEvents.BREEZE_INHALE, 0.25f, 1.6f);
     }
 
     /** ЛКМ уже сделала своё дело: пока её не отпустят, она не бьёт и не копает. */

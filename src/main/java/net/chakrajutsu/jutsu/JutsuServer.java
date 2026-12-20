@@ -126,6 +126,9 @@ public final class JutsuServer {
         player.playNotifySound(SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 0.8f);
     }
 
+    /** Общая клавиша чакры нажата не раньше, чем за столько тиков (0,4 с) до закрытия колеса, — её нажатие относится к сложенной технике. */
+    public static final int EARLY = 8;
+
     public static void onSeals(ServerPlayer player, List<HandSeal> seals) {
         CastState st = player.getData(ModAttachments.CAST);
         st.reset();
@@ -149,6 +152,12 @@ public final class JutsuServer {
         st.preparedSeals = List.copyOf(seals);
         st.preparedAt = level.getGameTime();
         if (st.techniqueKey) st.infusing = true; // клавишу техники зажали ещё до последней печати
+        else if (st.charging && level.getGameTime() - st.anyAt <= EARLY) {
+            // Общую клавишу нажали на миг раньше, чем закрылось колесо: дальше чакра идёт в технику, а что успело стечь в тело — там и остаётся.
+            st.charging = false;
+            st.infusing = true;
+        }
+        st.anyAt = -1000;
         level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.6f, 1.4f);
     }
 
@@ -166,6 +175,7 @@ public final class JutsuServer {
         st.castStrafe = strafe;
         boolean any = kind == ChakraInfusePayload.ANY, technique = any || kind == ChakraInfusePayload.TECHNIQUE;
         if (!any && technique) st.techniqueKey = pressed;
+        if (any) st.anyAt = pressed ? player.level().getGameTime() : -1000;
         if (st.faint) return;
         if (pressed) {
             if (technique && st.prepared != null) st.infusing = true;

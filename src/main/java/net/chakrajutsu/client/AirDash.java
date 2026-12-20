@@ -33,6 +33,11 @@ final class AirDash {
         return Math.max(1, Math.min(5, used));
     }
 
+    /** В этом полёте уже был рывок в воздухе. */
+    static boolean used() {
+        return used > 0;
+    }
+
     static void restore() {
         used = 0;
     }

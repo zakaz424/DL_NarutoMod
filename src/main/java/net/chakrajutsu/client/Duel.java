@@ -725,6 +725,7 @@ public final class Duel {
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
         SlashFx.render(ps, cam); // вспышки разрезов видны всем, и вне своего боя
+        DashArrow.render(ps, cam, partial);
         ps.popPose();
         Player o = other();
         HUD.clear();

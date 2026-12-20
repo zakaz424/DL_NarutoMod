@@ -44,8 +44,7 @@ final class TargetDash {
     private static final double MIN_SPEED = 1.6, MAX_SPEED = 4.2;
     /** Удар достаёт с такого расстояния от бока врага. */
     private static final double CONTACT = 0.9;
-    /** Сколько тиков неуязвимости врага успеет пройти, пока до него летят. */
-    private static final int HURT_LEFT = 1;
+
     /** Дольше этого (тиков) не гонится. */
     private static final int TIMEOUT = 20;
     /** Уже стоит там, куда рывок поставил бы (блоки), — рывок обычный. */
@@ -151,13 +150,9 @@ final class TargetDash {
         sealTarget = found && !plan.target.isInvisibleTo(p) ? plan.target : null;
     }
 
-    /** Куда встанет, если сейчас рвануть: редкие искры на этом месте. */
+    /** С какой стороны от противника появится, если сейчас рвануть: стрелка у него (DashArrow), видит её только сам игрок. */
     static void mark(LocalPlayer p) {
-        Vec3 at = plan.spot;
-        for (int i = 0; i < 3; i++) {
-            double a = p.getRandom().nextDouble() * Math.PI * 2;
-            p.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x + Math.cos(a) * 0.35, at.y + 0.08, at.z + Math.sin(a) * 0.35, 0, 0.02, 0);
-        }
+        if (!plan.target.isInvisibleTo(p)) DashArrow.show(plan.target, plan.spot.subtract(plan.target.position()), plan.behind);
     }
 
     /** Полетел к найденному противнику. Возвращает длину пути. */
@@ -258,7 +253,7 @@ final class TargetDash {
         if (e == null || e.getBoundingBox().distanceToSqr(p.getEyePosition()) <= p.entityInteractionRange() * p.entityInteractionRange()) return null;
         Vec3 from = p.position(), to = contact(p, e), lift = new Vec3(0, 0.1, 0);
         double length = to.distanceTo(from);
-        if (length > reach || e.hurtTime > Math.ceil(length / (MAX_SPEED * ClientMovement.swift()))) return null;
+        if (length > reach) return null;
         preyVia = null;
         if (!clear(p, from.add(lift), to.add(lift))) {
             preyVia = over(p, from.add(lift), to.add(lift));
@@ -272,8 +267,7 @@ final class TargetDash {
 
     private static LivingEntity near(LocalPlayer p) {
         LivingEntity e = Targeting.aimed(p, STRIKE_RANGE + STRIKE_EARLY * p.getDeltaMovement().length());
-        // Только что получил удар и ещё неуязвим: бить впустую незачем, ЛКМ остаётся отскоком.
-        if (e != null && e.hurtTime > HURT_LEFT) return null;
+
         return e != null && clear(p, p.position().add(0, 0.1, 0), contact(p, e).add(0, 0.1, 0)) ? e : null;
     }
 

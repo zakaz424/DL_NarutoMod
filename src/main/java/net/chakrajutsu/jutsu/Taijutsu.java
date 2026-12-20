@@ -80,8 +80,8 @@ public final class Taijutsu {
     public static final float HP_SHARE = 0.25f, STRONG_MULT = 1.8f, HEAD_MULT = 1.5f, LINE_MULT = 1.2f;
     /** Рана за попадание; сильная и кунай — множители. Голова отнимает столько телесной (красной) чакры. */
     public static final float WOUND = 0.2f, WOUND_STRONG = 1.6f, WOUND_KUNAI = 1.5f, HEAD_BODY = 6f;
-    /** Раны: тело — урон по нему больше на долю, ноги — медленнее бег и ниже прыжок на долю, руки — печати дольше на долю. */
-    public static final float TORSO_WEAK = 0.6f, LEG_SLOW = 0.4f, LEG_JUMP = 0.3f, ARM_SEALS = 1f;
+    /** Раны: тело — урон по нему больше на долю, ноги — медленнее бег и чуть ниже прыжок (на блок запрыгнет и сломанными ногами), руки — печати дольше на долю. */
+    public static final float TORSO_WEAK = 0.6f, LEG_SLOW = 0.4f, LEG_JUMP = 0.07f, ARM_SEALS = 1f;
     /** Рана проходит целиком за столько тиков (5 минут), в концентрации — во столько раз быстрее. */
     public static final float HEAL_TICKS = 6000f, HEAL_CONCENTRATION = 4f;
     /** Учёба: попал, отбил. */

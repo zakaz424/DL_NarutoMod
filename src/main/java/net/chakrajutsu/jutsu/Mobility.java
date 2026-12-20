@@ -53,6 +53,10 @@ public final class Mobility {
     /** Пока летит, глаза чуть тускнеют, и клиент знает их заряд с задержкой: сервер прощает столько. */
     private static final float EYES_SLACK = 1f;
 
+    /** Темп: за сколько тиков после нажатия персонаж успевает коснуться земли и на сколько блоков это касание мягче. */
+    private static final float TOUCH_SOFTEN = 24f;
+    private static final int TOUCH_TICKS = 20;
+
     /** Сервер: хватает ли чакры в глазах на бросок с ударом или за спину; хватает — она уходит. */
     static boolean spendEyes(CastState st) {
         if (st.eyes < EYES_ATTACK - EYES_SLACK) return false;
@@ -443,6 +447,12 @@ public final class Mobility {
             p.resetFallDistance();
             chakra.trainAgility(AGILITY_GRAB);
             chakra.trainStrength(BodyStrength.GRAB);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.TOUCH) {
+            p.resetFallDistance();
+            st.boostSoften = Math.max(st.boostSoften, TOUCH_SOFTEN);
+            st.boostUntil = p.level().getGameTime() + TOUCH_TICKS;
             return;
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.BEHIND) {
