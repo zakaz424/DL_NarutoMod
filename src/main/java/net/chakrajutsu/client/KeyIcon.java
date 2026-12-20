@@ -33,30 +33,27 @@ final class KeyIcon {
     /** x, y — левый верхний угол. */
     static void draw(GuiGraphics g, KeyMapping key, int x, int y, float alpha) {
         if (alpha < 0.05f) return;
-        int w = width(key), face = SpeedLines.argb(alpha * 0.8f, 0x1B2430), rim = SpeedLines.argb(alpha * 0.95f, 0xDCEBF5), low = SpeedLines.argb(alpha * 0.9f, 0x7E93A3);
+        int w = width(key);
+        cap(g, x, y, w, HEIGHT, alpha);
         if (mouse(key)) {
-            int lit = SpeedLines.argb(alpha, 0x7FD6FF), b = key.getKey().getValue();
-            cap(g, x, y, w, HEIGHT, face, rim, low);
-            if (b == 0) g.fill(x + 1, y + 1, x + 5, y + 5, lit);
-            else if (b == 1) g.fill(x + 5, y + 1, x + 9, y + 5, lit);
-            else g.fill(x + 4, y + 2, x + 6, y + 5, lit);
-            g.fill(x + 1, y + 5, x + w - 1, y + 6, low);
-            if (b != 2) g.fill(x + (b == 0 ? 5 : 4), y + 1, x + (b == 0 ? 6 : 5), y + 5, low);
+            int b = key.getKey().getValue(), low = SpeedLines.argb(alpha * 0.8f, 0x7E93A3);
+            int x0 = b == 0 ? x + 1 : b == 1 ? x + 5 : x + 4, x1 = b == 0 ? x + 5 : b == 1 ? x + 9 : x + 6;
+            g.fillGradient(x0, y + 1, x1, y + 6, SpeedLines.argb(alpha, HudStyle.CHAKRA_LIGHT), SpeedLines.argb(alpha, HudStyle.CHAKRA));
+            g.fill(x + 1, y + 6, x + w - 1, y + 7, low);
+            if (b != 2) g.fill(x + (b == 0 ? 5 : 4), y + 1, x + (b == 0 ? 6 : 5), y + 6, low);
             return;
         }
-        cap(g, x, y, w, HEIGHT, face, rim, low);
         var font = Minecraft.getInstance().font;
         String s = label(key);
         g.drawString(font, s, x + (w - font.width(s) + 1) / 2, y + 2, SpeedLines.argb(Math.max(alpha, 0.1f), 0xF2FAFF), false);
     }
 
-    /** Колпачок со срезанными углами; нижний край толще — как у настоящей клавиши. */
-    private static void cap(GuiGraphics g, int x, int y, int w, int h, int face, int rim, int low) {
-        g.fill(x + 1, y + 1, x + w - 1, y + h - 2, face);
-        g.fill(x + 1, y, x + w - 1, y + 1, rim);
-        g.fill(x, y + 1, x + 1, y + h - 2, rim);
-        g.fill(x + w - 1, y + 1, x + w, y + h - 2, rim);
-        g.fill(x + 1, y + h - 2, x + w - 1, y + h, low);
+    /** Колпачок: рамка и кромка общего вида, нижний край толще — как у настоящей клавиши. */
+    private static void cap(GuiGraphics g, int x, int y, int w, int h, float alpha) {
+        g.fill(x, y, x + w, y + h, SpeedLines.argb(alpha * 0.6f, 0x06070C));
+        g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 2, SpeedLines.argb(alpha * 0.85f, 0x34445A), SpeedLines.argb(alpha * 0.85f, 0x182230));
+        g.fill(x + 1, y, x + w - 1, y + 1, SpeedLines.argb(alpha * 0.75f, 0xE8F0FF));
+        g.fill(x + 1, y + h - 2, x + w - 1, y + h - 1, SpeedLines.argb(alpha * 0.8f, 0x7E93A3));
     }
 
     private KeyIcon() {}

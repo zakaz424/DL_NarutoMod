@@ -64,12 +64,16 @@ public final class AirCam {
         long now = Util.getMillis();
         if (!on || now > cueUntil + 120) return;
         float left = Mth.clamp((cueUntil - now) / (float) Math.max(1, cueUntil - cueSince), 0f, 1f);
-        int cx = g.guiWidth() / 2, cy = g.guiHeight() / 2, r = 6 + Math.round(26 * left);
-        int col = SpeedLines.argb(0.5f + 0.5f * (1f - left), left > 0f ? 0xC070FF : 0xFFFFFF);
-        g.fill(cx - r, cy - r, cx + r, cy - r + 2, col);
-        g.fill(cx - r, cy + r - 2, cx + r, cy + r, col);
-        g.fill(cx - r, cy - r, cx - r + 2, cy + r, col);
-        g.fill(cx + r - 2, cy - r, cx + r, cy + r, col);
+        drawCue(g, g.guiWidth() / 2f, g.guiHeight() / 2f, left);
+    }
+
+    static void drawCue(net.minecraft.client.gui.GuiGraphics g, float cx, float cy, float left) {
+        HudStyle.Ink ink = HudStyle.on(g);
+        float[] c = HudStyle.rgb(HudStyle.VIOLET);
+        ink.put(HudStyle.GLOW, cx, cy, 44f, c, 0.25f + 0.35f * (1f - left));
+        ink.put(HudStyle.FRAME, cx, cy, 22f, HudStyle.mix(c, HudStyle.WHITE, 0.4f), 0.9f);
+        HudStyle.approach(ink, cx, cy, 11f, c, left, 1f);
+        g.flush();
     }
 
     /** Нападающий в воздушной серии — атака там просто удар по нажатию. */

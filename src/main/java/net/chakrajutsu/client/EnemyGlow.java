@@ -32,10 +32,9 @@ public final class EnemyGlow {
             return;
         }
         shown = Math.min(WAIT + SHOW, shown + delta.getGameTimeDeltaTicks());
-        int alpha = (int) (200 * (shown - WAIT) / SHOW);
-        if (alpha < 8 || mc.options.hideGui) return;
+        if (shown <= WAIT || mc.options.hideGui) return;
         Component text = Component.translatable("hint.chakrajutsu.eyes", ClientSetup.EYES.getTranslatedKeyMessage(), ClientSetup.CHAKRA_INFUSE.getTranslatedKeyMessage());
-        g.drawCenteredString(mc.font, text, g.guiWidth() / 2, g.guiHeight() / 2 + 14, alpha << 24 | 0x9FB8C8);
+        HudStyle.label(g, mc.font, text, g.guiWidth() / 2f, g.guiHeight() / 2f + 14, HudStyle.TEXT_CHAKRA, 0.85f * (shown - WAIT) / SHOW, HudStyle.POP_MS);
     }
 
     private EnemyGlow() {}

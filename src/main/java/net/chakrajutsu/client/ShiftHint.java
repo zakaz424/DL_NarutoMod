@@ -11,7 +11,7 @@ import net.minecraft.util.Mth;
  * (как назначена), рядом — стенка и уголок в ту сторону, где она.
  */
 final class ShiftHint {
-    private static final int RIGHT = 14;
+    private static final int RIGHT = 24;
     private static float shown;
     private static int side = -1;
 
@@ -28,7 +28,7 @@ final class ShiftHint {
         var key = mc.options.keyShift;
         int x = g.guiWidth() / 2 + RIGHT, y = g.guiHeight() / 2 - KeyIcon.HEIGHT / 2;
         KeyIcon.draw(g, key, x, y, shown * 0.9f);
-        wall(g, x + KeyIcon.width(key) + 3, y, turn(mc.player.getYRot(), side), shown * 0.9f);
+        wall(g, x + KeyIcon.width(key) + 10, y + KeyIcon.HEIGHT / 2f, turn(mc.player.getYRot(), side), shown * 0.95f);
     }
 
     /** Где стена относительно взгляда: 0 впереди, 1 справа, 2 сзади, 3 слева, 4 — потолок. */
@@ -37,29 +37,16 @@ final class ShiftHint {
         return Math.round(Mth.wrapDegrees(Direction.from2DDataValue(side).toYRot() - yaw) / 90f) & 3;
     }
 
-    /** Стенка (полоса) и уголок к ней; 9×9 точек. */
-    private static void wall(GuiGraphics g, int x, int y, int turn, float alpha) {
-        int c = SpeedLines.argb(alpha, 0x9FE2FF), w = SpeedLines.argb(alpha, 0xE6F4FC);
-        y += 2;
-        for (int i = 0; i < 3; i++) for (int s = -1; s <= 1; s += 2) { // уголок остриём вверх: (4 ± i, 4 + i)
-            int[] d = at(4 + s * i, 4 + i, turn);
-            if (i > 0 || s > 0) g.fill(x + d[0], y + d[1], x + d[0] + 1, y + d[1] + 1, c);
-            d = at(4 + s * i, 5 + i, turn);
-            if (i > 0 || s > 0) g.fill(x + d[0], y + d[1], x + d[0] + 1, y + d[1] + 1, c);
-        }
-        for (int i = 0; i < 9; i++) for (int t = 0; t < 2; t++) {
-            int[] d = at(i, t, turn);
-            g.fill(x + d[0], y + d[1], x + d[0] + 1, y + d[1] + 1, w);
-        }
-    }
-
-    private static int[] at(int x, int y, int turn) {
-        return switch (turn) {
-            case 1 -> new int[]{8 - y, x};
-            case 2 -> new int[]{8 - x, 8 - y};
-            case 3 -> new int[]{y, 8 - x};
-            default -> new int[]{x, y};
-        };
+    /** Полоса стены и стрелка к ней вокруг (x, y); потолок — прямая стрелка вверх. */
+    static void wall(GuiGraphics g, float x, float y, int turn, float alpha) {
+        float rot = (float) Math.PI / 2 * ((turn & 3) - 1);
+        float dx = Mth.cos(rot), dy = Mth.sin(rot);
+        HudStyle.Ink ink = HudStyle.on(g);
+        float[] c = HudStyle.mix(HudStyle.rgb(HudStyle.CHAKRA), HudStyle.WHITE, 0.45f);
+        HudStyle.ribbon(ink, new float[]{x + dx * 6 - dy * 6, y + dy * 6 + dx * 6}, new float[]{x + dx * 6 + dy * 6, y + dy * 6 - dx * 6}, 4f, HudStyle.rgb(HudStyle.TEXT), alpha, true);
+        if (turn == 4) ink.put(HudStyle.UP, x, y + 1.5f, 10f, c, alpha);
+        else HudStyle.arrow(ink, x - dx, y - dy, 11f, rot, c, alpha, true);
+        g.flush();
     }
 
     private ShiftHint() {}

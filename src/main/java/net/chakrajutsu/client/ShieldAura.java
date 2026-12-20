@@ -52,7 +52,7 @@ public final class ShieldAura {
     /** Языков у самого слабого щита и сколько ещё прибавляет полный; дальше FAR блоков — вдвое меньше, дальше GONE — ни одного. */
     private static final int TONGUES = 12, MORE = 32;
     private static final float FAR = 24f, GONE = 72f;
-    private static final int CORE = 0xDDF6FF, GLOW = 0x46A6FF, SENSED_CORE = 0x8AD0FF;
+    private static final int CORE = 0xDDF6FF, GLOW = 0x46A6FF, SENSED_CORE = 0x52B4FF, SENSED_DARK = 0x081838;
     /** В белой пелене светлые языки не видны: там они густо-синие и во столько раз плотнее и шире. */
     private static final int MIST_CORE = 0x1E7BFF, MIST_GLOW = 0x1560E0;
     private static final float MIST_DENSE = 2.6f, MIST_WIDE = 1.6f;
@@ -83,9 +83,11 @@ public final class ShieldAura {
     }
 
     /** Свечение выступает над телом на столько пикселей, с расстоянием — больше, чтобы издалека не терялось; его плотность; к краю радиуса слабеет до этой доли. */
-    private static final float SENSED_OUT = 0.5f, SENSED_FAR = 0.045f, SENSED_ALPHA = 0.5f, SENSED_FADE = 0.45f;
+    private static final float SENSED_OUT = 0.5f, SENSED_FAR = 0.045f, SENSED_ALPHA = 0.58f, SENSED_FADE = 0.45f;
     /** За стеной: какая доля этой плотности остаётся у заряженных частей и у спокойного тела; спокойное видно в такой доле радиуса. */
     private static final float WALL_CHARGED = 0.5f, WALL_CALM = 0.16f, CALM_RANGE = 0.5f;
+    /** Тёмная кайма вокруг свечения, чтобы его было видно и на снегу: во сколько раз она шире и какая доля плотности ей достаётся. */
+    private static final float RIM_WIDE = 2f, RIM_ALPHA = 0.5f;
     /** Углы ящика (по биту на ось) для каждой из шести граней, снаружи — против часовой стрелки. */
     private static final int[][] FACES = {{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}};
 
@@ -99,24 +101,44 @@ public final class ShieldAura {
     /** Заряженный кунай: во столько раз тусклее конечностей, виден во весь радиус чутья; его свечение — вдоль оси X, в блоках. */
     private static final float KUNAI_DIM = 0.85f, KUNAI_LONG = 0.5f, KUNAI_THICK = 0.1f, KUNAI_AIMED = 2.2f;
 
+    /** Насколько ярко чуется чакра в этом кунае: 0 — никак. */
+    static float sensedKunai(net.chakrajutsu.entity.ThrownKunai kunai) {
+        float left = kunai.trace();
+        if (left <= 0f || ClientState.eyes < Mobility.EYES_MIN) return 0f;
+        double dist = distance(kunai), radius = Mobility.senseRadius(ClientState.eyes, ClientState.control, false, false, false);
+        return dist > radius ? 0f : left * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
+    }
+
+    /** То же о человеке с чакрой, собранной в теле. */
+    static float sensedBody(AbstractClientPlayer p) {
+        return p.isInvisible() || p.isSpectator() || !charged(p) ? 0f : sensed(p, distance(p));
+    }
+
+    private static double distance(net.minecraft.world.entity.Entity e) {
+        return Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(e.position()));
+    }
+
     /** Чакра в кунае, летящем или воткнутом: с чакрой в глазах он слабо светится и сквозь блоки. */
     static void kunai(net.chakrajutsu.entity.ThrownKunai kunai, PoseStack ps, MultiBufferSource buffers) {
-        float left = kunai.trace();
-        if (left <= 0f || ClientState.eyes < Mobility.EYES_MIN) return;
-        double dist = Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(kunai.position()));
-        double radius = Mobility.senseRadius(ClientState.eyes, ClientState.control, false, false, false);
-        if (dist > radius) return;
-        float alpha = SENSED_ALPHA * KUNAI_DIM * left * (1f - (1f - SENSED_FADE) * (float) (dist / radius)) * (0.85f + 0.15f * Mth.sin(seconds() * 4f));
+        float left = sensedKunai(kunai);
+        if (left <= 0f) return;
+        double dist = distance(kunai);
+        float alpha = SENSED_ALPHA * KUNAI_DIM * left * (0.85f + 0.15f * Mth.sin(seconds() * 4f));
         if (AimJump.aimsAt(kunai)) alpha = Math.min(1f, alpha * KUNAI_AIMED); // к нему сейчас привёл бы рывок — видно и сквозь стену
         float out = KUNAI_THICK + SENSED_FAR * (float) dist / 16f;
         Matrix4f pose = ps.last().pose();
         for (int wall = 0; wall < 2; wall++) {
             VertexConsumer glow = buffers.getBuffer(wall == 0 ? SENSED : SENSED_WALL);
-            int color = SpeedLines.argb(wall == 0 ? alpha : alpha * WALL_CHARGED, SENSED_CORE);
-            for (int[] face : FACES) {
-                for (int corner : face) {
-                    glow.addVertex(pose, (corner & 1) != 0 ? KUNAI_LONG : -KUNAI_LONG, (corner & 2) != 0 ? out : -out, (corner & 4) != 0 ? out : -out).setColor(color);
-                }
+            float seen = wall == 0 ? alpha : alpha * WALL_CHARGED;
+            box(glow, pose, KUNAI_LONG + out * (RIM_WIDE - 1f), out * RIM_WIDE, SpeedLines.argb(seen * RIM_ALPHA, SENSED_DARK));
+            box(glow, pose, KUNAI_LONG, out, SpeedLines.argb(seen, SENSED_CORE));
+        }
+    }
+
+    private static void box(VertexConsumer glow, Matrix4f pose, float along, float out, int color) {
+        for (int[] face : FACES) {
+            for (int corner : face) {
+                glow.addVertex(pose, (corner & 1) != 0 ? along : -along, (corner & 2) != 0 ? out : -out, (corner & 4) != 0 ? out : -out).setColor(color);
             }
         }
     }
@@ -232,7 +254,10 @@ public final class ShieldAura {
                     if (full || near) limb(glow, i, out, alpha * (full ? WALL_CHARGED : WALL_CALM));
                 }
                 glow = buffers.getBuffer(SENSED);
-                for (int i = 0; i < BOX.length; i++) if (i == 1 ? torso : i == 2 ? hand : i >= 4 && feet) limb(glow, i, out, alpha);
+                for (int i = 0; i < BOX.length; i++) if (i == 1 ? torso : i == 2 ? hand : i >= 4 && feet) {
+                    limb(glow, i, out * RIM_WIDE, alpha * RIM_ALPHA, SENSED_DARK, SENSED_DARK);
+                    limb(glow, i, out, alpha);
+                }
             }
             if (far > GONE) return;
             int n = s <= 0f ? 0 : Math.round(TONGUES + MORE * s);
@@ -249,8 +274,12 @@ public final class ShieldAura {
 
         /** Часть тела, светящаяся чакрой: к концу (кулак, стопы) ярче. */
         private void limb(VertexConsumer vc, int part, float out, float alpha) {
+            limb(vc, part, out, alpha, GLOW, SENSED_CORE);
+        }
+
+        private void limb(VertexConsumer vc, int part, float out, float alpha, int top, int end) {
             float[] box = BOX[part];
-            int dim = SpeedLines.argb(alpha * 0.55f, GLOW), full = SpeedLines.argb(alpha, SENSED_CORE);
+            int dim = SpeedLines.argb(alpha * 0.55f, top), full = SpeedLines.argb(alpha, end);
             for (int[] face : FACES) {
                 for (int corner : face) {
                     boolean low = (corner & 2) != 0;

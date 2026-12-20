@@ -39,7 +39,7 @@ public final class TensionVignette {
 
     /** Вспышка от куная держится и потом тает (мс). */
     private static final float ALARM_HOLD = 350f, ALARM_FADE = 550f;
-    private static final int RED = 0xD01414, WHITE = 0xF4F8FF;
+    private static final int RED = 0xE02424, WHITE = 0xF4F8FF;
     /** Чужой кунай и кунай своего: {сила, курс} и когда почуял. */
     private static final float[][] ALARM = new float[2][2];
     private static final long[] ALARM_AT = new long[2];
@@ -80,6 +80,7 @@ public final class TensionVignette {
         if (shownAlly >= 0.01f) strokes(g, Math.min(1f, shownAlly), 0f, WHITE, true, 0f, 0f);
         for (int i = 0; i < 2; i++) {
             float a = alarm(i);
+            if (a >= 0.01f && i == 0) HudStyle.vignette(g, 0.14f, RED, 0.3f * a);
             if (a >= 0.01f) strokes(g, a, 0f, i == 0 ? RED : WHITE, true, 1f, (float) Math.toRadians(ALARM[i][1] - mc.gameRenderer.getMainCamera().getYRot()));
         }
         float thrown = 1f - (Util.getMillis() - thrownAt) / THROW_MS;

@@ -196,6 +196,24 @@ final class AimJump {
         return null;
     }
 
+    private static ThrownKunai near;
+
+    /** Воткнутый кунай, к которому сейчас привёл бы рывок (Ctrl + прыжок или отпущенная в воздухе чакра), — для значка у прицела. */
+    static ThrownKunai kunai() {
+        if (plan != null) return null;
+        ThrownKunai k = shown != null && shown.kunai != null ? shown.kunai : near;
+        return k != null && k.isAlive() ? k : null;
+    }
+
+    /** Значок видно и до нажатия, стоит навести прицел: able — рывок доступен прямо сейчас. */
+    static void look(LocalPlayer p, boolean able, float legs, double reach, double speed) {
+        if (!able || plan != null) near = null;
+        else if (p.tickCount % 2 == 0) {
+            Plan found = find(p, Kind.KUNAI, legs, reach, speed);
+            near = found == null ? null : found.kunai;
+        }
+    }
+
     /** К этому кунаю сейчас привёл бы рывок. */
     static boolean aimsAt(ThrownKunai kunai) {
         return shown != null && shown.kunai == kunai;
@@ -329,8 +347,12 @@ final class AimJump {
         var buffers = mc.renderBuffers().bufferSource();
         // Светящаяся кромка: полоска по верху блока, видна и сбоку, и снизу.
         AABB rim = shown.top.inflate(0.01, 0, 0.01).setMinY(shown.top.minY - 0.12).setMaxY(shown.top.maxY + 0.015);
+        AABB shade = rim.inflate(0.03, 0.03, 0.03);
+        LevelRenderer.addChainedFilledBoxVertices(ps, buffers.getBuffer(RenderType.debugFilledBox()), shade.minX, shade.minY, shade.minZ,
+                shade.maxX, shade.maxY, shade.maxZ, 0.02f, 0.05f, 0.1f, 0.3f * bright);
+        buffers.endBatch(RenderType.debugFilledBox());
         LevelRenderer.addChainedFilledBoxVertices(ps, buffers.getBuffer(RenderType.debugFilledBox()), rim.minX, rim.minY, rim.minZ,
-                rim.maxX, rim.maxY, rim.maxZ, 0.35f, 0.75f, 1f, 0.4f * bright);
+                rim.maxX, rim.maxY, rim.maxZ, 0.25f, 0.66f, 1f, 0.45f * bright);
         buffers.endBatch(RenderType.debugFilledBox());
         LevelRenderer.renderLineBox(ps, buffers.getBuffer(RenderType.lines()), rim, 0.8f, 0.95f, 1f, 0.9f * bright);
         buffers.endBatch(RenderType.lines());

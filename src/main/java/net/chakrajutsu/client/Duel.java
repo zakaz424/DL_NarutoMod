@@ -34,6 +34,8 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix4f;
 
+import static net.chakrajutsu.client.HudStyle.*;
+
 /**
  * Тайдзюцу на клиенте (сервер — Taijutsu). Атака (по умолчанию ПКМ): точка, куда смотрит прицел на теле противника; долго держать — сильная;
  * зажать и провести прямую — линия. Защита (по умолчанию ЛКМ): метка атаки видна на теле нападающего — зеркально тому, куда бьют, —
@@ -727,16 +729,12 @@ public final class Duel {
         SlashFx.render(ps, cam); // вспышки разрезов видны всем, и вне своего боя
         DashArrow.render(ps, cam, partial);
         ps.popPose();
+        org.joml.Quaternionf turn = event.getCamera().rotation();
+        HudStyle.capture(event.getProjectionMatrix(), event.getModelViewMatrix(), cam, new Vec3(turn.transform(new org.joml.Vector3f(0, 1, 0))));
         Player o = other();
         HUD.clear();
         SPR.clear();
         if (o == null || mc.options.hideGui) return;
-        org.joml.Quaternionf turn = event.getCamera().rotation();
-        if (HUD_MARKS) { // метки — интерфейсом: запоминает, как мир ложится на экран, а рисует потом поверх всего (render)
-            toScreen.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
-            hudCam = cam;
-            hudUp = new Vec3(turn.transform(new org.joml.Vector3f(0, 1, 0)));
-        }
         if (HUD_MARKS) { // метки интерфейсом: рамки, approach-круги, ленты, вспышки исходов (рисует render поверх экрана)
             hudMarks(o, Util.getMillis());
             return;
@@ -815,7 +813,7 @@ public final class Duel {
     /** Линия — точки от начала (крупные, яркие) к концу (мелкие, бледнее): видно, откуда вести. */
     private static void line(PoseStack ps, VertexConsumer c, org.joml.Quaternionf turn, Vec3 a, Vec3 b, float r, float g, float bl, float alpha) {
         if (HUD_MARKS) { // на экране: концы прижаты к краю каждый сам, цепочка точек — между ними по экрану
-            float[] pa = screen(a, LINE_HEAD), pb = screen(b, LINE_TAIL);
+            float[] pa = HudStyle.screen(a, LINE_HEAD), pb = HudStyle.screen(b, LINE_TAIL);
             int n = Math.max(2, (int) Math.ceil(Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) / Math.max(2f, (pa[2] + pb[2]) * 0.9f)));
             for (int k = 0; k <= n; k++) {
                 float f = k / (float) n;
@@ -841,47 +839,8 @@ public final class Duel {
     static final boolean ORBIT = HUD_MARKS;
     /** Что рисовать поверх экрана в этот кадр: {x, y, радиус (пиксели интерфейса), r, g, b, alpha, 1 — кольцо}. */
     private static final java.util.List<float[]> HUD = new java.util.ArrayList<>();
-    private static final Matrix4f toScreen = new Matrix4f();
-    private static Vec3 hudCam = Vec3.ZERO, hudUp = new Vec3(0, 1, 0);
     private static boolean ringPass;
-    /** Отступ от края экрана для прижатых меток; радиус метки на экране — в этих пределах. */
-    private static final float EDGE = 12f, MIN_R = 1.5f, MAX_R = 48f;
-
-    /** Точка мира на экране (пиксели интерфейса), прижатая к краю, и радиус кружка size блоков там: {x, y, r}. */
-    private static float[] screen(Vec3 at, float size) {
-        Minecraft mc = Minecraft.getInstance();
-        float gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight(), cx = gw / 2f, cy = gh / 2f;
-        float[] p = project(at, gw, gh), q = project(at.add(hudUp.scale(size)), gw, gh);
-        float r = p[2] > 0f && q[2] > 0f ? Mth.clamp((float) Math.hypot(q[0] - p[0], q[1] - p[1]), MIN_R, MAX_R) : 3f;
-        float dx = p[0] - cx, dy = p[1] - cy;
-        boolean behind = p[2] <= 0f;
-        if (behind && Math.abs(dx) + Math.abs(dy) < 1f) dy = 1f; // ровно за спиной — вниз
-        float sx = Math.abs(dx) < 1.0E-3f ? Float.MAX_VALUE : (cx - EDGE) / Math.abs(dx), sy = Math.abs(dy) < 1.0E-3f ? Float.MAX_VALUE : (cy - EDGE) / Math.abs(dy);
-        float s = Math.min(sx, sy);
-        if (behind || s < 1f) { // за краем или за спиной — на краю, в ту же сторону
-            p[0] = cx + dx * s;
-            p[1] = cy + dy * s;
-        }
-        return new float[]{p[0], p[1], r};
-    }
-
-    /** {x, y, 1 — перед камерой или −1 — за спиной}. */
-    private static float[] project(Vec3 at, float gw, float gh) {
-        org.joml.Vector4f v = new org.joml.Vector4f((float) (at.x - hudCam.x), (float) (at.y - hudCam.y), (float) (at.z - hudCam.z), 1f);
-        toScreen.transform(v);
-        float w = Math.abs(v.w) < 1.0E-4f ? 1.0E-4f : Math.abs(v.w);
-        float nx = v.x / w, ny = v.y / w; // делит на |w|: за спиной сторона (лево/право, верх/низ) остаётся верной
-        return new float[]{(nx * 0.5f + 0.5f) * gw, (0.5f - ny * 0.5f) * gh, v.w > 0f ? 1f : -1f};
-    }
-
     // ------------------------------------------------------------------ оформление меток (0.8.6)
-
-    private static final net.minecraft.resources.ResourceLocation[] TEX = {
-            ChakraJutsuMod.id("textures/misc/duel_fill.png"), ChakraJutsuMod.id("textures/misc/duel_frame.png"), ChakraJutsuMod.id("textures/misc/duel_glow.png"),
-            ChakraJutsuMod.id("textures/misc/duel_approach.png"), ChakraJutsuMod.id("textures/misc/duel_ribbon.png"), ChakraJutsuMod.id("textures/misc/duel_arrow.png"),
-            ChakraJutsuMod.id("textures/misc/duel_shard.png"), ChakraJutsuMod.id("textures/misc/duel_crack.png"), ChakraJutsuMod.id("textures/misc/duel_icon_fist.png"),
-            ChakraJutsuMod.id("textures/misc/duel_icon_kunai.png"), ChakraJutsuMod.id("textures/misc/duel_icon_up.png"), ChakraJutsuMod.id("textures/misc/duel_icon_star.png")};
-    private static final int FILL = 0, FRAME = 1, GLOW = 2, APPROACH = 3, RIBBON = 4, ARROW = 5, SHARD = 6, CRACK = 7, FIST = 8, KUNAI = 9, UP = 10, STAR = 11;
 
     /** Картинка поверх экрана: текстура, центр, ширина и высота (пиксели интерфейса), поворот, цвет. */
     private record Spr(int tex, float x, float y, float w, float h, float rot, float r, float g, float b, float a) {}
@@ -892,12 +851,15 @@ public final class Duel {
     private record Fx(int type, float u0, float v0, float u1, float v1, boolean line, long start) {}
 
     private static final int FX_PARRY = 0, FX_COUNTER = 1;
-    private static final long FX_MS = 420, POP_MS = 120, SHAKE_MS = 260, TRAIL_MS = 260;
+    private static final long FX_MS = 420, SHAKE_MS = 260, TRAIL_MS = 260;
     private static final java.util.List<Fx> FX = new java.util.ArrayList<>();
     /** След прицела при защите: {u, v, когда}. */
     private static final java.util.ArrayDeque<float[]> TRAIL = new java.util.ArrayDeque<>();
     private static long trailLast;
-    private static final float[] GOLD = {1f, 0.82f, 0.25f}, WHITE = {1f, 1f, 1f};
+    /** Метки копятся в список: место на экране известно, пока рисуется мир, а сами они — поверх всего (renderSprites). */
+    private static final HudStyle.Ink INK = (tex, x, y, w, h, rot, c, a) -> {
+        if (a > 0.01f) SPR.add(new Spr(tex, x, y, w, h, rot, c[0], c[1], c[2], Mth.clamp(a, 0f, 1f)));
+    };
 
     private static void fx(int type, Incoming i) {
         if (i == null) return;
@@ -907,63 +869,22 @@ public final class Duel {
         else sounds.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.8f, 0.35f));
     }
 
-    private static void spr(int tex, float x, float y, float w, float h, float rot, float[] c, float a) {
-        if (a > 0.01f) SPR.add(new Spr(tex, x, y, w, h, rot, c[0], c[1], c[2], Mth.clamp(a, 0f, 1f)));
-    }
-
-    private static void spr(int tex, float x, float y, float size, float[] c, float a) {
-        spr(tex, x, y, size, size, 0f, c, a);
-    }
-
-    private static float[] mix(float[] c, float[] d, float f) {
-        return new float[]{Mth.lerp(f, c[0], d[0]), Mth.lerp(f, c[1], d[1]), Mth.lerp(f, c[2], d[2])};
-    }
-
-    private static float[] dark(float[] c) {
-        return new float[]{c[0] * 0.22f, c[1] * 0.22f, c[2] * 0.22f};
-    }
-
-    /** Появление: 0,6 → 1,05 → 1 за POP_MS. */
-    private static float pop(long age) {
-        if (age >= POP_MS) return 1f;
-        float f = age / (float) POP_MS;
-        return f < 0.7f ? Mth.lerp(f / 0.7f, 0.6f, 1.05f) : Mth.lerp((f - 0.7f) / 0.3f, 1.05f, 1f);
-    }
-
-    /** Лента от a до b шириной w; frame — с тёмной рамкой и свечением. */
-    private static void ribbon(float[] a, float[] b, float w, float[] c, float alpha, boolean glow) {
-        float dx = b[0] - a[0], dy = b[1] - a[1], len = (float) Math.hypot(dx, dy), rot = (float) Math.atan2(dy, dx);
-        if (len < 0.5f) return;
-        float mx = (a[0] + b[0]) / 2f, my = (a[1] + b[1]) / 2f;
-        if (glow) spr(RIBBON, mx, my, len + w, w * 2.4f, rot, c, alpha * 0.22f);
-        spr(RIBBON, mx, my, len, w, rot, c, alpha);
-    }
-
-    /** Точка-метка: свечение, заливка, рамка, иконка, сжимающийся approach-круг (left — доля оставшегося времени). */
-    private static void point(float x, float y, float rad, float[] c, int icon, float left, float alpha, boolean approach) {
-        spr(GLOW, x, y, rad * 3.2f, c, alpha * (0.25f + 0.25f * (1f - left)));
-        spr(FILL, x, y, rad * 2f, c, alpha * 0.82f);
-        spr(FRAME, x, y, rad * 2f, mix(c, WHITE, 0.55f), alpha);
-        if (icon >= 0) spr(icon, x, y, rad * 1.15f, dark(c), alpha * 0.9f);
-        if (approach) spr(APPROACH, x, y, rad * 2f * (1f + 2.2f * left), mix(c, WHITE, 1f - left), alpha * (0.35f + 0.65f * (1f - left)));
-    }
-
     /** Линия-метка: лента с рамкой и свечением, бегущий блик от начала к концу, кольцо со стрелкой в начале, стрелка в конце. */
     private static void stroke(float[] a, float[] b, float[] c, float left, float alpha, long t, boolean approach, boolean shine) {
         float w = Mth.clamp(a[2] * 0.9f, 3f, 14f), rot = (float) Math.atan2(b[1] - a[1], b[0] - a[0]);
-        ribbon(a, b, w, c, alpha * 0.85f, true);
+        ribbon(INK, a, b, w, c, alpha * 0.85f, true);
         if (shine) { // блик бежит от начала к концу
             float f = (t % 650) / 650f, x = Mth.lerp(f, a[0], b[0]), y = Mth.lerp(f, a[1], b[1]);
-            spr(GLOW, x, y, w * 2.4f, WHITE, alpha * 0.7f * Mth.sin(f * Mth.PI));
+            INK.put(GLOW, x, y, w * 2.4f, WHITE, alpha * 0.7f * Mth.sin(f * Mth.PI));
         }
         float head = w * 1.25f;
-        point(a[0], a[1], head, c, -1, left, alpha, approach);
-        spr(ARROW, a[0], a[1], head * 1.3f, head * 1.3f, rot, dark(c), alpha * 0.9f);
-        spr(ARROW, b[0], b[1], w * 2.2f, w * 2.2f, rot, mix(c, WHITE, 0.3f), alpha);
+        point(INK, a[0], a[1], head, c, -1, left, alpha, approach);
+        INK.put(ARROW, a[0], a[1], head * 1.3f, head * 1.3f, rot, dark(c), alpha * 0.9f);
+        INK.put(ARROW, b[0], b[1], w * 2.2f, w * 2.2f, rot, mix(c, WHITE, 0.3f), alpha);
     }
 
     private static float[] at(Player o, float u, float v, float size) {
-        return screen(world(o, u, v), size);
+        return HudStyle.screen(world(o, u, v), size);
     }
 
     /** Все метки боя кадра — картинками поверх экрана. */
@@ -988,7 +909,7 @@ public final class Duel {
             } else {
                 float[] a = at(o, i.u0(), i.v0(), DOT_R * 1.7f * size * p);
                 int icon = i.launch() ? UP : i.kunai() ? KUNAI : i.strong() ? STAR : FIST;
-                point(a[0], a[1], a[2], c, icon, left, 1f, true);
+                point(INK, a[0], a[1], a[2], c, icon, left, 1f, true);
             }
         }
         // Пропущенные: краснеют, трескаются, коротко трясутся, пока удар не дошёл.
@@ -1001,11 +922,11 @@ public final class Duel {
                 float[] a = at(o, i.u0(), i.v0(), LINE_HEAD), b = at(o, i.u1(), i.v1(), LINE_TAIL);
                 a[0] += sx; a[1] += sy; b[0] += sx; b[1] += sy;
                 stroke(a, b, BLOOD, 0f, alpha, t, false, false);
-                spr(CRACK, (a[0] + b[0]) / 2f, (a[1] + b[1]) / 2f, a[2] * 3f, WHITE, alpha * 0.8f);
+                INK.put(CRACK, (a[0] + b[0]) / 2f, (a[1] + b[1]) / 2f, a[2] * 3f, WHITE, alpha * 0.8f);
             } else {
                 float[] a = at(o, i.u0(), i.v0(), DOT_R * 2f);
-                point(a[0] + sx, a[1] + sy, a[2], BLOOD, -1, 0f, alpha, false);
-                spr(CRACK, a[0] + sx, a[1] + sy, a[2] * 2f, mix(BLOOD, WHITE, 0.6f), alpha);
+                point(INK, a[0] + sx, a[1] + sy, a[2], BLOOD, -1, 0f, alpha, false);
+                INK.put(CRACK, a[0] + sx, a[1] + sy, a[2] * 2f, mix(BLOOD, WHITE, 0.6f), alpha);
             }
         }
         // Свои атаки — зелёные полупрозрачные.
@@ -1013,14 +934,14 @@ public final class Duel {
             if (i.kind() == DuelPayload.LINE) stroke(at(o, i.u0(), i.v0(), LINE_HEAD), at(o, i.u1(), i.v1(), LINE_TAIL), MINE, 0f, MINE_ALPHA, t, false, false);
             else {
                 float[] a = at(o, i.u0(), i.v0(), DOT_R * 1.5f * (i.strong() ? 1.3f : 1f) * pop(t - i.since()));
-                point(a[0], a[1], a[2], MINE, i.strong() ? STAR : FIST, 0f, MINE_ALPHA, false);
+                point(INK, a[0], a[1], a[2], MINE, i.strong() ? STAR : FIST, 0f, MINE_ALPHA, false);
             }
         }
         if (from != null && now != null) { // та, что сейчас проводит
             if (line) stroke(at(o, from[0], from[1], LINE_HEAD), at(o, now[0], now[1], LINE_TAIL), MINE, 0f, MINE_ALPHA + 0.25f, t, false, false);
             else {
                 float[] a = at(o, from[0], from[1], DOT_R * 1.5f * (held >= Taijutsu.STRONG ? 1.3f : 1f));
-                point(a[0], a[1], a[2], MINE, held >= Taijutsu.STRONG ? STAR : FIST, 0f, MINE_ALPHA + 0.25f, false);
+                point(INK, a[0], a[1], a[2], MINE, held >= Taijutsu.STRONG ? STAR : FIST, 0f, MINE_ALPHA + 0.25f, false);
             }
         }
         // Защита — синяя: след за прицелом гаснет, своя линия защиты — лентой.
@@ -1032,13 +953,13 @@ public final class Duel {
         float[] prev = null;
         for (float[] q : TRAIL) {
             float[] s = at(o, q[0], q[1], LINE_TAIL);
-            if (prev != null) ribbon(prev, s, 3.5f, GUARD, 0.8f * (1f - (t - q[2]) / TRAIL_MS), true);
+            if (prev != null) ribbon(INK, prev, s, 3.5f, GUARD, 0.8f * (1f - (t - q[2]) / TRAIL_MS), true);
             prev = s;
         }
         if (defendDown && stroke() && guardFrom != null && guardNow != null) {
             float[] a = at(o, guardFrom[0], guardFrom[1], LINE_HEAD), b = at(o, guardNow[0], guardNow[1], LINE_TAIL);
-            ribbon(a, b, Mth.clamp(a[2] * 0.7f, 3f, 10f), GUARD, 0.9f, true);
-            spr(FRAME, a[0], a[1], a[2] * 1.6f, GUARD, 0.9f);
+            ribbon(INK, a, b, Mth.clamp(a[2] * 0.7f, 3f, 10f), GUARD, 0.9f, true);
+            INK.put(FRAME, a[0], a[1], a[2] * 1.6f, GUARD, 0.9f);
         }
         // Исходы: отбил — белое кольцо и осколки; контратака — золото.
         FX.removeIf(f -> t - f.start() > FX_MS);
@@ -1047,32 +968,20 @@ public final class Duel {
             float[] c = f.type() == FX_COUNTER ? GOLD : WHITE;
             float[] a = at(o, f.u0(), f.v0(), DOT_R * 2f), b = f.line() ? at(o, f.u1(), f.v1(), DOT_R * 2f) : a;
             float x = (a[0] + b[0]) / 2f, y = (a[1] + b[1]) / 2f, r = Math.max(a[2], 4f) * (f.type() == FX_COUNTER ? 1.4f : 1f);
-            if (f.line()) ribbon(a, b, r * 0.8f, c, fade * 0.8f, true);
-            spr(GLOW, x, y, r * (3f + 3f * k), c, fade * 0.6f);
-            spr(APPROACH, x, y, r * (2f + 4f * k), c, fade);
+            if (f.line()) ribbon(INK, a, b, r * 0.8f, c, fade * 0.8f, true);
+            INK.put(GLOW, x, y, r * (3f + 3f * k), c, fade * 0.6f);
+            INK.put(APPROACH, x, y, r * (2f + 4f * k), c, fade);
             for (int n = 0; n < 7; n++) { // осколки разлетаются
                 float ang = n * Mth.TWO_PI / 7f + f.start() % 100 * 0.01f, dist = r * (0.8f + 3.2f * k);
-                spr(SHARD, x + Mth.cos(ang) * dist, y + Mth.sin(ang) * dist, r * 0.9f, r * 0.55f, ang, c, fade);
+                INK.put(SHARD, x + Mth.cos(ang) * dist, y + Mth.sin(ang) * dist, r * 0.9f, r * 0.55f, ang, c, fade);
             }
         }
     }
 
     /** Картинки меток (hudMarks) поверх экрана. */
     private static void renderSprites(GuiGraphics g) {
-        if (SPR.isEmpty()) return;
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-        for (Spr s : SPR) {
-            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(s.r(), s.g(), s.b(), s.a());
-            g.pose().pushPose();
-            g.pose().translate(s.x(), s.y(), 0f);
-            if (s.rot() != 0f) g.pose().mulPose(com.mojang.math.Axis.ZP.rotation(s.rot()));
-            g.pose().scale(s.w() / 16f, s.h() / 16f, 1f);
-            g.blit(TEX[s.tex()], -8, -8, 0f, 0f, 16, 16, 16, 16);
-            g.pose().popPose();
-        }
-        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        for (Spr s : SPR) HudStyle.sprite(g, s.tex(), s.x(), s.y(), s.w(), s.h(), s.rot(), new float[]{s.r(), s.g(), s.b()}, s.a());
+        g.flush();
     }
 
     /** Метки поверх экрана (вызывается из render вместе с очками). */
@@ -1096,7 +1005,7 @@ public final class Duel {
     /** Плоский кружок лицом к камере. */
     private static void sprite(PoseStack ps, VertexConsumer c, org.joml.Quaternionf turn, Vec3 at, float size, float r, float g, float b, float alpha) {
         if (HUD_MARKS) {
-            float[] s = screen(at, size);
+            float[] s = HudStyle.screen(at, size);
             HUD.add(new float[]{s[0], s[1], s[2], r, g, b, alpha, ringPass ? 1f : 0f});
             return;
         }
@@ -1130,34 +1039,6 @@ public final class Duel {
     private static int lastAttack, lastLine;
     private static long flashAttack, flashLine, flashLaunch;
     private static boolean launchWasReady;
-    private static final long CELL_FLASH_MS = 300;
-
-    /**
-     * Ячейка индикатора: тёмная рамка со светлой кромкой, тёмное дно; заливка снизу вверх (vertical) или слева направо — градиентом,
-     * полная — ярче, с бликом сверху; недоступная часть — затемнена; вспышка белым после набора.
-     */
-    private static void cell(GuiGraphics g, int x, int y, int w, int h, float part, float cap, boolean full, int color, int shade, long flash, long now, boolean vertical) {
-        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, SpeedLines.argb(0.55f, 0x0A0404)); // рамка
-        g.fill(x - 1, y - 1, x + w + 1, y - 1 + 1, SpeedLines.argb(0.45f, 0xFFE0D0)); // светлая кромка сверху
-        g.fill(x - 1, y + h, x + w + 1, y + h + 1, SpeedLines.argb(0.35f, 0x000000));
-        g.fill(x, y, x + w, y + h, SpeedLines.argb(0.6f, 0x1A0808)); // дно
-        float a = full ? 0.95f : 0.6f;
-        if (vertical) {
-            int top = y + h - Math.round(h * part);
-            if (top < y + h) g.fillGradient(x, top, x + w, y + h, SpeedLines.argb(a, color), SpeedLines.argb(a, shade));
-            if (cap < 1f) g.fill(x, y, x + w, y + h - Math.round(h * cap), SpeedLines.argb(0.75f, 0x050202)); // дальше потолка не копится
-        } else {
-            int right = x + Math.round(w * part);
-            if (right > x) g.fillGradient(x, y, right, y + h, SpeedLines.argb(a, color), SpeedLines.argb(a, shade));
-            if (cap < 1f) g.fill(x + Math.round(w * cap), y, x + w, y + h, SpeedLines.argb(0.75f, 0x050202));
-        }
-        if (full) g.fill(x, y, x + w, y + 1, SpeedLines.argb(0.5f, 0xFFFFFF)); // блик
-        if (flash > 0 && now - flash < CELL_FLASH_MS) {
-            float f = 1f - (now - flash) / (float) CELL_FLASH_MS;
-            g.fill(x - 2, y - 2, x + w + 2, y + h + 2, SpeedLines.argb(0.7f * f, 0xFFFFFF));
-        }
-    }
-
     public static void render(GuiGraphics g, DeltaTracker delta) {
         if (!active() || Minecraft.getInstance().options.hideGui) return;
         if (HUD_MARKS) renderHud(g);
@@ -1178,7 +1059,7 @@ public final class Duel {
             int s = i < 3 ? size : small, top = y + (size - s);
             float part = Mth.clamp(shownAttack - i, 0f, 1f), cap = Mth.clamp(attackMost - i, 0f, 1f);
             boolean full = attackPts - i >= 1f - 1.0E-3f;
-            cell(g, x, top, s, s, part, cap, full, i < 3 ? 0xFF4040 : 0xFF7050, i < 3 ? 0x8A1818 : 0x8A3020, i == wholeA - 1 ? flashAttack : 0L, tNow, true);
+            HudStyle.cell(g, x, top, s, s, part, cap, full, i < 3 ? HudStyle.RED : 0xFF7050, i < 3 ? 0x8A1818 : 0x8A3020, i == wholeA - 1 ? flashAttack : 0L, tNow, true, 1f);
             x += s + gap;
         }
         int ly = y + size + 4, lines = Math.max(1, (int) Math.ceil(lineMost - 1.0E-3f)), lw = 3 * size + 2 * gap;
@@ -1188,7 +1069,7 @@ public final class Duel {
             int len = i == 0 ? fullW : extra, h = i == 0 ? 4 : 3;
             float part = Mth.clamp(shownLine - i, 0f, 1f), cap = Mth.clamp(lineMost - i, 0f, 1f);
             boolean full = linePts - i >= 1f - 1.0E-3f;
-            cell(g, lx, ly, len, h, part, cap, full, i == 0 ? 0xFF4040 : 0xFF7050, 0x8A1818, i == wholeL - 1 ? flashLine : 0L, tNow, false);
+            HudStyle.cell(g, lx, ly, len, h, part, cap, full, i == 0 ? HudStyle.RED : 0xFF7050, 0x8A1818, i == wholeL - 1 ? flashLine : 0L, tNow, false, 1f);
             lx += len + 3;
         }
         // Подброс: фиолетовая полоска под линиями — заполняется, пока идёт откат; полная — можно (клавиши подброса и апперкота).
@@ -1196,8 +1077,8 @@ public final class Duel {
         boolean ready = launchReady >= 1f;
         if (ready && !launchWasReady) flashLaunch = tNow;
         launchWasReady = ready;
-        cell(g, px, py, pw, 3, Mth.clamp(launchReady, 0f, 1f), 1f, ready, 0xC070FF, 0x6A3A90, flashLaunch, tNow, false);
-        if (tNow < refusedUntil && (refusedUntil - tNow) / 90 % 2 == 0) g.fill(px - 1, py - 1, px + pw + 1, py + 4, SpeedLines.argb(0.85f, 0xFF3030));
+        HudStyle.cell(g, px, py, pw, 3, Mth.clamp(launchReady, 0f, 1f), 1f, ready, HudStyle.VIOLET, HudStyle.VIOLET_LOW, flashLaunch, tNow, false, 1f);
+        HudStyle.refuse(g, px, py, pw, 3, refusedUntil, tNow);
         AirCam.renderCue(g);
         long now = Util.getMillis();
         if (now < stunUntil) { // оглушён: экран темнеет и «плывёт» по краям

@@ -30,6 +30,8 @@ public final class SealWheel {
     private static final int SEALS = HandSeal.values().length;
     /** Сектор печати: от внутреннего круга до внешнего края (в долях радиуса). Что нарисовано — то и нажимается. */
     private static final float INNER = 0.30f, OUTER = 1.22f, LABEL = 0.80f;
+    /** Картинка печати — не больше этой доли радиуса колеса по высоте. */
+    private static final float ICON = 0.31f;
     /** Фон сектора плавно сходит на нет за краем колеса, чтобы не было резкого обода. */
     private static final float FADE = 1.45f;
     /** Курсор у самой границы не дёргает выбор: печать отпускается, только когда он зашёл в соседнюю на столько радиан. */
@@ -41,7 +43,7 @@ public final class SealWheel {
     private static boolean active;
     private static final List<HandSeal> sequence = new ArrayList<>();
     private static int hovered = -1, locked = -1, errorSeal = -1;
-    private static long hoverStart, errorAt;
+    private static long hoverStart, errorAt, lockedAt;
     private static SpeedLines speedLines;
     /** Положение мыши (в пикселях окна) в момент, принятый за центр колеса. */
     private static double originX, originY;
@@ -161,6 +163,7 @@ public final class SealWheel {
             return;
         }
         sequence.add(seal);
+        lockedAt = time;
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.6f));
     }
 
@@ -188,8 +191,8 @@ public final class SealWheel {
             boolean isError = i == errorSeal && time - errorAt < ERROR_FLASH_MS;
 
             // Плотность — у внешнего края; к центру фон тает, взгляд собирается в середине.
-            int bg = isError ? 0x90A01818 : isHover ? 0x58C87828 : 0x48000000;
-            if (isHint && !isHover && !isError) bg = ((0x40 + (int) (0x38 * pulse)) << 24) | 0x1C6A30;
+            int bg = isError ? HudStyle.refusing(errorAt + ERROR_FLASH_MS, time) ? 0xB0E02828 : 0x70701010 : isHover ? 0x60000000 | HudStyle.AMBER_LOW : 0x58080A10;
+            if (isHint && !isHover && !isError) bg = ((0x50 + (int) (0x40 * pulse)) << 24) | HudStyle.GREEN_LOW;
             focusSector(g, cx, cy, rx, ry, angle, OUTER, bg, true);
             if (ClientState.concentration) {
                 // Медитация: сектор налит цветом ранга настолько, насколько печать уже своя.
@@ -202,35 +205,49 @@ public final class SealWheel {
             if (isHover && i == hovered && i != locked) {
                 // Печать складывается: сектор наливается от центра к краю.
                 float p = Math.min(1f, (time - hoverStart) / (float) ClientState.holdMs(seal));
-                focusSector(g, cx, cy, rx, ry, angle, INNER + (OUTER - INNER) * p, 0x70FFB040, false);
+                focusSector(g, cx, cy, rx, ry, angle, INNER + (OUTER - INNER) * p, 0x90000000 | HudStyle.AMBER, false);
+                float at = INNER + (OUTER - INNER) * p;
+                sector(g, cx, cy, rx, ry, angle, Math.max(INNER, at - 0.02f), at, 0xC0FFE8C0);
             }
-            if (isHint || isHover || isError) {
-                int rim = isError ? 0xFFFF4040 : isHover ? 0xA0FFA040 : 0xC060FF80;
-                sector(g, cx, cy, rx, ry, angle, OUTER - 0.025f, OUTER, rim);
-            }
+            // Сложилась — сектор вспыхивает белым.
+            float flash = isHover && i == locked && !isError ? HudStyle.flash(lockedAt, time) : 0f;
+            if (flash > 0f) focusSector(g, cx, cy, rx, ry, angle, OUTER, SpeedLines.argb(0.7f * flash, 0xFFFFFF), true);
+            // Кромка, как у ячеек: тёмная кайма и светлая линия, у выбранной — её цветом.
+            sector(g, cx, cy, rx, ry, angle, OUTER - 0.045f, OUTER + 0.02f, 0x70060708);
+            sector(g, cx, cy, rx, ry, angle, OUTER - 0.028f, OUTER - 0.008f, isError ? 0xFF000000 | HudStyle.RED : isHover ? 0xE0000000 | HudStyle.AMBER : isHint ? 0xD0000000 | HudStyle.GREEN : 0x50E8F0FF);
         }
         speedLines.render(g, cx, cy, rx, ry, time);
+        // Картинка печати, под ней — название, а в медитации ещё и ранг.
+        int lines = ClientState.concentration ? 2 : 1;
+        float most = ry * (ClientState.concentration ? ICON - 0.05f : ICON);
         for (int i = 0; i < SEALS; i++) {
             double angle = -Math.PI / 2 + i * Math.PI * 2 / SEALS;
-            g.drawCenteredString(font, HandSeal.values()[i].displayName(), cx + (int) Math.round(Math.cos(angle) * rx * LABEL),
-                    cy + (int) Math.round(Math.sin(angle) * ry * LABEL) - (ClientState.concentration ? 9 : 4), 0xFFFFFFFF);
-            if (ClientState.concentration) {
-                g.drawCenteredString(font, net.chakrajutsu.chakra.Rank.forSeal(uses(i)).text(), cx + (int) Math.round(Math.cos(angle) * rx * LABEL),
-                        cy + (int) Math.round(Math.sin(angle) * ry * LABEL) + 2, 0xFF000000 | rankColor(uses(i)));
+            float x = cx + (float) Math.cos(angle) * rx * LABEL, y = cy + (float) Math.sin(angle) * ry * LABEL;
+            boolean bad = i == errorSeal && time - errorAt < ERROR_FLASH_MS;
+            if (bad) x += 2.5f * (1f - (time - errorAt) / (float) ERROR_FLASH_MS) * (float) Math.sin((time - errorAt) * 0.06); // неверная — трясётся
+            if (i == hovered) {
+                HudStyle.sprite(g, HudStyle.GLOW, x, y - lines * 5f, most * 1.9f, most * 1.9f, 0f, HudStyle.rgb(bad ? HudStyle.RED : HudStyle.AMBER), 0.55f);
+                if (i != locked) HudStyle.approach(HudStyle.on(g), x, y - lines * 5f, most * 0.55f, HudStyle.rgb(HudStyle.AMBER),
+                        0.45f * (1f - Math.min(1f, (time - hoverStart) / (float) ClientState.holdMs(HandSeal.values()[i]))), 0.9f);
+                g.flush();
             }
+            float side = SealIcons.draw(g, i, x, y - lines * 5f, most);
+            int text = Math.round(y - lines * 5f + side / 2) + 1;
+            g.drawCenteredString(font, HandSeal.values()[i].displayName(), Math.round(x), text, 0xFFFFFFFF);
+            if (lines > 1) g.drawCenteredString(font, net.chakrajutsu.chakra.Rank.forSeal(uses(i)).text(), Math.round(x), text + 10, 0xFF000000 | rankColor(uses(i)));
         }
+        SealIcons.hints(g, !net.chakrajutsu.jutsu.HandStrike.weapon(mc.player).isEmpty());
 
         // Виртуальный курсор.
         if (!ClientState.concentration) {
-            int mx = cx + (int) (vx * rx), my = cy + (int) (vy * ry);
-            g.fill(mx - 3, my, mx + 4, my + 1, 0xC0FFFFFF);
-            g.fill(mx, my - 3, mx + 1, my + 4, 0xC0FFFFFF);
+            HudStyle.point(HudStyle.on(g), cx + (float) vx * rx, cy + (float) vy * ry, 3.5f, HudStyle.rgb(hovered >= 0 ? HudStyle.AMBER : HudStyle.CHAKRA), -1, 0f, 0.95f, false);
+            g.flush();
         }
 
         // От первого лица подписи в центре колеса; от третьего в центре лицо персонажа — они уходят в левый верхний угол.
         boolean first = mc.options.getCameraType().isFirstPerson();
         if (ClientState.training != null && !ClientState.concentration) {
-            label(g, font, ClientState.training.displayName(), cx, cy - 11, first, 1, 0xB0000000, 0xFF9FE8A0);
+            label(g, font, ClientState.training.displayName(), cx, cy - 11, first, 1, 0x9FE8A0, HudStyle.POP_MS);
         }
         if (first && !sequence.isEmpty()) {
             MutableComponent line = Component.empty();
@@ -238,10 +255,10 @@ public final class SealWheel {
                 if (i > 0) line.append(" · ");
                 line.append(sequence.get(i).displayName());
             }
-            label(g, font, line, cx, cy + 5, true, 0, 0xB0000000, 0xFFFFE0A0);
+            label(g, font, line, cx, cy + 5, true, 0, HudStyle.TEXT_GOLD, time - lockedAt);
         } else {
             // Столбиком: длинная цепочка не дотягивается до колеса.
-            for (int i = 0; i < sequence.size(); i++) label(g, font, sequence.get(i).displayName(), cx, 0, false, 2 + i, 0xB0000000, 0xFFFFE0A0);
+            for (int i = 0; i < sequence.size(); i++) label(g, font, sequence.get(i).displayName(), cx, 0, false, 2 + i, HudStyle.TEXT_GOLD, i == sequence.size() - 1 ? time - lockedAt : HudStyle.POP_MS);
         }
     }
 
@@ -254,12 +271,10 @@ public final class SealWheel {
         return color == null ? 0xFFFFFF : color;
     }
 
-    /** Подпись на тёмной плашке: по центру (cx, y) или строкой row в левом верхнем углу. */
-    private static void label(GuiGraphics g, Font font, Component text, int cx, int y, boolean centered, int row, int bg, int color) {
-        int tw = font.width(text);
-        int x0 = centered ? cx - tw / 2 - 4 : 6, y0 = centered ? y : 6 + row * 15;
-        g.fill(x0, y0, x0 + tw + 8, y0 + 14, bg);
-        g.drawString(font, text, x0 + 4, y0 + 3, color);
+    /** Подпись на плашке: по центру (cx, y) или строкой row в левом верхнем углу; age — сколько миллисекунд она видна. */
+    private static void label(GuiGraphics g, Font font, Component text, int cx, int y, boolean centered, int row, int color, long age) {
+        float x = centered ? cx : 8 + HudStyle.labelWidth(font, text) / 2f;
+        HudStyle.label(g, font, text, x, centered ? y + 1 : 8 + row * 16, color, 1f, age);
     }
 
     /** Фон сектора до доли радиуса end: у центра прозрачный, к внешнему краю плотнее; fade — мягко погасить за краем. */

@@ -698,7 +698,7 @@ public final class Rhythm {
         return !landed && landing > 0 && Math.abs(landingNormal.y) < 0.5 && Math.max(p.getDeltaMovement().length(), speed()) >= Momentum.FROM;
     }
 
-    private static final int CALM = 0x58B4FF, DANGER = 0xFF2A2A;
+    private static final int CALM = HudStyle.CHAKRA, DANGER = HudStyle.RED;
     /** Цвет виньетки: красная, если без отскока ждёт урон; пока тает, цвет прежний. */
     private static int tint = CALM;
 
@@ -718,14 +718,7 @@ public final class Rhythm {
         int w = g.guiWidth(), h = g.guiHeight();
         Matrix4f m = g.pose().last().pose();
         if (shownVignette > 0.02f) {
-            int band = (int) (Math.min(w, h) * (0.10f + 0.20f * shownVignette));
-            int edge = SpeedLines.argb(0.20f + 0.45f * shownVignette, tint), clear = SpeedLines.argb(0f, tint);
-            VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
-            InfuseMarkers.quad(vc, m, 0, 0, w, 0, w, band, 0, band, edge, edge, clear, clear);
-            InfuseMarkers.quad(vc, m, 0, h - band, w, h - band, w, h, 0, h, clear, clear, edge, edge);
-            InfuseMarkers.quad(vc, m, 0, 0, band, 0, band, h, 0, h, edge, clear, clear, edge);
-            InfuseMarkers.quad(vc, m, w - band, 0, w, 0, w, h, w - band, h, clear, edge, edge, clear);
-            g.flush();
+            HudStyle.vignette(g, 0.10f + 0.20f * shownVignette, tint, 0.20f + 0.45f * shownVignette);
         }
         // Пролетает мимо стены: светится только край экрана с её стороны, пока ещё можно оттолкнуться.
         double yaw = Math.toRadians(mc.player.getYRot());
@@ -741,8 +734,15 @@ public final class Rhythm {
         if (prey != null && !hang) {
             // Рывок к врагу доступен (и в темпе, и без него): вместо стрелок — красный значок удара, сходится к прицелу, когда враг рядом.
             shownLead = ARROW_WINDOW;
-            strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(prey)));
+            strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(prey)), STRIKE_COLOR, STRIKE_SHADE, 0.5f);
             return;
+        }
+        // Рывок приведёт к воткнутому кунаю: тот же значок, но чёрный; кайма белая, а если в кунае есть чакра — синяя.
+        var kunai = hang ? null : AimJump.kunai();
+        if (kunai != null) {
+            strikeMark(g, m, w / 2f, h / 2f, 5f + Math.min(12f, 1.2f * mc.player.distanceTo(kunai)), KUNAI_COLOR,
+                    kunai.residue() > 0f ? KUNAI_CHAKRA : KUNAI_EDGE, 0.95f);
+            if (!open && !side) return;
         }
         // Стрелка: голубая неподвижная — скорости хватит на отскок, у земли подходит к прицелу; белая — можно жать.
         boolean lead = enough && !open && !hang && mc.screen == null && !SealWheel.active();
@@ -753,6 +753,8 @@ public final class Rhythm {
             float gap = hang ? 7f : open ? 9f + 24f * ahead / BEFORE : lead ? still(part, hop)
                     : 7f + 22f * Math.min(1f, hop);
             float a = hop < 1f && !open && !lead && !hang ? (1f - hop) * ARROW_WINDOW : shownLead;
+            if (hop < 1f && !hang) HudStyle.ring(HudStyle.on(g), w / 2f, h / 2f, 26f + 46f * hop, HudStyle.WHITE, 0.8f * (1f - hop)); // отскочил: кольцо разлетается
+            else if (open) HudStyle.ring(HudStyle.on(g), w / 2f, h / 2f, 2f * (gap + 13f), HudStyle.mix(HudStyle.rgb(tint), HudStyle.WHITE, 1f - ahead / BEFORE), 0.75f * a);
             arrows(g, m, mc.player, w / 2f, h / 2f, side ? 14f + 20f * (pass - part) / PASS_TICKS : gap, a, open || hang || side, side);
         }
     }
@@ -777,14 +779,19 @@ public final class Rhythm {
         arrow(g, m, cx, cy, r, main, 1f, a, back(main) ? ARROW_BACK : can ? 0xFFFFFF : 0x9FD8FF);
     }
 
-    private static final int STRIKE_COLOR = 0xFF2A2A;
+    private static final int STRIKE_COLOR = HudStyle.RED, STRIKE_SHADE = 0x200404, KUNAI_COLOR = 0x08080A, KUNAI_EDGE = 0xF4F8FF, KUNAI_CHAKRA = HudStyle.CHAKRA;
 
-    /** Значок удара с налёта: четыре красных клина по диагонали остриём к прицелу, с тенью. */
-    private static void strikeMark(GuiGraphics g, Matrix4f m, float cx, float cy, float r) {
+    /** Значок цели рывка: четыре клина по диагонали остриём к прицелу, с каймой и свечением. Враг — красные, кунай — чёрные. */
+    static void strikeMark(GuiGraphics g, Matrix4f m, float cx, float cy, float r, int color, int edge, float edgeAlpha) {
+        float[] glow = HudStyle.rgb(color == KUNAI_COLOR ? edge : color);
+        for (int i = 0; i < 4; i++) {
+            double a = Math.PI / 4 + i * Math.PI / 2;
+            HudStyle.sprite(g, HudStyle.GLOW, cx + (r + 6f) * (float) Math.sin(a), cy - (r + 6f) * (float) Math.cos(a), 20f, 20f, 0f, glow, color == KUNAI_COLOR && edge == KUNAI_EDGE ? 0.2f : 0.5f);
+        }
         VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
         for (int shade = 1; shade >= 0; shade--) {
             float grow = shade, wide = 2.4f + grow, tall = 9f + grow;
-            int c = shade == 1 ? SpeedLines.argb(0.5f, 0x200404) : SpeedLines.argb(0.9f, STRIKE_COLOR);
+            int c = shade == 1 ? SpeedLines.argb(edgeAlpha, edge) : SpeedLines.argb(0.9f, color);
             for (int i = 0; i < 4; i++) {
                 double a = Math.PI / 4 + i * Math.PI / 2;
                 float sin = (float) Math.sin(a), cos = (float) Math.cos(a), in = r - grow, mid = r + tall * 0.75f, out = r + tall;
@@ -801,7 +808,7 @@ public final class Rhythm {
         return Math.cos(angle) < -0.5;
     }
 
-    private static final int ARROW_BACK = 0xFF5040;
+    private static final int ARROW_BACK = HudStyle.RED;
 
     /** Направление отскока на экране: 0 — вперёд (вверх), по часовой стрелке. */
     private static double angle(LocalPlayer p, float forward, float strafe, Vec3 from) {
@@ -817,29 +824,14 @@ public final class Rhythm {
         return Math.min(d, 2 * Math.PI - d);
     }
 
-    /** Одна стрелка-уголок остриём наружу, с тенью. */
+    /** Одна стрелка остриём наружу; главная — со свечением. */
     private static void arrow(GuiGraphics g, Matrix4f m, float cx, float cy, float r, double angle, float size, float a, int color) {
-        VertexConsumer vc = g.bufferSource().getBuffer(RenderType.gui());
-        float sin = (float) Math.sin(angle), cos = (float) Math.cos(angle);
-        for (int pass = 0; pass < 2; pass++) {
-            float grow = pass == 0 ? 0.8f : 0f;
-            int c = pass == 0 ? SpeedLines.argb(a * 0.6f, 0x0A1830) : SpeedLines.argb(a, color);
-            float wide = 7f * size, tall = 6f * size, thick = 2.6f * size;
-            for (int half = -1; half <= 1; half += 2) {
-                // x — вбок, y — наружу от прицела: остриё, крыло, низ крыла, низ острия.
-                float[] x = {0, half * (wide + grow), half * (wide + grow), 0};
-                float[] y = {r + tall + grow, r + grow, r - thick - grow, r + tall - thick - grow};
-                float[] sx = new float[4], sy = new float[4];
-                for (int i = 0; i < 4; i++) {
-                    int k = half > 0 ? i : 3 - i;
-                    sx[i] = cx + x[k] * cos + y[k] * sin;
-                    sy[i] = cy + x[k] * sin - y[k] * cos;
-                }
-                InfuseMarkers.quad(vc, m, sx[0], sy[0], sx[1], sy[1], sx[2], sy[2], sx[3], sy[3], c, c, c, c);
-            }
-        }
+        float d = r + 1.5f;
+        HudStyle.arrow(HudStyle.on(g), cx + (float) Math.sin(angle) * d, cy - (float) Math.cos(angle) * d, 17f * size, (float) (angle - Math.PI / 2),
+                HudStyle.rgb(color), a, size >= 1f);
         g.flush();
     }
+
     /** Где стрелка до окна: после отскока отходит от прицела, стоит и у самой опоры идёт обратно. */
     private static float still(float part, float hop) {
         float gap = landing > 0 ? Math.min(STILL_GAP, 9f + 24f * Math.max(0f, landing - part) / BEFORE) : STILL_GAP;

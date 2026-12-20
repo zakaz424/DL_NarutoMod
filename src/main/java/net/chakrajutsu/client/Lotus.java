@@ -118,13 +118,24 @@ public final class Lotus {
 
     private static void line(GuiGraphics g, Minecraft mc, int right, int y, float t, int i, Component name, Rank rank) {
         Integer c = rank.color.getColor();
+        int color = c == null ? 0xFFFFFF : c, next = Math.min(10, row - 11);
+        Component level = Component.translatable(rank.key());
+        float a = seen(t, i);
+        if (a <= 0.05f) return;
+        int w = Math.max(mc.font.width(name), mc.font.width(level)) + 4;
+        HudStyle.panel(g, right - w, y + i * row - 1, w + 4, next + 9, -1, a);
+        g.fill(right + 3, y + i * row - 1, right + 4, y + i * row + next + 8, SpeedLines.argb(0.9f * a, color));
         text(g, mc, right, y + i * row, t, i, name, 0xC8DCEB);
-        text(g, mc, right, y + i * row + Math.min(10, row - 11), t, i, Component.translatable(rank.key()), c == null ? 0xFFFFFF : c);
+        text(g, mc, right, y + i * row + next, t, i, level, color);
+    }
+
+    private static float seen(float t, int i) {
+        return Math.max(0f, Math.min(1f, (t - i * 0.35f) / 0.8f));
     }
 
     /** Строки проступают одна за другой и чуть дышат; прижаты к правому краю. */
     private static void text(GuiGraphics g, Minecraft mc, int right, int y, float t, int i, Component words, int color) {
-        float a = Math.max(0f, Math.min(1f, (t - i * 0.35f) / 0.8f));
+        float a = seen(t, i);
         if (a <= 0.05f) return;
         a *= 0.82f + 0.18f * (float) Math.sin(t * 1.4 - i * 0.5);
         int alpha = Math.max(5, (int) (a * 255)) << 24;

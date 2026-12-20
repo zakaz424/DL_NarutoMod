@@ -1261,6 +1261,7 @@ public final class ClientMovement {
         float legs = part();
         TargetDash.sealTarget(p, false);
         if (Rhythm.holding()) {
+            AimJump.look(p, false, legs, 0, 0);
             AimJump.preview(p, !SealWheel.active() && hopAims() && !Rhythm.atStruck(p), AimJump.Kind.HOP, legs, Rhythm.nextDistance(), Rhythm.nextSpeed());
             return;
         }
@@ -1274,6 +1275,8 @@ public final class ClientMovement {
         boolean enemy = (rush || seals) && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
         if (seals) TargetDash.sealTarget(p, enemy);
         if (enemy && (rush || o.keySprint.isDown())) TargetDash.mark(p);
+        boolean airs = !p.onGround() && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
+        AimJump.look(p, (stands && !up || airs) && !ready && !rush && !SealWheel.active() && !KunaiStance.guards(p), legs, reach, reach / Limbs.dashTicks(legs));
         AimJump.preview(p, (ready || rush) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, reach, reach / Limbs.dashTicks(legs));
     }
 

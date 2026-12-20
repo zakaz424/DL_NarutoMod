@@ -1,6 +1,5 @@
 package net.chakrajutsu.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -35,6 +34,16 @@ public final class ChakraHud {
     /** Даже пустая половина чуть видна, чтобы игрок понимал, где индикатор. */
     private static final float MIN_ALPHA = 0.06f;
 
+    private static final HudStyle.Filled ORB_FULL = new HudStyle.Filled(), WEAPON_FULL = new HudStyle.Filled();
+    private static final HudStyle.Filled[] PART_FULL = new HudStyle.Filled[6];
+
+    static {
+        for (int i = 0; i < PART_FULL.length; i++) PART_FULL[i] = new HudStyle.Filled();
+    }
+
+    private static Object named;
+    private static long namedAt;
+
     /** Плавное изменение, чтобы индикаторы не «мигали» на синхронизациях. */
     private static float shownSpirit = 1f, shownBody = 1f, shownLegs, shownTorso, shownArms, shownWeapon, shownEyes;
 
@@ -46,6 +55,7 @@ public final class ChakraHud {
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("shield"), ShieldAura::renderEdges);
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("condition"), ConditionOverlay::render);
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("rhythm"), Rhythm::render);
+        event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("aim_marks"), AimMarks::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("air_dash"), AirDash::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("shift_hint"), ShiftHint::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("portion"), Portion::render);
@@ -80,36 +90,39 @@ public final class ChakraHud {
 
         float heat = OrbFire.update();
         float ocx = x + SIZE / 2f + OrbFire.shake(0), ocy = y + SIZE / 2f + OrbFire.shake(1);
+        long now = net.minecraft.Util.getMillis();
+        HudStyle.sprite(g, HudStyle.GLOW, ocx, ocy, SIZE * 2.1f, SIZE * 2.1f, 0f, HudStyle.rgb(HudStyle.CHAKRA), 0.1f + 0.2f * shownSpirit + 0.5f * heat);
+        g.flush();
         OrbFire.flames(g, ocx, ocy, SIZE / 2f);
         g.pose().pushPose();
         g.pose().translate(OrbFire.shake(0), OrbFire.shake(1), 0f);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        draw(g, BACK, x, y, 1f);
-        draw(g, SPIRIT, x, y, MIN_ALPHA + (1f - MIN_ALPHA) * shownSpirit);
-        draw(g, BODY, x, y, MIN_ALPHA + (1f - MIN_ALPHA) * shownBody);
+        draw(g, BACK, x, y, 1f, false);
+        draw(g, SPIRIT, x, y, MIN_ALPHA + (1f - MIN_ALPHA) * shownSpirit, false);
+        draw(g, BODY, x, y, MIN_ALPHA + (1f - MIN_ALPHA) * shownBody, false);
         if (heat > 0f) {
             // Горит — половина чакры светится ярче (сложение цветов).
-            RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
-            draw(g, SPIRIT, x, y, heat * (0.55f + 0.25f * (float) Math.sin(net.minecraft.Util.getMillis() / 70.0)));
-            RenderSystem.defaultBlendFunc();
+            draw(g, SPIRIT, x, y, heat * (0.55f + 0.25f * (float) Math.sin(net.minecraft.Util.getMillis() / 70.0)), true);
         }
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         g.pose().popPose();
         OrbFire.boil(g, ocx, ocy, SIZE / 2f);
+        // Рамка и вспышка: чакра восстановилась целиком или вложенного хватило на технику.
+        float flash = Math.max(HudStyle.flash(ORB_FULL.see(spirit >= 0.995f, now), now), HudStyle.flash(ClientState.thresholdAt, now));
+        HudStyle.roundFrame(g, ocx, ocy, SIZE / 2f, flash);
         InfuseMarkers.renderOverflow(g, x + SIZE / 2f, y + SIZE / 2f, SIZE / 2f);
-        RenderSystem.disableBlend();
 
         drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownTorso, shownArms, shownEyes);
         drawWeapon(g, net.chakrajutsu.jutsu.HandStrike.weapon(mc.player), x + SIZE + GAP + FIG_W + 5, y + SIZE - FIG_H + 4);
 
         // Название сложенной техники держится, пока техника не применена.
         if (ClientState.concentration && !Lotus.active()) { // в лотосе надписи сбоку (Lotus)
-            g.drawCenteredString(mc.font, net.minecraft.network.chat.Component.translatable("screen.chakrajutsu.concentration"), w / 2, h - 92, 0xFF9FD8FF);
+            HudStyle.label(g, mc.font, net.minecraft.network.chat.Component.translatable("screen.chakrajutsu.concentration"), w / 2f, h - 97, HudStyle.TEXT_CHAKRA, 1f, HudStyle.POP_MS);
+        }
+        if (named != ClientState.prepared) {
+            named = ClientState.prepared;
+            namedAt = now;
         }
         if (ClientState.prepared != null) {
-            int color = ClientState.infusing ? 0xFF9FD8FF : 0xFFFFE0A0;
-            g.drawCenteredString(mc.font, ClientState.prepared.displayName(), w / 2, h - 80, color);
+            HudStyle.label(g, mc.font, ClientState.prepared.displayName(), w / 2f, h - 81, ClientState.infusing ? HudStyle.TEXT_CHAKRA : HudStyle.TEXT_GOLD, 1f, now - namedAt);
         }
     }
 
@@ -118,7 +131,8 @@ public final class ChakraHud {
         float f = Math.min(1f, shownWeapon);
         if (weapon.isEmpty() || f < 0.02f) return;
         int top = y + 16 - Math.max(2, Math.round(16 * f));
-        g.fill(x - 1, top - 1, x + 17, y + 17, SpeedLines.argb(0.15f + 0.25f * f, 0x3FA9FF));
+        long now = net.minecraft.Util.getMillis();
+        HudStyle.cell(g, x - 1, y - 1, 18, 18, f, 1f, f > 0.97f, HudStyle.CHAKRA, HudStyle.CHAKRA_LOW, WEAPON_FULL.see(f > 0.97f, now), now, true, 0.8f);
         g.setColor(0.35f, 0.35f, 0.4f, 1f);
         g.renderFakeItem(weapon, x, y);
         g.flush();
@@ -131,7 +145,7 @@ public final class ChakraHud {
     }
 
     /** Стив спереди: голова 8×8, туловище 8×12, руки и ноги 4×12. Заряженные части светятся синим: туловище — защита. */
-    private static void drawFigure(GuiGraphics g, int ox, int oy, float legs, float torso, float arms, float eyes) {
+    static void drawFigure(GuiGraphics g, int ox, int oy, float legs, float torso, float arms, float eyes) {
         float[] fill = {0f, torso, arms, arms, legs, legs};
         int[][] parts = {
                 {4, 0, 8, 8},    // голова
@@ -141,28 +155,34 @@ public final class ChakraHud {
                 {4, 20, 4, 12},  // левая нога
                 {8, 20, 4, 12},  // правая нога
         };
+        long now = net.minecraft.Util.getMillis();
+        HudStyle.Ink ink = HudStyle.on(g);
         // Свечение вокруг заряженных частей тела.
         for (int i = 1; i < 6; i++) {
-            float f = fill[i];
-            if (f < 0.02f) continue;
             int[] p = parts[i];
-            g.fill(ox + p[0] - 2, oy + p[1] - 2, ox + p[0] + p[2] + 2, oy + p[1] + p[3] + 2, SpeedLines.argb(0.35f * f, 0x3FA9FF));
+            ink.put(HudStyle.GLOW, ox + p[0] + p[2] / 2f, oy + p[1] + p[3] / 2f, p[2] + 14, p[3] + 14, 0f, HudStyle.rgb(HudStyle.CHAKRA), 0.6f * Math.min(1f, fill[i]));
         }
-        for (int[] p : parts) g.fill(ox + p[0] - 1, oy + p[1] - 1, ox + p[0] + p[2] + 1, oy + p[1] + p[3] + 1, 0xFF141418);
+        // Одна рамка на всю фигуру: сначала кайма всех частей, потом их светлые кромки.
+        for (int[] p : parts) g.fill(ox + p[0] - 2, oy + p[1] - 2, ox + p[0] + p[2] + 2, oy + p[1] + p[3] + 2, SpeedLines.argb(0.45f, 0x06070C));
+        for (int[] p : new int[][]{parts[0], parts[2], parts[3]}) g.fill(ox + p[0], oy + p[1] - 1, ox + p[0] + p[2], oy + p[1], SpeedLines.argb(0.45f, 0xE8F0FF));
         for (int i = 0; i < parts.length; i++) {
             int[] p = parts[i];
             int x0 = ox + p[0], y0 = oy + p[1], x1 = x0 + p[2], y1 = y0 + p[3];
-            g.fill(x0, y0, x1, y1, SHADE[i]);
+            g.fillGradient(x0, y0, x1, y1, SHADE[i], SpeedLines.argb(1f, SHADE[i] >> 1 & 0x7F7F7F));
             // Раны (тайдзюцу) краснеют; полностью красную часть не зарядить.
-            float wound = ClientState.wounds[i];
-            if (wound > 0.02f) g.fill(x0, y0, x1, y1, SpeedLines.argb(0.25f + 0.75f * Math.min(1f, wound), 0xD01414));
-            float f = fill[i];
-            if (f < 0.02f) continue;
-            // Чакра заполняет конечность снизу вверх (ноги) / от кисти к плечу (руки) и светит каналом по центру.
-            int fillH = Math.max(1, Math.round(p[3] * Math.min(1f, f)));
-            g.fill(x0, y1 - fillH, x1, y1, SpeedLines.argb(0.55f + 0.45f * f, 0x2F7FEF));
-            int cx = x0 + p[2] / 2 - (i == 2 || i == 4 ? 0 : 1);
-            g.fill(cx, y1 - fillH, cx + (i == 1 ? 2 : 1), y1, SpeedLines.argb(Math.min(1f, 0.4f + f), 0xBFEFFF));
+            float wound = Math.min(1f, ClientState.wounds[i]);
+            if (wound > 0.02f) g.fillGradient(x0, y0, x1, y1, SpeedLines.argb(0.25f + 0.75f * wound, HudStyle.RED), SpeedLines.argb(0.25f + 0.75f * wound, HudStyle.RED_LOW));
+            float f = Math.min(1f, fill[i]);
+            boolean full = f > 0.97f;
+            float flash = HudStyle.flash(PART_FULL[i].see(full, now), now);
+            if (f >= 0.02f) {
+                // Чакра заполняет часть снизу вверх и светит каналом по центру.
+                int high = Math.max(1, Math.round(p[3] * f));
+                HudStyle.fill(g, x0, y1 - high, p[2], high, 1f, full, HudStyle.CHAKRA, HudStyle.CHAKRA_LOW, true, full ? 1f : 1.2f + 0.3f * f);
+                int cx = x0 + p[2] / 2 - (i == 2 || i == 4 ? 0 : 1);
+                g.fill(cx, y1 - high, cx + (i == 1 ? 2 : 1), y1, SpeedLines.argb(Math.min(1f, 0.4f + f), HudStyle.CHAKRA_LIGHT));
+            }
+            if (flash > 0f) g.fill(x0 - 1, y0 - 1, x1 + 1, y1 + 1, SpeedLines.argb(0.7f * flash, 0xFFFFFF));
         }
         // Глаза — чтобы голова читалась как голова; с чакрой в них светятся.
         for (int x : new int[]{ox + 6, ox + 9}) {
@@ -174,9 +194,8 @@ public final class ChakraHud {
         }
     }
 
-    private static void draw(GuiGraphics g, ResourceLocation tex, int x, int y, float alpha) {
-        RenderSystem.setShaderColor(1f, 1f, 1f, Math.max(0f, Math.min(1f, alpha)));
-        g.blit(tex, x, y, SIZE, SIZE, 0f, 0f, SIZE, SIZE, SIZE, SIZE);
+    private static void draw(GuiGraphics g, ResourceLocation tex, int x, int y, float alpha, boolean light) {
+        HudStyle.image(g, tex, x, y, SIZE, SIZE, alpha, light);
     }
 
     private ChakraHud() {}

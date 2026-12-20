@@ -22,7 +22,7 @@ import org.joml.Matrix4f;
 final class DashArrow {
     private static final long HOLD_MS = 120, FADE_MS = 140;
     private static final float WIDTH = 0.07f, HEAD = 0.2f, EDGE = 0.035f;
-    private static final float[] COLOR = {0.5f, 0.85f, 1f}, DARK = {0.03f, 0.08f, 0.14f};
+    private static final float[] COLOR = {0.45f, 0.8f, 1f}, GLOW = HudStyle.rgb(HudStyle.CHAKRA), DARK = {0.03f, 0.08f, 0.14f};
 
     private static LivingEntity target;
     private static Vec3 side = Vec3.ZERO;
@@ -58,6 +58,7 @@ final class DashArrow {
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         Matrix4f m = ps.last().pose();
+        draw(b, m, cam, way, WIDTH * 2.6f, HEAD * 1.7f, GLOW, alpha * 0.22f);
         draw(b, m, cam, way, WIDTH + EDGE, HEAD + EDGE * 2, DARK, alpha * 0.55f);
         draw(b, m, cam, way, WIDTH, HEAD, COLOR, alpha * 0.95f);
         BufferUploader.drawWithShader(b.buildOrThrow());
