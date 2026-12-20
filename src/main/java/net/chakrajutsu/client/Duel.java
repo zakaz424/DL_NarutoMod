@@ -172,9 +172,9 @@ public final class Duel {
         else SlashFx.play(defender, f[1], f[2], f[3], f[4], false);
     }
 
-    private static Player other() {
+    private static LivingEntity other() {
         var level = Minecraft.getInstance().level;
-        return opponent < 0 || level == null || !(level.getEntity(opponent) instanceof Player p) ? null : p;
+        return opponent < 0 || level == null || !(level.getEntity(opponent) instanceof LivingEntity p) ? null : p;
     }
 
     // ------------------------------------------------------------------ тело как плоскость
@@ -271,7 +271,7 @@ public final class Duel {
         INCOMING.values().removeIf(i -> Util.getMillis() > i.until() + 200);
         OUTGOING.values().removeIf(i -> Util.getMillis() > i.until() + 200);
         MISSED.values().removeIf(i -> Util.getMillis() > i.until());
-        Player o = other();
+        LivingEntity o = other();
         if (o == null) return;
         // Подброс ногой (D) и апперкот (A): короткое нажатие — удар; удержание — обычный шаг (обход по кругу).
         int special = SPECIAL_KEYS.tick();
@@ -410,6 +410,11 @@ public final class Duel {
     /** Контратака: допуск точного повтора линии (концы, блоки) у новичка и у Санина; направление — не больше COUNTER_ANGLE. */
     private static final float COUNTER_TOL = 0.1f, COUNTER_TOL_SANNIN = 0.16f, COUNTER_ANGLE = 0.26f;
 
+    /** С кем можно начать бой: игрок или манекен; Shift у манекена меняет настройку, а не начинает бой. */
+    private static LivingEntity foe(Entity e) {
+        return e instanceof Player p ? p : e instanceof net.chakrajutsu.entity.DummyEntity d && !Minecraft.getInstance().options.keyShift.isDown() ? d : null;
+    }
+
     private static void tryStart(Minecraft mc, LocalPlayer p) {
         // С кунаем в руке ПКМ — только стойка, в бой не входит. Без стойки ЛКМ по подсвеченному врагу — обычный рывок с ударом (Rhythm).
         // В стойке (ПКМ или зарядка куная) рывков нет, кроме одного: ЛКМ по врагу в дальности рывка — бросок и рывок следом, и этот рывок
@@ -417,7 +422,7 @@ public final class Duel {
         if (p.getMainHandItem().getItem() instanceof KunaiItem kunai) {
             if (!KunaiStance.guards(p) || p.getCooldowns().isOnCooldown(kunai)) return;
             LivingEntity prey = TargetDash.preyInStance(p);
-            if (prey instanceof Player target && mc.options.keyAttack.consumeClick()) {
+            if (foe(prey) instanceof LivingEntity target && mc.options.keyAttack.consumeClick()) {
                 while (mc.options.keyAttack.consumeClick()) { }
                 Rhythm.swallow(mc.options.keyAttack.isDown());
                 KunaiStance.throwNow(p, kunai);
@@ -428,7 +433,7 @@ public final class Duel {
         }
         // ПКМ вместо ЛКМ, когда доступен рывок к игроку: рывок, и первая атака — с налёта.
         LivingEntity enemy = Rhythm.prey() == null ? null : TargetDash.prey(p);
-        if (enemy instanceof Player target && mc.options.keyUse.consumeClick()) {
+        if (foe(enemy) instanceof LivingEntity target && mc.options.keyUse.consumeClick()) {
             while (mc.options.keyUse.consumeClick()) { }
             mc.options.keyUse.setDown(false);
             TargetDash.duelDash(p, target); // долетает без удара: первый удар — меткой, её можно отбить
@@ -436,7 +441,7 @@ public final class Duel {
             return;
         }
         // ПКМ по игроку вплотную.
-        if (mc.hitResult instanceof EntityHitResult hit && hit.getEntity() instanceof Player target && p.distanceTo(target) <= Taijutsu.START
+        if (mc.hitResult instanceof EntityHitResult hit && foe(hit.getEntity()) instanceof LivingEntity target && p.distanceTo(target) <= Taijutsu.START
                 && mc.options.keyUse.consumeClick()) {
             while (mc.options.keyUse.consumeClick()) { }
             mc.options.keyUse.setDown(false);
@@ -444,7 +449,7 @@ public final class Duel {
         }
     }
 
-    private static void attack(LocalPlayer p, Player o, boolean down) {
+    private static void attack(LocalPlayer p, LivingEntity o, boolean down) {
         if (!down) {
             if (from != null && !attackLatch) send(p, o);
             from = null;
@@ -496,7 +501,7 @@ public final class Duel {
         return len <= allowed ? b : new float[]{a[0] + du * allowed / len, a[1] + dv * allowed / len};
     }
 
-    private static void send(LocalPlayer p, Player o) {
+    private static void send(LocalPlayer p, LivingEntity o) {
         if (line ? linePts < 1f : attackPts < 1f) return;
         if (line ? Taijutsu.trim(from[0], from[1], now[0], now[1]) == null : !Taijutsu.onSilhouette(from[0], from[1])) return; // тела не задела
         float[] end = line ? now : from;
@@ -509,7 +514,7 @@ public final class Duel {
      * Защита. Нажал на метку-точку — берёт её (точка ближе линии: линия противника не закрывает точки под собой). Повёл прицел, не отпуская, —
      * это линия защиты: на отпускании она отбивает линию противника, если совпала с ней, и все точки, через которые прошла.
      */
-    private static void defend(LocalPlayer p, Player o, boolean down) {
+    private static void defend(LocalPlayer p, LivingEntity o, boolean down) {
         float[] at = onBody(p, o);
         if (down && !defendDown && Util.getMillis() < defendLock) return; // промахнулся недавно — защита заперта
         if (down && !defendDown) { // нажал: какую метку берёт
@@ -676,14 +681,14 @@ public final class Duel {
         // Обычный прыжок пробелом в бою запрещён; прыжки на чакре (пробел, пока копишь чакру) — как прежде.
         // Руки складывают печати — Ctrl+прыжок к противнику или ему за спину тоже разрешён.
         if (!ClientEvents.charging() && !(event.getEntity() instanceof LocalPlayer me && ClientMovement.sealDash(me, in.forwardImpulse < 0f))) in.jumping = false;
-        if (ORBIT && strafe != 0f && event.getEntity() instanceof LocalPlayer p && other() instanceof Player o) orbit(p, o, Math.signum(strafe));
+        if (ORBIT && strafe != 0f && event.getEntity() instanceof LocalPlayer p && other() instanceof LivingEntity o) orbit(p, o, Math.signum(strafe));
     }
 
     /** Шаг по кругу за тик (блоки) — как ходьба в бою, вдвое медленнее обычной. */
     private static final double ORBIT_STEP = 0.1;
 
     /** Шаг вбок по окружности с центром в противнике: side > 0 — влево. */
-    private static void orbit(LocalPlayer p, Player o, float side) {
+    private static void orbit(LocalPlayer p, LivingEntity o, float side) {
         if (!p.onGround() && !p.isInWater() && !ClientMovement.onWater()) return;
         double rx = p.getX() - o.getX(), rz = p.getZ() - o.getZ(), r = Math.sqrt(rx * rx + rz * rz);
         if (r < 0.3) return;
@@ -731,7 +736,7 @@ public final class Duel {
         ps.popPose();
         org.joml.Quaternionf turn = event.getCamera().rotation();
         HudStyle.capture(event.getProjectionMatrix(), event.getModelViewMatrix(), cam, new Vec3(turn.transform(new org.joml.Vector3f(0, 1, 0))));
-        Player o = other();
+        LivingEntity o = other();
         HUD.clear();
         SPR.clear();
         if (o == null || mc.options.hideGui) return;
@@ -883,12 +888,12 @@ public final class Duel {
         INK.put(ARROW, b[0], b[1], w * 2.2f, w * 2.2f, rot, mix(c, WHITE, 0.3f), alpha);
     }
 
-    private static float[] at(Player o, float u, float v, float size) {
+    private static float[] at(LivingEntity o, float u, float v, float size) {
         return HudStyle.screen(world(o, u, v), size);
     }
 
     /** Все метки боя кадра — картинками поверх экрана. */
-    private static void hudMarks(Player o, long t) {
+    private static void hudMarks(LivingEntity o, long t) {
         SPR.clear();
         java.util.List<java.util.Map.Entry<Integer, Incoming>> order = new java.util.ArrayList<>(INCOMING.entrySet());
         order.sort((x, y) -> Boolean.compare(x.getValue().launch(), y.getValue().launch())); // подброс — поверх

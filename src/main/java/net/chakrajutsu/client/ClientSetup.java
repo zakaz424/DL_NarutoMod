@@ -108,6 +108,7 @@ public final class ClientSetup {
     public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.CLONE.get(), CloneRenderer::new);
         event.registerEntityRenderer(ModEntities.KUNAI.get(), KunaiRenderer::new);
+        event.registerEntityRenderer(ModEntities.DUMMY.get(), DummyRenderer::new);
     }
 
     /** Нажата ли клавиша физически (KeyMapping.isDown не обновляется, пока открыт экран). */

@@ -41,6 +41,9 @@ public final class ModItems {
     /** Утяжелители для ног: медленнее, но ловкость и скорость растут быстрее. */
     public static final DeferredItem<LegWeights> LEG_WEIGHTS = ITEMS.register("leg_weights", () -> new LegWeights(new Item.Properties()));
 
+    /** Тренировочный манекен для тайдзюцу. */
+    public static final DeferredItem<DummyItem> DUMMY = ITEMS.register("training_dummy", () -> new DummyItem(new Item.Properties().stacksTo(16)));
+
     public static final Supplier<CreativeModeTab> TAB = TABS.register("scrolls", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.chakrajutsu"))
             .icon(() -> new ItemStack(SCROLLS.get(Jutsu.FIRE_FIREBALL).get()))
@@ -49,6 +52,7 @@ public final class ModItems {
                 output.accept(KUNAI.get());
                 output.accept(KIRIKO_KUNAI.get());
                 output.accept(LEG_WEIGHTS.get());
+                output.accept(DUMMY.get());
                 for (Jutsu j : Jutsu.values()) output.accept(SCROLLS.get(j).get());
             })
             .build());

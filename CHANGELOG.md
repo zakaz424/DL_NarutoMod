@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.8.7.1-alpha
+
+**EN**
+- Training dummy for taijutsu. Place it like an armour stand and start a fight the usual way: right-click up close or dash at it. It fights by the same rules as a player: it gets the same marks, spends the same points and parries only in the window a person would have. Sneak + right-click with an empty hand switches what it does: defends, attacks or both. Sneak + right-click while holding an item changes its mastery, Academy to Sannin: the higher, the more it parries, the faster it reacts, and the more often it uses lines, strong strikes, uppercuts and counters. Its limbs get wounded, bleed and tremble. It never dies and is whole again two seconds after the fight, or at once with `/chakra heal` within 16 blocks. Sneak + punch with an empty hand picks it up. Recipe: wool on top, a hay block between sticks, a stick below.
+- All of the mod's HUDs share the style of the taijutsu HUD: dark translucent plates, a bright edge, a soft glow, a flash when something is ready and a red shake when it is refused. Redone: the chakra orb and body figure, the portion bar, air dash cells, the crosshair marks, the tempo, kunai lock-on frames, the Shift hint, the wheel and the air combo. Still no digits.
+- Seals in the wheel have pictures, with their names kept. Three looks in the mod settings: pixel animals (default), pixel hands, or your own arms in your own skin. The bottom right corner shows what left and right click do in the wheel.
+- The chakra key pressed up to 0.4 s before the wheel closes now feeds the technique instead of the legs.
+- Teeth: an item held in the mouth while you move returns to the hand 15 seconds after you stop, and the arm no longer sticks out as if still holding it. New teeth slot in the inventory and a key (Z by default): put a weapon, a tool or a scroll there yourself. The key swaps it with the item in your hand; right-click into the air with an empty hand takes it. Blocks are refused. The slot is saved, and it drops on death.
+- Blood colour settings: your own, your opponents', and a switch to show the colour each opponent picked. Eight colours, any HEX colour, or no blood.
+- Sensed chakra is easier to see: a darker, richer colour with a dark rim. From far away it shrinks no further than a small spark, and through walls it is paler. Charged kunai can be found on snow.
+- The "you can dash here" mark now works on stuck kunai: black with a white edge, or black with a blue edge and glow if the kunai holds chakra.
+- Tempo: you no longer hang above the ground. The fall is slightly slowed, the feet touch the ground or the wall, and then you jump. Tell us how it feels.
+- While the tempo arrows are up, letting go of R performs the air dash again.
+- A Shift icon by the crosshair shows that Shift will carry you to the nearest wall, even if you are not looking at it. An arrow replaces the sparks that marked where you land next to an enemy.
+- Kunai never lock on without Shift, not even on a single enemy.
+- Chakra portion (the mouse wheel while R is held) changes running speed too. Running on walls and ceilings is as fast as on the ground.
+- Fixed: sometimes the character did not climb a one-block ledge it could reach.
+- Fixed: a dash strike sometimes landed without dealing damage, when the target had been hit half a second earlier.
+
+**RU**
+- Тренировочный манекен для тайдзюцу. Ставится, как стойка для брони, а бой начинается как обычно: ПКМ вплотную или рывок к нему. Дерётся он по тем же правилам, что и игрок: видит те же метки, тратит те же очки и отбивает только в то окно, в которое успел бы человек. Shift + ПКМ пустой рукой меняет, что он делает: защищается, атакует или всё сразу. Shift + ПКМ с предметом в руке меняет умение, от ученика Академии до Санина: чем выше, тем чаще он отбивает, быстрее реагирует и чаще бьёт линиями, сильными ударами, апперкотом и контратакой. Части тела у него ранятся, кровоточат и дрожат. Он не умирает и через две секунды после боя снова цел, или сразу по `/chakra heal` в 16 блоках от него. Shift + удар пустой рукой — забрать. Рецепт: сверху шерсть, в середине сноп сена между палками, снизу палка.
+- Все HUD мода теперь в стиле HUD тайдзюцу: тёмные полупрозрачные плашки, яркая кромка, мягкое свечение, вспышка, когда что-то готово, и красная дрожь при отказе. Переделаны шар чакры и схема тела, полоса порции, ячейки рывков, значки у прицела, темп, рамки сведения куная, подсказка Shift, колесо и воздушная серия. Цифр по-прежнему нет.
+- У печатей в колесе появились картинки, подписи остались. В настройках мода три вида: пиксельные животные (по умолчанию), пиксельные руки или твои собственные руки в твоём скине. В правом нижнем углу подсказано, что в колесе делают ЛКМ и ПКМ.
+- Впуск чакры, нажатый не раньше чем за 0,4 с до закрытия колеса, теперь идёт в технику, а не в ноги.
+- Зубы: предмет, зажатый во рту на бегу, возвращается в руку через 15 секунд после остановки, и рука больше не выставлена вперёд, будто всё ещё его держит. Новый слот «в зубах» в инвентаре и клавиша (по умолчанию Z): туда можно самому положить оружие, инструмент или свиток. Клавиша меняет его с предметом в руке, ПКМ в воздух пустой рукой — взять. Блоки туда не кладутся. Слот сохраняется, при смерти предмет выпадает.
+- Настройка цвета крови: своей, противников и переключатель «показывать цвет, выбранный противником». Восемь цветов, любой свой в HEX или совсем без крови.
+- Чакру видно сенсорикой лучше: цвет темнее и насыщеннее, с тёмной кромкой. Издалека она не мельче небольшой искры, а сквозь стены бледнее. Заряженный кунай видно и на снегу.
+- Значок «сюда можно рывком» теперь работает и на воткнутый кунай: чёрный с белой кромкой, а если в кунае есть чакра — чёрный с синей кромкой и свечением.
+- Темп: персонаж больше не зависает над землёй. Падение чуть замедляется, ноги касаются земли или стены, и только потом он прыгает. Расскажи, как ощущается.
+- Пока видны стрелки темпа, отпущенная R снова делает рывок в воздухе.
+- Значок Shift у прицела показывает, что Shift унесёт к ближайшей стене, даже если ты на неё не смотришь. Вместо искр место, куда переместишься к врагу, показывает стрелка.
+- Без Shift кунай не сводится никогда и ни на ком, даже на одном враге.
+- Порция чакры (колесо мыши при зажатой R) меняет и скорость бега. По стенам и потолку бежишь так же быстро, как по земле.
+- Исправлено: иногда персонаж не запрыгивал на блок, до которого доставал.
+- Исправлено: удар с рывка иногда попадал без урона, если цель ударили за полсекунды до этого.
+
 ## 0.8.7-alpha
 
 **EN**

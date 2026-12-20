@@ -9,7 +9,7 @@ import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.effect.ModParticles;
@@ -18,6 +18,7 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
@@ -45,13 +46,21 @@ public final class LimbWounds {
         else OTHERS.remove(entity);
     }
 
-    private static float[] of(Player p) {
+    private static float[] of(LivingEntity p) {
         return p == Minecraft.getInstance().player ? ClientState.wounds : OTHERS.get(p.getId());
     }
 
     @SubscribeEvent
     public static void onTick(PlayerTickEvent.Post event) {
-        Player p = event.getEntity();
+        bleed(event.getEntity());
+    }
+
+    @SubscribeEvent
+    public static void onEntityTick(EntityTickEvent.Post event) {
+        if (event.getEntity() instanceof net.chakrajutsu.entity.DummyEntity d) bleed(d);
+    }
+
+    private static void bleed(LivingEntity p) {
         if (!p.level().isClientSide || p.isInvisible() || p.isSpectator()) return;
         float[] w = of(p);
         if (w == null) return;
@@ -73,7 +82,7 @@ public final class LimbWounds {
     }
 
     /** Случайная точка на поверхности части тела в мире (по повороту тела). */
-    private static Vec3 surface(Player p, int part, RandomSource r) {
+    private static Vec3 surface(LivingEntity p, int part, RandomSource r) {
         float yaw = p.yBodyRot * Mth.DEG_TO_RAD;
         Vec3 right = new Vec3(-Mth.cos(yaw), 0, -Mth.sin(yaw)), fwd = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
         float crouch = p.isCrouching() ? -0.2f : 0f;
@@ -97,7 +106,7 @@ public final class LimbWounds {
     }
 
     /** Сломанная часть тела подрагивает: мелкая тряска модели этой части (после всех поз). */
-    public static void pose(PlayerModel<?> m, Player p) {
+    public static void pose(PlayerModel<?> m, LivingEntity p) {
         float[] w = of(p);
         if (w == null) return;
         long t = Util.getMillis();

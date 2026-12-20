@@ -31,9 +31,17 @@ public final class ModEntities {
                     .updateInterval(20)
                     .build("kunai"));
 
+    public static final Supplier<EntityType<DummyEntity>> DUMMY = ENTITIES.register("training_dummy",
+            () -> EntityType.Builder.<DummyEntity>of(DummyEntity::new, MobCategory.MISC)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(10)
+                    .build("training_dummy"));
+
     @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(CLONE.get(), CloneEntity.createAttributes().build());
+        event.put(DUMMY.get(), DummyEntity.createAttributes().build());
     }
 
     private ModEntities() {}

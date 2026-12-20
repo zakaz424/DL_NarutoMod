@@ -210,6 +210,7 @@ public final class ModCommands {
             c.setHealthShare(1f);
             c.setBody(c.bodyMax());
             Taijutsu.cure(p);
+            for (var dummy : p.level().getEntitiesOfClass(net.chakrajutsu.entity.DummyEntity.class, p.getBoundingBox().inflate(16))) dummy.mend();
             resyncAll(p);
             healed++;
         }

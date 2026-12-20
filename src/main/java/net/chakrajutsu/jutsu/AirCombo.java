@@ -9,6 +9,7 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -53,7 +54,7 @@ public final class AirCombo {
     private static final net.minecraft.resources.ResourceLocation FLOAT_ID = ChakraJutsuMod.id("air_combo_float");
     private static final double FLOAT = -0.99;
 
-    private static void drift(ServerPlayer p, boolean on) {
+    private static void drift(LivingEntity p, boolean on) {
         var g = p.getAttribute(Attributes.GRAVITY);
         if (g == null) return;
         g.removeModifier(FLOAT_ID);
@@ -63,7 +64,7 @@ public final class AirCombo {
 
     /** Нападающему: противник в воздухе, столько тиков на догон (0 — уже поздно). */
     private static void chase(Combo c, int ticks) {
-        PacketDistributor.sendToPlayer(c.attacker, DuelPayload.of(DuelPayload.AIR, c.attacker.getId(), 3, c.defender.getId(), ticks * 50f));
+        Taijutsu.send(c.attacker, DuelPayload.of(DuelPayload.AIR, c.attacker.getId(), 3, c.defender.getId(), ticks * 50f));
     }
     /** Ударов в воздухе (последний — вниз); окно на каждое нажатие; не чаще, чем раз в GAP тиков. */
     private static final int HITS = 4, WINDOW = 12, GAP = 6;
@@ -82,7 +83,7 @@ public final class AirCombo {
     private enum Stage { LAUNCHED, AIR, SLAM }
 
     private static final class Combo {
-        final ServerPlayer attacker, defender;
+        final LivingEntity attacker, defender;
         Stage stage = Stage.LAUNCHED;
         long until, last;
         int hits;
@@ -93,7 +94,7 @@ public final class AirCombo {
         long strikeAt, parryLock;
         boolean strikeLast, parried;
 
-        Combo(ServerPlayer attacker, ServerPlayer defender, long until) {
+        Combo(LivingEntity attacker, LivingEntity defender, long until) {
             this.attacker = attacker;
             this.defender = defender;
             this.until = until;
@@ -103,7 +104,7 @@ public final class AirCombo {
     /** По нападающему. */
     private static final Map<Integer, Combo> COMBOS = new HashMap<>();
 
-    private static Combo of(ServerPlayer p) {
+    private static Combo of(LivingEntity p) {
         Combo c = COMBOS.get(p.getId());
         if (c != null) return c;
         for (Combo x : COMBOS.values()) if (x.defender == p) return x;
@@ -111,12 +112,12 @@ public final class AirCombo {
     }
 
     /** Подброс, воздух или добивание идут: бой не кончается из-за расстояния, обычных атак нет. */
-    public static boolean holds(ServerPlayer p) {
+    public static boolean holds(LivingEntity p) {
         return of(p) != null;
     }
 
     /** Бой кончился снаружи (подмена, выход, смерть): серия обрывается, камера возвращается. */
-    static void stop(ServerPlayer p) {
+    static void stop(LivingEntity p) {
         Combo c = of(p);
         if (c == null || c.stage == Stage.SLAM) return; // добивание уже летит — долетит
         COMBOS.remove(c.attacker.getId());
@@ -124,7 +125,7 @@ public final class AirCombo {
     }
 
     /** Подброс (метка на подбородке) не отбит и дошёл (Taijutsu.hit, после подмены и урона): противник взлетает. */
-    static void landed(ServerPlayer a, ServerPlayer d) {
+    static void landed(LivingEntity a, LivingEntity d) {
         if (!d.isAlive() || of(a) != null || of(d) != null) return;
         float tai = Taijutsu.scale(a.getData(ModAttachments.CHAKRA), Art.TAIJUTSU) / Rank.SANNIN.ordinal();
         d.setDeltaMovement(0, Mth.lerp(tai, LIFT_MIN, LIFT_MAX), 0);
@@ -134,14 +135,14 @@ public final class AirCombo {
         COMBOS.put(a.getId(), c);
         chase(c, CATCH);
         anim(d, DuelPayload.ANIM_LAUNCHED, 0f);
-        ServerLevel level = d.serverLevel();
+        ServerLevel level = ((ServerLevel) d.level());
         level.sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.5, d.getZ(), 1, 0, 0, 0, 0);
         level.sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 0.1, d.getZ(), 8, 0.3, 0.05, 0.3, 0.03);
         level.playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9f, 0.8f);
     }
 
     /** Нападающий нажал атаку в воздухе (DuelPayload.ATTACK с AIR_HIT): удар пошёл, долетит через TELL тиков. */
-    static void strike(ServerPlayer a) {
+    static void strike(LivingEntity a) {
         Combo c = COMBOS.get(a.getId());
         if (c == null || c.stage != Stage.AIR || c.strikeAt != 0) return;
         long now = a.level().getGameTime();
@@ -152,11 +153,11 @@ public final class AirCombo {
         c.strikeAt = now + TELL;
         c.parried = false;
         anim(a, c.strikeLast ? DuelPayload.ANIM_SLAM : DuelPayload.ANIM_AIR, TELL * 50f);
-        PacketDistributor.sendToPlayer(c.defender, DuelPayload.of(DuelPayload.AIR, a.getId(), 2, c.defender.getId(), TELL * 50f));
+        Taijutsu.send(c.defender, DuelPayload.of(DuelPayload.AIR, a.getId(), 2, c.defender.getId(), TELL * 50f));
     }
 
     /** Защитник нажал защиту в воздухе: удар летит — погашен; не летит — защита заперта на LOCK тиков (не долбить). */
-    static void parry(ServerPlayer d) {
+    static void parry(LivingEntity d) {
         Combo c = of(d);
         if (c == null || c.defender != d || c.stage != Stage.AIR) return;
         long now = d.level().getGameTime();
@@ -169,43 +170,43 @@ public final class AirCombo {
 
     /** Удар долетел: погашен — блок; нет — подмена, урон или добивание. */
     private static boolean land(Combo c, long now) {
-        ServerPlayer a = c.attacker, d = c.defender;
+        LivingEntity a = c.attacker, d = c.defender;
         boolean last = c.strikeLast;
         c.strikeAt = 0;
         if (c.parried) {
-            ServerLevel level = d.serverLevel();
+            ServerLevel level = ((ServerLevel) d.level());
             Vec3 mid = d.position().add(a.position()).scale(0.5).add(0, 1.2, 0);
             level.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.2, 0.15, 0.2);
             level.playSound(null, mid.x, mid.y, mid.z, SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 0.7f, 1.3f);
             anim(d, DuelPayload.ANIM_BLOCK, 0f);
             return !last; // погашено добивание — серия кончилась, противник просто падает
         }
-        if (Substitution.escape(d, a)) return false; // ушёл подменой: серия кончилась
+        if (d instanceof ServerPlayer sp && Substitution.escape(sp, a)) return false; // ушёл подменой: серия кончилась
         if (last) {
             slam(c, now, 1f);
             return true;
         }
         float base = (float) Math.max(1.0, a.getAttributeValue(Attributes.ATTACK_DAMAGE));
         d.invulnerableTime = 0;
-        d.hurt(d.damageSources().playerAttack(a), base * AIR_SHARE);
+        d.hurt(Taijutsu.source(a), base * AIR_SHARE);
         if (d.isAlive()) anim(d, DuelPayload.ANIM_HIT, 0f);
         d.fallDistance = 0;
-        ServerLevel level = d.serverLevel();
+        ServerLevel level = ((ServerLevel) d.level());
         level.sendParticles(ParticleTypes.CRIT, d.getX(), d.getY() + 1.2, d.getZ(), 8, 0.25, 0.3, 0.25, 0.25);
         level.sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.1, d.getZ(), 1, 0, 0, 0, 0);
         level.playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 0.7f, 0.9f + 0.1f * c.hits);
         return true;
     }
 
-    private static void anim(ServerPlayer p, int anim, float more) {
+    private static void anim(LivingEntity p, int anim, float more) {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, DuelPayload.of(DuelPayload.ANIM, p.getId(), 0, anim, 0f, 1.2f, 0f, 1.2f, more));
     }
 
     /** Обоим: камера сбоку (a = 1) или обратно (0). */
     private static void show(Combo c, boolean on) {
         DuelPayload m = DuelPayload.of(DuelPayload.AIR, c.attacker.getId(), on ? 1 : 0, c.defender.getId());
-        PacketDistributor.sendToPlayer(c.attacker, m);
-        PacketDistributor.sendToPlayer(c.defender, m);
+        Taijutsu.send(c.attacker, m);
+        Taijutsu.send(c.defender, m);
         c.shown = on;
     }
 
@@ -216,7 +217,7 @@ public final class AirCombo {
     }
 
     private static void slam(Combo c, long now, float power) {
-        ServerPlayer d = c.defender, a = c.attacker;
+        LivingEntity d = c.defender, a = c.attacker;
         c.stage = Stage.SLAM;
         drift(a, false);
         drift(d, false);
@@ -229,7 +230,7 @@ public final class AirCombo {
         d.hurtMarked = true;
         d.fallDistance = 0;
         a.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 40, 0, false, false, false)); // мягко приземлиться
-        d.serverLevel().sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.2, d.getZ(), 1, 0, 0, 0, 0);
+        ((ServerLevel) d.level()).sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.2, d.getZ(), 1, 0, 0, 0, 0);
         d.level().playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1f, 0.6f);
     }
 
@@ -239,7 +240,7 @@ public final class AirCombo {
         // По копии: удар может убить или сработать подмена — тогда серия убирается из COMBOS прямо отсюда (stop).
         for (Combo c : new ArrayList<>(COMBOS.values())) {
             if (COMBOS.get(c.attacker.getId()) != c) continue;
-            ServerPlayer a = c.attacker, d = c.defender;
+            LivingEntity a = c.attacker, d = c.defender;
             if (a.isRemoved() || d.isRemoved() || !d.isAlive()) {
                 COMBOS.remove(a.getId());
                 hide(c);
@@ -259,12 +260,12 @@ public final class AirCombo {
                         c.until = now + AIR;
                         c.last = now;
                         chase(c, 0);
-                        for (ServerPlayer x : new ServerPlayer[]{a, d}) {
+                        for (LivingEntity x : new LivingEntity[]{a, d}) {
                             drift(x, true);
                             x.setDeltaMovement(Vec3.ZERO);
                             x.hurtMarked = true;
                         }
-                        d.serverLevel().sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 1, d.getZ(), 6, 0.3, 0.3, 0.3, 0.02);
+                        ((ServerLevel) d.level()).sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 1, d.getZ(), 6, 0.3, 0.3, 0.3, 0.02);
                         show(c, true);
                     }
                 }
@@ -285,14 +286,14 @@ public final class AirCombo {
                         slam(c, now, WEAK);
                         continue;
                     }
-                    for (ServerPlayer x : new ServerPlayer[]{a, d}) {
+                    for (LivingEntity x : new LivingEntity[]{a, d}) {
                         x.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 10, 0, false, false, false));
                         x.fallDistance = 0;
                     }
                 }
                 case SLAM -> {
                     d.fallDistance = 0; // урон от удара о землю — свой, ванильный от падения не добавляется
-                    ServerLevel level = d.serverLevel();
+                    ServerLevel level = ((ServerLevel) d.level());
                     level.sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 1.0, d.getZ(), 2, 0.15, 0.3, 0.15, 0.01);
                     level.sendParticles(ParticleTypes.CRIT, d.getX(), d.getY() + 1.2, d.getZ(), 2, 0.2, 0.4, 0.2, 0.05);
                     if (d.onGround() || d.isInWater() || now > c.until) {
@@ -307,13 +308,13 @@ public final class AirCombo {
 
     /** Удар о землю: урон от высоты и силы удара, пыль и крошка блока (или брызги). */
     private static void impact(Combo c) {
-        ServerPlayer d = c.defender, a = c.attacker;
+        LivingEntity d = c.defender, a = c.attacker;
         float tai = Taijutsu.scale(a.getData(ModAttachments.CHAKRA), Art.TAIJUTSU) / Rank.SANNIN.ordinal();
         double height = Math.max(0, c.slamFrom - d.getY());
         float damage = (SLAM_BASE + SLAM_PER_BLOCK * (float) height + SLAM_TAI * tai) * c.power;
         d.invulnerableTime = 0;
-        d.hurt(d.damageSources().playerAttack(a), damage);
-        ServerLevel level = d.serverLevel();
+        d.hurt(Taijutsu.source(a), damage);
+        ServerLevel level = ((ServerLevel) d.level());
         BlockPos below = d.blockPosition().below();
         var state = level.getBlockState(below);
         if (d.isInWater()) level.sendParticles(ParticleTypes.SPLASH, d.getX(), d.getY() + 0.5, d.getZ(), 40, 0.6, 0.2, 0.6, 0.2);

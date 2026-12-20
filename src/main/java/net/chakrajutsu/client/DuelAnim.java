@@ -15,6 +15,7 @@ import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -84,15 +85,16 @@ public final class DuelAnim {
     }
 
     /** Этой модели сейчас можно ставить боевую позу: жив, на ногах, руки не заняты печатями или броском куная. */
-    private static boolean free(AbstractClientPlayer p) {
+    private static boolean free(LivingEntity e) {
+        if (!(e instanceof AbstractClientPlayer p)) return e.isAlive() && !e.isPassenger();
         return p.isAlive() && !p.isPassenger() && !p.isSwimming() && !p.isFallFlying() && !p.isSleeping() && !p.isSpectator() && BodyPose.sit(p) <= 0f
                 && HandAnimation.poseOf(p)[0] == 0 && !KunaiStance.active(p);
     }
 
     /** Руки, ноги, корпус и голова модели после ванильной анимации и поз движения. */
-    public static void pose(PlayerModel<?> m, Player player, float limbSwing, float limbAmount, float headYaw, float headPitch) {
-        State s = STATES.get(player.getId());
-        if (s == null || !(player instanceof AbstractClientPlayer p) || !MoveAnim.drawing(p)) return; // рука от первого лица — без поз
+    public static void pose(PlayerModel<?> m, LivingEntity p, float limbSwing, float limbAmount, float headYaw, float headPitch) {
+        State s = STATES.get(p.getId());
+        if (s == null || p instanceof Player drawn && !MoveAnim.drawing(drawn)) return; // рука от первого лица — без поз
         long now = Util.getMillis();
         float dt = Math.min(100f, now - s.last), t = now - s.start;
         s.last = now;
@@ -104,7 +106,7 @@ public final class DuelAnim {
         s.weight = Mth.clamp(s.weight + (on ? dt / IN_MS : -dt / OUT_MS), 0f, 1f);
         if (s.weight <= 0f) {
             s.shown = null;
-            if (!stance && s.clip == null && !s.stagger) STATES.remove(player.getId());
+            if (!stance && s.clip == null && !s.stagger) STATES.remove(p.getId());
             return;
         }
         s.air = Mth.clamp(s.air + (p.onGround() ? -dt : dt) / 180f, 0f, 1f);
@@ -130,7 +132,7 @@ public final class DuelAnim {
 
         Pose turned = shown.copy();
         turned.v[DuelRig.ROOT] += s.face;
-        float w = s.weight * s.weight * (3f - 2f * s.weight) * (1f - MoveAnim.weight(p));
+        float w = s.weight * s.weight * (3f - 2f * s.weight) * (p instanceof Player mover ? 1f - MoveAnim.weight(mover) : 1f);
         if (w <= 0.001f) return;
         Bone[] b = DuelRig.solve(turned, headPitch * Mth.DEG_TO_RAD, headYaw * Mth.DEG_TO_RAD - s.face, m.rightArm.getInitialPose().y);
         put(m.head, b[DuelRig.B_HEAD], w, 0f);
