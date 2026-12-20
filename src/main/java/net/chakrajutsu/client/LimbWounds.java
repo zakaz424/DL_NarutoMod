@@ -33,6 +33,9 @@ public final class LimbWounds {
 
     private static final Map<Integer, float[]> OTHERS = new HashMap<>();
 
+    /** Цвет капель, которые сейчас создаются (частица берёт его при рождении). */
+    static int tint = BloodColor.Preset.DARK_RED.rgb;
+
     static void set(int entity, float[] w) {
         float[] to = new float[6];
         System.arraycopy(w, 0, to, 0, Math.min(6, w.length));
@@ -54,6 +57,8 @@ public final class LimbWounds {
         if (w == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (p == mc.player && mc.options.getCameraType().isFirstPerson()) return; // своя кровь не лезет в глаза
+        tint = BloodColor.of(p);
+        if (tint == net.chakrajutsu.jutsu.BloodColors.NONE) return;
         RandomSource r = p.getRandom();
         for (int part = 0; part < 6; part++) {
             float x = w[part];

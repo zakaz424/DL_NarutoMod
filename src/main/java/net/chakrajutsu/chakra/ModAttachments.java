@@ -26,5 +26,12 @@ public final class ModAttachments {
     public static final Supplier<AttachmentType<CastState>> CAST = ATTACHMENTS.register("cast",
             () -> AttachmentType.builder(() -> new CastState()).build());
 
+    /** Предмет в слоте «в зубах» (item.Teeth). После смерти он уже выпал; с keepInventory — остаётся. */
+    public static final Supplier<AttachmentType<net.minecraft.world.item.ItemStack>> TEETH = ATTACHMENTS.register("teeth",
+            () -> AttachmentType.builder(() -> net.minecraft.world.item.ItemStack.EMPTY)
+                    .serialize(net.minecraft.world.item.ItemStack.OPTIONAL_CODEC, s -> !s.isEmpty())
+                    .copyOnDeath()
+                    .build());
+
     private ModAttachments() {}
 }

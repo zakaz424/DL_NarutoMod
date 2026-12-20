@@ -53,9 +53,12 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
                     SplitLegs.render(ps, buffers, skin(clone).texture(), light, getOverlayCoords(clone, 0f), true);
                 }
                 int[] pose = pose(clone);
+                // У хозяина предмет в зубах — у двойника тоже, иначе их не спутать.
+                ItemStack bites = clone.isInvisible() ? ItemStack.EMPTY : TeethItem.slot(owner(clone));
+                TeethItem.renderOnHead(ps, buffers, light, clone, bites, getParentModel());
                 if (pose[0] == HandPosePayload.NONE || clone.isInvisible()) return;
                 ItemStack held = clone.getMainHandItem().isEmpty() ? clone.getOffhandItem() : clone.getMainHandItem();
-                TeethItem.renderOnHead(ps, buffers, light, clone, held, getParentModel());
+                if (bites.isEmpty()) TeethItem.renderOnHead(ps, buffers, light, clone, held, getParentModel());
                 HandAnimation.SealArmsLayer.renderSeal(ps, buffers, light, skin(clone), true, getOverlayCoords(clone, 0f), getParentModel(), pose, age);
             }
         });

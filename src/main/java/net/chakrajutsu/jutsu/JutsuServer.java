@@ -584,6 +584,7 @@ public final class JutsuServer {
         CastState st = p.getData(ModAttachments.CAST);
         st.skillDirty = true;
         WorldEffects.sendMists(p);
+        net.chakrajutsu.item.Teeth.sync(p);
         sync(p, p.getData(ModAttachments.CHAKRA), st, true);
     }
 

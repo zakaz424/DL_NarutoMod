@@ -55,6 +55,9 @@ public final class ClientSetup {
     /** Зажата вместе с клавишей чакры — чакра течёт в глаза. */
     public static final KeyMapping EYES = new KeyMapping("key.chakrajutsu.eyes",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY);
+    /** Предмет из руки — в зубы, из зубов — в руку (item.Teeth). */
+    public static final KeyMapping TEETH = new KeyMapping("key.chakrajutsu.teeth",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Z, CATEGORY);
     /** Меню клана. */
     public static final KeyMapping CLAN = new KeyMapping("key.chakrajutsu.clan",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, CATEGORY);

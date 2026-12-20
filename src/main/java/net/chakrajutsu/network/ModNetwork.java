@@ -16,7 +16,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ModNetwork {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("10");
+        PayloadRegistrar registrar = event.registrar("11");
         registrar.playToServer(SealSequencePayload.TYPE, SealSequencePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals());
@@ -135,6 +135,20 @@ public final class ModNetwork {
                 if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.Taijutsu.onPayload(player, payload);
                 else net.chakrajutsu.client.Duel.onPayload(payload);
             });
+        });
+        registrar.playBidirectional(BloodColorPayload.TYPE, BloodColorPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.BloodColors.onPayload(player, payload.rgb());
+                else net.chakrajutsu.client.BloodColor.set(payload.player(), payload.rgb());
+            });
+        });
+        registrar.playToServer(TeethActionPayload.TYPE, TeethActionPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.item.Teeth.onAction(player, payload.kind(), payload.stack());
+            });
+        });
+        registrar.playToClient(TeethPayload.TYPE, TeethPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.TeethItem.setSlot(payload.entityId(), payload.stack()));
         });
         registrar.playToClient(AimLocksPayload.TYPE, AimLocksPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.AimMarks.set(payload.ids(), payload.locks()));

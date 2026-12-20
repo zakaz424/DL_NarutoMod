@@ -84,7 +84,7 @@ public final class JutsuParticles {
         }
     }
 
-    /** Кровь: капля сперва чуть висит у тела, потом падает тёмно-красной; коснулась земли — маленькая клякса и пропала. */
+    /** Кровь: капля сперва чуть висит у тела, потом падает; цвет — из настроек (BloodColor); коснулась земли — маленькая клякса и пропала. */
     private static final class Blood extends TextureSheetParticle {
         private final SpriteSet sprites;
         private int hang;
@@ -100,7 +100,7 @@ public final class JutsuParticles {
             gravity = 0.06f;
             quadSize = 0.035f + random.nextFloat() * 0.03f;
             float dark = 0.75f + random.nextFloat() * 0.25f;
-            setColor(0.45f * dark, 0.02f, 0.03f);
+            setColor((LimbWounds.tint >> 16 & 255) / 255f * dark, (LimbWounds.tint >> 8 & 255) / 255f * dark, (LimbWounds.tint & 255) / 255f * dark);
             alpha = 0.95f;
             setSprite(sprites.get(0, 2));
         }

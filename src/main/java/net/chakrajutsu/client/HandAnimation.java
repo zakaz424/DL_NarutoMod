@@ -163,12 +163,17 @@ public final class HandAnimation {
                     .add(right.cross(look).scale(-0.35 + 0.4 * up));
             player.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, 0, 0.01, 0);
         }
+        // Свой предмет в зубах виден у нижнего края кадра всегда, чем бы ни были заняты руки.
+        boolean bites = !TeethItem.slot(player).isEmpty();
+        if (bites && event.getHand() == InteractionHand.MAIN_HAND) {
+            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, TeethItem.slot(player), 1f);
+        }
         if (raise < 0.02f) {
             if (KunaiStance.renderFirstPerson(event, player)) return;
-            if (teeth > 0.05f && !TeethItem.stack(player).isEmpty()) {
+            if (!bites && teeth > 0.05f && !TeethItem.stack(player).isEmpty()) {
                 event.setCanceled(true);
                 if (event.getHand() == InteractionHand.MAIN_HAND) {
-                    TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, teeth);
+                    TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, TeethItem.stack(player), teeth);
                 }
                 return;
             }
@@ -211,8 +216,8 @@ public final class HandAnimation {
             }
         }
         float bite = Math.max(teeth, pose[0] != HandPosePayload.GRAB && pose[0] != HandPosePayload.NONE ? raise : 0f);
-        if (bite > 0.05f) {
-            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, bite);
+        if (bite > 0.05f && !bites) {
+            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, TeethItem.stack(player), bite);
         }
         // Пока руки поднимаются, они «выезжают» снизу.
         float lift = (1f - raise) * 0.6f;
@@ -377,7 +382,7 @@ public final class HandAnimation {
                 SplitLegs.render(ps, buffers, player.getSkin().texture(), light, LivingEntityRenderer.getOverlayCoords(player, 0f),
                         player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG));
             }
-            if (TeethItem.inTeeth(player)) TeethItem.renderOnHead(ps, buffers, light, player, TeethItem.stack(player), m);
+            TeethItem.renderOnHead(ps, buffers, light, player, TeethItem.mouth(player), m);
             if (pose[0] == 0 && KunaiStance.active(player)) {
                 KunaiStance.render(ps, buffers, light, player, m);
                 return;

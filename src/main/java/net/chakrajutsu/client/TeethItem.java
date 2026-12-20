@@ -23,7 +23,8 @@ import net.chakrajutsu.network.HandPosePayload;
 /**
  * Предмет в зубах: пока обе руки (или ведущая) заняты печатью, предмет из руки зажат во рту, а руки свободны. Так же в
  * движении на чакре: бег, прыжки, рывки, отскоки, стена, зацеп. Бьёт, копает или пользуется предметом — он снова в руке. Оружие, в которое
- * течёт чакра (HandAnimation.charges), в зубы не берёт. Только картинка — в инвентаре предмет остаётся в руке. Блоки в зубы не берут: их сервер бросает перед игроком.
+ * течёт чакра (HandAnimation.charges), в зубы не берёт. Только картинка — в инвентаре предмет остаётся в руке. Если в зубах уже
+ * лежит предмет из слота (item.Teeth), виден он, а предмет из руки остаётся в руке. Блоки в зубы не берут: их сервер бросает перед игроком.
  */
 public final class TeethItem {
     /** Заняты ли руки печатью (зацеп за стену — не печать). */
@@ -34,9 +35,9 @@ public final class TeethItem {
 
     /**
      * Взял в зубы — там и держит: пока движение продолжается, предмет не перекладывается туда-обратно, а без движения висит в зубах
-     * ещё полминуты (KEEP_MS) и только потом возвращается в руку. Ударил, копнул, использовал — сразу в руке, и HAND_MS после этого тоже.
+     * ещё 15 секунд (KEEP_MS) и только потом возвращается в руку. Ударил, копнул, использовал — сразу в руке, и HAND_MS после этого тоже.
      */
-    private static final long KEEP_MS = 30_000, HAND_MS = 400;
+    private static final long KEEP_MS = 15_000, HAND_MS = 400;
 
     /** До какого времени (мс) предмет остаётся в зубах и до какого — в руке, по игрокам. */
     private static final Map<Integer, long[]> UNTIL = new HashMap<>();
@@ -44,7 +45,7 @@ public final class TeethItem {
     /** Движется на чакре, руки ничем не заняты: предмет в зубах. */
     static boolean carries(AbstractClientPlayer p) {
         ItemStack s = stack(p);
-        if (s.isEmpty() || s.getItem() instanceof BlockItem b && b.getBlock().defaultBlockState().blocksMotion()) return false;
+        if (s.isEmpty() || !slot(p).isEmpty() || s.getItem() instanceof BlockItem b && b.getBlock().defaultBlockState().blocksMotion()) return false;
         long now = Util.getMillis();
         long[] until = UNTIL.computeIfAbsent(p.getId(), k -> new long[2]);
         if (KunaiStance.active(p) || HandAnimation.charges(p)) { // достал оружие в руку — из зубов
@@ -71,6 +72,25 @@ public final class TeethItem {
 
     static void reset() {
         UNTIL.clear();
+        SLOTS.clear();
+    }
+
+    /** Слот «в зубах» игроков — с сервера. */
+    private static final Map<Integer, ItemStack> SLOTS = new HashMap<>();
+
+    public static void setSlot(int entity, ItemStack s) {
+        if (s.isEmpty()) SLOTS.remove(entity);
+        else SLOTS.put(entity, s);
+    }
+
+    static ItemStack slot(net.minecraft.world.entity.Entity e) {
+        return e == null ? ItemStack.EMPTY : SLOTS.getOrDefault(e.getId(), ItemStack.EMPTY);
+    }
+
+    /** Что сейчас видно во рту: предмет из слота, а если там пусто — из занятой руки. */
+    static ItemStack mouth(AbstractClientPlayer p) {
+        ItemStack s = slot(p);
+        return !s.isEmpty() ? s : inTeeth(p) ? stack(p) : ItemStack.EMPTY;
     }
 
     static boolean inTeeth(AbstractClientPlayer p) {
@@ -127,8 +147,7 @@ public final class TeethItem {
     }
 
     /** От первого лица: у нижнего края кадра, переносится из руки ко рту вместе с подъёмом рук (raise 0…1). */
-    static void renderFirstPerson(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, float raise) {
-        ItemStack s = stack(p);
+    static void renderFirstPerson(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, ItemStack s, float raise) {
         if (s.isEmpty()) return;
         float t = Math.min(1f, raise);
         ps.pushPose();

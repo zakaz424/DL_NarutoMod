@@ -1,5 +1,6 @@
 package net.chakrajutsu.mixin;
 
+import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,6 +24,11 @@ public abstract class PlayerModelMixin {
         PlayerModel<?> m = (PlayerModel<?>) (Object) this;
         for (net.minecraft.client.model.geom.ModelPart part : new net.minecraft.client.model.geom.ModelPart[] {m.head, m.hat, m.body, m.jacket,
                 m.rightArm, m.leftArm, m.rightSleeve, m.leftSleeve, m.rightLeg, m.leftLeg, m.rightPants, m.leftPants}) part.resetPose();
+        // Предмет в зубах: рука пустая и не вытянута вперёд, будто всё ещё его держит.
+        if (net.chakrajutsu.client.TeethItem.hideInHand(entity)) {
+            if (m.rightArmPose == HumanoidModel.ArmPose.ITEM) m.rightArmPose = HumanoidModel.ArmPose.EMPTY;
+            if (m.leftArmPose == HumanoidModel.ArmPose.ITEM) m.leftArmPose = HumanoidModel.ArmPose.EMPTY;
+        }
     }
 
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
