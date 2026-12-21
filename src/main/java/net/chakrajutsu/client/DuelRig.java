@@ -22,7 +22,8 @@ public final class DuelRig {
     static final float ARM1 = 4f, ARM2 = 6f, LEG1 = 6f, LEG2 = 6f;
 
     /** Виды движений (те же числа, что DuelPayload.ANIM_*). */
-    static final int PUNCH = 0, KICK = 1, SLASH = 2, BLOCK = 3, UPPERCUT = 4, RISING = 5, AIR = 6, SLAM = 7, STAGGER = 8, COUNTER = 9, HIT = 10, LAUNCHED = 11, BLOW = 12, STANCE = 13;
+    static final int PUNCH = 0, KICK = 1, SLASH = 2, BLOCK = 3, UPPERCUT = 4, RISING = 5, AIR = 6, SLAM = 7, STAGGER = 8, COUNTER = 9, HIT = 10, LAUNCHED = 11, BLOW = 12, STANCE = 13,
+            THROW = 14, SWEEP = 15;
 
     // ------------------------------------------------------------------ поза
 
@@ -243,6 +244,21 @@ public final class DuelRig {
                 hit = s.copy().lunge(lunge).torso(0.26f, -0.25f + 0.5f * open, 0f).right(cx + ax * 4f, cy + ay * 4f, -14f - lunge).left(5f, 5f, -2f - lunge).set(ER, -0.8f, 0.8f, 0.2f);
                 follow = hit.copy().torso(0.3f, -0.35f + 0.9f * open, 0.1f * ax).right(clamp(cx + ax * 11f, -11f, 8f), clamp(cy + ay * 11f, -8f, 17f), -6f - lunge);
             }
+            case THROW -> { // захват обеими руками за ворот и бросок через плечо: корпус доворачивается, руки уходят за спину
+                wind = s.copy().hip(0f, 14.5f, 0.5f).torso(0.25f, 0f, 0f).right(-4f, 4f, -9f).left(4f, 4f, -9f).set(ER, -0.6f, 0.5f, 0.4f).set(EL, 0.6f, 0.5f, 0.4f);
+                mid = s.copy().lunge(lunge).hip(0f, 15.5f, -2f - lunge).torso(0.35f, 0f, 0f).right(-3.5f, 2f, -14f - lunge).left(3.5f, 2f, -14f - lunge);
+                hit = s.copy().lunge(lunge).hip(-0.5f, 16f, -1f - lunge).torso(0.55f, 1.3f, 0.15f).right(-2f, -2f, -6f - lunge).left(6f, -4f, -3f - lunge)
+                        .head(0.2f, 0.4f, 0f).one(PELVIS, 0.9f);
+                follow = hit.copy().torso(0.7f, 1.6f, 0.2f).right(2f, 3f, 2f - lunge).left(7f, 1f, 3f - lunge);
+            }
+            case SWEEP -> { // подсечка: присел, опора на руку, нога по полу полукругом
+                wind = s.copy().hip(0.6f, 17.5f, 1f).torso(0.45f, 0.5f, 0f).left(5f, 12f, -5f).right(-5f, 10f, -1f).footR(-4f, GROUND, 4f).one(PELVIS, 0.5f);
+                mid = s.copy().hip(1f, 19f, -0.5f - lunge * 0.5f).torso(0.5f, 0f, 0.1f).footL(2.5f, GROUND, 0.5f).footR(-10f, GROUND - 1f, -4f - lunge * 0.5f)
+                        .left(6f, 20f, -2f).right(-6f, 14f, 0f).one(PELVIS, -0.3f);
+                hit = s.copy().hip(1.2f, 19.5f, -1f - lunge * 0.5f).torso(0.5f, -0.6f, 0.2f).footL(2.5f, GROUND, 0.5f).footR(-6f, GROUND - 1f, -13f - lunge)
+                        .set(KR, -0.2f, -0.2f, -0.2f).left(6f, 21f, -2f).right(-6f, 14f, 0f).one(PELVIS, -0.9f);
+                follow = hit.copy().footR(3f, GROUND - 1f, -12f - lunge).torso(0.5f, -1.1f, 0.2f).one(PELVIS, -1.3f);
+            }
             case COUNTER -> { // встречный: уход корпусом с линии и прямой через руку
                 wind = s.copy().hip(1.4f, 14.6f, -1f).torso(0.3f, 0.7f, 0.2f).right(-5f, 3.5f, -2f);
                 hit = s.copy().lunge(lunge).hip(1.6f, 14.2f, -4f - lunge).torso(0.34f, -0.75f, 0.22f).right(x, y, z).left(3f, 1.5f, -5f - lunge).one(PELVIS, -0.35f);
@@ -344,7 +360,7 @@ public final class DuelRig {
     /** Сам удар: в цель через contact мс; lunge — на сколько подаётся вперёд. */
     static Clip blow(int kind, int turn, float u0, float v0, float u1, float v1, float contact, float lunge, boolean air) {
         Pose[] a = attack(kind, turn, u0, v0, u1, v1, lunge, air);
-        boolean leg = kind == KICK || kind == RISING || kind == SLAM || kind == AIR && turn % 3 == 2;
+        boolean leg = kind == KICK || kind == RISING || kind == SLAM || kind == SWEEP || kind == AIR && turn % 3 == 2;
         return strike(contact, a[0], a[1], a[2], a[3], leg ? 330f : 260f);
     }
 

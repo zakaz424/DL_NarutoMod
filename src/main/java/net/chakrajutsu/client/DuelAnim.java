@@ -57,7 +57,7 @@ public final class DuelAnim {
         float u = (f[1] + f[3]) * 0.5f, v = (f[2] + f[4]) * 0.5f;
         s.stagger = kind == DuelRig.STAGGER;
         s.clip = switch (kind) {
-            case DuelRig.PUNCH, DuelRig.KICK, DuelRig.SLASH, DuelRig.UPPERCUT, DuelRig.RISING ->
+            case DuelRig.PUNCH, DuelRig.KICK, DuelRig.SLASH, DuelRig.UPPERCUT, DuelRig.RISING, DuelRig.THROW, DuelRig.SWEEP ->
                     DuelRig.windup(kind, ++s.turn, f[1], f[2], f[3], f[4], (f.length > 7 ? f[7] : 800f) + 300f, air);
             case DuelRig.BLOW -> DuelRig.blow(f.length > 6 ? (int) f[6] : DuelRig.PUNCH, s.turn, f[1], f[2], f[3], f[4], Math.max(60f, more), lunge(id, s), air);
             case DuelRig.AIR, DuelRig.SLAM -> DuelRig.blow(kind, ++s.turn, f[1], f[2], f[3], f[4], Math.max(60f, more), lunge(id, s), true);

@@ -68,6 +68,43 @@ public final class ClientMovement {
     private static boolean inShift;
     /** После отрыва от земли был прыжок/рывок/отскок (тогда рывок в воздухе разрешён); «магнит к земле» на бегу. */
     private static boolean jumped, magnet;
+
+    /**
+     * Перекат: Shift зажат в последние ROLL_LEAD тиков (0,3 с) перед касанием земли — сервер гасит падение, а персонаж катится вперёд,
+     * не теряя скорости (Momentum.roll). Выше над землёй Shift, как и раньше, цепляет за стену; пока перекат ждёт земли, зацепа нет.
+     */
+    static final int ROLL_LEAD = 6, ROLL_TIME = 9;
+    /** Перекат только если есть что гасить: падал дольше ROLL_FALL блоков или летел быстрее ROLL_SPEED (блоков в тик). */
+    private static final double ROLL_FALL = 2.5, ROLL_SPEED = 0.42;
+    private static boolean rollPending, shiftWas;
+    private static int rollLeft;
+
+    /**
+     * Подкат: Shift, нажатый на бегу (спринт), — проскальзывает ногами вперёд, лёжа (поза SLIDING, хитбокс 0,6): проходит под блоком
+     * на высоте одного. Скорость гаснет плавно; под низким потолком скользит, пока не выйдет, а дальше — ползком, как в ванили.
+     */
+    static final int SLIDE_TIME = 14;
+    private static final double SLIDE_MIN = 0.2, SLIDE_BOOST = 1.25, SLIDE_MOST = 1.0, SLIDE_KEEP = 0.95, SLIDE_ROOF_KEEP = 0.98, SLIDE_END = 0.12;
+    private static int slideLeft;
+    private static double slideSpeed;
+    private static Vec3 slideDir = Vec3.ZERO;
+
+    /**
+     * Отскок от противника в воздухе: прыжок рядом с ним (ближе SPRING_REACH к телу) — толчок, как от стены, ещё один прыжок.
+     * От одного и того же — раз за полёт; от другого — снова.
+     */
+    private static final double SPRING_REACH = 0.7, SPRING_UP = 0.72, SPRING_AHEAD = 0.35, SPRING_AWAY = 0.2;
+    private static int springFrom = -1;
+
+    /** Катится после приземления. */
+    static boolean rolling() {
+        return rollLeft > 0;
+    }
+
+    /** Лежит в подкате. */
+    static boolean sliding() {
+        return slideLeft > 0;
+    }
     /**
      * Ловкость помогает только движениям на чакре, без неё физика ванильная: этот полёт начат прыжком, рывком на чакре
      * или отскоком после них; разгон, который сейчас идёт, набран на чакре.
@@ -271,6 +308,10 @@ public final class ClientMovement {
         boolean jump = p.input.jumping;
         strode = Math.hypot(p.getX() - p.xo, p.getZ() - p.zo);
         if (airDashDelay > 0) airDashDelay--;
+        boolean shiftPress = inShift && !shiftWas;
+        shiftWas = inShift;
+        tickRoll(p);
+        tickSlide(p, shiftPress);
         // Нырок — Shift, зажатый на самой воде: в полёте им цепляются, а с подсвеченной целью и пока копят чакру — готовят прыжок.
         if (!p.input.shiftKeyDown) shiftTicks = 0;
         else if (shiftTicks > 6 || p.isInWater() || water && !AimJump.lit() && !ClientEvents.charging()) shiftTicks++;
@@ -297,11 +338,11 @@ public final class ClientMovement {
                 planned.length(), touch);
         boolean on = p.onGround() || water;
         // Тяжёлое приземление на чакре; обычные прыжки и падение без чакры — как в ванили.
-        if (p.onGround() && !water && !p.isInWater() && (flew || diving || legs() >= Limbs.BOOST_MIN)) LandingFx.land(p, (float) -planned.y);
+        if (p.onGround() && !water && !p.isInWater() && rollLeft < ROLL_TIME && (flew || diving || legs() >= Limbs.BOOST_MIN)) LandingFx.land(p, (float) -planned.y);
         if (dashLeft > 0) Momentum.flying();
         else if (aimed || AimJump.active() || TargetDash.active() || held() || Rhythm.focusing() || Rhythm.clinging() || Rhythm.queued()
                 || !water && (p.isInWater() || p.isInLava()) || p.isFallFlying() || p.onClimbable() || ClientState.horror) Momentum.busy(on);
-        else Momentum.tick(p, planned, pace, flew && !diving && !AimJump.resting(), on, legs());
+        else if (slideLeft <= 0) Momentum.tick(p, planned, pace, flew && !diving && !AimJump.resting(), on, legs());
         tickDry(p, on);
         if (on) diving = false;
         MoveAnim.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || p.isInWater() && !water || p.isFallFlying() || Lotus.active(),
@@ -320,8 +361,9 @@ public final class ClientMovement {
                 stepAhead(p);
             } else if (!aimed && !AimJump.active() && !TargetDash.active()) clearPath(p);
         }
-        // Ctrl + прыжок на лету: на земле это рывок, а здесь — только к кунаю под прицелом.
+        // Ctrl + прыжок на лету: на земле это рывок, а здесь — только к кунаю под прицелом. Прыжок рядом с противником — отскок от него.
         if (jump && !wasJump && !p.input.shiftKeyDown && Minecraft.getInstance().options.keySprint.isDown()) airToKunai(p);
+        else if (jump && !wasJump && !Rhythm.ready()) spring(p);
         grabHint = hints(p) ? grabSideHint(p) : -1;
         previewAim(p);
         planned = p.getDeltaMovement();
@@ -621,7 +663,7 @@ public final class ClientMovement {
                 tickGrab(p);
             } else if (reachTarget != null) {
                 tickReach(p);
-            } else if (!p.onGround() && inShift && !water && wallCooldown == 0 && grabDelay == 0 && !p.isInWater()) {
+            } else if (!p.onGround() && inShift && !water && wallCooldown == 0 && grabDelay == 0 && !p.isInWater() && !rollPending) {
                 // Смотришь вверх — сперва за низ блока над головой, иначе — за стену.
                 boolean up = p.getXRot() < -35f, fresh = airPress > 0 && legs >= Limbs.WALL_MIN;
                 // Копит чакру: дальний рывок к блоку ждёт, пока отпустит R (onChargeRelease), вплотную хватается сразу.
@@ -2233,6 +2275,7 @@ public final class ClientMovement {
         if (p.onGround() || water || wallSide >= 0 || grabSide >= 0 || p.isInWater()) {
             jumped = false;
             magnet = false;
+            springFrom = -1;
             AirDash.restore();
             if (dashLeft <= 0 && !glide) chakraAir = false;
         }
@@ -2249,15 +2292,139 @@ public final class ClientMovement {
         }
         if (p.onGround() || water || wallSide >= 0 || grabSide >= 0 || reachTarget != null || p.isInWater() || p.isFallFlying()
                 || p.getAbilities().flying) return;
-        if (!magnet && running && !jumped && p.getDeltaMovement().y < 0 && !Rhythm.holding()) {
+        // Тянет к земле, только если она близко (не глубже Reach.MAGNET_DEPTH) и это не лава, огонь или магма: глубже — обычное падение, вниз — рывком.
+        boolean safe = net.chakrajutsu.chakra.Reach.magnetSafe(p.level(), p.position(), net.chakrajutsu.chakra.Reach.MAGNET_DEPTH);
+        if (!magnet && running && !jumped && p.getDeltaMovement().y < 0 && !Rhythm.holding() && safe) {
             magnet = true;
             PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.MAGNET, 0f));
         }
-        if (magnet && !running) magnet = false;
+        if (magnet && (!running || !safe)) magnet = false;
         if (magnet) {
             Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x, Math.max(-3.0, v.y - p.getGravity() * 1.5 * Limbs.DRAG), v.z);
         }
+    }
+
+    /** Через сколько тиков (не больше most) ступни коснутся пола, если лететь как сейчас; −1 — не коснутся или это стена. */
+    static int landsIn(LocalPlayer p, int most) {
+        Vec3 pos = p.position(), v = p.getDeltaMovement();
+        for (int i = 1; i <= most; i++) {
+            Vec3 next = pos.add(v);
+            var hit = p.level().clip(new net.minecraft.world.level.ClipContext(pos, next.add(0, -0.05, 0), net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+            if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) return hit.getDirection() == Direction.UP ? i : -1;
+            pos = next;
+            v = new Vec3(v.x, (v.y - p.getGravity()) * Limbs.DRAG, v.z);
+        }
+        return -1;
+    }
+
+    /** Перекат: Shift у самой земли; на касании — кувырок вперёд, скорость сохраняется. */
+    private static void tickRoll(LocalPlayer p) {
+        if (rollLeft > 0) rollLeft--;
+        boolean air = !p.onGround() && !water && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && !held() && !p.onClimbable();
+        if (!air) {
+            if (rollPending && p.onGround() && inShift && !water && !p.isInWater()) startRoll(p);
+            rollPending = false;
+            return;
+        }
+        if (rollPending || !inShift || AimJump.active() || TargetDash.active() || AirCam.active(p) || ClientState.faint) return;
+        Vec3 v = p.getDeltaMovement();
+        if (p.fallDistance < ROLL_FALL && v.horizontalDistance() < ROLL_SPEED) return;
+        if (landsIn(p, ROLL_LEAD) < 0) return;
+        rollPending = true;
+        p.resetFallDistance();
+        PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.ROLL, 0f));
+    }
+
+    private static void startRoll(LocalPlayer p) {
+        Vec3 flat = new Vec3(planned.x, 0, planned.z);
+        double speed = flat.length();
+        flat = speed < 0.05 ? Vec3.directionFromRotation(0, p.getYRot()) : flat.normalize();
+        rollLeft = ROLL_TIME;
+        Momentum.roll(flat, speed);
+        MoveAnim.play(MoveAnim.ROLL);
+        p.playSound(SoundEvents.PLAYER_SMALL_FALL, 0.7f, 0.8f);
+        BlockPos under = BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ());
+        var ground = p.level().getBlockState(under);
+        if (!ground.isAir()) for (int i = 0; i < 8; i++)
+            p.level().addParticle(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.6,
+                    p.getY() + 0.1, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.6, flat.x * 0.15, 0.05, flat.z * 0.15);
+    }
+
+    /** Подкат: Shift на бегу; лежит SLIDE_TIME тиков, под низким потолком — пока не выйдет или не встанет скорость. */
+    private static void tickSlide(LocalPlayer p, boolean press) {
+        if (slideLeft > 0) {
+            boolean roof = !p.level().noCollision(p, p.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(p.position()).deflate(0.01));
+            slideLeft--;
+            slideSpeed *= roof ? SLIDE_ROOF_KEEP : SLIDE_KEEP;
+            if (roof && slideLeft == 0) slideLeft = 1;
+            if (p.horizontalCollision || !p.onGround() && !roof || slideSpeed < SLIDE_END || water || p.isInWater() || held() || ClientState.faint) slideLeft = 0;
+            if (slideLeft > 0) {
+                Vec3 v = p.getDeltaMovement();
+                p.setDeltaMovement(slideDir.x * slideSpeed, v.y, slideDir.z * slideSpeed);
+                if (p.tickCount % 2 == 0) slideDust(p);
+            } else endSlide(p);
+            return;
+        }
+        if (!press || !p.onGround() || water || p.isInWater() || held() || !p.isSprinting() || strode < SLIDE_MIN || Duel.active() || ClientEvents.charging()
+                || AimJump.active() || TargetDash.active() || ClientState.faint || ClientState.horror) return;
+        Vec3 flat = new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo);
+        slideDir = flat.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, p.getYRot()) : flat.normalize();
+        slideSpeed = Math.min(SLIDE_MOST, Math.max(strode, Momentum.active() ? planned.horizontalDistance() : 0) * SLIDE_BOOST);
+        slideLeft = SLIDE_TIME;
+        Momentum.stop();
+        MoveAnim.play(MoveAnim.SLIDE);
+        p.setForcedPose(net.minecraft.world.entity.Pose.SLIDING);
+        PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.SLIDE, 1f));
+        p.playSound(SoundEvents.BREEZE_SLIDE, 0.6f, 0.9f);
+    }
+
+    private static void endSlide(LocalPlayer p) {
+        slideLeft = 0;
+        PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.SLIDE, 0f));
+        if (inForward > 0) p.setSprinting(true);
+    }
+
+    private static void slideDust(LocalPlayer p) {
+        var ground = p.level().getBlockState(BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ()));
+        if (ground.isAir() || !ground.getFluidState().isEmpty()) return;
+        for (int i = 0; i < 3; i++)
+            p.level().addParticle(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.5,
+                    p.getY() + 0.05, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.5, -slideDir.x * 0.1, 0.06, -slideDir.z * 0.1);
+    }
+
+    /** Прыжок в воздухе рядом с противником: оттолкнулся от него, как от стены. true — оттолкнулся. */
+    private static boolean spring(LocalPlayer p) {
+        if (p.onGround() || water || held() || p.isInWater() || p.isInLava() || p.isFallFlying() || p.onClimbable() || AimJump.active() || TargetDash.active()
+                || Rhythm.committed() || AirCam.active(p) || ClientState.faint || ClientState.horror || dashLeft > 0) return false;
+        var box = p.getBoundingBox();
+        net.minecraft.world.entity.LivingEntity from = null;
+        double best = Double.MAX_VALUE;
+        for (var e : p.level().getEntities(p, box.inflate(SPRING_REACH), e -> net.chakrajutsu.jutsu.Targeting.valid(p, e) && e.getId() != springFrom)) {
+            double d = e.getBoundingBox().getCenter().distanceToSqr(box.getCenter());
+            if (d < best) {
+                best = d;
+                from = (net.minecraft.world.entity.LivingEntity) e;
+            }
+        }
+        if (from == null) return false;
+        springFrom = from.getId();
+        Vec3 away = p.position().subtract(from.position()).multiply(1, 0, 1);
+        away = away.lengthSqr() < 1.0E-4 ? Vec3.ZERO : away.normalize();
+        Vec3 ahead = Vec3.directionFromRotation(0, p.getYRot()).scale(inForward > 0 ? SPRING_AHEAD : 0), h = ahead.add(away.scale(SPRING_AWAY));
+        p.setDeltaMovement(h.x, SPRING_UP, h.z);
+        p.resetFallDistance();
+        jumped = true;
+        magnet = false;
+        dashLeft = 0;
+        glide = false;
+        airDashDelay = AFTER_JUMP;
+        Momentum.stop();
+        MoveAnim.play(MoveAnim.KICK);
+        PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.SPRING, from.getId()));
+        p.playSound(SoundEvents.PLAYER_ATTACK_WEAK, 0.6f, 1.4f);
+        return true;
     }
 
     private static void endGrab(LocalPlayer p, Vec3 v) {
@@ -2539,6 +2706,9 @@ public final class ClientMovement {
         climbTicks = -1;
         jumped = magnet = chakraAir = chakraChain = false;
         cruise = strode = 0;
+        rollPending = shiftWas = false;
+        rollLeft = slideLeft = 0;
+        springFrom = -1;
         Rhythm.reset();
         Momentum.stop();
         dry = 0;
@@ -2563,7 +2733,8 @@ public final class ClientMovement {
             return;
         }
         inShift = in.shiftKeyDown;
-        if (grabSide >= 0) in.shiftKeyDown = false;
+        // На зацепе, в ожидании переката, в перекате и подкате ваниль не приседает: иначе присед тормозит и держит у края.
+        if (grabSide >= 0 || rollPending || rollLeft > 0 || slideLeft > 0) in.shiftKeyDown = false;
         if (!ClientState.horror && !ClientState.faint) {
             inForward = in.forwardImpulse;
             inStrafe = in.leftImpulse;

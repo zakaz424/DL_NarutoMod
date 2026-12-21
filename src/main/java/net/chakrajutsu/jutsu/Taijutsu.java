@@ -18,6 +18,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.ModGameRules;
@@ -95,8 +96,15 @@ public final class Taijutsu {
     private record Attack(int id, LivingEntity attacker, LivingEntity defender, int kind, float[] at, boolean strong, boolean kunai, int zones, long deadline,
             net.chakrajutsu.entity.ThrownKunai shot, long opened, int special) {}
 
-    /** Особые удары (Attack.special): подброс ногой (AirCombo), апперкот (оглушение). */
-    private static final int KICK_UP = 1, UPPERCUT = 2;
+    /** Особые удары (Attack.special): подброс ногой (AirCombo), апперкот (оглушение), захват и бросок, подсечка. */
+    private static final int KICK_UP = 1, UPPERCUT = 2, THROW = 3, SWEEP = 4;
+    /** Бросок: скорость вбок и вверх (летит блоков на пять), сколько тиков оглушён и сколько бой держится, пока он летит. */
+    private static final double THROW_AHEAD = 0.8, THROW_UP = 0.55;
+    private static final int THROWN_STUN = 16, THROWN_HOLD = 50;
+    /** Подсечка: сбит с ног на столько тиков (дольше апперкота). */
+    private static final int SWEPT = 30;
+    /** Метки захвата (грудь) и подсечки (голени). */
+    private static final float[] CHEST = {0f, 1.15f, 0f, 1.15f}, SHINS = {0f, 0.3f, 0f, 0.3f};
     /** Оглушение апперкотом (тики): не атакует, не защищается, не ходит. */
     public static final int STUN = 20;
     /** Контратака (точный повтор линии): урон и рана как у обычной линии. */
@@ -359,11 +367,19 @@ public final class Taijutsu {
             return;
         }
         if (AirCombo.holds(p) || stunned(p)) return; // подброс и воздух, оглушение: обычных атак нет
-        if (m.a() == DuelPayload.LAUNCH || m.a() == DuelPayload.UPPERCUT) { // подброс ногой или апперкот: своя метка на подбородке, общий долгий откат
+        if (m.a() == DuelPayload.LAUNCH || m.a() == DuelPayload.UPPERCUT || m.a() == DuelPayload.THROW || m.a() == DuelPayload.SWEEP) {
+            // Подброс ногой, апперкот (метка на подбородке), захват (на груди), подсечка (на голенях): общий долгий откат.
             long now = p.level().getGameTime();
             if (now < st.launchReadyAt || AirCombo.holds(t)) return;
             st.launchReadyAt = now + launchCooldown(p);
-            open(p, t, DuelPayload.POINT, CHIN.clone(), false, false, null, m.a() == DuelPayload.LAUNCH ? KICK_UP : UPPERCUT);
+            int special = switch (m.a()) {
+                case DuelPayload.LAUNCH -> KICK_UP;
+                case DuelPayload.THROW -> THROW;
+                case DuelPayload.SWEEP -> SWEEP;
+                default -> UPPERCUT;
+            };
+            float[] mark = special == THROW ? CHEST : special == SWEEP ? SHINS : CHIN;
+            open(p, t, DuelPayload.POINT, mark.clone(), false, false, null, special);
             sendState(p, st);
             return;
         }
@@ -418,6 +434,8 @@ public final class Taijutsu {
     private static int look(boolean kunai, int kind, int special) {
         if (special == KICK_UP) return DuelPayload.ANIM_RISING; // подброс — удар ногой снизу в подбородок
         if (special == UPPERCUT) return DuelPayload.ANIM_UPPERCUT;
+        if (special == THROW) return DuelPayload.ANIM_THROW;
+        if (special == SWEEP) return DuelPayload.ANIM_SWEEP;
         return kunai ? DuelPayload.ANIM_SLASH : kind == DuelPayload.LINE ? DuelPayload.ANIM_KICK : DuelPayload.ANIM_PUNCH;
     }
 
@@ -514,11 +532,46 @@ public final class Taijutsu {
 
     /** Апперкот дошёл: секунда оглушения — не атакует, не защищается, не ходит; шатается, над головой искры. */
     private static void stun(LivingEntity d) {
-        d.getData(ModAttachments.CAST).stunUntil = d.level().getGameTime() + STUN;
-        d.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, STUN, 9, false, false, false));
-        send(d, DuelPayload.of(DuelPayload.STUN, d.getId(), STUN * 50));
+        stun(d, STUN);
+    }
+
+    private static void stun(LivingEntity d, int ticks) {
+        d.getData(ModAttachments.CAST).stunUntil = d.level().getGameTime() + ticks;
+        d.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, ticks, 9, false, false, false));
+        send(d, DuelPayload.of(DuelPayload.STUN, d.getId(), ticks * 50));
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(d, DuelPayload.of(DuelPayload.ANIM, d.getId(), 0, DuelPayload.ANIM_STAGGER, 0f, 1.6f, 0f, 1.6f));
         d.level().playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.25f, 1.8f);
+    }
+
+    /**
+     * Захват дошёл: противник летит через плечо туда, куда смотрит бросающий, и падает оземь. Пока летит, бой из-за расстояния не кончается;
+     * приземлившись, он недолго оглушён.
+     */
+    private static void thrown(LivingEntity a, LivingEntity d) {
+        if (!d.isAlive()) return;
+        Vec3 look = a.getLookAngle().multiply(1, 0, 1);
+        look = look.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, a.getYRot()) : look.normalize();
+        d.setDeltaMovement(look.x * THROW_AHEAD, THROW_UP, look.z * THROW_AHEAD);
+        d.hurtMarked = true;
+        d.fallDistance = 0;
+        long until = d.level().getGameTime() + THROWN_HOLD;
+        a.getData(ModAttachments.CAST).duelThrownUntil = until;
+        d.getData(ModAttachments.CAST).duelThrownUntil = until;
+        stun(d, THROWN_STUN);
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(d, DuelPayload.of(DuelPayload.ANIM, d.getId(), 0, DuelPayload.ANIM_LAUNCHED, 0f, 1.2f, 0f, 1.2f));
+        ((ServerLevel) d.level()).sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.2, d.getZ(), 1, 0, 0, 0, 0);
+        d.level().playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 0.9f, 0.7f);
+    }
+
+    /** Подсечка дошла: сбит с ног — подлетает чуть вверх и дольше апперкота не может ни бить, ни защищаться. */
+    private static void swept(LivingEntity d) {
+        if (!d.isAlive()) return;
+        d.setDeltaMovement(0, 0.25, 0);
+        d.hurtMarked = true;
+        stun(d, SWEPT);
+        BlockState under = d.level().getBlockState(d.blockPosition().below());
+        if (!under.isAir()) ((ServerLevel) d.level()).sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, under),
+                d.getX(), d.getY() + 0.1, d.getZ(), 12, 0.3, 0.05, 0.3, 0.05);
     }
 
     /** Удар или блок виден всем, кто видит игрока (DuelAnim у клиентов). */
@@ -557,6 +610,8 @@ public final class Taijutsu {
         if (at.kunai()) train(a, Art.KENJUTSU, LEARN_HIT);
         if (at.special() == KICK_UP) AirCombo.landed(a, d); // подброс дошёл — противник взлетает
         else if (at.special() == UPPERCUT && d.isAlive()) stun(d);
+        else if (at.special() == THROW) thrown(a, d);
+        else if (at.special() == SWEEP) swept(d);
     }
 
     // ------------------------------------------------------------------ тики
@@ -620,7 +675,8 @@ public final class Taijutsu {
             ((ServerLevel) p.level()).sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + p.getBbHeight() + 0.25, p.getZ(), 3, 0.25, 0.05, 0.25, 0.02);
         if (st.duelWith < 0) return;
         if (st.duelSureUntil > now && fighter(p.level().getEntity(st.duelWith)) instanceof LivingEntity near && p.distanceTo(near) <= START) st.duelSureUntil = 0; // долетел
-        boolean sure = st.duelSureUntil > now || fighter(p.level().getEntity(st.duelWith)) instanceof LivingEntity w && w.getData(ModAttachments.CAST).duelSureUntil > now;
+        boolean sure = st.duelSureUntil > now || st.duelThrownUntil > now
+                || fighter(p.level().getEntity(st.duelWith)) instanceof LivingEntity w && w.getData(ModAttachments.CAST).duelSureUntil > now;
         if (!(fighter(p.level().getEntity(st.duelWith)) instanceof LivingEntity o) || !o.isAlive() || !p.isAlive() || p.distanceTo(o) > END && !sure && !AirCombo.holds(p)
                 || o.getData(ModAttachments.CAST).duelWith != p.getId()) {
             end(p);

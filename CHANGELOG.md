@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.8.8-alpha
+
+**EN**
+- Landing roll: hold Shift in the last ~0.3 s before you touch the ground after a fast fall or a long jump. The fall damage is absorbed (about 12 blocks for a beginner, up to about 40 with full agility), your speed is kept and the character rolls over the head. Higher up, Shift still grabs walls as before: the roll only works right above the ground.
+- Braking on the run with chakra is now S (back) instead of Shift.
+- Slide: press Shift while sprinting to slide on your back, feet first. The body is 0.6 blocks high, so you pass under one-block gaps. Under a low ceiling the slide lasts longer; you stand up when you hit something or slow down.
+- Bounce off an enemy: in the air next to an opponent, press jump to push off them like off a wall. You get one more jump (forward too if W is held); the opponent gets a light push down. Once per opponent per jump.
+- Taijutsu has two new specials next to the launch (D) and the uppercut (A), on a short tap: W, grab and throw (mark on the chest; the opponent flies over you towards where you look, lands and is briefly stunned), and S, leg sweep (mark on the shins; the opponent is knocked down and can neither strike nor defend for 1.5 s). The cooldown is shared by all four; substitution cancels any of them. Keys can be changed in the mod menu (K → Keys).
+- Magnet to the ground (stepping off an edge on the run pulls you down) works only when something to stand on is at most 5 blocks below. It never pulls you towards lava, fire, magma, a cactus or a berry bush.
+- Dashes and jumps reach targets below you: a block via the ghost crosshair (a lower block on a diagonal too), a stuck kunai and enemies. A drop counts for about a third of its height in the reach, a rise counts in full. The ghost crosshair and the highlight show targets below as well.
+- Timed obstacle course. Start, Checkpoint and Finish blocks (creative tab or `/give`), placed on your own builds; the arrow on the start points where you will run. A start creates a course, a finish and checkpoints join the nearest start (or the one remembered by the Course Key in your off hand).
+  - Each block has a gate above it, a zone you have to cross: width 1–32 across the block's direction, height 1–16 above it, 3×3 by default. Gates turn with the block. Right-click a block in creative to set the size with sliders (and the name, on a start).
+  - Gates are shown as see-through frames in creative or while holding the Course Key: the start is green, checkpoints are light blue, the finish is gold.
+  - Stand in the start gate and the timer at the top of the screen waits at zero; leave it and it runs. Checkpoints can be taken in any order, all of them before the finish. Fell off? Backspace takes you back to the last checkpoint with the clock still running, or to the start with the clock reset.
+  - Each player's best time is kept on the course. Right-click a start or finish, or use `/course top [name]`, for the record table. `/course list`, `/course leave`, and `/course rename <name>` for operators.
+  - Jumps, dashes and rolls on a course train agility one and a half times faster, with a little extra for each checkpoint and for the finish.
+  - A course is stored as its own structure (id, gates, checkpoints, records), so world generation can create one later, for example a small dungeon around it. No courses are generated yet.
+
+**RU**
+- Перекат при приземлении: зажми Shift в последние ~0,3 с перед касанием земли после быстрого падения или длинного прыжка. Урон от падения гасится (у новичка примерно до 12 блоков, с полной ловкостью до ~40), скорость остаётся, персонаж перекатывается через голову. Выше над землёй Shift по-прежнему цепляет за стену: перекат работает только у самой земли.
+- Торможение на бегу с чакрой теперь на S (назад), а не на Shift.
+- Подкат: на бегу (спринт) нажми Shift — проезжаешь на спине ногами вперёд. Тело высотой 0,6 блока, так что пролезаешь в щели высотой в блок. Под низким потолком скользишь дольше; упёрся или сбросил скорость — встаёшь.
+- Отскок от врага: в воздухе рядом с противником нажми прыжок — оттолкнёшься от него, как от стены. Это ещё один прыжок (с W — и вперёд), а противника слегка толкает вниз. От одного и того же — раз за прыжок.
+- В тайдзюцу два новых приёма рядом с подбросом (D) и апперкотом (A), коротким нажатием: W — захват и бросок (метка на груди; противник летит через тебя туда, куда смотришь, падает и недолго оглушён) и S — подсечка (метка на голенях; противник сбит с ног и полторы секунды не бьёт и не защищается). Откат у всех четырёх общий, подмена отменяет любой. Клавиши меняются в меню мода (K → Клавиши).
+- Магнит к земле (сошёл с края на бегу — тянет вниз) работает, только если опора не дальше 5 блоков внизу. К лаве, огню, магме, кактусу и ягодному кусту не тянет никогда.
+- Рывки и прыжки достают до целей внизу: блок по призрачному прицелу (и блок ниже на диагонали), воткнутый кунай и враги. Спуск идёт в дальность примерно третью своей высоты, подъём — целиком. Призрачный прицел и подсветка тоже показывают цели внизу.
+- Трасса на время. Блоки Старт, Отметка и Финиш (вкладка творческого режима или `/give`) ставятся на свою постройку; стрелка на старте смотрит туда, куда бежать. Старт создаёт трассу, финиш и отметки привязываются к ближайшему старту (или к тому, что запомнил ключ трассы во второй руке).
+  - Над каждым блоком ворота — зона, которую надо пересечь: ширина 1–32 поперёк направления блока, высота 1–16 над ним, по умолчанию 3×3. Ворота поворачиваются вместе с блоком. Размер задаётся ПКМ по блоку в творческом (ползунки), у старта там же имя.
+  - Ворота видны полупрозрачными рамками в творческом или с ключом трассы в руке: старт зелёный, отметки голубые, финиш золотой.
+  - Встал в ворота старта — таймер вверху экрана ждёт на нуле, вышел — пошёл. Отметки в любом порядке, все до финиша. Сорвался — Backspace: к последней отметке (время идёт) или на старт (таймер на нуль).
+  - Лучшее время каждого игрока хранится на трассе. Таблица рекордов — ПКМ по старту или финишу или `/course top [имя]`. Ещё `/course list`, `/course leave`, для оператора `/course rename <имя>`.
+  - Прыжки, рывки и перекаты на трассе учат ловкость в полтора раза быстрее, и немного сверху за каждую отметку и за финиш.
+  - Трасса хранится отдельной структурой (id, ворота, отметки, рекорды): позже её сможет создать генерация мира, например небольшой данж вокруг. Сейчас трассы не генерируются.
+
 ## 0.8.7.2-alpha
 
 **EN**

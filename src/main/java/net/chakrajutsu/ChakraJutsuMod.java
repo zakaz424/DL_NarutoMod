@@ -18,6 +18,8 @@ public class ChakraJutsuMod {
         keepOldWorlds(ModAttachments.ATTACHMENTS);
         keepOldWorlds(ModEntities.ENTITIES);
         keepOldWorlds(ModItems.ITEMS);
+        net.chakrajutsu.course.ModBlocks.BLOCKS.register(modBus);
+        net.chakrajutsu.course.ModBlocks.BLOCK_ENTITIES.register(modBus);
         ModAttachments.ATTACHMENTS.register(modBus);
         ModEntities.ENTITIES.register(modBus);
         net.chakrajutsu.effect.ModParticles.PARTICLES.register(modBus);

@@ -258,6 +258,8 @@ public final class Duel {
             while (ClientSetup.DUEL_DEFEND.consumeClick()) guard = true;
             while (ClientSetup.DUEL_LAUNCH.consumeClick()) { }
             while (ClientSetup.DUEL_UPPERCUT.consumeClick()) { }
+            while (ClientSetup.DUEL_THROW.consumeClick()) { }
+            while (ClientSetup.DUEL_SWEEP.consumeClick()) { }
             if (press && AirCam.striking(p)) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, DuelPayload.AIR_HIT));
             if (guard && !AirCam.striking(p)) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.DEFEND, DuelPayload.AIR_PARRY, 0));
             return;
@@ -274,7 +276,7 @@ public final class Duel {
         MISSED.values().removeIf(i -> Util.getMillis() > i.until());
         LivingEntity o = other();
         if (o == null) return;
-        // Подброс ногой (D) и апперкот (A): короткое нажатие — удар; удержание — обычный шаг (обход по кругу).
+        // Подброс ногой (D), апперкот (A), захват и бросок (W), подсечка (S): короткое нажатие — удар; удержание — обычный шаг.
         int special = SPECIAL_KEYS.tick();
         if (stunned()) { // оглушён апперкотом: ни атаки, ни защиты
             while (ClientSetup.DUEL_ATTACK.consumeClick()) { }
@@ -346,10 +348,10 @@ public final class Duel {
 
     /** Клавиши особых ударов: нажатие короче TAP_MS — удар; пока не ясно, шаг вбок не идёт. */
     private static final class Specials {
-        private final net.minecraft.client.KeyMapping[] keys = {ClientSetup.DUEL_LAUNCH, ClientSetup.DUEL_UPPERCUT};
-        private final int[] kinds = {DuelPayload.LAUNCH, DuelPayload.UPPERCUT};
-        private final long[] since = new long[2];
-        private final boolean[] down = new boolean[2];
+        private final net.minecraft.client.KeyMapping[] keys = {ClientSetup.DUEL_LAUNCH, ClientSetup.DUEL_UPPERCUT, ClientSetup.DUEL_THROW, ClientSetup.DUEL_SWEEP};
+        private final int[] kinds = {DuelPayload.LAUNCH, DuelPayload.UPPERCUT, DuelPayload.THROW, DuelPayload.SWEEP};
+        private final long[] since = new long[keys.length];
+        private final boolean[] down = new boolean[keys.length];
 
         /** Короткое нажатие уже было, тик его ещё не забрал; старше KEEP_MS — забыто (например, был в воздухе). */
         private int tapped = -1;
@@ -358,7 +360,7 @@ public final class Duel {
 
         void event(java.util.function.Predicate<net.minecraft.client.KeyMapping> is, int action) {
             long now = Util.getMillis();
-            for (int k = 0; k < 2; k++) {
+            for (int k = 0; k < keys.length; k++) {
                 if (!is.test(keys[k])) continue;
                 if (action == org.lwjgl.glfw.GLFW.GLFW_PRESS && active() && Minecraft.getInstance().screen == null) {
                     since[k] = now;
@@ -374,7 +376,7 @@ public final class Duel {
 
         void clear() {
             tapped = -1;
-            down[0] = down[1] = false;
+            java.util.Arrays.fill(down, false);
         }
 
         /** Было короткое нажатие — какой удар (DuelPayload), иначе -1. */
@@ -388,7 +390,7 @@ public final class Duel {
         /** Клавиша этого шага вбок сейчас, может быть, удар — шаг ждёт. */
         boolean holds(net.minecraft.client.KeyMapping move) {
             long now = Util.getMillis();
-            for (int k = 0; k < 2; k++)
+            for (int k = 0; k < keys.length; k++)
                 if (down[k] && now - since[k] < TAP_MS && keys[k].getKey().equals(move.getKey())) return true;
             return false;
         }
@@ -683,6 +685,7 @@ public final class Duel {
             }
         }
         if (in.leftImpulse > 0f && SPECIAL_KEYS.holds(opts.keyLeft) || in.leftImpulse < 0f && SPECIAL_KEYS.holds(opts.keyRight)) in.leftImpulse = 0f; // может, это удар
+        if (in.forwardImpulse > 0f && SPECIAL_KEYS.holds(opts.keyUp) || in.forwardImpulse < 0f && SPECIAL_KEYS.holds(opts.keyDown)) in.forwardImpulse = 0f;
         float strafe = in.leftImpulse;
         in.leftImpulse = 0f;
         in.left = in.right = false;

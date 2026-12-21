@@ -20,8 +20,8 @@ public record MovementStatePayload(int flags) implements CustomPacketPayload {
     public static final int GRAB_SHIFT = 8;
     /** Бит 11: медитирует в позе лотоса. */
     public static final int LOTUS = 2048;
-    /** Биты 12–16: движение на чакре для анимации тела (как BodyStatePayload.MOVE_SHIFT). */
-    public static final int MOVE_SHIFT = 12, MOVE_MASK = 31;
+    /** Биты 23–28: движение на чакре для анимации тела (как BodyStatePayload.MOVE_SHIFT): 5 бит движения и бит запуска. */
+    public static final int MOVE_SHIFT = 23, MOVE_MASK = 63;
     /** Бит 17: на эту сторону перешёл через край соседней грани того же блока (WallState.over). */
     public static final int EDGE = 1 << 17;
     /** Биты 18–21: порция чакры на движение — щелчки колеса + PORTION_ZERO (0 — клиент её не прислал, обычная). */

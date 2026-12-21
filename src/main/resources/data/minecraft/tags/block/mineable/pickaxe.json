@@ -1,0 +1,4 @@
+{
+  "replace": false,
+  "values": [ "chakrajutsu:course_start", "chakrajutsu:course_checkpoint", "chakrajutsu:course_finish" ]
+}

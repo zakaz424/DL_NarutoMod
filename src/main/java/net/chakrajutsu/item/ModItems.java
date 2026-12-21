@@ -53,6 +53,10 @@ public final class ModItems {
                 output.accept(KIRIKO_KUNAI.get());
                 output.accept(LEG_WEIGHTS.get());
                 output.accept(DUMMY.get());
+                output.accept(net.chakrajutsu.course.ModBlocks.COURSE_START_ITEM.get());
+                output.accept(net.chakrajutsu.course.ModBlocks.COURSE_CHECKPOINT_ITEM.get());
+                output.accept(net.chakrajutsu.course.ModBlocks.COURSE_FINISH_ITEM.get());
+                output.accept(net.chakrajutsu.course.ModBlocks.COURSE_KEY.get());
                 for (Jutsu j : Jutsu.values()) output.accept(SCROLLS.get(j).get());
             })
             .build());

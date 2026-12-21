@@ -117,7 +117,8 @@ final class TargetDash {
     static boolean find(LocalPlayer p, double range, boolean behind) {
         plan = null;
         if (behind && !eyes()) return false;
-        LivingEntity e = Targeting.aimed(p, range + Targeting.GAP);
+        // Глядя вниз, луч длиннее: спуск рывку почти даром (Reach.cost).
+        LivingEntity e = Targeting.aimed(p, range * (1 + Math.max(0, -p.getLookAngle().y)) + Targeting.GAP);
         if (e == null && SealWheel.active()) {
             // Руки складывают печати: мышь водит колесо, прицел не навести — годится тот, кто ближе всего к взгляду.
             e = Targeting.towards(p, range + Targeting.GAP);
@@ -127,7 +128,7 @@ final class TargetDash {
         if (spot == null || behind && MistClient.hinders(p, e)) return false;
         Vec3 from = p.position();
         double direct = spot.distanceTo(from);
-        if (direct < THERE || direct > range + 2 * Targeting.gap(e)) return false;
+        if (direct < THERE || net.chakrajutsu.chakra.Reach.cost(from, spot) > range + 2 * Targeting.gap(e)) return false;
         Vec3 over = null;
         if (!clear(p, from, spot)) {
             // Прямо мешает блок: над ним, если там свободно.
@@ -254,11 +255,11 @@ final class TargetDash {
         var hit = Minecraft.getInstance().hitResult;
         if (!Rhythm.tempo() && hit != null && hit.getType() == HitResult.Type.BLOCK) return null;
         double reach = ClientMovement.dashReach(p, legs);
-        LivingEntity e = Targeting.aimed(p, reach + Targeting.GAP);
+        LivingEntity e = Targeting.aimed(p, reach * (1 + Math.max(0, -p.getLookAngle().y)) + Targeting.GAP);
         if (e == null || e.getBoundingBox().distanceToSqr(p.getEyePosition()) <= p.entityInteractionRange() * p.entityInteractionRange()) return null;
         Vec3 from = p.position(), to = contact(p, e), lift = new Vec3(0, 0.1, 0);
         double length = to.distanceTo(from);
-        if (length > reach) return null;
+        if (net.chakrajutsu.chakra.Reach.cost(from, to) > reach) return null;
         preyVia = null;
         if (!clear(p, from.add(lift), to.add(lift))) {
             preyVia = over(p, from.add(lift), to.add(lift));

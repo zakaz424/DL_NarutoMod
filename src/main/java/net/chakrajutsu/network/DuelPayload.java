@@ -19,7 +19,9 @@ public record DuelPayload(int op, int id, int a, float[] f) implements CustomPac
             /** Воздушная серия (AirCombo): id — нападающий, a = 1 — началась, 0 — кончилась, 2 — летит удар (f = {защитник, мс до него}), 3 — противник подброшен, догоняй (f = {защитник, мс}). */
             AIR = 10, STUN = 11;
     /** ATTACK: точка, линия; AIR_HIT — удар в воздушной серии (без метки, просто нажатие); LAUNCH — подброс (метка на подбородке). */
-    public static final int POINT = 0, LINE = 1, AIR_HIT = 2, LAUNCH = 3, UPPERCUT = 4;
+    public static final int POINT = 0, LINE = 1, AIR_HIT = 2, LAUNCH = 3, UPPERCUT = 4,
+            /** Захват и бросок (метка на груди) и подсечка (метка на ногах): откат общий с подбросом и апперкотом. */
+            THROW = 5, SWEEP = 6;
     /** DEFEND с этим id — защита в воздушной серии (нажатие в такт удару). */
     public static final int AIR_PARRY = -2;
     /** ANIM: удар рукой, ногой, разрез кунаем, блок. */
@@ -32,7 +34,9 @@ public record DuelPayload(int op, int id, int a, float[] f) implements CustomPac
      * f[6] — вид удара), ANIM_STANCE — стойка боя (f[1] — вкл/выкл, f[2] — противник). Замахи: f[7] — сколько мс противник может отбивать;
      * ANIM_AIR и ANIM_SLAM: f[5] — через сколько мс попадёт.
      */
-    public static final int ANIM_HIT = 10, ANIM_LAUNCHED = 11, ANIM_BLOW = 12, ANIM_STANCE = 13;
+    public static final int ANIM_HIT = 10, ANIM_LAUNCHED = 11, ANIM_BLOW = 12, ANIM_STANCE = 13,
+            /** Замах и удар: захват с броском через плечо, подсечка ногой по полу. */
+            ANIM_THROW = 14, ANIM_SWEEP = 15;
 
     public static final Type<DuelPayload> TYPE = new Type<>(ChakraJutsuMod.id("duel"));
     public static final StreamCodec<ByteBuf, DuelPayload> STREAM_CODEC = StreamCodec.of(

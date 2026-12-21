@@ -145,7 +145,11 @@ public final class DummyBrain {
             return true;
         }
         if (now >= st.launchReadyAt && r.nextFloat() < at(UPPER, self.rank())) {
-            send(DuelPayload.UPPERCUT, 0f, 1.55f, 0f, 1.55f, 0f);
+            // Особый удар: апперкот, захват или подсечка — поровну.
+            int pick = r.nextInt(3);
+            if (pick == 0) send(DuelPayload.UPPERCUT, 0f, 1.55f, 0f, 1.55f, 0f);
+            else if (pick == 1) send(DuelPayload.THROW, 0f, 1.15f, 0f, 1.15f, 0f);
+            else send(DuelPayload.SWEEP, 0f, 0.3f, 0f, 0.3f, 0f);
             return true;
         }
         if (st.duelLine >= 1f && r.nextFloat() < at(LINES, self.rank())) {

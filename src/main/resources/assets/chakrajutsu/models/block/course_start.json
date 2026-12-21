@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "chakrajutsu:block/course_start_top",
+    "side": "chakrajutsu:block/course_start_side",
+    "bottom": "chakrajutsu:block/course_start_side"
+  }
+}

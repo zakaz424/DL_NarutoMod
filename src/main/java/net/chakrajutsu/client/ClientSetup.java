@@ -73,9 +73,19 @@ public final class ClientSetup {
     /** Тайдзюцу: апперкот — метка на подбородке, откат общий с подбросом; не отбил — оглушён на секунду. По умолчанию A. */
     public static final KeyMapping DUEL_UPPERCUT = new KeyMapping("key.chakrajutsu.taijutsu_uppercut",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_A, CATEGORY);
+    /** Тайдзюцу: захват и бросок — метка на груди, откат общий с подбросом; не отбил — летит через плечо туда, куда смотришь. По умолчанию W. */
+    public static final KeyMapping DUEL_THROW = new KeyMapping("key.chakrajutsu.taijutsu_throw",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_W, CATEGORY);
+    /** Тайдзюцу: подсечка — метка на голенях, откат общий; не отбил — сбит с ног. По умолчанию S. */
+    public static final KeyMapping DUEL_SWEEP = new KeyMapping("key.chakrajutsu.taijutsu_sweep",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_S, CATEGORY);
     /** Отскок в темпе без чакры (по умолчанию ЛКМ). Прыжок в окне темпа — отскок на чакре ног. */
     public static final KeyMapping TEMPO = new KeyMapping("key.chakrajutsu.tempo",
             InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, CATEGORY);
+
+    /** Трасса: сорвался — заново, к последней пройденной отметке или на старт (по умолчанию Backspace). */
+    public static final KeyMapping COURSE_RETRY = new KeyMapping("key.chakrajutsu.course_retry",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_BACKSPACE, CATEGORY);
 
     /** Печати с клавиатуры — работают внутри меню печатей (по умолчанию 1…9, 0, -, =). */
     public static final KeyMapping[] SEAL_KEYS = new KeyMapping[HandSeal.values().length];
@@ -109,6 +119,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.CLONE.get(), CloneRenderer::new);
         event.registerEntityRenderer(ModEntities.KUNAI.get(), KunaiRenderer::new);
         event.registerEntityRenderer(ModEntities.DUMMY.get(), DummyRenderer::new);
+        event.registerBlockEntityRenderer(net.chakrajutsu.course.ModBlocks.COURSE_GATE.get(), CourseGateRenderer::new);
     }
 
     /** Нажата ли клавиша физически (KeyMapping.isDown не обновляется, пока открыт экран). */

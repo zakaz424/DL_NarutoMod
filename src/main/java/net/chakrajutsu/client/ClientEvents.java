@@ -71,9 +71,9 @@ public final class ClientEvents {
         }
 
         Lotus.tick(mc);
-        if (mc.player.getForcedPose() != (ClientState.faint ? net.minecraft.world.entity.Pose.SWIMMING : null)) {
-            mc.player.setForcedPose(ClientState.faint ? net.minecraft.world.entity.Pose.SWIMMING : null);
-        }
+        // Обморок — лежит; подкат — поза SLIDING (хитбокс 0,6: проходит под блоком).
+        var forced = ClientState.faint ? net.minecraft.world.entity.Pose.SWIMMING : ClientMovement.sliding() ? net.minecraft.world.entity.Pose.SLIDING : null;
+        if (mc.player.getForcedPose() != forced) mc.player.setForcedPose(forced);
         if (ClientState.faint && !Lotus.active()) {
             // Обморок: печати рассыпаются, руки не слушаются.
             SealWheel.cancel();
@@ -90,6 +90,9 @@ public final class ClientEvents {
             }
         }
         if (SealWheel.active() && (mc.screen != null || !ClientSetup.SEAL_MENU.isDown())) SealWheel.finish();
+        while (ClientSetup.COURSE_RETRY.consumeClick()) {
+            if (mc.screen == null && CourseHud.active()) PacketDistributor.sendToServer(net.chakrajutsu.network.CoursePayloads.Retry.INSTANCE);
+        }
         while (ClientSetup.CLAN.consumeClick()) {
             if (mc.screen == null && !SealWheel.active()) ModMenuScreen.open();
         }
@@ -239,6 +242,7 @@ public final class ClientEvents {
         ClientState.weak = ClientState.faint = ClientState.hudOff = false;
         ClientState.clearPoses();
         ClientMovement.reset();
+        CourseHud.reset();
         BodyPose.reset();
         FlickerSmear.reset();
         FlickerCam.reset();

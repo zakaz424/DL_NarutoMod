@@ -27,6 +27,11 @@ import org.joml.Vector3f;
  */
 public final class MoveAnim {
     static final int NONE = 0, JUMP = 1, DASH = 2, HOP = 3, FLIP = 4, KICK = 5, DIVE = 6, LAND = 7, STRIKE = 8, HIT = 9, PUSH = 10;
+    /** Перекат вперёд при приземлении (Shift у земли) и подкат на бегу (лёжа на спине, ногами вперёд). */
+    static final int ROLL = 15, SLIDE = 16;
+    /** Сколько длится перекат (секунды и тики). */
+    private static final float ROLL_SPIN = 0.42f;
+    private static final int ROLL_TICKS = 9;
     /**
      * Рывки R в воздухе: PUSH — первый, дальше по счёту до пятого (PUSH + 4). Толчок от облачка у всех один, а летит по-разному,
      * чтобы противник видел, сколько рывков уже потрачено: бежит по воздуху — винтом — сальто вперёд — руки крыльями — кулаком вперёд, крутясь.
@@ -87,7 +92,7 @@ public final class MoveAnim {
             move = NONE;
             return;
         }
-        if (touched && speed >= LAND_SPEED && move != STRIKE && move != HIT) {
+        if (touched && speed >= LAND_SPEED && move != STRIKE && move != HIT && move != ROLL && move != SLIDE) {
             play(LAND);
             return;
         }
@@ -102,6 +107,12 @@ public final class MoveAnim {
             }
             case HIT -> {
                 if (age > HIT_TICKS) move = NONE;
+            }
+            case ROLL -> {
+                if (age > ROLL_TICKS) move = NONE;
+            }
+            case SLIDE -> {
+                if (!ClientMovement.sliding()) move = NONE;
             }
             default -> {
                 if (onGround && age > AIR_MIN && !TargetDash.active() || age > AIR_MAX) move = NONE;
@@ -120,7 +131,7 @@ public final class MoveAnim {
 
     /** Движение и чётность запуска — для сервера и других игроков. */
     static int flags() {
-        return move == NONE ? 0 : move | seq << 4;
+        return move == NONE ? 0 : move | seq << 5;
     }
 
     static void reset() {
@@ -136,6 +147,8 @@ public final class MoveAnim {
         int key;
         long start, last;
         float weight, leanX, leanZ, spin, roll, drop, hang;
+        /** Лежал в подкате: опускание тела не тянется плавно (иначе тело уйдёт в пол). */
+        boolean flat;
         /** Правая рука x, y, z; левая рука; правая нога x, z; левая нога; поправка головы. */
         final float[] shown = new float[PARTS];
         Vec3 dir = Vec3.ZERO;
@@ -148,7 +161,7 @@ public final class MoveAnim {
 
     /** Движение на чакре, которое сейчас показывает тело игрока (JUMP, DASH …). */
     static int moveOf(Player p) {
-        return flagsOf(p) & 15;
+        return flagsOf(p) & 31;
     }
 
     private static int flagsOf(Player p) {
@@ -164,10 +177,10 @@ public final class MoveAnim {
         int key = flagsOf(p);
         if (key != s.key) {
             s.key = key;
-            if ((key & 15) != NONE) s.start = now;
-            if (leaps(key & 15)) s.other = !s.other;
+            if ((key & 31) != NONE) s.start = now;
+            if (leaps(key & 31)) s.other = !s.other;
         }
-        int id = p.isSleeping() || p.isPassenger() || p.isFallFlying() || p.isSwimming() ? NONE : key & 15;
+        int id = p.isSleeping() || p.isPassenger() || p.isFallFlying() || p.isSwimming() ? NONE : key & 31;
         Vec3 v = new Vec3(p.getX() - p.xo, p.getY() - p.yo, p.getZ() - p.zo);
         if (v.length() > 0.12) s.dir = v.normalize();
         float t = (now - s.start) / 1000f;
@@ -190,7 +203,9 @@ public final class MoveAnim {
         flat = flat.lengthSqr() < 0.01 ? Vec3.ZERO : flat.normalize();
         s.leanX += ((float) flat.x * body[0] - s.leanX) * k;
         s.leanZ += ((float) flat.z * body[0] - s.leanZ) * k;
-        s.drop += (body[2] - s.drop) * k;
+        if (s.flat || id == SLIDE) s.drop = body[2];
+        else s.drop += (body[2] - s.drop) * k;
+        s.flat = id == SLIDE;
         s.spin = body[1];
         s.roll = body[3];
         return s;
@@ -198,7 +213,7 @@ public final class MoveAnim {
 
     /** Движения, в которых отталкивается ногой: каждое следующее — с другой ноги. */
     private static boolean leaps(int id) {
-        return id == JUMP || id == DASH || id == HOP || id == KICK || id >= PUSH;
+        return id == JUMP || id == DASH || id == HOP || id == KICK || id >= PUSH && id <= PUSH_LAST;
     }
 
     /** Та же поза, но правая сторона меняется с левой. */
@@ -309,6 +324,20 @@ public final class MoveAnim {
             case HIT -> {
                 arms(o, -1.6f, -0.1f, 0.8f, 0.3f).legs(o, 0.55f, 0.04f, -0.6f, 0.04f); // кулак вперёд
                 body[0] = 0.25f;
+            }
+            case ROLL -> {
+                // Кувырок вперёд через плечо: сгруппировался, докрутил — встаёт на бегу.
+                float f = Mth.clamp(t / ROLL_SPIN, 0f, 1f);
+                if (f < 0.85f) arms(o, -1.2f, 0.25f, -1.0f, 0.25f).legs(o, -1.8f, 0.08f, -1.6f, 0.08f);
+                else arms(o, ARMS_BACK, 0.25f, ARMS_BACK, 0.25f).legs(o, -0.6f, 0.05f, 0.3f, 0.05f);
+                body[1] = f >= 1f ? 0f : -f * f * (3f - 2f * f) * 2f * (float) Math.PI;
+                body[2] = f >= 1f ? 0f : -0.55f * (float) Math.sin(f * Math.PI);
+            }
+            case SLIDE -> {
+                // Подкат: откинулся на спину, ноги вперёд, одна рука скользит по земле позади.
+                arms(o, 0.7f, 0.5f, -0.4f, 0.35f).legs(o, -0.35f, 0.05f, 0.05f, 0.05f);
+                body[0] = -1.35f;
+                body[2] = -0.62f;
             }
             default -> { }
         }

@@ -10,22 +10,33 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Инерция: разогнался на чакре быстрее FROM — касание земли не тормозит, несёт дальше, пока скорость не съест трение.
- * Встать раньше можно рывком вниз (ClientMovement.onChargeRelease; без чакры в ногах — с уроном), Shift с чакрой в ногах
+ * Встать раньше можно рывком вниз (ClientMovement.onChargeRelease; без чакры в ногах — с уроном), клавишей «назад» (S) с чакрой в ногах
  * (короткое скольжение) или о стену: там окно отскока, а не оттолкнулся — урон (Rhythm.crash). Медленнее FROM всё как было.
+ * Перекат (Shift у самой земли) и подкат тоже несут дальше отсюда же (roll).
  */
 final class Momentum {
     /** 120% скорости, с которой начинается темп (блоков в тик). */
     static final double FROM = 1.2 * Rhythm.TEMPO_IMPACT;
     /** С какой скоростью несёт по земле; почти отвесное падение (меньше DRIFT вбок) не несёт. */
     private static final double START_MIN = 0.75, START_MAX = 1.2, DRIFT = 0.2;
-    /** Сколько скорости остаётся за тик: на земле, в воздухе (сорвался с края), когда тормозит Shift. Тише END — обычный шаг. */
+    /** Сколько скорости остаётся за тик: на земле, в воздухе (сорвался с края), когда тормозит «назад». Тише END — обычный шаг. */
     private static final double FRICTION = 0.94, AIR = 0.985, BRAKE = 0.7, END = 0.3;
     /** Как сильно клавиши поворачивают (за тик). */
     private static final double STEER = 0.08;
     /** Удар о стену тише этого — просто упёрся; задел её вскользь (доля скорости в стену меньше GLANCE) — скользит вдоль. */
     private static final double CRASH_MIN = 0.8, GLANCE = 0.5;
-    /** Чакра ног на торможение Shift. */
+    /** Чакра ног на торможение клавишей «назад». */
     static final float BRAKE_COST = 4f;
+    /** Перекат несёт не тише этого. */
+    private static final double ROLL_MIN = 0.45;
+
+    /** Перекат: несёт по dir со скоростью speed, как после быстрого приземления. */
+    static void roll(Vec3 dir, double speed) {
+        Momentum.dir = dir;
+        Momentum.speed = Mth.clamp(speed, ROLL_MIN, START_MAX);
+        braking = false;
+        on = true;
+    }
 
     private static double speed;
     private static Vec3 dir = Vec3.ZERO;
@@ -76,7 +87,8 @@ final class Momentum {
             dir = dir.add(wall.scale(into)).normalize();
             speed *= Math.sqrt(1 - into * into);
         }
-        if (grounded && p.input.shiftKeyDown && (braking || legs >= BRAKE_COST)) {
+        // Тормозит клавиша «назад» (S), а не Shift: Shift у самой земли — перекат, он скорость сохраняет.
+        if (grounded && ClientMovement.inputForward() < 0 && (braking || legs >= BRAKE_COST)) {
             if (!braking) ClientMovement.brake(p, BRAKE_COST);
             braking = true;
         } else braking = false;
@@ -92,7 +104,7 @@ final class Momentum {
         }
         steer(p);
         p.setDeltaMovement(dir.x * speed, v.y, dir.z * speed);
-        if (grounded && braking) dust(p); // без Shift пыль летит за ним сама (SpeedDust)
+        if (grounded && braking) dust(p); // без торможения пыль летит за ним сама (SpeedDust)
     }
 
     /** Клавишами можно чуть повернуть, но не развернуться и не остановиться. */

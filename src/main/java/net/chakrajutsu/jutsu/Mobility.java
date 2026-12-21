@@ -56,6 +56,13 @@ public final class Mobility {
     /** Темп: за сколько тиков после нажатия персонаж успевает коснуться земли и на сколько блоков это касание мягче. */
     private static final float TOUCH_SOFTEN = 24f;
     private static final int TOUCH_TICKS = 20;
+    /** Перекат: на сколько блоков мягче падение у новичка и с полной ловкостью; сколько тиков после нажатия ждёт касания. */
+    private static final float ROLL_SOFTEN = 12f, ROLL_SOFTEN_AGILE = 28f;
+    private static final int ROLL_TICKS = 14;
+    /** Подкат лежит не дольше стольких тиков без вести от клиента. Отскок от противника: толчок ему вниз, не чаще раза в SPRING_GAP тиков. */
+    private static final int SLIDE_MOST = 60, SPRING_GAP = 5;
+    private static final double SPRING_PUSH = 0.5;
+    public static final float AGILITY_ROLL = 0.0015f;
 
     /** Сервер: хватает ли чакры в глазах на бросок с ударом или за спину; хватает — она уходит. */
     static boolean spendEyes(CastState st) {
@@ -72,6 +79,11 @@ public final class Mobility {
     /** На лаве чакра уходит во столько раз быстрее, чем на воде; сколько секунд ещё горит, сойдя с неё. */
     private static final float LAVA_DRAIN = 2f, LAVA_BURN = 3f;
 
+    /** Ловкость: на трассе (CourseRuns) прыжки и рывки учат чуть быстрее. */
+    private static void train(ServerPlayer p, ChakraData chakra, float amount) {
+        chakra.trainAgility(net.chakrajutsu.course.CourseRuns.running(p) ? amount * net.chakrajutsu.course.CourseRuns.TRAIN : amount);
+    }
+
     /** Стоит на рыхлом снегу, который держит его чакрой. */
     private static boolean onSnow(ServerPlayer p) {
         return p.onGround() && net.chakrajutsu.chakra.WallState.holdsSnow(p)
@@ -83,6 +95,7 @@ public final class Mobility {
         float cap = Limbs.capacity(chakra.control()), legCap = Limbs.legCapacity(chakra.control());
 
         chakra.setWeighted(net.chakrajutsu.item.LegWeights.worn(p));
+        if (st.slideUntil != 0 && p.level().getGameTime() > st.slideUntil) slide(p, st, false);
         if (p.level().getGameTime() % 10 == 0) BodyStrength.apply(p);
         tickQuickCharge(p, chakra, st);
         // Вода и стены: при слабом контроле чакра утекает из ступней быстрее — и пока её доливаешь, тоже.
@@ -417,7 +430,7 @@ public final class Mobility {
         if (got < need) got += chakra.drainSpirit((need - got) * Limbs.LEG_COST) / Limbs.LEG_COST;
         event.setDistance(safe + Math.max(0f, over - got / perBlock));
         if (got >= need - 0.01f) event.setDistance(0f);
-        chakra.trainAgility(AGILITY_JUMP);
+        train(p, chakra, AGILITY_JUMP);
 
         ServerLevel level = p.serverLevel();
         int n = 10 + (int) Math.min(40f, got);
@@ -465,6 +478,31 @@ public final class Mobility {
         PacketDistributor.sendToPlayersTrackingEntity(p, new net.chakrajutsu.network.LandingPayload(p.getId(), Math.min(fall, 5f)));
     }
 
+    /** Подкат: лёг (поза SLIDING, хитбокс 0,6 — PlayerSlideMixin) или встал. В обмороке поза своя. */
+    static void slide(ServerPlayer p, CastState st, boolean on) {
+        st.slideUntil = on ? p.level().getGameTime() + SLIDE_MOST : 0;
+        if (st.faint) return;
+        p.setForcedPose(on ? net.minecraft.world.entity.Pose.SLIDING : null);
+    }
+
+    /** Оттолкнулся в воздухе от противника, как от стены: того чуть толкает вниз и от игрока. */
+    private static boolean spring(ServerPlayer p, CastState st, int id) {
+        long now = p.level().getGameTime();
+        if (now - st.springAt < SPRING_GAP || !(p.level().getEntity(id) instanceof net.minecraft.world.entity.LivingEntity t) || t == p || !t.isAlive()
+                || t.distanceToSqr(p) > 16) return false;
+        st.springAt = now;
+        p.resetFallDistance();
+        Vec3 away = t.position().subtract(p.position()).multiply(1, 0, 1);
+        away = away.lengthSqr() < 1.0E-4 ? Vec3.ZERO : away.normalize().scale(0.15);
+        Vec3 v = t.getDeltaMovement();
+        t.setDeltaMovement(v.x + away.x, Math.min(v.y, -SPRING_PUSH), v.z + away.z);
+        t.hurtMarked = true;
+        Vec3 at = p.position().add(t.position()).scale(0.5).add(0, 0.8, 0);
+        p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, at.x, at.y, at.z, 6, 0.2, 0.1, 0.2, 0.02);
+        p.level().playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_WEAK, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.4f);
+        return true;
+    }
+
     /** Клиент сделал усиленный прыжок/рывок: списываем чакру из ног. */
     public static void onBoost(ServerPlayer p, int kind, float used) {
         CastState st = p.getData(ModAttachments.CAST);
@@ -479,8 +517,25 @@ public final class Mobility {
         if (kind == net.chakrajutsu.network.MoveBoostPayload.WALL_GRAB) {
             // Зацепился за стену в воздухе: падение прервано.
             p.resetFallDistance();
-            chakra.trainAgility(AGILITY_GRAB);
+            train(p, chakra, AGILITY_GRAB);
             chakra.trainStrength(BodyStrength.GRAB);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.ROLL) {
+            // Перекат: Shift нажат у самой земли — падение гасится (с ловкостью — с любой высоты, какую она держит), скорость остаётся.
+            p.resetFallDistance();
+            st.boostSoften = Math.max(st.boostSoften, ROLL_SOFTEN + ROLL_SOFTEN_AGILE * chakra.agility());
+            st.boostUntil = p.level().getGameTime() + ROLL_TICKS;
+            train(p, chakra, AGILITY_ROLL);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.SLIDE) {
+            slide(p, st, used > 0);
+            if (used > 0) train(p, chakra, AGILITY_ROLL);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.SPRING) {
+            if (spring(p, st, (int) used)) train(p, chakra, AGILITY_JUMP);
             return;
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.TOUCH) {
@@ -502,7 +557,7 @@ public final class Mobility {
             p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.25, 0.05, 0.25, 0.01);
             return;
         }
-        chakra.trainAgility(kind == net.chakrajutsu.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
+        train(p, chakra, kind == net.chakrajutsu.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
         if (kind == net.chakrajutsu.network.MoveBoostPayload.HOP) trainHop(chakra, st, p.level().getGameTime());
         // Отскок в ритме бесплатный: пока летит, и бег чакру не тратит.
         st.hopUntil = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.level().getGameTime() + 45 : 0;

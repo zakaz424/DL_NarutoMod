@@ -35,7 +35,9 @@ final class KunaiMark {
         double far = reach * (1 + PULL) * 1.15 + 2;
         for (ThrownKunai k : p.level().getEntitiesOfClass(ThrownKunai.class, new AABB(eye, eye.add(look.scale(far))).inflate(2), ThrownKunai::stuck)) {
             double dist = KunaiSpots.center(k).distanceTo(eye), reached = k.position().distanceTo(p.position());
-            if (reached < NEAREST || reached > reach * pull(k) * 1.15 + KunaiSpots.BESIDE || k.getY() - p.getY() < -DROP * pull(k)) continue;
+            // Вниз рваться легче: спуск идёт в длину пути только долей (Reach.cost).
+            double cost = net.chakrajutsu.chakra.Reach.cost(p.position(), k.position());
+            if (reached < NEAREST || cost > reach * pull(k) * 1.15 + KunaiSpots.BESIDE || k.getY() - p.getY() < -DROP * pull(k)) continue;
             if (off(k, eye, look) > AIM + dist * Math.tan(AIM_ANGLE) || !seen(p, eye, k)) continue;
             found.add(k);
         }

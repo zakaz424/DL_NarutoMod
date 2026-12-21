@@ -253,7 +253,9 @@ final class AimJump {
             BlockPos front = pos.relative(face);
             raised |= shape(p, front).isEmpty() && shape(p, front.below()).isEmpty();
         }
-        if (!raised && (dy < -DROP || !bar(p, pos))) return null;
+        // Ниже ног: перекладина — всегда, обычный блок — если смотришь на него сверху (спрыгнуть или рвануть вниз).
+        boolean lower = net.chakrajutsu.chakra.Reach.lower(dy, p.getXRot());
+        if (!raised && (dy < -DROP || !lower && !bar(p, pos))) return null;
         Vec3 at = hit.getLocation().add(look.x * 0.3, 0, look.z * 0.3);
         double x = inside(at.x - pos.getX(), s.min(Direction.Axis.X), s.max(Direction.Axis.X)) + pos.getX();
         double z = inside(at.z - pos.getZ(), s.min(Direction.Axis.Z), s.max(Direction.Axis.Z)) + pos.getZ();

@@ -74,6 +74,10 @@ public class CastState {
     // Усиленное движение: до какого тика смягчается падение и на сколько блоков.
     public long boostUntil;
     public float boostSoften;
+    /** Подкат: до какого тика держится поза SLIDING, если клиент не сказал встать (0 — не лежит); когда последний раз оттолкнулся от противника. */
+    public long slideUntil, springAt;
+    /** Тайдзюцу: брошенный летит — до этого тика бой не кончается из-за расстояния (у обоих). */
+    public long duelThrownUntil;
 
     /** Когда нажал ПКМ с кунаем и до какого игрового времени тот отбивает снаряды спереди (Access.parryTicks). */
     public long parryFrom, parryUntil;

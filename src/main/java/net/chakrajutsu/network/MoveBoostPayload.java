@@ -18,12 +18,18 @@ public record MoveBoostPayload(int kind, float used) implements CustomPacketPayl
             HOP = 6,
             /** Рывок отпусканием клавиши чакры в воздухе: отталкивается от облачка дыма. */
             AIR_DASH = 7,
-            /** Не движение, а расплата за разгон; used — скорость: врезался в стену, рывок в землю без чакры. Торможение Shift — used чакры. */
+            /** Не движение, а расплата за разгон; used — скорость: врезался в стену, рывок в землю без чакры. Торможение назад (S) — used чакры. */
             SLAM = 8, STOMP = 9, BRAKE = 10,
             /** Рывок за спину противнику: уходит чакра глаз. Чакру ног списывает сам рывок, отдельным сообщением. */
             BEHIND = 11,
             /** Темп пойман: сейчас коснётся земли и сразу отскочит — за это падение не ранить. */
-            TOUCH = 12;
+            TOUCH = 12,
+            /** Перекат: Shift у самой земли — падение гасится, скорость остаётся (Mobility.ROLL_SOFTEN). */
+            ROLL = 13,
+            /** Отскок от противника в воздухе; used — id противника: его чуть толкает вниз. */
+            SPRING = 14,
+            /** Подкат на бегу: used 1 — лёг в позу SLIDING (хитбокс 0,6), 0 — встал. */
+            SLIDE = 15;
     public static final Type<MoveBoostPayload> TYPE = new Type<>(ChakraJutsuMod.id("move_boost"));
     public static final StreamCodec<ByteBuf, MoveBoostPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MoveBoostPayload::kind,

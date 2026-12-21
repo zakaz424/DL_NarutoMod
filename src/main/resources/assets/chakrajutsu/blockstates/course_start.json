@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "chakrajutsu:block/course_start" },
+    "facing=east": { "model": "chakrajutsu:block/course_start", "y": 90 },
+    "facing=south": { "model": "chakrajutsu:block/course_start", "y": 180 },
+    "facing=west": { "model": "chakrajutsu:block/course_start", "y": 270 }
+  }
+}
