@@ -115,11 +115,26 @@ public final class ClientState {
         return j.ordinal() < jutsuCounts.length ? jutsuCounts[j.ordinal()] : 0;
     }
 
+    /** 12 точек стойки по порядку HandSeal (PointsPayload): заряд / вместимость, рана, сила печати. */
+    public static final float[] pointFill = new float[12], pointWounds = new float[12], pointPower = new float[12];
+    /** Старые клавиши заряда включены на сервере (Shift + R, Alt, ЛКМ в колесе); уклонение Змеи готово. */
+    public static boolean legacyKeys, dodgeReady;
+
+    public static void points(net.chakrajutsu.network.PointsPayload m) {
+        for (int i = 0; i < 12; i++) {
+            pointFill[i] = net.chakrajutsu.network.PointsPayload.unpack(m.fill(), i);
+            pointWounds[i] = net.chakrajutsu.network.PointsPayload.unpack(m.wounds(), i);
+            pointPower[i] = net.chakrajutsu.network.PointsPayload.unpack(m.power(), i);
+        }
+        legacyKeys = (m.flags() & net.chakrajutsu.network.PointsPayload.LEGACY) != 0;
+        dodgeReady = (m.flags() & net.chakrajutsu.network.PointsPayload.DODGE) != 0;
+    }
+
     /** Сколько держать курсор на печати, мс. */
     public static long holdMs(HandSeal seal) {
         int uses = seal.ordinal() < sealUses.length ? sealUses[seal.ordinal()] : 0;
-        // Раненые руки складывают печати дольше.
-        float arm = Math.max(wounds[2], wounds[3]);
+        // Ранена Обезьяна (ладони) — печати складываются дольше.
+        float arm = pointWounds[net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal()];
         return (long) (HandSeal.holdMs(uses, ClientMovement.clings()) * (1f + net.chakrajutsu.jutsu.Taijutsu.ARM_SEALS * arm));
     }
 

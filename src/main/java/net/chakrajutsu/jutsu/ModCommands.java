@@ -263,7 +263,20 @@ public final class ModCommands {
                 st.legs, st.torso, st.hand, st.weapon, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
         line(src, String.format("Напряжение: %.2f   ужас: %s", st.tension, yes(p.level().getGameTime() < st.horrorUntil)), ChatFormatting.AQUA);
         line(src, String.format("Истощение: %s   слабость: %s   обморок: %s   контроль с учётом тела: %.3f", yes(c.exhausted()), yes(st.weak), yes(st.faint), c.controlNow()), ChatFormatting.AQUA);
-        line(src, "Геномы: не выбраны (система геномов ещё не реализована)", ChatFormatting.GRAY);
+        var g = p.getData(net.chakrajutsu.chakra.ModAttachments.GENOME);
+        var genomes = new StringBuilder();
+        for (net.chakrajutsu.chakra.Genome.Kind k : net.chakrajutsu.chakra.Genome.Kind.values()) if ((g.active() & k.bit()) != 0) genomes.append(k.name().toLowerCase()).append(' ');
+        line(src, "Геном: " + (g.drawn() ? genomes.toString().trim() : "ещё не выпал"), ChatFormatting.AQUA);
+        java.util.List<HandSeal> stance = StanceServer.stance(p);
+        line(src, String.format("Стойка (мест по контролю %d): %s   уклонение Змеи: %s   стихия: %s   старые клавиши заряда: %s",
+                net.chakrajutsu.chakra.Stance.places(c.control()), stance, yes(st.dodgeReady), StanceServer.nature(p).name().toLowerCase(),
+                yes(net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys())), ChatFormatting.GOLD);
+        for (HandSeal s : HandSeal.values()) {
+            float cap = net.chakrajutsu.chakra.Stance.capacity(c, stance, s);
+            String text = String.format("  %s: заряд %.1f / %.1f   сила %.2f   рана точки %.2f%s", s.name().toLowerCase(), net.chakrajutsu.chakra.Stance.charge(st, s), cap,
+                    stance.contains(s) ? net.chakrajutsu.chakra.Stance.power(st, c, stance, s) : 0f, st.pointWounds[s.ordinal()], stance.contains(s) ? "" : "   (не в стойке)");
+            line(src, text, stance.contains(s) ? ChatFormatting.AQUA : ChatFormatting.GRAY);
+        }
 
         Jutsu training = skill.training();
         line(src, "Техники (применений / N, осечка):", ChatFormatting.GOLD);

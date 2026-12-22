@@ -135,17 +135,9 @@ public final class Stance {
         return legacy(s) ? base : base * (1f + REPEAT_CAP * Math.max(0, weight(stance, s) - 1));
     }
 
-    /** Рана зоны точки: 0 — цела, 1 — выключена. Пока по ранам шести зон тела (раны 12 точек — этап 5). */
+    /** Рана точки печати: 0 — цела, 1 — печать выключена, пока не заживёт (раны 12 точек, StancePoints). */
     public static float wound(CastState st, HandSeal s) {
-        int[] i = switch (zone(s)) {
-            case HEAD -> new int[]{net.chakrajutsu.jutsu.Taijutsu.HEAD};
-            case TORSO -> new int[]{net.chakrajutsu.jutsu.Taijutsu.TORSO};
-            case ARMS -> new int[]{net.chakrajutsu.jutsu.Taijutsu.LEFT_ARM, net.chakrajutsu.jutsu.Taijutsu.RIGHT_ARM};
-            case LEGS -> new int[]{net.chakrajutsu.jutsu.Taijutsu.LEFT_LEG, net.chakrajutsu.jutsu.Taijutsu.RIGHT_LEG};
-        };
-        float w = 0f;
-        for (int k : i) w = Math.max(w, st.wounds[k]);
-        return Math.max(0f, Math.min(1f, w));
+        return StancePoints.of(st, s);
     }
 
     /** Сила печати от 0 до 1: заряд / вместимость × (1 − рана) × пружина. Всё, что даёт точка, умножается на неё. */

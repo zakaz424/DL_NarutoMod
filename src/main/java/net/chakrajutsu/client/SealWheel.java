@@ -62,7 +62,7 @@ public final class SealWheel {
     /** Последняя сложенная печать (для позы рук) или -1. */
     public static int lastSeal() {
         for (int i = sequence.size() - 1; i >= 0; i--) if (!god(sequence.get(i))) return sequence.get(i).ordinal();
-        return -1;
+        return stance ? HandAnimation.CONFRONT : -1; // в режиме стойки до первой печати — поза Конфронтации
     }
 
     /** Печать уровня Бога шиноби складывается без рук: её не видно ни тебе, ни другим. */

@@ -35,6 +35,9 @@ public final class ModNetwork {
                 else ClientState.stance = payload.seals();
             });
         });
+        registrar.playToClient(PointsPayload.TYPE, PointsPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> ClientState.points(payload));
+        });
         registrar.playToClient(CoursePayloads.Run.TYPE, CoursePayloads.Run.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.CourseHud.onRun(payload));
         });

@@ -13,6 +13,9 @@ public final class ServerConfig {
     private static final ModConfigSpec.BooleanValue GENOME_STUBS = BUILDER
             .comment("Let the placeholder genomes (kekkei genkai, second nature) come up and be marked. They give nothing yet.")
             .translation("config.chakrajutsu.genome_stubs").define("genomeStubs", false);
+    private static final ModConfigSpec.BooleanValue LEGACY_CHARGE_KEYS = BUILDER
+            .comment("Keep the old charge keys next to the stance: Shift + R fills the torso, Alt + chakra key fills the eyes, a held LMB in the seal wheel fills the hand. Off (0.9): Dog, Bird and Monkey in the stance do this, and R fills the stance; Tiger keeps the legs.")
+            .translation("config.chakrajutsu.legacy_charge_keys").define("legacyChargeKeys", false);
     private static final ModConfigSpec SPEC = BUILDER.build();
 
     public static void register(ModContainer container) {
@@ -27,6 +30,11 @@ public final class ServerConfig {
     /** Выпадают ли геномы-заглушки. Нет — маска запрещённых для Genome.draw. */
     public static int genomeBanned() {
         return SPEC.isLoaded() && GENOME_STUBS.get() ? 0 : net.chakrajutsu.chakra.Genome.STUBS;
+    }
+
+    /** Старые клавиши заряда (Shift + R — туловище, Alt — глаза, ЛКМ в колесе — рука) рядом со стойкой; по умолчанию выключены (0.9: Собака, Птица, Обезьяна в стойке). */
+    public static boolean legacyChargeKeys() {
+        return SPEC.isLoaded() && LEGACY_CHARGE_KEYS.get();
     }
 
     private ServerConfig() {}

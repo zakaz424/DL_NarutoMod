@@ -83,7 +83,8 @@ public final class ChakraHud {
         shownEyes += (ClientState.eyes / Limbs.eyeCapacity(ClientState.control, ClientState.art(net.chakrajutsu.chakra.Art.SENSING)) - shownEyes) * 0.2f;
 
         int hotbarLeft = w / 2 - 91;
-        int groupW = SIZE + GAP + FIG_W + 2;
+        boolean old = ClientConfig.Switch.OLD_FIGURE.on(); // прежний человечек вместо схемы 12 точек
+        int groupW = SIZE + GAP + (old ? FIG_W : SCH_W) + 2;
         int x = Math.max(2, hotbarLeft / 2 - groupW / 2);
         int y = h - SIZE - 3;
 
@@ -109,8 +110,14 @@ public final class ChakraHud {
         HudStyle.roundFrame(g, ocx, ocy, SIZE / 2f, flash);
         InfuseMarkers.renderOverflow(g, x + SIZE / 2f, y + SIZE / 2f, SIZE / 2f);
 
-        drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownTorso, shownArms, shownEyes, QuickFlicker.warning(now));
-        drawWeapon(g, net.chakrajutsu.jutsu.HandStrike.weapon(mc.player), x + SIZE + GAP + FIG_W + 5, y + SIZE - FIG_H + 4);
+        if (old) {
+            drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownTorso, shownArms, shownEyes, QuickFlicker.warning(now));
+            drawWeapon(g, net.chakrajutsu.jutsu.HandStrike.weapon(mc.player), x + SIZE + GAP + FIG_W + 5, y + SIZE - FIG_H + 4);
+        } else {
+            for (int i = 0; i < 12; i++) shownPoints[i] += (ClientState.pointFill[i] - shownPoints[i]) * 0.2f;
+            drawPoints(g, x + SIZE + GAP + 1, y + SIZE - SCH_H - 1, shownPoints, ClientState.pointWounds, stanceMask(), ClientState.dodgeReady, QuickFlicker.warning(now));
+            drawWeapon(g, net.chakrajutsu.jutsu.HandStrike.weapon(mc.player), x + SIZE + GAP + SCH_W + 4, y + SIZE - SCH_H + 6);
+        }
 
         // Название сложенной техники держится, пока техника не применена.
         if (ClientState.concentration && !Lotus.active()) { // в лотосе надписи сбоку (Lotus)
@@ -191,6 +198,61 @@ public final class ChakraHud {
         }
     }
 
+    private static final float[] shownPoints = new float[12];
+
+    /** Какие печати в стойке (бит на HandSeal.ordinal). */
+    private static int stanceMask() {
+        int m = 0;
+        for (int id : ClientState.stance) if (id >= 0 && id < 12) m |= 1 << id;
+        return m;
+    }
+
+    /** Схема 12 точек: силуэт 20 × 40 (20 точек интерфейса на блок, как StancePoints.AT), рядом с шаром. */
+    private static final int SCH_W = 20, SCH_H = 40, PER_BLOCK = 20;
+
+    /**
+     * 12 точек стойки на силуэте (План 0.9.0) — вместо прежнего человечка: яркость — заряд, краснота — рана. Точка в стойке — тёмное гнездо,
+     * заряд светит в нём; вне стойки и без заряда — едва видна. Парные (уши, плечи, ладони, бёдра, стопы) — две точки. Бык — позвоночник,
+     * он сзади: кольцо вокруг Барана. Уклонение Змеи готово — под стопами светлая черта. refused — Тигру (ногам) не хватает на мерцание: мигает красным.
+     */
+    static void drawPoints(GuiGraphics g, int ox, int oy, float[] fill, float[] wounds, int stance, boolean dodge, float refused) {
+        // Силуэт: тихий, без украшений — голова, туловище, руки, ноги.
+        int[][] parts = {{5, 0, 10, 10}, {5, 10, 10, 15}, {0, 10, 5, 15}, {15, 10, 5, 15}, {5, 25, 5, 15}, {10, 25, 5, 15}};
+        for (int[] p : parts) g.fill(ox + p[0] - 1, oy + p[1] - 1, ox + p[0] + p[2] + 1, oy + p[1] + p[3] + 1, 0x70000000);
+        for (int[] p : parts) g.fill(ox + p[0], oy + p[1], ox + p[0] + p[2], oy + p[1] + p[3], 0x8C2A2E38);
+        for (net.chakrajutsu.jutsu.HandSeal s : net.chakrajutsu.jutsu.HandSeal.values()) {
+            int i = s.ordinal();
+            float[] at = net.chakrajutsu.chakra.StancePoints.AT[i];
+            float f = Math.max(0f, Math.min(1f, fill[i])), w = Math.max(0f, Math.min(1f, wounds[i]));
+            boolean lit = (stance & 1 << i) != 0 || f > 0.02f; // в стойке или заряжена (старые клавиши: ноги, туловище, ладонь, глаза)
+            int cy = oy + Math.round((2f - at[1]) * PER_BLOCK);
+            int dx = Math.round(at[0] * PER_BLOCK);
+            for (int side : dx == 0 ? new int[]{0} : new int[]{-1, 1}) {
+                int cx = ox + SCH_W / 2 + side * dx - (side < 0 ? 1 : 0);
+                if (s == net.chakrajutsu.jutsu.HandSeal.OX) { // кольцо сзади вокруг Барана
+                    int c = SpeedLines.argb(lit ? 0.45f + 0.5f * f : 0.18f, w > 0.02f ? HudStyle.RED : f > 0.02f ? HudStyle.CHAKRA_LIGHT : 0x9AA4B4);
+                    g.fill(cx - 3, cy - 3, cx + 3, cy - 2, c);
+                    g.fill(cx - 3, cy + 2, cx + 3, cy + 3, c);
+                    g.fill(cx - 3, cy - 2, cx - 2, cy + 2, c);
+                    g.fill(cx + 2, cy - 2, cx + 3, cy + 2, c);
+                    continue;
+                }
+                int x0 = cx - 1, y0 = cy - 1;
+                if (!lit) {
+                    g.fill(x0 + 1, y0 + 1, x0 + 2, y0 + 2, SpeedLines.argb(w > 0.02f ? 0.6f : 0.3f, w > 0.02f ? HudStyle.RED : 0x9AA4B4));
+                    continue;
+                }
+                g.fill(x0, y0, x0 + 3, y0 + 3, 0xE0101014);
+                if (f > 0.02f) {
+                    if (f >= 0.99f) g.fill(x0 - 1, y0 - 1, x0 + 4, y0 + 4, SpeedLines.argb(0.35f, HudStyle.CHAKRA)); // полна — ореол
+                    g.fill(x0, y0, x0 + 3, y0 + 3, SpeedLines.argb(0.3f + 0.7f * f, HudStyle.CHAKRA_LIGHT));
+                }
+                if (w > 0.02f) g.fill(x0, y0, x0 + 3, y0 + 3, SpeedLines.argb(0.3f + 0.7f * w, HudStyle.RED));
+                if (refused > 0.02f && s == net.chakrajutsu.jutsu.HandSeal.TIGER) g.fill(x0, y0, x0 + 3, y0 + 3, SpeedLines.argb(Math.min(1f, refused), HudStyle.RED));
+                if (dodge && s == net.chakrajutsu.jutsu.HandSeal.SNAKE) g.fill(x0, y0 + 4, x0 + 3, y0 + 5, SpeedLines.argb(0.85f, HudStyle.CHAKRA_LIGHT));
+            }
+        }
+    }
     private static void draw(GuiGraphics g, ResourceLocation tex, int x, int y, float alpha, boolean light) {
         HudStyle.image(g, tex, x, y, SIZE, SIZE, alpha, light);
     }

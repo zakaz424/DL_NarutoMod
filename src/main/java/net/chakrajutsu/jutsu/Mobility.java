@@ -113,7 +113,7 @@ public final class Mobility {
             fillStance(p, chakra, st);
         } else if (st.charging) {
             boolean torso = fillsTorso(p, st);
-            float room = torso ? cap - st.torso : legCap - st.legs, rate = torso ? Limbs.fillRate(chakra.controlNow()) * (st.wounds[Taijutsu.TORSO] >= 1f ? 0f : 1f - st.wounds[Taijutsu.TORSO]) : legFill(p, chakra, st);
+            float room = torso ? cap - st.torso : legCap - st.legs, rate = torso ? Limbs.fillRate(chakra.controlNow()) * (1f - net.chakrajutsu.chakra.Stance.wound(st, HandSeal.DOG)) : legFill(p, chakra, st);
             // Ноги стоят дешевле: движение не должно съедать запас за несколько прыжков.
             float cost = torso ? 1f : Limbs.LEG_COST;
             float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, room)) * cost) / cost;
@@ -184,18 +184,26 @@ public final class Mobility {
         java.util.List<HandSeal> stance = StanceServer.stance(p);
         boolean stands = p.onGround() || st.waterWalking || st.wallWalking || st.grabSide > 0 || p.isInWater() || p.onClimbable() || p.isPassenger();
         int total = 0;
-        for (HandSeal s : HandSeal.values()) if (fills(chakra, st, stance, s, stands)) total += net.chakrajutsu.chakra.Stance.weight(stance, s);
+        for (HandSeal s : HandSeal.values()) if (fills(p, chakra, st, stance, s, stands)) total += net.chakrajutsu.chakra.Stance.weight(stance, s);
         if (total == 0) return;
         float rate = Limbs.fillRate(chakra.controlNow());
         boolean any = false;
         for (HandSeal s : HandSeal.values()) {
-            if (!fills(chakra, st, stance, s, stands)) continue;
+            if (!fills(p, chakra, st, stance, s, stands)) continue;
             float share = net.chakrajutsu.chakra.Stance.weight(stance, s) / (float) total;
             float r = (s == HandSeal.TIGER ? legFill(p, chakra, st) : rate * (1f - net.chakrajutsu.chakra.Stance.wound(st, s))) * share;
-            float room = net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - net.chakrajutsu.chakra.Stance.charge(st, s);
+            // Обезьяна с оружием в руке наполняет оружие (как печать руки до 0.9), с пустой рукой — ладонь.
+            net.minecraft.world.item.ItemStack weapon = s == HandSeal.MONKEY ? HandStrike.weapon(p) : net.minecraft.world.item.ItemStack.EMPTY;
+            if (!weapon.isEmpty() && st.weaponStack != weapon) {
+                st.weapon = 0f;
+                st.weaponStack = weapon;
+            }
+            float room = net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - (weapon.isEmpty() ? net.chakrajutsu.chakra.Stance.charge(st, s) : st.weapon);
             float cost = net.chakrajutsu.chakra.Stance.cost(s);
-            float got = chakra.drainSpirit(Math.max(0f, Math.min(r, room)) * cost) / cost;
-            net.chakrajutsu.chakra.Stance.add(st, s, got);
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(r * (s == HandSeal.MONKEY ? Taijutsu.armFill(st) : 1f), room)) * cost) / cost;
+            if (weapon.isEmpty()) net.chakrajutsu.chakra.Stance.add(st, s, got);
+            else st.weapon += got;
+            if (s == HandSeal.MONKEY) chakra.addHandFocus(got);
             if (s == HandSeal.BIRD) chakra.trainArt(net.chakrajutsu.chakra.Art.SENSING, got * SENSING_FILL);
             any |= got > 0f;
         }
@@ -204,9 +212,10 @@ public final class Mobility {
     }
 
     /** Течёт ли сейчас чакра в эту печать: она в стойке, не полна, не ранена насквозь, а в воздухе — только Тигр, Лошадь и Змея. */
-    private static boolean fills(ChakraData chakra, CastState st, java.util.List<HandSeal> stance, HandSeal s, boolean stands) {
+    private static boolean fills(ServerPlayer p, ChakraData chakra, CastState st, java.util.List<HandSeal> stance, HandSeal s, boolean stands) {
         return stance.contains(s) && (stands || net.chakrajutsu.chakra.Stance.air(s)) && net.chakrajutsu.chakra.Stance.wound(st, s) < 1f
-                && net.chakrajutsu.chakra.Stance.charge(st, s) < net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - 0.01f;
+                && (s == HandSeal.MONKEY && !HandStrike.weapon(p).isEmpty() ? st.weapon : net.chakrajutsu.chakra.Stance.charge(st, s))
+                < net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - 0.01f;
     }
 
     /** Мерцание ещё не стало частью тела: двойное нажатие лишь быстро гонит чакру в ноги — на рывок. */
@@ -240,7 +249,8 @@ public final class Mobility {
 
     /** Куда копится чакра: стоит с зажатым Shift — в туловище (защита), иначе — в ноги. На стене, в воздухе и на воде Shift занят. */
     static boolean fillsTorso(ServerPlayer p, CastState st) {
-        return p.isShiftKeyDown() && p.onGround() && !st.waterWalking && !st.wallWalking && st.grabSide == 0;
+        return p.isShiftKeyDown() && p.onGround() && !st.waterWalking && !st.wallWalking && st.grabSide == 0
+                && net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys(); // без старых клавиш туловище — только Собака в стойке
     }
 
     /** Скорость печати руки: у новичка ×1 и на каждой метке её опыта до ×2,5, между ними плавно (поверх ускорения от контроля). */
@@ -271,7 +281,10 @@ public final class Mobility {
     private static void tickHand(ServerPlayer p, ChakraData chakra, CastState st, float cap) {
         HandStrike.checkWeapon(p, st);
         net.minecraft.world.item.ItemStack weapon = HandStrike.weapon(p);
-        boolean pours = st.handCharging && !st.infusing && !st.charging, arms = pours && !weapon.isEmpty();
+        // Без старых клавиш ладонь и оружие наполняет только Обезьяна в стойке (fillStance), печать руки на ЛКМ не льёт.
+        boolean pours = st.handCharging && !st.infusing && !st.charging && net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys(), arms = pours && !weapon.isEmpty();
+        // Обезьяна в стойке держит заряд оружия, пока оно в руке: кунай не гаснет сразу, а утекает, как ладонь.
+        boolean monkey = !weapon.isEmpty() && st.weaponStack == weapon && !defaultStance(p) && StanceServer.stance(p).contains(HandSeal.MONKEY);
         if (arms && st.weaponStack != weapon) { // взял заряжать другое, пока прежнее в другой руке
             st.weapon = 0f;
             st.weaponStack = weapon;
@@ -286,7 +299,7 @@ public final class Mobility {
         }
         if (!pours || arms) st.hand -= 0.005f;
         // Кунай держит чакру, только пока её льют (или уже бросают): отпустил печать — гаснет.
-        if (!arms) st.weapon -= st.weaponStack.getItem() instanceof net.chakrajutsu.item.KunaiItem ? st.throwCharged ? 0f : cap / KUNAI_FADE : 0.005f;
+        if (!arms) st.weapon -= st.weaponStack.getItem() instanceof net.chakrajutsu.item.KunaiItem && !monkey ? st.throwCharged ? 0f : cap / KUNAI_FADE : 0.005f;
         st.hand = Math.max(0f, Math.min(cap, st.hand));
         st.weapon = Math.max(0f, Math.min(cap, st.weapon));
         float held = Math.max(st.hand, st.weapon);
@@ -311,7 +324,7 @@ public final class Mobility {
 
     /** Чакра в глазах (левый Alt + клавиша чакры): пока держишь, течёт; отпустил — понемногу рассеивается. Нужна чутью (sense). */
     private static void tickEyes(ChakraData chakra, CastState st, float cap) {
-        if (st.eyesCharging && !st.faint && !st.lotus && !st.infusing) {
+        if (st.eyesCharging && !st.faint && !st.lotus && !st.infusing && net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) { // иначе глаза — Птица
             float got = chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - st.eyes)));
             st.eyes += got;
             chakra.trainArt(net.chakrajutsu.chakra.Art.SENSING, got * SENSING_FILL);

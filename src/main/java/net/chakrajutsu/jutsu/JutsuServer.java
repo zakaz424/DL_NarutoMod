@@ -545,6 +545,40 @@ public final class JutsuServer {
             PacketDistributor.sendToPlayer(player, new LimbSyncPayload(st.legs, st.torso, st.hand, st.weapon, c.control(), c.agility(), c.speed(), c.strength(), st.tension, horror, st.sentSustaining, st.sentCondition,
                     st.eyes, st.ally, st.from));
         }
+        syncPoints(player, c, st, force);
+    }
+
+    /** 12 точек стойки игроку (схема тела, /dev): заряд, рана, сила, флаги — когда что-то заметно изменилось. */
+    static void syncPoints(ServerPlayer player, ChakraData c, CastState st, boolean force) {
+        java.util.List<HandSeal> stance = StanceServer.stance(player);
+        byte[] fill = new byte[12], wounds = new byte[12], power = new byte[12];
+        for (HandSeal s : HandSeal.values()) {
+            int i = s.ordinal();
+            float cap = net.chakrajutsu.chakra.Stance.capacity(c, stance, s);
+            fill[i] = net.chakrajutsu.network.PointsPayload.pack(cap > 0f ? net.chakrajutsu.chakra.Stance.charge(st, s) / cap : 0f);
+            wounds[i] = net.chakrajutsu.network.PointsPayload.pack(st.pointWounds[i]);
+            power[i] = net.chakrajutsu.network.PointsPayload.pack(stance.contains(s) ? net.chakrajutsu.chakra.Stance.power(st, c, stance, s) : 0f);
+        }
+        int flags = (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() ? net.chakrajutsu.network.PointsPayload.LEGACY : 0)
+                | (st.dodgeReady ? net.chakrajutsu.network.PointsPayload.DODGE : 0);
+        byte[] all = new byte[37];
+        System.arraycopy(fill, 0, all, 0, 12);
+        System.arraycopy(wounds, 0, all, 12, 12);
+        System.arraycopy(power, 0, all, 24, 12);
+        all[36] = (byte) flags;
+        if (!force && st.sentPoints != null && near(all, st.sentPoints)) return;
+        st.sentPoints = all;
+        PacketDistributor.sendToPlayer(player, new net.chakrajutsu.network.PointsPayload(fill, wounds, power, flags));
+    }
+
+    /** Ни один байт не сдвинулся на 3 и больше (около 1%), пустое осталось пустым, флаги те же. */
+    private static boolean near(byte[] a, byte[] b) {
+        if (a[36] != b[36]) return false;
+        for (int i = 0; i < 36; i++) {
+            int x = a[i] & 0xFF, y = b[i] & 0xFF;
+            if (Math.abs(x - y) >= 3 || (x == 0) != (y == 0)) return false;
+        }
+        return true;
     }
 
     @SubscribeEvent

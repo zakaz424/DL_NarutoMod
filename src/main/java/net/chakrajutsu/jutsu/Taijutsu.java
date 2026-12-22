@@ -246,16 +246,23 @@ public final class Taijutsu {
         return p.getData(ModAttachments.CAST).wounds[part];
     }
 
-    /** Множитель заряда рук: от ран рук; полностью раненая рука не заряжается. */
+    /** Нападающий за спиной: удар по телу попадает в Быка (позвоночник), а не в точки спереди. */
+    static boolean behind(LivingEntity a, LivingEntity d) {
+        net.minecraft.world.phys.Vec3 to = a.position().subtract(d.position());
+        float yaw = d.yBodyRot * Mth.DEG_TO_RAD;
+        return to.x * -Mth.sin(yaw) + to.z * Mth.cos(yaw) < 0;
+    }
+
+    /** Множитель заряда рук: от раны точки Обезьяны (ладони); полностью раненая не заряжается. */
     public static float armFill(CastState st) {
-        float w = Math.max(st.wounds[LEFT_ARM], st.wounds[RIGHT_ARM]);
+        float w = st.pointWounds[HandSeal.MONKEY.ordinal()];
         return w >= 1f ? 0f : 1f - w;
     }
 
     /** Множитель заряда ног от ран ног. */
     public static float legFill(CastState st) {
-        float w = Math.max(st.wounds[LEFT_LEG], st.wounds[RIGHT_LEG]);
-        return w >= 1f ? 0f : 1f - (st.wounds[LEFT_LEG] + st.wounds[RIGHT_LEG]) * 0.5f;
+        float w = st.pointWounds[HandSeal.TIGER.ordinal()];
+        return w >= 1f ? 0f : 1f - w;
     }
 
     // ------------------------------------------------------------------ сообщения
@@ -427,7 +434,11 @@ public final class Taijutsu {
             u1 = u0;
             v1 = v0;
         }
-        open(p, t, m.a(), new float[]{u0, v0, u1, v1}, !line && m.at(4) >= STRONG, p.getMainHandItem().getItem() instanceof KunaiItem);
+        // Разброс: удар приходит немного не туда, тем точнее, чем выше тайдзюцу; метка защиты стоит там, куда он придёт.
+        float[] aimed = net.chakrajutsu.chakra.StancePoints.scattered(new float[]{u0, v0, u1, v1}, line,
+                net.chakrajutsu.chakra.StancePoints.scatter(p.getData(ModAttachments.CHAKRA).art(Art.TAIJUTSU)),
+                p.getRandom().nextDouble() * Math.PI * 2, Math.sqrt(p.getRandom().nextDouble()));
+        open(p, t, m.a(), aimed, !line && m.at(4) >= STRONG, p.getMainHandItem().getItem() instanceof KunaiItem);
         sendState(p, st);
     }
 
@@ -639,11 +650,13 @@ public final class Taijutsu {
             if (at.shot() != null) at.shot().duelDrop();
             return;
         }
+        if (StanceEffects.dodge(d)) return; // Змея: удар мимо, без урона и раны
         CastState st = d.getData(ModAttachments.CAST);
         float base = (float) Math.max(1.0, a.getAttributeValue(Attributes.ATTACK_DAMAGE));
         float mult = (at.strong() ? STRONG_MULT : 1f) * (at.kind() == DuelPayload.LINE ? LINE_MULT : 1f) * ((at.zones() & 1 << HEAD) != 0 ? HEAD_MULT : 1f);
         float wound = WOUND * (at.strong() ? WOUND_STRONG : 1f) * (at.kunai() ? WOUND_KUNAI : 1f);
         for (int part = 0; part < 6; part++) if ((at.zones() & 1 << part) != 0) st.wounds[part] = Math.min(1f, st.wounds[part] + wound);
+        net.chakrajutsu.chakra.StancePoints.wound(st, at.at(), at.kind() == DuelPayload.LINE, behind(a, d), wound); // механика — по точкам
         if ((at.zones() & 1 << HEAD) != 0) d.getData(ModAttachments.CHAKRA).drainBody(HEAD_BODY * (at.strong() ? WOUND_STRONG : 1f));
         d.invulnerableTime = 0;
         if (at.shot() != null) at.shot().duelHit(d); // кунай ранит в полную силу
@@ -757,6 +770,11 @@ public final class Taijutsu {
             total += st.wounds[i];
             changed = true;
         }
+        for (int i = 0; i < 12; i++) { // точки заживают так же
+            if (st.pointWounds[i] <= 0f) continue;
+            st.pointWounds[i] = Math.max(0f, st.pointWounds[i] - rate);
+            changed = true;
+        }
         if (changed && p.tickCount % 20 == 0) legs(p, st);
         if (Math.abs(total - st.woundsSent) >= 0.02f || changed && total == 0f && st.woundsSent != 0f) {
             st.woundsSent = total;
@@ -770,6 +788,7 @@ public final class Taijutsu {
     static void cure(LivingEntity p) {
         CastState st = p.getData(ModAttachments.CAST);
         java.util.Arrays.fill(st.wounds, 0f);
+        java.util.Arrays.fill(st.pointWounds, 0f);
         st.woundsSent = 0f;
         legs(p, st);
         send(p, new DuelPayload(DuelPayload.WOUNDS, 0, 0, st.wounds.clone()));
@@ -795,9 +814,9 @@ public final class Taijutsu {
         }
     }
 
-    /** Раненые ноги: бег медленнее, прыжок ниже. */
+    /** Ранен Тигр (бёдра): бег медленнее, прыжок ниже. */
     private static void legs(LivingEntity p, CastState st) {
-        float w = (st.wounds[LEFT_LEG] + st.wounds[RIGHT_LEG]) * 0.5f;
+        float w = st.pointWounds[HandSeal.TIGER.ordinal()];
         modifier(p.getAttribute(Attributes.MOVEMENT_SPEED), SPEED_ID, -LEG_SLOW * w);
         modifier(p.getAttribute(Attributes.JUMP_STRENGTH), JUMP_ID, -LEG_JUMP * w);
     }
@@ -836,7 +855,7 @@ public final class Taijutsu {
     @SubscribeEvent
     public static void onDamage(LivingIncomingDamageEvent event) {
         if (!(fighter(event.getEntity()) instanceof LivingEntity p)) return;
-        float w = p.getData(ModAttachments.CAST).wounds[TORSO];
+        float w = p.getData(ModAttachments.CAST).pointWounds[HandSeal.DOG.ordinal()]; // ранена Собака (живот)
         if (w > 0f) event.setAmount(event.getAmount() * (1f + TORSO_WEAK * w));
     }
 

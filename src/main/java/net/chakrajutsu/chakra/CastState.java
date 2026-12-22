@@ -42,6 +42,10 @@ public class CastState {
     /** Змея: тики с зарядом выше половины (копят уклонение) и готово ли одно уклонение. */
     public int snakeTicks;
     public boolean dodgeReady;
+    /** Раны 12 точек по порядку HandSeal (StancePoints): механика ран идёт по ним, wounds[6] — только вид (кровь, дрожь, краснота). */
+    public final float[] pointWounds = new float[12];
+    /** Что последним ушло игроку о точках (PointsPayload): заряды, раны, силы, флаги. */
+    public byte[] sentPoints;
     /** Бык: сколько золотых сердец его (не яблока) сейчас. */
     public float oxHearts;
 

@@ -168,6 +168,19 @@ public final class StanceEffects {
         if (!st.dodgeReady || !(src.getEntity() instanceof LivingEntity) || src.is(DamageTypeTags.IS_FIRE) || src.is(DamageTypeTags.IS_FALL)
                 || src.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || src.is(DamageTypes.STARVE) || src.is(DamageTypeTags.IS_EXPLOSION)) return;
         event.setCanceled(true);
+        dodged(p, st);
+    }
+
+    /** Удар в поединке (Taijutsu.hit) до раны: готовое уклонение Змеи — мимо, без урона и раны. */
+    public static boolean dodge(LivingEntity d) {
+        if (!(d instanceof ServerPlayer p)) return false;
+        CastState st = p.getData(ModAttachments.CAST);
+        if (!st.dodgeReady) return false;
+        dodged(p, st);
+        return true;
+    }
+
+    private static void dodged(ServerPlayer p, CastState st) {
         st.dodgeReady = false;
         st.snakeTicks = 0;
         st.points[HandSeal.SNAKE.ordinal()] = Math.max(0f, st.points[HandSeal.SNAKE.ordinal()] - DODGE_COST);

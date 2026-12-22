@@ -79,8 +79,10 @@ public final class ClientEvents {
                 // Держит дольше (и зажатая ещё до колеса): колесо закрывается, ведущая рука складывает печать концентрации чакры в руке.
                 lmbArmed = false;
                 lmbUsed = true;
-                SealWheel.finish();
-                ClientState.handFocusing = true;
+                if (ClientState.legacyKeys) { // без старых клавиш руку наполняет Обезьяна в стойке: долгая ЛКМ ничего не делает
+                    SealWheel.finish();
+                    ClientState.handFocusing = true;
+                }
             }
         }
     }
@@ -146,7 +148,7 @@ public final class ClientEvents {
         boolean body = able && ClientSetup.CHAKRA_INFUSE.isDown(), technique = able && ClientSetup.CHAKRA_TECHNIQUE.isDown();
         if (!bodyKey && !techniqueKey) shared = ClientSetup.CHAKRA_INFUSE.getKey().equals(ClientSetup.CHAKRA_TECHNIQUE.getKey());
         if (shared) body = technique = body || technique;
-        boolean eyes = body && (eyesKey && !bodyKey || !(shared && ClientState.prepared != null) && ClientSetup.isHeld(ClientSetup.EYES));
+        boolean eyes = ClientState.legacyKeys && body && (eyesKey && !bodyKey || !(shared && ClientState.prepared != null) && ClientSetup.isHeld(ClientSetup.EYES));
         if (eyes != eyesKey) {
             eyesKey = eyes;
             sendInfuse(ChakraInfusePayload.EYES, eyes);
