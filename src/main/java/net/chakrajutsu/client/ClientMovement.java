@@ -710,8 +710,10 @@ public final class ClientMovement {
             if (legs >= Limbs.BOOST_MIN) {
                 Vec3 dir = WallState.kickDir(wallSide, p.getLookAngle());
                 boolean aim = Minecraft.getInstance().options.keySprint.isDown() && !p.input.shiftKeyDown;
+                // Взгляд в мире, куда смотрел прицел на стене: detach возвращает камере пол, и взгляд игрока становится другим (BodyPose.settle).
+                float yaw = p.getYRot(), pitch = p.getXRot();
                 detach(p, Vec3.ZERO);
-                boost(p, MoveBoostPayload.WALL_JUMP, kickOff(p, dir, legs, aim));
+                boost(p, MoveBoostPayload.WALL_JUMP, kickOff(p, dir, legs, aim, yaw, pitch));
             } else {
                 detach(p, out.scale(0.3));
                 if (!ceiling && headroom(p, 1) > 0.5) p.setDeltaMovement(out.scale(0.3).add(0, 0.2, 0));
@@ -1280,7 +1282,20 @@ public final class ClientMovement {
     }
 
     /** Оттолкнулся от стены или потолка: к противнику, к кунаю, на уступ под прицелом (aim) или просто рывок по dir. Возвращает потраченное. */
-    private static float kickOff(LocalPlayer p, Vec3 dir, float legs, boolean aim) {
+    private static float kickOff(LocalPlayer p, Vec3 dir, float legs, boolean aim, float yaw, float pitch) {
+        // Цель и уступ ищутся по тому взгляду, что был на стене, — как их показал призрачный прицел (wallAim); потом взгляд — как после спуска.
+        float ry = p.getYRot(), rx = p.getXRot();
+        p.setYRot(yaw);
+        p.setXRot(pitch);
+        try {
+            return kickOffAimed(p, dir, legs, aim);
+        } finally {
+            p.setYRot(ry);
+            p.setXRot(rx);
+        }
+    }
+
+    private static float kickOffAimed(LocalPlayer p, Vec3 dir, float legs, boolean aim) {
         float target = dashToTarget(p, legs, 1.0);
         if (target >= 0) return target;
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
