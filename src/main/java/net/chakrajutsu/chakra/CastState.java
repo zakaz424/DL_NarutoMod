@@ -39,6 +39,11 @@ public class CastState {
     public boolean eyesCharging;
     /** Заряд двенадцати точек боевой стойки, номер точки = номер печати (chakra.Stance). Пока не наполняется: только данные. */
     public final float[] points = new float[Stance.MAX];
+    /** Змея: тики с зарядом выше половины (копят уклонение) и готово ли одно уклонение. */
+    public int snakeTicks;
+    public boolean dodgeReady;
+    /** Бык: сколько золотых сердец его (не яблока) сейчас. */
+    public float oxHearts;
 
     // Маркеры наполнения: порог техники пройден (звук уже был), упёрся в максимум по контролю.
     public boolean thresholdMarked, atMax;

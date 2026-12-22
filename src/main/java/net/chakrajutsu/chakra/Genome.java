@@ -49,6 +49,8 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
     }
 
     public static final int ALL = (1 << Kind.values().length) - 1;
+    /** Заглушки: пока не работают, поэтому не выпадают и не предлагаются (ServerConfig.genomeStubs возвращает их). */
+    public static final int STUBS = Kind.KEKKEI_GENKAI.bit() | Kind.NATURE.bit();
     /** Сколько геномов можно отметить предпочтительными и во сколько раз у них выше шанс выпасть. Числа не из концепта — легко поменять. */
     public static final int PREFERRED_MAX = 3, PREFERRED_WEIGHT = 3;
     /** Сильная сторона растёт вдвое быстрее, слабая — вдвое медленнее (В47, ответ хозяина 1). */
@@ -89,14 +91,19 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
 
     /** Выпадение: count геномов из восьми без повторов, у отмеченных вес PREFERRED_WEIGHT, у прочих 1. rnd(bound) — случайное от 0 до bound−1. */
     public static int draw(int preferred, int count, IntUnaryOperator rnd) {
-        count = Math.max(0, Math.min(Kind.values().length, count));
+        return draw(preferred, count, 0, rnd);
+    }
+
+    /** То же, но геномы из маски banned не выпадают (заглушки). Выпадает не больше, чем осталось. */
+    public static int draw(int preferred, int count, int banned, IntUnaryOperator rnd) {
+        count = Math.max(0, Math.min(Kind.values().length - Integer.bitCount(banned & ALL), count));
         int out = 0;
         for (int picked = 0; picked < count; picked++) {
             int total = 0;
-            for (Kind k : Kind.values()) if ((out & k.bit()) == 0) total += weight(preferred, k);
+            for (Kind k : Kind.values()) if (((out | banned) & k.bit()) == 0) total += weight(preferred, k);
             int roll = rnd.applyAsInt(total);
             for (Kind k : Kind.values()) {
-                if ((out & k.bit()) != 0) continue;
+                if (((out | banned) & k.bit()) != 0) continue;
                 roll -= weight(preferred, k);
                 if (roll < 0) {
                     out |= k.bit();
@@ -112,9 +119,9 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
     }
 
     /** Отметил предпочтения — геном выпал. */
-    public Genome withDraw(int preferredMask, int count, IntUnaryOperator rnd) {
-        int pref = trimPreferred(preferredMask);
-        return new Genome(draw(pref, count, rnd), pref, true, kekkeiGenkai);
+    public Genome withDraw(int preferredMask, int count, int banned, IntUnaryOperator rnd) {
+        int pref = trimPreferred(preferredMask & ~banned);
+        return new Genome(draw(pref, count, banned, rnd), pref, true, kekkeiGenkai);
     }
 
     public Genome withActive(Kind k, boolean on) {

@@ -199,7 +199,12 @@ public class ChakraData {
     public float control() { return control; }
 
     /** Контроль с учётом состояния тела: ранен, измотан (телесной меньше половины) — чакра слушается хуже. */
-    public float controlNow() { return Limbs.conditioned(control, bodyShare()); }
+    public float controlNow() { return Math.min(1f, Limbs.conditioned(control, bodyShare()) + controlBonus); }
+
+    /** Прибавка к действующему контролю от Дракона в стойке (ранг контроля и места она не меняет). Не сохраняется, ставится каждый тик. */
+    private float controlBonus;
+
+    public void controlBonus(float v) { controlBonus = Math.max(0f, v); }
 
     public float bodyShare() { return bodyMax <= 0f ? 0f : body / bodyMax; }
 

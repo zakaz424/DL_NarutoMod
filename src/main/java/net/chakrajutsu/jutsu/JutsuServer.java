@@ -312,7 +312,7 @@ public final class JutsuServer {
                 player.displayClientMessage(Component.translatable("msg.chakrajutsu.seals_faded"), true);
             }
             if (!st.charging && st.duelWith < 0) { // в тайдзюцу чакра не восполняется
-                float regen = spiritRegen(player, st);
+                float regen = spiritRegen(player, st) * StanceEffects.regen(player); // Баран
                 if (st.concentration) {
                     float skill = Rank.meditationScale(chakra.meditation());
                     regen *= Rank.along(skill, CONCENTRATION_REGEN_MULT);

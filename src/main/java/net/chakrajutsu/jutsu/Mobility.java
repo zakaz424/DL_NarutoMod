@@ -95,6 +95,7 @@ public final class Mobility {
         float cap = Limbs.capacity(chakra.control()), legCap = Limbs.legCapacity(chakra.control());
 
         chakra.setWeighted(net.chakrajutsu.item.LegWeights.worn(p));
+        StanceEffects.tick(p, chakra, st);
         if (st.slideUntil != 0 && p.level().getGameTime() > st.slideUntil) slide(p, st, false);
         if (p.level().getGameTime() % 10 == 0) BodyStrength.apply(p);
         tickQuickCharge(p, chakra, st);
@@ -106,9 +107,11 @@ public final class Mobility {
         if (st.lavaWalking && !p.fireImmune()) p.igniteForSeconds(LAVA_BURN);
         if (surface > 0f) {
             float more = net.chakrajutsu.chakra.Access.surfaceDrain(chakra.controlNow(), st.concentration) - (st.charging ? 1f : 0f);
-            st.legs -= surface * (1.2f - Limbs.effectiveControl(chakra.controlNow(), true)) * more;
+            st.legs -= StanceEffects.surface(st, surface * (1.2f - Limbs.effectiveControl(chakra.controlNow(), true)) * more); // Змея платит первой
         }
-        if (st.charging) {
+        if (st.charging && !fillsTorso(p, st) && !defaultStance(p)) {
+            fillStance(p, chakra, st);
+        } else if (st.charging) {
             boolean torso = fillsTorso(p, st);
             float room = torso ? cap - st.torso : legCap - st.legs, rate = torso ? Limbs.fillRate(chakra.controlNow()) * (st.wounds[Taijutsu.TORSO] >= 1f ? 0f : 1f - st.wounds[Taijutsu.TORSO]) : legFill(p, chakra, st);
             // Ноги стоят дешевле: движение не должно съедать запас за несколько прыжков.
@@ -153,8 +156,8 @@ public final class Mobility {
                 if (moving) chakra.trainSpeed(SPEED_RUN);
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 if (p.level().getGameTime() > st.hopUntil) {
-                    st.legs -= 0.25f * share;
-                    Exhaustion.tire(chakra, Exhaustion.RUN_TIRE);
+                    st.legs -= StanceEffects.run(p, st, 0.25f * share); // Лошадь платит первой
+                    Exhaustion.tire(chakra, Exhaustion.RUN_TIRE * StanceEffects.runTire(p));
                 }
             } else if (speed.hasModifier(SPRINT_ID)) {
                 speed.removeModifier(SPRINT_ID);
@@ -165,6 +168,45 @@ public final class Mobility {
         st.torso = Math.max(0f, Math.min(cap, st.torso));
         broadcastPose(p, st);
         broadcastBody(p, st);
+    }
+
+    /** Стойка по умолчанию (один Тигр): R наполняет ноги, Shift + R — туловище, всё как до 0.9. */
+    static boolean defaultStance(ServerPlayer p) {
+        java.util.List<HandSeal> s = StanceServer.stance(p);
+        return s.size() == 1 && s.get(0) == HandSeal.TIGER;
+    }
+
+    /**
+     * R наполняет стойку (План 0.9.0, этап 1): поток делится по печатям, повтор даёт большую долю, полная или раненая насквозь точка отдаёт
+     * свою долю остальным. Тигр течёт со скоростью ног (в воздухе медленнее), остальные — как туловище. В воздухе — только Тигр, Лошадь и Змея.
+     */
+    private static void fillStance(ServerPlayer p, ChakraData chakra, CastState st) {
+        java.util.List<HandSeal> stance = StanceServer.stance(p);
+        boolean stands = p.onGround() || st.waterWalking || st.wallWalking || st.grabSide > 0 || p.isInWater() || p.onClimbable() || p.isPassenger();
+        int total = 0;
+        for (HandSeal s : HandSeal.values()) if (fills(chakra, st, stance, s, stands)) total += net.chakrajutsu.chakra.Stance.weight(stance, s);
+        if (total == 0) return;
+        float rate = Limbs.fillRate(chakra.controlNow());
+        boolean any = false;
+        for (HandSeal s : HandSeal.values()) {
+            if (!fills(chakra, st, stance, s, stands)) continue;
+            float share = net.chakrajutsu.chakra.Stance.weight(stance, s) / (float) total;
+            float r = (s == HandSeal.TIGER ? legFill(p, chakra, st) : rate * (1f - net.chakrajutsu.chakra.Stance.wound(st, s))) * share;
+            float room = net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - net.chakrajutsu.chakra.Stance.charge(st, s);
+            float cost = net.chakrajutsu.chakra.Stance.cost(s);
+            float got = chakra.drainSpirit(Math.max(0f, Math.min(r, room)) * cost) / cost;
+            net.chakrajutsu.chakra.Stance.add(st, s, got);
+            if (s == HandSeal.BIRD) chakra.trainArt(net.chakrajutsu.chakra.Art.SENSING, got * SENSING_FILL);
+            any |= got > 0f;
+        }
+        if (any && p.level().getGameTime() % 4 == 0)
+            CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.8, p.getZ(), 3, 0.3, 0.5, 0.3, 0.003);
+    }
+
+    /** Течёт ли сейчас чакра в эту печать: она в стойке, не полна, не ранена насквозь, а в воздухе — только Тигр, Лошадь и Змея. */
+    private static boolean fills(ChakraData chakra, CastState st, java.util.List<HandSeal> stance, HandSeal s, boolean stands) {
+        return stance.contains(s) && (stands || net.chakrajutsu.chakra.Stance.air(s)) && net.chakrajutsu.chakra.Stance.wound(st, s) < 1f
+                && net.chakrajutsu.chakra.Stance.charge(st, s) < net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - 0.01f;
     }
 
     /** Мерцание ещё не стало частью тела: двойное нажатие лишь быстро гонит чакру в ноги — на рывок. */
@@ -604,6 +646,7 @@ public final class Mobility {
         float absorb = Math.min(event.getNewDamage() * GUARD_SHARE, st.torso / GUARD_COST);
         event.setNewDamage(event.getNewDamage() - absorb);
         st.torso = Math.max(0f, st.torso - absorb * GUARD_COST);
+        StanceEffects.thorns(p, src, absorb);
         p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8 + (int) Math.min(20f, absorb * 2f), 0.4, 0.5, 0.4, 0.02);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.5f, 1.5f);
     }
@@ -653,10 +696,11 @@ public final class Mobility {
             if (s == observer || s.isSpectator()) continue;
             double dist = s.distanceTo(observer);
             CastState ss = s.getData(ModAttachments.CAST);
-            double radius = senseRadius(st.eyes, own.control(), ss.legs >= Limbs.WALL_MIN, ss.torso >= 1f, ss.hand >= 1f || ss.weapon >= 1f);
+            double radius = senseRadius(st.eyes, own.control(), ss.legs >= Limbs.WALL_MIN, ss.torso >= 1f, ss.hand >= 1f || ss.weapon >= 1f) * StanceEffects.senseMult(observer);
             if (dist > radius) continue;
             float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs / Limbs.LEG_MOVES + ss.torso : 0f)
                     + (ss.handCharging ? Math.max(ss.hand, ss.weapon) : 0f);
+            amount *= StanceEffects.auraMult(s); // Крыса прячет
             if (amount <= 0f) continue;
             feels = true;
             // Чем больше объём и контроль противника относительно своих, тем сильнее давит его чакра.

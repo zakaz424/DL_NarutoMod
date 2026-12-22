@@ -23,6 +23,8 @@ public final class GenomeScreen extends ModMenuScreen {
     private static int marked;
     /** Экран выбора за этот вход уже открывался сам. */
     private static boolean offered;
+    /** Геномы, которые сейчас не выпадают (заглушки): на экране выбора их не отметить. */
+    private static int banned;
 
     GenomeScreen(Screen parent) {
         super(parent, Tab.GENOME);
@@ -31,7 +33,8 @@ public final class GenomeScreen extends ModMenuScreen {
     /** С сервера пришло состояние генома. */
     public static void received(GenomePayload p) {
         ClientState.genomeActive = p.active();
-        ClientState.genomePreferred = p.preferred();
+        ClientState.genomePreferred = p.preferred() & 0xFFFF;
+        banned = p.preferred() >>> 16;
         ClientState.genomeDrawn = p.drawn();
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen instanceof GenomeScreen s) s.rebuildWidgets();
@@ -64,7 +67,8 @@ public final class GenomeScreen extends ModMenuScreen {
                         rebuildWidgets();
                     }).bounds(bx, by, COL - 18, 18)
                     .tooltip(Tooltip.create(k.displayName())).build();
-            b.active = !ClientState.genomeDrawn && ((marked & k.bit()) != 0 || Integer.bitCount(marked) < Genome.PREFERRED_MAX);
+            b.active = !ClientState.genomeDrawn && (banned & k.bit()) == 0 && ((marked & k.bit()) != 0 || Integer.bitCount(marked) < Genome.PREFERRED_MAX);
+            if ((banned & k.bit()) != 0) b.setTooltip(Tooltip.create(Component.translatable("screen.chakrajutsu.genome.stub")));
             addRenderableWidget(b);
         }
         if (!ClientState.genomeDrawn) addRenderableWidget(Button.builder(Component.translatable("screen.chakrajutsu.genome.done"), btn -> {

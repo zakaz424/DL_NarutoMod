@@ -124,7 +124,9 @@ public final class HandStrike {
         }
         // Базовое усиление атаки.
         float k = net.chakrajutsu.chakra.Limbs.controlPower(p.getData(ModAttachments.CHAKRA).controlNow());
-        event.setAmount(event.getAmount() + chakra * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(p.level()));
+        float bonus = chakra * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(p.level());
+        event.setAmount(event.getAmount() + bonus);
+        StanceEffects.hit(StanceEffects.nature(p), p, target, event, bonus); // стихия чакры в руке или оружии
         double dx = p.getX() - target.getX(), dz = p.getZ() - target.getZ();
         target.knockback((KNOCKBACK_BASE + chakra * KNOCKBACK_PER_CHAKRA) * k, dx, dz);
         ServerLevel level = p.serverLevel();
@@ -137,6 +139,8 @@ public final class HandStrike {
 
     /** Сколько урона несёт снаряд сверх обычного — хранится на нём самом. */
     private static final String CHARGE = "chakrajutsu_charge";
+    /** Стихия, с которой пущен заряженный снаряд. */
+    private static final String NATURE = "chakrajutsu_nature";
 
     /** Этим ли оружием пущен снаряд. */
     private static boolean from(ItemStack weapon, AbstractArrow shot) {
@@ -159,6 +163,8 @@ public final class HandStrike {
             more = 0f;
         }
         shot.getPersistentData().putFloat(CHARGE, more);
+        shot.getPersistentData().putInt(NATURE, StanceEffects.nature(p).ordinal());
+        if (StanceEffects.nature(p) == net.chakrajutsu.chakra.Nature.WIND) shot.setDeltaMovement(shot.getDeltaMovement().scale(StanceEffects.throwNature(p)));
         st.weapon = 0f;
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.4f, 1.7f);
     }
@@ -175,9 +181,14 @@ public final class HandStrike {
     public static void onShotHit(LivingIncomingDamageEvent event) {
         if (!(event.getSource().getDirectEntity() instanceof AbstractArrow shot) || !(shot.level() instanceof ServerLevel level)
                 || !shot.getPersistentData().contains(CHARGE)) return;
-        event.setAmount(event.getAmount() + shot.getPersistentData().getFloat(CHARGE));
+        float bonus = shot.getPersistentData().getFloat(CHARGE);
+        event.setAmount(event.getAmount() + bonus);
         shot.getPersistentData().remove(CHARGE);
         LivingEntity target = event.getEntity();
+        if (shot.getOwner() instanceof LivingEntity owner && shot.getPersistentData().contains(NATURE)) {
+            StanceEffects.hit(net.chakrajutsu.chakra.Nature.byId(shot.getPersistentData().getInt(NATURE)), owner, target, event, Math.max(bonus, 2f));
+            shot.getPersistentData().remove(NATURE);
+        }
         level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 14, 0.25, 0.25, 0.25, 0.08);
         level.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.5f, 1.4f);
     }

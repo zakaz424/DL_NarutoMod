@@ -32,7 +32,8 @@ public final class GenomeServer {
     static void sync(ServerPlayer p) {
         Genome g = p.getData(ModAttachments.GENOME);
         p.getData(ModAttachments.CHAKRA).genome(g);
-        PacketDistributor.sendToPlayer(p, new GenomePayload(g.active(), g.preferred(), g.drawn()));
+        // Запрещённые к выпадению — клиенту в старших битах preferred, чтобы экран выбора их не предлагал.
+        PacketDistributor.sendToPlayer(p, new GenomePayload(g.active(), g.preferred() | ServerConfig.genomeBanned() << 16, g.drawn()));
     }
 
     /** Игрок отметил предпочтительные и нажал «Готово». Выпадает только один раз. */
@@ -42,7 +43,7 @@ public final class GenomeServer {
             sync(p);
             return;
         }
-        set(p, g.withDraw(preferred, ServerConfig.genomeCount(), bound -> p.getRandom().nextInt(bound)));
+        set(p, g.withDraw(preferred, ServerConfig.genomeCount(), ServerConfig.genomeBanned(), bound -> p.getRandom().nextInt(bound)));
     }
 
     static void set(ServerPlayer p, Genome g) {
