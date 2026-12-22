@@ -255,7 +255,8 @@ public final class BodyPose {
             // Чтобы лезть по стене, на неё смотрят снизу вверх: эта часть поворота уже сделана взглядом, камера доворачивает
             // только остаток — до «вверх по стене», а не дальше, назад.
             float pitch = camActive ? localPitch : p.getXRot();
-            lift = from < 0 && to >= 0 && to != WallState.CEILING ? Math.max(0f, -pitch) : 0f;
+            // Пол ↔ потолок: наклон зеркалится (WallFrame.pitchAfter), чтобы смотреть туда же, куда до кувырка, — тоже по ходу поворота.
+            lift = from < 0 && to >= 0 && to != WallState.CEILING ? Math.max(0f, -pitch) : WallFrame.pitchAfter(from, to, pitch) - pitch;
             lifted = 0f;
         }
         if (was == to || was >= 0 && to >= 0 && was != WallState.CEILING && to != WallState.CEILING) {
@@ -308,7 +309,10 @@ public final class BodyPose {
 
     /** Горизонтальное направление взгляда в мире. */
     private static Vector3f heading(Player p, Vector3f fallback) {
-        Vector3f d = dir(p.getYRot(), p.getXRot());
+        // По одному yaw: отвесный взгляд вверх (повис под блоком и смотрит на него) не вырождает ось кувырка в «на восток».
+        // Свой игрок на потолке — «вперёд» тела в мире, а не yaw камеры (он при взгляде отвесно в пол не определён).
+        Blend b = p == Minecraft.getInstance().player && camActive ? BLENDS.get(p.getId()) : null;
+        Vector3f d = b != null ? b.frame().transform(WallFrame.flat(localYaw)) : WallFrame.flat(p.getYRot());
         d.y = 0;
         return d.length() < 0.05f ? fallback : d.normalize();
     }
@@ -413,6 +417,12 @@ public final class BodyPose {
         if (p == null) return;
         Blend b = update(p);
         if (b.upright()) {
+            // Последний кадр перехода на пол: недовёрнутый остаток наклона — сразу, и взгляд остаётся тем, что был в камере.
+            if (camActive && lift != 0f && lifted < 1f) {
+                localPitch = Math.max(-90f, Math.min(90f, localPitch + lift * (1f - lifted)));
+                lifted = 1f;
+                face(p, localYaw, localPitch);
+            }
             camActive = false;
             lastMouseX = Double.NaN;
             return;
@@ -424,8 +434,8 @@ public final class BodyPose {
             localPitch = p.getXRot();
         }
         turnByMouse(mc);
-        if (lift > 0f && b.t > lifted) {
-            localPitch = Math.min(90f, localPitch + lift * (b.t - lifted));
+        if (lift != 0f && b.t > lifted) {
+            localPitch = Math.max(-90f, Math.min(90f, localPitch + lift * (b.t - lifted)));
             lifted = b.t;
         }
         Quaternionf f = b.frame();

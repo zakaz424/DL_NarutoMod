@@ -54,6 +54,27 @@ public final class WallFrame {
         return new Quaternionf().rotationAxis(angle, angle > (float) Math.PI - 0.05f ? flip : from.cross(to, new Vector3f()).normalize());
     }
 
+    /** Направление взгляда Minecraft по углам (градусы). */
+    public static Vector3f look(float yaw, float pitch) {
+        double y = Math.toRadians(yaw), p = Math.toRadians(pitch);
+        return new Vector3f((float) (-Math.sin(y) * Math.cos(p)), (float) -Math.sin(p), (float) (Math.cos(y) * Math.cos(p)));
+    }
+
+    /** Ось кувырка пол ↔ потолок: куда смотрит по горизонтали (по одному yaw — не вырождается, даже когда смотрит отвесно вверх). */
+    public static Vector3f flat(float yaw) {
+        return look(yaw, 0f);
+    }
+
+    /**
+     * Наклон взгляда (локальный, относительно тела) после перехода с грани from на to. Пол ↔ потолок — кувырок через бок вокруг
+     * направления взгляда: «вперёд» остаётся впереди, а верх и низ меняются местами. Чтобы взгляд в мире остался прежним (смотрел на
+     * потолок — и стоя на нём смотришь на него же), наклон зеркалится. На стену и с неё — как был.
+     */
+    public static float pitchAfter(int from, int to, float pitch) {
+        boolean flip = from < 0 && to == WallState.CEILING || from == WallState.CEILING && to < 0;
+        return flip ? -pitch : pitch;
+    }
+
     /** Теперь под ступнями грань next; flip — куда он смотрит (ось кувырка пол ↔ потолок). Возвращает грань для камеры. */
     public int update(Entity e, int next, Vector3f flip) {
         long now = e.level().getGameTime();
