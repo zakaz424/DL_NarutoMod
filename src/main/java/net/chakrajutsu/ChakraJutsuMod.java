@@ -21,6 +21,7 @@ public class ChakraJutsuMod {
         net.chakrajutsu.course.ModBlocks.BLOCKS.register(modBus);
         net.chakrajutsu.course.ModBlocks.BLOCK_ENTITIES.register(modBus);
         ModAttachments.ATTACHMENTS.register(modBus);
+        net.chakrajutsu.chakra.ServerConfig.register(container);
         ModEntities.ENTITIES.register(modBus);
         net.chakrajutsu.effect.ModParticles.PARTICLES.register(modBus);
         net.chakrajutsu.item.LegWeights.MATERIALS.register(modBus);

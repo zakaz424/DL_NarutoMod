@@ -23,6 +23,12 @@ public final class ModNetwork {
                 else ClientState.nature = payload.value();
             });
         });
+        registrar.playBidirectional(GenomePayload.TYPE, GenomePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.GenomeServer.onChoose(player, payload.preferred());
+                else net.chakrajutsu.client.GenomeScreen.received(payload);
+            });
+        });
         registrar.playBidirectional(StancePayload.TYPE, StancePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.StanceServer.onStance(player, payload.seals());

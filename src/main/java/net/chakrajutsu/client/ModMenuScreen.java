@@ -15,7 +15,7 @@ import net.minecraft.network.chat.Component;
  */
 public abstract class ModMenuScreen extends Screen {
     enum Tab {
-        CLAN, VIEW, BLOOD, KEYS, TECHNIQUES;
+        CLAN, VIEW, BLOOD, GENOME, KEYS, TECHNIQUES;
 
         Component title() {
             return Component.translatable("screen.chakrajutsu.menu." + name().toLowerCase(Locale.ROOT));
@@ -25,6 +25,7 @@ public abstract class ModMenuScreen extends Screen {
             return switch (this) {
                 case CLAN -> Minecraft.getInstance().getConnection() != null;
                 case TECHNIQUES -> Lotus.active();
+                case GENOME -> GenomeScreen.IN_MENU && Minecraft.getInstance().getConnection() != null;
                 default -> true;
             };
         }
@@ -60,6 +61,7 @@ public abstract class ModMenuScreen extends Screen {
             case CLAN -> new ClanScreen(parent);
             case VIEW -> new ViewScreen(parent);
             case BLOOD -> new BloodScreen(parent);
+            case GENOME -> new GenomeScreen(parent);
             case KEYS -> new ModKeysScreen(new ViewScreen(parent));
             case TECHNIQUES -> new TechniquesScreen(parent);
         };

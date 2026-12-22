@@ -594,6 +594,7 @@ public final class JutsuServer {
         net.chakrajutsu.item.Teeth.sync(p);
         Dojutsu.sync(p);
         StanceServer.sync(p);
+        GenomeServer.sync(p);
         sync(p, p.getData(ModAttachments.CHAKRA), st, true);
     }
 

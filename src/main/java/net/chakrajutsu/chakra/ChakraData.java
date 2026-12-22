@@ -115,6 +115,7 @@ public class ChakraData {
 
     /** Прирост замедляется к пределу (как у ловкости). */
     public void trainArt(Art a, float amount) {
+        amount *= genome.rate(a);
         if (a == Art.SHURIKENJUTSU) trainShuriken(amount);
         else arts[a.ordinal()] = Math.min(1f, arts[a.ordinal()] + amount * (1f - arts[a.ordinal()] * 0.5f));
     }
@@ -128,12 +129,20 @@ public class ChakraData {
 
     public void setWeighted(boolean on) { weighted = on; }
 
+    /** Геном игрока: множители скорости роста навыков. Не сохраняется здесь — кладётся при входе и возрождении (GenomeServer.sync). */
+    private Genome genome = Genome.EMPTY;
+
+    public void genome(Genome g) { genome = g == null ? Genome.EMPTY : g; }
+
+    public Genome genome() { return genome; }
+
     private float gain(float skill) { return weighted ? Access.weightGain(skill) : 1f; }
 
     public float strength() { return strength; }
 
     /** Прирост телесной силы замедляется к пределу (как у ловкости). */
     public void trainStrength(float amount) {
+        amount *= genome.rate(Genome.STRENGTH_CH);
         strength = Math.min(1f, strength + amount * (1f - strength * 0.5f));
     }
 
@@ -143,6 +152,7 @@ public class ChakraData {
 
     /** Прирост сюрикендзюцу замедляется к пределу (как у ловкости). */
     public void trainShuriken(float amount) {
+        // множитель генома уже учтён в trainArt
         shuriken = Math.min(1f, shuriken + amount * (1f - shuriken * 0.5f));
     }
 
@@ -152,6 +162,7 @@ public class ChakraData {
 
     /** Прирост скорости замедляется к пределу (как у контроля и ловкости). */
     public void trainSpeed(float amount) {
+        amount *= genome.rate(Genome.SPEED_CH);
         speed = Math.min(1f, speed + amount * gain(speed) * (1f - speed * 0.5f));
     }
 
@@ -161,6 +172,7 @@ public class ChakraData {
 
     /** Прирост ловкости замедляется к пределу (как у контроля). */
     public void trainAgility(float amount) {
+        amount *= genome.rate(Genome.AGILITY_CH);
         agility = Math.min(1f, agility + amount * gain(agility) * (1f - agility * 0.5f));
     }
 
@@ -215,6 +227,7 @@ public class ChakraData {
     }
 
     public void trainControl(float amount) {
+        amount *= genome.rate(Genome.CONTROL_CH);
         control = Math.min(1f, control + amount * (1f - control * 0.5f));
     }
 
@@ -261,6 +274,7 @@ public class ChakraData {
 
     /** Рост духовного объёма (тренировка техник). */
     public void growSpiritMax(float amount) {
+        amount *= genome.rate(Genome.VOLUME_CH);
         spiritMax = Math.min(SPIRIT_CAP, spiritMax + amount);
     }
 

@@ -1,0 +1,94 @@
+package net.chakrajutsu.client;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.chakrajutsu.chakra.Genome;
+import net.chakrajutsu.network.GenomePayload;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * Геном (chakra.Genome). При первом входе — экран выбора: отмечаешь до Genome.PREFERRED_MAX предпочтительных (у них выше шанс), «Готово» —
+ * сервер бросает выпадение. Потом здесь видно, какие выпали. Метки — куски HudStyle: янтарная — отмечен сейчас, зелёная — активен, тусклая — выключен.
+ * Вкладка в меню K — временно (хозяин: «в будущем уберём»): IN_MENU = false прячет её, экран при первом входе остаётся.
+ */
+public final class GenomeScreen extends ModMenuScreen {
+    /** Показывать ли геном вкладкой в меню K. */
+    static final boolean IN_MENU = true;
+    private static final int COL = 142, ROW = 24;
+    /** Отметки на экране выбора (ещё не отправлены). */
+    private static int marked;
+    /** Экран выбора за этот вход уже открывался сам. */
+    private static boolean offered;
+
+    GenomeScreen(Screen parent) {
+        super(parent, Tab.GENOME);
+    }
+
+    /** С сервера пришло состояние генома. */
+    public static void received(GenomePayload p) {
+        ClientState.genomeActive = p.active();
+        ClientState.genomePreferred = p.preferred();
+        ClientState.genomeDrawn = p.drawn();
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen instanceof GenomeScreen s) s.rebuildWidgets();
+    }
+
+    /** Каждый тик: геном ещё не выпал и экранов нет — один раз за вход открыть выбор. */
+    static void maybeOpen(Minecraft mc) {
+        if (ClientState.genomeDrawn || offered || mc.screen != null || mc.player == null) return;
+        offered = true;
+        marked = 0;
+        mc.setScreen(new GenomeScreen(null));
+    }
+
+    static void reset() {
+        offered = false;
+        marked = 0;
+        ClientState.genomeActive = ClientState.genomePreferred = 0;
+        ClientState.genomeDrawn = true;
+    }
+
+    @Override
+    void fill(int x, int y) {
+        Genome.Kind[] kinds = Genome.Kind.values();
+        for (int i = 0; i < kinds.length; i++) {
+            Genome.Kind k = kinds[i];
+            int bx = x + 22 + (i / 4) * (COL + 8), by = y + 30 + (i % 4) * ROW;
+            Button b = Button.builder(Component.translatable("genome.chakrajutsu." + k.id() + ".short"), btn -> {
+                        if ((marked & k.bit()) != 0) marked &= ~k.bit();
+                        else if (Integer.bitCount(marked) < Genome.PREFERRED_MAX) marked |= k.bit();
+                        rebuildWidgets();
+                    }).bounds(bx, by, COL - 18, 18)
+                    .tooltip(Tooltip.create(k.displayName())).build();
+            b.active = !ClientState.genomeDrawn && ((marked & k.bit()) != 0 || Integer.bitCount(marked) < Genome.PREFERRED_MAX);
+            addRenderableWidget(b);
+        }
+        if (!ClientState.genomeDrawn) addRenderableWidget(Button.builder(Component.translatable("screen.chakrajutsu.genome.done"), btn -> {
+            PacketDistributor.sendToServer(new GenomePayload(0, marked, false));
+            onClose();
+        }).bounds(x + W / 2 - 60, y + 30 + 4 * ROW + 8, 120, 18).build());
+    }
+
+    @Override
+    void paint(GuiGraphics g, int x, int y, int mouseX, int mouseY) {
+        boolean choosing = !ClientState.genomeDrawn;
+        Component head = choosing ? Component.translatable("screen.chakrajutsu.genome.choose", Genome.PREFERRED_MAX) : Component.translatable("screen.chakrajutsu.genome.result");
+        g.drawString(font, head, x + 12, y + 10, INK, false);
+        var ink = HudStyle.on(g);
+        Genome.Kind[] kinds = Genome.Kind.values();
+        for (int i = 0; i < kinds.length; i++) {
+            Genome.Kind k = kinds[i];
+            float px = x + 13 + (i / 4) * (COL + 8), py = y + 39 + (i % 4) * ROW;
+            boolean on = choosing ? (marked & k.bit()) != 0 : (ClientState.genomeActive & k.bit()) != 0;
+            int color = choosing ? (on ? HudStyle.AMBER : HudStyle.CHAKRA) : (on ? HudStyle.GREEN : HudStyle.CHAKRA);
+            HudStyle.point(ink, px, py, 4.5f, HudStyle.rgb(color), -1, 0f, on ? 0.95f : 0.35f, false);
+        }
+        g.flush();
+        if (choosing) g.drawString(font, Component.translatable("screen.chakrajutsu.genome.hint"), x + 12, y + 30 + 4 * ROW + 30, FADED, false);
+        else g.drawString(font, Component.translatable("screen.chakrajutsu.genome.legend"), x + 12, y + 30 + 4 * ROW + 6, FADED, false);
+    }
+}

@@ -142,6 +142,7 @@ public final class ClientEvents {
 
         boolean able = mc.screen == null && !ClientState.faint;
         natureKey(mc, able);
+        GenomeScreen.maybeOpen(mc);
         boolean body = able && ClientSetup.CHAKRA_INFUSE.isDown(), technique = able && ClientSetup.CHAKRA_TECHNIQUE.isDown();
         if (!bodyKey && !techniqueKey) shared = ClientSetup.CHAKRA_INFUSE.getKey().equals(ClientSetup.CHAKRA_TECHNIQUE.getKey());
         if (shared) body = technique = body || technique;
@@ -311,6 +312,7 @@ public final class ClientEvents {
         bodyKey = techniqueKey = eyesKey = wheelLatch = false;
         ClientState.eyes = ClientState.ally = 0f;
         ClientState.nature = 0;
+        GenomeScreen.reset();
         ClientState.stance = net.chakrajutsu.chakra.Stance.ids(net.chakrajutsu.chakra.Stance.DEFAULT);
         NatureWheel.cancel();
         lmbArmed = lmbUsed = altUsed = false;

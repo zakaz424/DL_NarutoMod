@@ -59,6 +59,9 @@ public final class ClientState {
     public static int[] sealUses = new int[HandSeal.values().length];
     /** Природа чакры одним числом, как в chakra.Nature: выбранная и открытые стихии. */
     public static int nature;
+    /** Геном (chakra.Genome): активные и отмеченные маски, выпал ли уже. */
+    public static int genomeActive, genomePreferred;
+    public static boolean genomeDrawn = true;
     /** Боевая стойка: печати по номерам (chakra.Stance). */
     public static java.util.List<Integer> stance = net.chakrajutsu.chakra.Stance.ids(net.chakrajutsu.chakra.Stance.DEFAULT);
     public static int[] jutsuCounts = new int[Jutsu.values().length];
