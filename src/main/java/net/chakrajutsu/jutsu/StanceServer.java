@@ -83,11 +83,14 @@ public final class StanceServer {
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         LiteralArgumentBuilder<CommandSourceStack> element = Commands.literal("element");
-        element.then(Commands.argument("targets", EntityArgument.players())
-                .then(Commands.argument("nature", StringArgumentType.word())
-                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(names(), b))
-                        .then(Commands.literal("on").executes(ctx -> change(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"), StringArgumentType.getString(ctx, "nature"), true)))
-                        .then(Commands.literal("off").executes(ctx -> change(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"), StringArgumentType.getString(ctx, "nature"), false)))));
+        // Каждое слово — свой литерал: так проходят и русские имена (StringArgumentType.word() пускает только латиницу), и all.
+        var targets = Commands.argument("targets", EntityArgument.players());
+        for (String w : Nature.words()) {
+            targets.then(Commands.literal(w)
+                    .then(Commands.literal("on").executes(ctx -> change(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"), w, true)))
+                    .then(Commands.literal("off").executes(ctx -> change(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"), w, false))));
+        }
+        element.then(targets);
         event.getDispatcher().register(Commands.literal("chakrajutsu").requires(s -> s.hasPermission(2)).then(element));
     }
 
@@ -96,15 +99,18 @@ public final class StanceServer {
     }
 
     private static int change(CommandSourceStack src, Collection<ServerPlayer> players, String name, boolean on) {
-        Nature n = java.util.Arrays.stream(Nature.values()).filter(v -> v != Nature.NONE && v.id().equals(name)).findFirst().orElse(null);
-        if (n == null) {
+        List<Nature> all = Nature.parse(name);
+        if (all.isEmpty()) {
             src.sendFailure(Component.translatable("command.chakrajutsu.element.unknown", name, String.join(", ", names())));
             return 0;
         }
         for (ServerPlayer p : players) {
-            p.setData(ModAttachments.NATURE, Nature.setOpen(p.getData(ModAttachments.NATURE), n, on));
+            int packed = p.getData(ModAttachments.NATURE);
+            for (Nature n : all) packed = Nature.setOpen(packed, n, on);
+            p.setData(ModAttachments.NATURE, packed);
             syncNature(p);
-            src.sendSuccess(() -> Component.translatable(on ? "command.chakrajutsu.element.on" : "command.chakrajutsu.element.off", p.getDisplayName(), n.displayName()), true);
+            for (Nature n : all)
+                src.sendSuccess(() -> Component.translatable(on ? "command.chakrajutsu.element.on" : "command.chakrajutsu.element.off", p.getDisplayName(), n.displayName()), true);
         }
         return players.size();
     }

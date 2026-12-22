@@ -105,8 +105,10 @@ final class SealIcons {
         if (ClientState.concentration) return; // руки уже заняты печатью концентрации
         var o = Minecraft.getInstance().options;
         int y = g.guiHeight() - 8 - KeyIcon.HEIGHT;
-        hint(g, o.keyUse, Component.translatable("hint.chakrajutsu.wheel_use"), y);
-        hint(g, o.keyAttack, Component.translatable(armed ? "hint.chakrajutsu.wheel_attack_weapon" : "hint.chakrajutsu.wheel_attack"), y - KeyIcon.HEIGHT - 10);
+        // ПКМ на Обезьяне с оружием в руке — заряд оружия, иначе печать концентрации; ЛКМ — печать Конфронтации (стойка).
+        boolean monkey = armed && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal();
+        hint(g, o.keyUse, Component.translatable(monkey ? "hint.chakrajutsu.wheel_use_weapon" : "hint.chakrajutsu.wheel_use"), y);
+        hint(g, o.keyAttack, Component.translatable("hint.chakrajutsu.wheel_attack_stance"), y - KeyIcon.HEIGHT - 10);
     }
 
     private static void hint(GuiGraphics g, KeyMapping key, Component text, int y) {

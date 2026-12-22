@@ -1,4 +1,6 @@
 {
+  "hint.chakrajutsu.wheel_attack_stance": "Click: stance (Confrontation)",
+  "hint.chakrajutsu.wheel_use_weapon": "Hold: chakra into the weapon",
   "genome.chakrajutsu.control.short": "Control",
   "genome.chakrajutsu.vitality.short": "Health",
   "genome.chakrajutsu.sage.short": "Natural energy",
@@ -31,7 +33,7 @@
   "screen.chakrajutsu.genome.done": "Done",
   "screen.chakrajutsu.genome.choose": "Mark up to %s preferred genomes",
   "screen.chakrajutsu.genome.result": "Your genome: green ones are active",
-  "screen.chakrajutsu.genome.hint": "Marked ones are likelier to come up, not certain. One side of a pair",
+  "screen.chakrajutsu.genome.hint": "Ringed: x2 chance, others x1.5. One per pair",
   "screen.chakrajutsu.genome.legend": "Hover a genome: what grows faster, what slower",
   "config.chakrajutsu.genome_count": "Active genomes of a new character",
   "hud.chakrajutsu.stance": "Stance",

@@ -125,6 +125,7 @@ final class AimJump {
      * чакру или −1, если цели нет или до неё не долететь.
      */
     static float start(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
+        if (!StanceMove.tiger()) return -1f; // прыжок на цель (уступ, стена, перекладина, кунай) — от Тигра
         Plan found = find(p, kind, legs, reach, speed);
         if (found == null) return -1f;
         found = astray(p, found, kind, legs);
@@ -222,6 +223,7 @@ final class AimJump {
 
     /** Значок видно и до нажатия, стоит навести прицел: able — рывок доступен прямо сейчас. */
     static void look(LocalPlayer p, boolean able, float legs, double reach, double speed) {
+        able &= StanceMove.tiger(); // на блок и к кунаю — от Тигра
         if (!able || plan != null) near = null;
         else if (p.tickCount % 2 == 0) {
             Plan found = find(p, Kind.KUNAI, legs, reach, speed);

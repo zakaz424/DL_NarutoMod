@@ -25,7 +25,7 @@ public final class ModNetwork {
         });
         registrar.playBidirectional(GenomePayload.TYPE, GenomePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.GenomeServer.onChoose(player, payload.preferred());
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.GenomeServer.onChoose(player, payload.preferred(), payload.active() - 1); // с клиента active — номер главного + 1
                 else net.chakrajutsu.client.GenomeScreen.received(payload);
             });
         });

@@ -109,12 +109,33 @@ public final class Stance {
 
     /** Старая ли это точка (её чакра лежит в legs, torso, hand или eyes, и всё прежнее работает от неё). */
     public static boolean legacy(HandSeal s) {
-        return s == HandSeal.TIGER || s == HandSeal.DOG || s == HandSeal.MONKEY || s == HandSeal.BIRD;
+        // Лошадь, как и Тигр, льёт в ноги: на этой чакре держится всё движение (хозяин 22.12: Тигр и Лошадь оба дают прыжки на чакре).
+        return s == HandSeal.TIGER || s == HandSeal.HORSE || s == HandSeal.DOG || s == HandSeal.MONKEY || s == HandSeal.BIRD;
+    }
+
+    /** Движение от стойки (хозяин 22.12). Темп (разгон, окна отскока, инерция) — Лошадь. */
+    public static boolean tempo(List<HandSeal> stance) {
+        return stance.contains(HandSeal.HORSE);
+    }
+
+    /** Рывки к врагу, за спину, на блок, к кунаю и рывки R в воздухе — Тигр. */
+    public static boolean dashes(List<HandSeal> stance) {
+        return stance.contains(HandSeal.TIGER);
+    }
+
+    /** Прыжки на чакре — Тигр или Лошадь (без них ногам чакры не налить). */
+    public static boolean chakraJumps(List<HandSeal> stance) {
+        return stance.contains(HandSeal.TIGER) || stance.contains(HandSeal.HORSE);
+    }
+
+    /** Тигр без Лошади: сразу наибольшая скорость, дороже. */
+    public static boolean tigerAlone(List<HandSeal> stance) {
+        return stance.contains(HandSeal.TIGER) && !stance.contains(HandSeal.HORSE);
     }
 
     public static float charge(CastState st, HandSeal s) {
         return switch (s) {
-            case TIGER -> st.legs;
+            case TIGER, HORSE -> st.legs;
             case DOG -> st.torso;
             case MONKEY -> st.hand;
             case BIRD -> st.eyes;
@@ -124,7 +145,7 @@ public final class Stance {
 
     public static void add(CastState st, HandSeal s, float v) {
         switch (s) {
-            case TIGER -> st.legs += v;
+            case TIGER, HORSE -> st.legs += v;
             case DOG -> st.torso += v;
             case MONKEY -> st.hand += v;
             case BIRD -> st.eyes += v;
@@ -135,8 +156,8 @@ public final class Stance {
     public static float capacity(ChakraData c, List<HandSeal> stance, HandSeal s) {
         float base = switch (s) {
             case BIRD -> Limbs.eyeCapacity(c.control(), c.art(Art.SENSING));
-            case TIGER -> Limbs.legCapacity(c.control());
-            case HORSE, SNAKE -> Limbs.legCapacity(c.control()) / 2f;
+            case TIGER, HORSE -> Limbs.legCapacity(c.control());
+            case SNAKE -> Limbs.legCapacity(c.control()) / 2f;
             default -> Limbs.capacity(c.control());
         };
         return legacy(s) ? base : base * (1f + REPEAT_CAP * Math.max(0, weight(stance, s) - 1));

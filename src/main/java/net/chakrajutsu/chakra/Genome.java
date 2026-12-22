@@ -13,7 +13,7 @@ import net.minecraft.network.chat.Component;
  * сильная сторона растёт вдвое быстрее, слабая — вдвое медленнее.
  *
  * При первом входе игрок отмечает несколько предпочтительных геномов (не больше PREFERRED_MAX). Потом из восьми выпадает ServerConfig.genomeCount
- * активных: у отмеченных шанс выше в PREFERRED_WEIGHT раз, но без гарантии. Остальные выключены. Переиграть — только через Бога Смерти
+ * активных: у главного отмеченного шанс выше вдвое, у двух других — в полтора раза (концепт, «Стартовый набор»), но без гарантии. Остальные выключены. Переиграть — только через Бога Смерти
  * или Путь Ада (В46), пока — командой оператора.
  *
  * Кеккей генкай и вторая стихия — пока заглушки: их сильная сторона ничего не даёт, кеккей генкай не выдаётся, штрафа к здоровью нет.
@@ -73,7 +73,9 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         return (mask >>> PAIRS | mask << PAIRS) & ALL;
     }
     /** Сколько геномов можно отметить предпочтительными и во сколько раз у них выше шанс выпасть. Числа не из концепта — легко поменять. */
-    public static final int PREFERRED_MAX = 3, PREFERRED_WEIGHT = 3;
+    public static final int PREFERRED_MAX = 3;
+    /** Веса выпадения: главный отмеченный ×2, другие отмеченные ×1,5, остальные ×1 (в целых: 4, 3, 2). */
+    public static final int MAIN_WEIGHT = 4, EXTRA_WEIGHT = 3, BASE_WEIGHT = 2;
     /** Сильная сторона растёт вдвое быстрее, слабая — вдвое медленнее (В47, ответ хозяина 1). */
     public static final float STRONG = 2f, WEAK = 0.5f;
     /** «Интеллект» ускоряет всё обучение, «Запретные» замедляют всё, кроме запретного. Насколько — в концепте нет; легко поменять. */
@@ -110,13 +112,22 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         return out;
     }
 
-    /** Выпадение: count геномов из восьми без повторов, у отмеченных вес PREFERRED_WEIGHT, у прочих 1. rnd(bound) — случайное от 0 до bound−1. */
+    /** Выпадение: count геномов без повторов, главный — первый отмеченный. rnd(bound) — случайное от 0 до bound−1. */
     public static int draw(int preferred, int count, IntUnaryOperator rnd) {
         return draw(preferred, count, 0, rnd);
     }
 
-    /** То же, но геномы из маски banned не выпадают (заглушки). Из пары выпадает только одна сторона, иначе они обнулятся. Не больше, чем осталось пар. */
+    /** Главный по умолчанию: первый отмеченный по порядку (-1 — нет отмеченных). */
+    public static int firstMarked(int preferred) {
+        return preferred == 0 ? -1 : Integer.numberOfTrailingZeros(preferred);
+    }
+
     public static int draw(int preferred, int count, int banned, IntUnaryOperator rnd) {
+        return draw(preferred, firstMarked(preferred), count, banned, rnd);
+    }
+
+    /** То же, но геномы из маски banned не выпадают (заглушки). Из пары выпадает только одна сторона, иначе они обнулятся. Не больше, чем осталось пар. */
+    public static int draw(int preferred, int main, int count, int banned, IntUnaryOperator rnd) {
         int pairs = 0;
         for (int i = 0; i < PAIRS; i++) if ((banned & (1 << i)) == 0 || (banned & (1 << (i + PAIRS))) == 0) pairs++;
         count = Math.max(0, Math.min(pairs, count));
@@ -124,12 +135,12 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         for (int picked = 0; picked < count; picked++) {
             int closed = out | mirrors(out) | banned;
             int total = 0;
-            for (Kind k : Kind.values()) if ((closed & k.bit()) == 0) total += weight(preferred, k);
+            for (Kind k : Kind.values()) if ((closed & k.bit()) == 0) total += weight(preferred, main, k);
             if (total <= 0) break;
             int roll = rnd.applyAsInt(total);
             for (Kind k : Kind.values()) {
                 if ((closed & k.bit()) != 0) continue;
-                roll -= weight(preferred, k);
+                roll -= weight(preferred, main, k);
                 if (roll < 0) {
                     out |= k.bit();
                     break;
@@ -139,14 +150,20 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         return out;
     }
 
-    private static int weight(int preferred, Kind k) {
-        return (preferred & k.bit()) != 0 ? PREFERRED_WEIGHT : 1;
+    private static int weight(int preferred, int main, Kind k) {
+        return (preferred & k.bit()) == 0 ? BASE_WEIGHT : k.ordinal() == main ? MAIN_WEIGHT : EXTRA_WEIGHT;
     }
 
     /** Отметил предпочтения — геном выпал. */
     public Genome withDraw(int preferredMask, int count, int banned, IntUnaryOperator rnd) {
+        return withDraw(preferredMask, -1, count, banned, rnd);
+    }
+
+    /** main — номер главного отмеченного; не из отмеченных — главным становится первый отмеченный. */
+    public Genome withDraw(int preferredMask, int main, int count, int banned, IntUnaryOperator rnd) {
         int pref = trimPreferred(preferredMask & ~banned);
-        return new Genome(draw(pref, count, banned, rnd), pref, true, kekkeiGenkai);
+        if (main < 0 || main >= Kind.values().length || (pref & (1 << main)) == 0) main = firstMarked(pref);
+        return new Genome(draw(pref, main, count, banned, rnd), pref, true, kekkeiGenkai);
     }
 
     /** Команда оператора: включённый геном выключает своё зеркало. */

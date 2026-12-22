@@ -26,6 +26,27 @@ public enum Nature {
         return name().toLowerCase(Locale.ROOT);
     }
 
+    /** Русские имена для команды (/chakrajutsu element ... огонь on): буквы Brigadier разбирает как отдельные слова-литералы. */
+    private static final String[] RU = {"", "огонь", "ветер", "молния", "земля", "вода"};
+
+    /** Слово команды: id (fire), русское имя (огонь) или all — все пять. Пустой список — не узнал. */
+    public static java.util.List<Nature> parse(String word) {
+        String w = word.toLowerCase(Locale.ROOT);
+        if (w.equals("all") || w.equals("все")) return java.util.List.of(FIRE, WIND, LIGHTNING, EARTH, WATER);
+        for (Nature n : VALUES) if (n != NONE && (n.id().equals(w) || RU[n.ordinal()].equals(w))) return java.util.List.of(n);
+        return java.util.List.of();
+    }
+
+    /** Все слова, которые понимает команда. */
+    public static java.util.List<String> words() {
+        java.util.List<String> out = new java.util.ArrayList<>(java.util.List.of("all", "все"));
+        for (Nature n : VALUES) if (n != NONE) {
+            out.add(n.id());
+            out.add(RU[n.ordinal()]);
+        }
+        return out;
+    }
+
     public Component displayName() {
         return Component.translatable("nature.chakrajutsu." + id());
     }

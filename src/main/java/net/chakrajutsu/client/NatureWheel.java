@@ -21,7 +21,7 @@ public final class NatureWheel {
     /** Пять стихий по кругу, начиная сверху, по часовой: огонь, ветер, молния, земля, вода. */
     private static final Nature[] AROUND = {Nature.FIRE, Nature.WIND, Nature.LIGHTNING, Nature.EARTH, Nature.WATER};
     /** Радиус круга стихий и метки в пикселях интерфейса; ближе CENTER (доля радиуса) к середине — обычная чакра. */
-    private static final float RADIUS = 58f, MARK = 8f, CENTER = 0.45f, CURSOR_LIMIT = 1.3f;
+    private static final float RADIUS = 58f, MARK = 12f, HEX = 24f, CENTER = 0.45f, CURSOR_LIMIT = 1.3f;
 
     private static boolean active;
     private static long openedAt;
@@ -88,16 +88,24 @@ public final class NatureWheel {
         float appear = HudStyle.pop(now - openedAt), cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f;
         int open = Nature.open(ClientState.nature);
         Nature selected = Nature.selected(ClientState.nature);
-        var ink = HudStyle.on(g);
+        // Шестиугольники с иероглифами (хозяин 22.12): 気 обычная чакра, 火 огонь, 風 ветер, 雷 молния, 土 земля, 水 вода — свой цвет у каждой.
         for (int i = -1; i < AROUND.length; i++) {
             Nature n = i < 0 ? Nature.NONE : AROUND[i];
             double a = -Math.PI / 2 + i * Math.PI * 2 / AROUND.length;
             float x = i < 0 ? cx : cx + (float) Math.cos(a) * RADIUS, y = i < 0 ? cy : cy + (float) Math.sin(a) * RADIUS;
             boolean free = Nature.isOpen(open, n), hover = n == hovered;
-            int color = hover ? free ? HudStyle.AMBER : HudStyle.RED : HudStyle.CHAKRA;
-            float alpha = appear * (free ? 0.95f : 0.35f);
-            HudStyle.point(ink, x, y, MARK * (hover ? 1.15f : 1f), HudStyle.rgb(color), -1, 0f, alpha, false);
-            if (n == selected) HudStyle.ring(ink, x, y, MARK * 2.9f, HudStyle.rgb(HudStyle.GREEN), 0.9f * appear);
+            float size = HEX * (hover ? 1.15f : 1f);
+            HudStyle.image(g, hex(n), x - size / 2f, y - size / 2f, size, size, appear * (free ? 0.95f : 0.35f), false);
+        }
+        g.flush();
+        var ink = HudStyle.on(g);
+        for (int i = -1; i < AROUND.length; i++) {
+            Nature n = i < 0 ? Nature.NONE : AROUND[i];
+            double a = -Math.PI / 2 + i * Math.PI * 2 / AROUND.length;
+            float x = i < 0 ? cx : cx + (float) Math.cos(a) * RADIUS, y = i < 0 ? cy : cy + (float) Math.sin(a) * RADIUS;
+            boolean free = Nature.isOpen(open, n);
+            if (n == hovered) HudStyle.ring(ink, x, y, HEX * 1.25f, HudStyle.rgb(free ? HudStyle.AMBER : HudStyle.RED), 0.85f * appear);
+            if (n == selected) HudStyle.ring(ink, x, y, HEX * 1.45f, HudStyle.rgb(HudStyle.GREEN), 0.9f * appear);
         }
         g.flush();
         // Подписи — под метками, у центра тоже.
@@ -112,6 +120,14 @@ public final class NatureWheel {
         // Виртуальный курсор.
         HudStyle.point(ink, cx + (float) vx * RADIUS, cy + (float) vy * RADIUS, 2.5f, HudStyle.rgb(HudStyle.CHAKRA_LIGHT), -1, 0f, 0.8f * appear, false);
         g.flush();
+    }
+
+    private static final net.minecraft.resources.ResourceLocation[] HEXES = new net.minecraft.resources.ResourceLocation[Nature.values().length];
+
+    /** Текстура шестиугольника стихии (textures/gui/nature/<id>.png, 32×32, иероглиф нарисован пикселями — шрифт игры CJK может не знать). */
+    static net.minecraft.resources.ResourceLocation hex(Nature n) {
+        if (HEXES[n.ordinal()] == null) HEXES[n.ordinal()] = net.chakrajutsu.ChakraJutsuMod.id("textures/gui/nature/" + n.id() + ".png");
+        return HEXES[n.ordinal()];
     }
 
     private NatureWheel() {}

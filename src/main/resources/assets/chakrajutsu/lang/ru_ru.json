@@ -1,4 +1,6 @@
 {
+  "hint.chakrajutsu.wheel_attack_stance": "Нажать: стойка (Конфронтация)",
+  "hint.chakrajutsu.wheel_use_weapon": "Держать: чакра в оружие",
   "genome.chakrajutsu.control.short": "Контроль",
   "genome.chakrajutsu.vitality.short": "Здоровье",
   "genome.chakrajutsu.sage.short": "Природная энергия",
@@ -31,7 +33,7 @@
   "screen.chakrajutsu.genome.done": "Готово",
   "screen.chakrajutsu.genome.choose": "Отметь до %s предпочтительных геномов",
   "screen.chakrajutsu.genome.result": "Твой геном: зелёные — активные",
-  "screen.chakrajutsu.genome.hint": "У отмеченных выше шанс выпасть, но не наверняка. Из пары — одна сторона",
+  "screen.chakrajutsu.genome.hint": "В кольце — главный, шанс ×2, другие ×1,5. Из пары одна",
   "screen.chakrajutsu.genome.legend": "Наведи на геном: что растёт быстрее, что медленнее",
   "config.chakrajutsu.genome_count": "Активных геномов у нового персонажа",
   "hud.chakrajutsu.stance": "Стойка",

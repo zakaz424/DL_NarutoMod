@@ -24,7 +24,8 @@ final class JumpGhost {
 
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || ClientState.hudOff || !ClientConfig.Switch.JUMP_GHOST.on()) {
+        // Без заряженной Птицы в стойке призрачного прицела нет (хозяин 22.12).
+        if (mc.player == null || mc.options.hideGui || ClientState.hudOff || !ClientConfig.Switch.JUMP_GHOST.on() || !StanceMove.bird()) {
             way = 0f;
             spot = null;
             return;

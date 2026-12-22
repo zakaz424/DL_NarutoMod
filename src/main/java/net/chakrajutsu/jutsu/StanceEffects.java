@@ -132,11 +132,16 @@ public final class StanceEffects {
         return 1f + MONKEY_THROW * power(p, HandSeal.MONKEY);
     }
 
-    /** Бег: сколько из траты ног берёт Лошадь; возвращает остаток для ног. */
+    /** Тигр без Лошади: прыжки и рывки сразу на наибольшей скорости, но во столько раз дороже. */
+    public static final float TIGER_COST = 1.3f;
+
+    static float tigerCost(ServerPlayer p) {
+        return Stance.tigerAlone(stance(p)) ? TIGER_COST : 1f;
+    }
+
+    /** Бег: Лошадь теперь льёт в те же ноги (Stance.charge), отдельного запаса у неё нет — всё платят ноги. */
     static float run(ServerPlayer p, CastState st, float cost) {
-        float horse = Math.min(cost, st.points[HandSeal.HORSE.ordinal()]);
-        st.points[HandSeal.HORSE.ordinal()] -= horse;
-        return cost - horse;
+        return cost;
     }
 
     static float runTire(ServerPlayer p) {

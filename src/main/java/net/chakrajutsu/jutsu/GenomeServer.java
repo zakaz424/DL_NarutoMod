@@ -37,13 +37,13 @@ public final class GenomeServer {
     }
 
     /** Игрок отметил предпочтительные и нажал «Готово». Выпадает только один раз. */
-    public static void onChoose(ServerPlayer p, int preferred) {
+    public static void onChoose(ServerPlayer p, int preferred, int main) {
         Genome g = p.getData(ModAttachments.GENOME);
         if (g.drawn()) {
             sync(p);
             return;
         }
-        set(p, g.withDraw(preferred, ServerConfig.genomeCount(), ServerConfig.genomeBanned(), bound -> p.getRandom().nextInt(bound)));
+        set(p, g.withDraw(preferred, main, ServerConfig.genomeCount(), ServerConfig.genomeBanned(), bound -> p.getRandom().nextInt(bound)));
     }
 
     static void set(ServerPlayer p, Genome g) {

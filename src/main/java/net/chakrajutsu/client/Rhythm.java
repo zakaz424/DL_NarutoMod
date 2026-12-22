@@ -128,6 +128,7 @@ public final class Rhythm {
 
     /** Разгон сейчас: во столько раз быстрее прыжок, рывок и падение. */
     static double pace() {
+        if (combo > 0 && !StanceMove.horse()) return STACK[STACK.length - 1]; // Тигр без Лошади: сразу наибольшая скорость, без разгона
         return combo == 0 ? 1.0 : STACK[Math.min(combo, STACK.length) - 1];
     }
 
@@ -138,7 +139,7 @@ public final class Rhythm {
 
     /** Полёт на чакре разгоняется сам, понемногу, до следующей ступени; share — с какой силой. Возвращает, во сколько раз он ускорился за тик. */
     static double grow(double share) {
-        if (!grows || combo == 0) return 1;
+        if (!grows || combo == 0 || !StanceMove.horse()) return 1;
         double full = STACK[Math.min(combo + 1, STACK.length) - 1] / pace(), was = grown;
         if (was >= full) return 1;
         grown = Math.min(full, was + share * (landing > 0 ? (full - was) / landing : (full - 1) / GROW_TICKS));
@@ -172,6 +173,7 @@ public final class Rhythm {
 
     /** Во сколько раз следующий прыжок или рывок быстрее обычного, если сделать его сейчас; ничего не меняет (JumpGhost). */
     static double nextPace() {
+        if (!StanceMove.horse()) return STACK[STACK.length - 1];
         return STACK[Math.min(combo + 1, STACK.length) - 1];
     }
 
@@ -193,6 +195,7 @@ public final class Rhythm {
 
     /** Во сколько раз разгонится сам собой полёт следующего прыжка или рывка (grow). */
     static double nextGrow() {
+        if (!StanceMove.horse()) return 1;
         return STACK[Math.min(combo + 2, STACK.length) - 1] / nextPace();
     }
 
@@ -358,7 +361,8 @@ public final class Rhythm {
     private static final float TEMPO_FROM = 1f;
 
     static boolean able() {
-        return net.chakrajutsu.chakra.Rank.controlScale(ClientState.speed) >= TEMPO_FROM;
+        // Темп (окна отскока, разгон по цепочке) — только с Лошадью в стойке.
+        return net.chakrajutsu.chakra.Rank.controlScale(ClientState.speed) >= TEMPO_FROM && StanceMove.horse();
     }
 
     static boolean tempo() {

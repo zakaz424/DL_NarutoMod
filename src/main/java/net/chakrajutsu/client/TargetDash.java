@@ -129,6 +129,7 @@ final class TargetDash {
     /** Есть ли противник под прицелом и свободный путь к месту рядом с ним не длиннее range. */
     static boolean find(LocalPlayer p, double range, boolean behind) {
         plan = null;
+        if (!StanceMove.tiger()) return false; // рывки к врагу и за спину — от Тигра
         // Глядя вниз, луч длиннее: спуск рывку почти даром (Reach.cost).
         LivingEntity e = Targeting.aimed(p, range * (1 + Math.max(0, -p.getLookAngle().y)) + Targeting.GAP);
         if (e == null && SealWheel.active()) {

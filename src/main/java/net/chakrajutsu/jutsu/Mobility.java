@@ -191,7 +191,7 @@ public final class Mobility {
         for (HandSeal s : HandSeal.values()) {
             if (!fills(p, chakra, st, stance, s, stands)) continue;
             float share = net.chakrajutsu.chakra.Stance.weight(stance, s) / (float) total;
-            float r = (s == HandSeal.TIGER ? legFill(p, chakra, st) : rate * (1f - net.chakrajutsu.chakra.Stance.wound(st, s))) * share;
+            float r = (s == HandSeal.TIGER || s == HandSeal.HORSE ? legFill(p, chakra, st) : rate * (1f - net.chakrajutsu.chakra.Stance.wound(st, s))) * share;
             // Обезьяна с оружием в руке наполняет оружие (как печать руки до 0.9), с пустой рукой — ладонь.
             net.minecraft.world.item.ItemStack weapon = s == HandSeal.MONKEY ? HandStrike.weapon(p) : net.minecraft.world.item.ItemStack.EMPTY;
             if (!weapon.isEmpty() && st.weaponStack != weapon) {
@@ -213,6 +213,7 @@ public final class Mobility {
 
     /** Течёт ли сейчас чакра в эту печать: она в стойке, не полна, не ранена насквозь, а в воздухе — только Тигр, Лошадь и Змея. */
     private static boolean fills(ServerPlayer p, ChakraData chakra, CastState st, java.util.List<HandSeal> stance, HandSeal s, boolean stands) {
+        if (s == HandSeal.HORSE && stance.contains(HandSeal.TIGER)) return false; // одни ноги: с Тигром их наполняет он, Лошадь не удваивает поток
         return stance.contains(s) && (stands || net.chakrajutsu.chakra.Stance.air(s)) && net.chakrajutsu.chakra.Stance.wound(st, s) < 1f
                 && (s == HandSeal.MONKEY && !HandStrike.weapon(p).isEmpty() ? st.weapon : net.chakrajutsu.chakra.Stance.charge(st, s))
                 < net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - 0.01f;
@@ -287,6 +288,9 @@ public final class Mobility {
         boolean pours = st.handCharging && !st.infusing && !st.charging && (legacy || !weapon.isEmpty()), arms = pours && !weapon.isEmpty();
         // Обезьяна в стойке держит заряд оружия, пока оно в руке: кунай не гаснет сразу, а утекает, как ладонь.
         boolean monkey = !weapon.isEmpty() && st.weaponStack == weapon && !defaultStance(p) && StanceServer.stance(p).contains(HandSeal.MONKEY);
+        // Обезьяна держит на Shift за стену и потолок, пока в ладони есть чакра: полной хватает на два обычных зацепа (ловкость и сила продлевают).
+        if (st.grabSide > 0 && StanceServer.stance(p).contains(HandSeal.MONKEY))
+            st.hand -= cap / (2f * net.chakrajutsu.chakra.Access.hangTicks(chakra.agility(), chakra.strength()));
         if (arms && st.weaponStack != weapon) { // взял заряжать другое, пока прежнее в другой руке
             st.weapon = 0f;
             st.weaponStack = weapon;
@@ -642,7 +646,7 @@ public final class Mobility {
         // Отскок в ритме бесплатный: пока летит, и бег чакру не тратит.
         st.hopUntil = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.level().getGameTime() + 45 : 0;
         st.hopY = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.getY() : Double.NaN;
-        float taken = Math.max(0f, Math.min(used, st.legs));
+        float taken = Math.max(0f, Math.min(used * StanceEffects.tigerCost(p), st.legs)); // Тигр без Лошади: сразу наибольшая скорость, но дороже
         st.legs -= taken;
         Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);
         p.resetFallDistance();

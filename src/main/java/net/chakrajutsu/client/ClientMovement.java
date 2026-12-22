@@ -58,6 +58,8 @@ public final class ClientMovement {
     private static final int SLIP_MARK = 12, SLIP_COOLDOWN = 10;
     /** Зацеп за стену в воздухе: сторона стены (Direction 2D), −1 — нет; сколько тиков висит. Тело вертикально. */
     private static int grabSide = -1, grabTicks;
+    /** Без заряженной Обезьяны висит на Shift столько тиков (0,5 с), потом соскальзывает. */
+    static final int GRAB_SLIP = 10;
     /** Зацеп за уступ (верхний край стены, сверху можно встать): верх стены; взбирание — откуда, куда, сколько тиков. */
     private static boolean ledge;
     private static double ledgeTop;
@@ -344,7 +346,7 @@ public final class ClientMovement {
         if (dashLeft > 0) Momentum.flying();
         else if (aimed || AimJump.active() || TargetDash.active() || held() || Rhythm.focusing() || Rhythm.clinging() || Rhythm.queued()
                 || !water && (p.isInWater() || p.isInLava()) || p.isFallFlying() || p.onClimbable() || ClientState.horror) Momentum.busy(on);
-        else if (slideLeft <= 0) Momentum.tick(p, planned, pace, flew && !diving && !AimJump.resting(), on, legs());
+        else if (slideLeft <= 0) Momentum.tick(p, planned, pace, flew && !diving && !AimJump.resting() && StanceMove.horse(), on, legs()); // инерция — часть темпа: с Лошадью
         tickDry(p, on);
         if (on) diving = false;
         MoveAnim.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || p.isInWater() && !water || p.isFallFlying() || Lotus.active(),
@@ -1025,7 +1027,7 @@ public final class ClientMovement {
     private static boolean kunaiFree(LocalPlayer p) {
         return airDashDelay <= 0 && !p.onGround() && !water && !held() && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && !AimJump.active()
                 && !TargetDash.active() && !Rhythm.committed() && !Rhythm.holding() && !ClientEvents.claimed() && !KunaiStance.guards(p) && !AirCam.active(p)
-                && !Duel.active() && !ClientState.horror && !ClientState.faint && AirDash.left() > 0 && part() >= Limbs.BOOST_MIN;
+                && !Duel.active() && !ClientState.horror && !ClientState.faint && AirDash.left() > 0 && part() >= Limbs.BOOST_MIN && StanceMove.tiger();
     }
 
     private static boolean airToKunai(LocalPlayer p) {
@@ -1374,9 +1376,9 @@ public final class ClientMovement {
         }
         boolean up = o.keyShift.isDown(), stands = (p.onGround() || water) && wallSide < 0 && legs >= Limbs.BOOST_MIN;
         boolean ready = (up || o.keySprint.isDown()) && stands && !SealWheel.active();
-        boolean airs = !p.onGround() && !water && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
+        boolean airs = !p.onGround() && !water && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0 && StanceMove.tiger();
         double reach = airs ? dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) : dashReach(p, legs); // на лету бег рывок не удлиняет
-        boolean rush = ready && !up || ClientEvents.charging() && !p.onGround() && !water && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0;
+        boolean rush = ready && !up || ClientEvents.charging() && !p.onGround() && !water && !held() && legs >= Limbs.BOOST_MIN && AirDash.left() > 0 && StanceMove.tiger();
         // Рывок придётся к противнику: место, где встанет, искрит; уступ при этом не светится.
         // Руки складывают печати — рывок к противнику всё равно доступен: он светится, а с зажатым Ctrl искрит и место.
         boolean seals = SealWheel.active() && stands && !up && !KunaiStance.guards(p);
@@ -2228,7 +2230,8 @@ public final class ClientMovement {
             endGrab(p, p.getDeltaMovement());
             return;
         }
-        if (grabTicks > net.chakrajutsu.chakra.Access.hangTicks(ClientState.agility, ClientState.strength)) {
+        // Обезьяна с зарядом держит, пока в ней есть чакра (сервер её тратит); без неё — быстро соскальзывает.
+        if (grabTicks > (StanceMove.monkey() ? Integer.MAX_VALUE : GRAB_SLIP)) {
             // Руки устали — соскальзывает (и сразу снова не цепляется).
             endGrab(p, new Vec3(0, -0.15, 0));
             wallCooldown = 30;
@@ -2729,7 +2732,7 @@ public final class ClientMovement {
                 && Math.max(planned.length(), Rhythm.tempo() ? Rhythm.speed() : 0) >= Momentum.FROM;
         if (airDashDelay > 0 || AimJump.active() || Rhythm.committed() || ClientEvents.claimed() || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
         float legs = part();
-        if (legs < Limbs.BOOST_MIN) {
+        if (legs < Limbs.BOOST_MIN || !StanceMove.tiger()) { // рывки R в воздухе — от Тигра; без него только падение вниз без чакры
             if (halt) dryDive(p);
             return;
         }

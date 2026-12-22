@@ -8,7 +8,7 @@ import net.chakrajutsu.ChakraJutsuMod;
 
 /**
  * Геном (chakra.Genome). С сервера: active и preferred — маски, drawn — выпал ли уже (нет — клиент показывает экран выбора).
- * С клиента: preferred — отмеченные игроком, остальное не читается.
+ * С клиента: preferred — отмеченные игроком, active — номер главного отмеченного + 1 (0 — нет).
  */
 public record GenomePayload(int active, int preferred, boolean drawn) implements CustomPacketPayload {
     public static final Type<GenomePayload> TYPE = new Type<>(ChakraJutsuMod.id("genome"));
