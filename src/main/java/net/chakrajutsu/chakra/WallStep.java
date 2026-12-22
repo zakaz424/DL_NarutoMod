@@ -76,6 +76,41 @@ public final class WallStep {
         return move;
     }
 
+    /**
+     * Потолок: шаг, после которого под ступнями ничего не останется, а перейти через край некуда (на боковой грани нет места, неровный край
+     * кроны), укорачивается — упирается в край, как присед на краю блока, и скользит вдоль него. Узкую ямку впереди по-прежнему
+     * перешагивает, а где край ведёт на боковую грань — идёт на неё (ClientMovement.turnEdge).
+     */
+    public static Vec3 keepOn(Entity e, Vec3 move) {
+        if (move.lengthSqr() < 1.0E-6 || ceilingAt(e, move) || !ceilingAt(e, Vec3.ZERO)) return move;
+        double len = move.length();
+        Vec3 dir = move.scale(1 / len);
+        for (double d = len; d <= len + GAP; d += 0.05) if (ceilingAt(e, dir.scale(d))) return move; // ямка — перешагнёт
+        if (edgeFrom(e, move)) return move;
+        Vec3 x = new Vec3(move.x, 0, 0), z = new Vec3(0, 0, move.z), along = null;
+        if (Math.abs(move.x) > 1.0E-3 && ceilingAt(e, x)) along = x;
+        if (Math.abs(move.z) > 1.0E-3 && ceilingAt(e, z) && (along == null || Math.abs(move.z) > Math.abs(move.x))) along = z;
+        if (along != null) return along;
+        double lo = 0, hi = 1;
+        for (int i = 0; i < 8; i++) {
+            double mid = (lo + hi) / 2;
+            if (ceilingAt(e, move.scale(mid))) lo = mid;
+            else hi = mid;
+        }
+        return move.scale(lo);
+    }
+
+    /** Найдётся ли переход через край потолка, если шагнуть на by (сам шаг не делается). */
+    public static boolean edgeFrom(Entity e, Vec3 by) {
+        double x = e.getX(), y = e.getY(), z = e.getZ();
+        e.setPos(x + by.x, y + by.y, z + by.z);
+        try {
+            return edge(e, WallState.CEILING, by) != null;
+        } finally {
+            e.setPos(x, y, z);
+        }
+    }
+
     /** Упёрся на стене в соседний блок сбоку: переход на его стену или null. */
     public static To inner(Entity e, int from, Vec3 move) {
         Vec3 flat = new Vec3(move.x, 0, move.z);

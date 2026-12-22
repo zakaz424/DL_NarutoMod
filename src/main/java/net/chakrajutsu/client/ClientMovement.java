@@ -724,6 +724,7 @@ public final class ClientMovement {
         move = WallStep.upToEdge(p, wallSide, move.scale(WallState.pace(p, Minecraft.getInstance().options.keySprint.isDown())));
 
         if (ceiling) {
+            move = WallStep.keepOn(p, move); // у края кроны или карниза — упирается, а не сходит в пустоту
             if (!ceilingAt(p)) {
                 if (turnEdge(p, wallSide, way(p, move))) return;
                 if (!WallStep.gap(p, wallSide)) {
