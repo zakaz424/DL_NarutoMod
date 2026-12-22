@@ -20,12 +20,18 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Глаза додзюцу — пока только вид, на пробу: /chakrajutsu eyes sharingan on|off [игроки] (уровень оператора 2). Видны всем (client.EyeGlow),
+ * Глаза додзюцу — пока только вид, на пробу: /chakrajutsu eyes <вид> on|off [игроки] (уровень оператора 2), виды — NAMES. Видны всем (client.EyeGlow),
  * остаются после смерти и выхода. В бою ничего не дают.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class Dojutsu {
-    public static final int SHARINGAN = 1;
+    /** Номера видов. SHARINGAN — три томоэ, номер 1 с 0.8.7.2: так он сохранён у игроков. */
+    public static final int SHARINGAN = 1, SHARINGAN_1 = 2, SHARINGAN_2 = 3, MANGEKYO = 4, BYAKUGAN = 5, RINNEGAN = 6, RINNE_SHARINGAN = 7,
+            TENSEIGAN = 8, SAGE = 9, BIJUU = 10;
+    /** Имена в команде по номеру вида; первое — ещё и ключ подписи dojutsu.chakrajutsu.<имя>. */
+    static final String[][] NAMES = {{}, {"sharingan", "sharingan3", "шаринган", "шаринган3"}, {"sharingan1", "шаринган1"},
+            {"sharingan2", "шаринган2"}, {"mangekyo", "мангекьё", "мангекё"}, {"byakugan", "бьякуган"}, {"rinnegan", "риннеган"},
+            {"rinnesharingan", "риннешаринган"}, {"tenseigan", "тенсейган"}, {"sage", "мудрец"}, {"bijuu", "хвостатый"}};
 
     public static int of(ServerPlayer p) {
         return p.getData(ModAttachments.EYES);
@@ -60,7 +66,7 @@ public final class Dojutsu {
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         LiteralArgumentBuilder<CommandSourceStack> eyes = Commands.literal("eyes");
-        for (String name : new String[]{"sharingan", "шаринган"}) eyes.then(toggle(toggle(Commands.literal(name), "on", SHARINGAN), "off", 0));
+        for (int k = 1; k < NAMES.length; k++) for (String name : NAMES[k]) eyes.then(toggle(toggle(Commands.literal(name), "on", k), "off", 0));
         event.getDispatcher().register(Commands.literal("chakrajutsu").requires(s -> s.hasPermission(2)).then(eyes));
     }
 
@@ -74,7 +80,8 @@ public final class Dojutsu {
     private static int change(CommandSourceStack src, Collection<ServerPlayer> players, int eyes) {
         for (ServerPlayer p : players) {
             set(p, eyes);
-            src.sendSuccess(() -> Component.translatable(eyes == 0 ? "command.chakrajutsu.eyes.off" : "command.chakrajutsu.eyes.sharingan", p.getDisplayName()), true);
+            src.sendSuccess(() -> eyes == 0 ? Component.translatable("command.chakrajutsu.eyes.off", p.getDisplayName())
+                    : Component.translatable("command.chakrajutsu.eyes.on", p.getDisplayName(), Component.translatable("dojutsu.chakrajutsu." + NAMES[eyes][0])), true);
         }
         return players.size();
     }

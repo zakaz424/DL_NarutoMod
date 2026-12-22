@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (dev-eyes)
+
+**EN**
+- Dōjutsu (looks only, for testing): besides the three-tomoe Sharingan there are now Sharingan with one and two tomoe, Mangekyō, Byakugan, Rinnegan, Rinne Sharingan, Tenseigan, Sage Mode and Tailed Beast Mode, all in the same "pixel light" style: each glows its own colour, has its own drawing up close and its own simple shape from 15 blocks; the Sharingan glows brighter with each tomoe, so its stage can be guessed from afar. On switching on and on a technique each kind shows its own flourish (circling tomoe, spinning blades, spreading squares, rays, gathering nature energy, flames); the Byakugan's veins are always visible. Operator command: `/chakrajutsu eyes <sharingan|sharingan1|sharingan2|mangekyo|byakugan|rinnegan|rinnesharingan|tenseigan|sage|bijuu> on|off [players]` (Russian names work too). They give nothing in a fight yet.
+
+**RU**
+- Додзюцу (пока только вид, на пробу): кроме шарингана с тремя томоэ теперь есть шаринган с одним и двумя томоэ, мангекьё, бьякуган, риннеган, риннешаринган, тенсейган, режим мудреца и режим хвостатого, все в том же стиле «Свет пикселями»: каждый светится своим цветом, вблизи у него свой рисунок, а с 15 блоков — своя простая фигура; шаринган светится тем ярче, чем больше томоэ, так что стадию видно издалека. При включении и при технике у каждого вида свой почерк (кружат томоэ, раскручиваются лопасти, расходятся квадраты, лучи, стекается природная чакра, пламя); вены бьякугана видны всегда. Команда оператора: `/chakrajutsu eyes <sharingan|sharingan1|sharingan2|mangekyo|byakugan|rinnegan|rinnesharingan|tenseigan|sage|bijuu> on|off [игроки]` (русские имена тоже работают: шаринган1, мангекьё, бьякуган, риннеган, риннешаринган, тенсейган, мудрец, хвостатый). В бою пока ничего не дают.
 ## 0.8.8-alpha
 
 **EN**
