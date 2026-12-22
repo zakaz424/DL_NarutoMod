@@ -24,6 +24,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * а движение мыши двигает «виртуальный курсор» от центра колеса. Наводишь на печать и держишь,
  * пока она не сложится (время зависит от привычки руки к этой печати). Или зажимаешь клавишу печати (1…=).
  * Отпустил клавишу колеса — последовательность уходит на сервер. ПКМ — закрыть колесо, сложив печать концентрации.
+ * ЛКМ (коротко) — печать Конфронтации: колесо остаётся открытым и переходит в режим стойки (chakra.Stance), набранные печати
+ * сбрасываются; дальше печати стойки, не больше мест по контролю; отпустил клавишу колеса — стойка собрана. Повторная ЛКМ — обратно к технике.
+ * Печать, которой владеешь на уровне Бога шиноби, рук не показывает: ни тебе, ни другим (поза рук остаётся от прошлой печати).
  * В режиме обучения следующая нужная печать подсвечивается, а неверная не складывается.
  */
 public final class SealWheel {
@@ -41,6 +44,8 @@ public final class SealWheel {
     private static final double CURSOR_LIMIT = 1.15;
 
     private static boolean active;
+    /** Режим стойки: после печати Конфронтации печати собирают боевую стойку, а не технику. */
+    private static boolean stance;
     private static final List<HandSeal> sequence = new ArrayList<>();
     private static int hovered = -1, locked = -1, errorSeal = -1;
     private static long hoverStart, errorAt, lockedAt;
@@ -56,12 +61,46 @@ public final class SealWheel {
 
     /** Последняя сложенная печать (для позы рук) или -1. */
     public static int lastSeal() {
-        return sequence.isEmpty() ? -1 : sequence.get(sequence.size() - 1).ordinal();
+        for (int i = sequence.size() - 1; i >= 0; i--) if (!god(sequence.get(i))) return sequence.get(i).ordinal();
+        return -1;
+    }
+
+    /** Печать уровня Бога шиноби складывается без рук: её не видно ни тебе, ни другим. */
+    static boolean god(HandSeal seal) {
+        return net.chakrajutsu.chakra.Rank.forSeal(uses(seal.ordinal())) == net.chakrajutsu.chakra.Rank.GOD;
+    }
+
+    /** Видны ли сложенные руки: колесо открыто и сложена хоть одна печать не уровня Бога (или ещё ни одной). */
+    public static boolean handsShown() {
+        if (!active) return false;
+        if (sequence.isEmpty()) return true;
+        for (HandSeal s : sequence) if (!god(s)) return true;
+        return false;
+    }
+
+    public static boolean stance() {
+        return active && stance;
+    }
+
+    /** ЛКМ в колесе: печать Конфронтации — в режим стойки и обратно. Набранные печати сбрасываются. */
+    static void toggleStance() {
+        if (!active) return;
+        stance = !stance;
+        sequence.clear();
+        hovered = locked = errorSeal = -1;
+        lockedAt = Util.getMillis();
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, stance ? 1.1f : 0.9f));
+    }
+
+    /** Сколько мест в стойке по нынешнему контролю. */
+    static int places() {
+        return net.chakrajutsu.chakra.Stance.places(ClientState.control);
     }
 
     public static void open() {
         Minecraft mc = Minecraft.getInstance();
         active = true;
+        stance = false;
         sequence.clear();
         hovered = locked = errorSeal = -1;
         originX = mc.mouseHandler.xpos();
@@ -74,13 +113,18 @@ public final class SealWheel {
     public static void finish() {
         if (!active) return;
         active = false;
-        if (!sequence.isEmpty()) PacketDistributor.sendToServer(SealSequencePayload.of(sequence));
+        if (stance) {
+            // Пустая сборка старую стойку не меняет.
+            if (!sequence.isEmpty()) PacketDistributor.sendToServer(new net.chakrajutsu.network.StancePayload(net.chakrajutsu.chakra.Stance.ids(sequence)));
+        } else if (!sequence.isEmpty()) PacketDistributor.sendToServer(SealSequencePayload.of(sequence));
+        stance = false;
         sequence.clear();
     }
 
     /** Закрыть без отправки (выход из мира). */
     public static void cancel() {
         active = false;
+        stance = false;
         sequence.clear();
     }
 
@@ -135,7 +179,7 @@ public final class SealWheel {
 
     private static Set<HandSeal> expected() {
         Jutsu training = ClientState.training;
-        if (training == null || ClientState.concentration) return null;
+        if (training == null || ClientState.concentration || stance) return null;
         List<Set<HandSeal>> seq = training.sequence();
         return sequence.size() < seq.size() ? seq.get(sequence.size()) : Set.of();
     }
@@ -156,7 +200,8 @@ public final class SealWheel {
 
         locked = hovered;
         Set<HandSeal> expected = expected();
-        if (expected != null && !expected.contains(seal)) {
+        // В стойке не больше мест, чем даёт контроль: лишняя печать не складывается.
+        if (stance && sequence.size() >= places() || expected != null && !expected.contains(seal)) {
             errorSeal = hovered;
             errorAt = time;
             mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.7f));
@@ -246,7 +291,17 @@ public final class SealWheel {
 
         // От первого лица подписи в центре колеса; от третьего в центре лицо персонажа — они уходят в левый верхний угол.
         boolean first = mc.options.getCameraType().isFirstPerson();
-        if (ClientState.training != null && !ClientState.concentration) {
+        if (stance) {
+            label(g, font, Component.translatable("hud.chakrajutsu.stance"), cx, cy - 11, first, 1, HudStyle.TEXT_CHAKRA, time - lockedAt);
+            places(g, cx, cy + (first ? 31 : 0), first);
+            if (sequence.isEmpty()) {
+                // Ещё ничего не сложено — видно, какая стойка сейчас.
+                MutableComponent now = Component.translatable("hud.chakrajutsu.stance_now");
+                List<HandSeal> was = net.chakrajutsu.chakra.Stance.seals(ClientState.stance);
+                for (int i = 0; i < was.size(); i++) now.append(i == 0 ? " " : " · ").append(was.get(i).displayName());
+                label(g, font, now, cx, cy + 5, first, 2, HudStyle.TEXT, HudStyle.POP_MS);
+            }
+        } else if (ClientState.training != null && !ClientState.concentration) {
             label(g, font, ClientState.training.displayName(), cx, cy - 11, first, 1, 0x9FE8A0, HudStyle.POP_MS);
         }
         if (first && !sequence.isEmpty()) {
@@ -260,6 +315,19 @@ public final class SealWheel {
             // Столбиком: длинная цепочка не дотягивается до колеса.
             for (int i = 0; i < sequence.size(); i++) label(g, font, sequence.get(i).displayName(), cx, 0, false, 2 + i, HudStyle.TEXT_GOLD, i == sequence.size() - 1 ? time - lockedAt : HudStyle.POP_MS);
         }
+    }
+
+    /** Места стойки кружками: занятые налиты чакрой, свободные — пустые кольца. Цифр нет. */
+    private static void places(GuiGraphics g, int cx, int y, boolean first) {
+        int n = places(), used = sequence.size();
+        float step = 11f, x0 = first ? cx - (n - 1) * step / 2f : 12f, yy = first ? y : 8 + 16 * (3 + sequence.size());
+        var ink = HudStyle.on(g);
+        for (int i = 0; i < n; i++) {
+            float x = x0 + i * step;
+            if (i < used) HudStyle.point(ink, x, yy, 3.5f, HudStyle.rgb(HudStyle.CHAKRA), -1, 0f, 0.9f, false);
+            else HudStyle.ring(ink, x, yy, 7f, HudStyle.rgb(HudStyle.CHAKRA), 0.85f);
+        }
+        g.flush();
     }
 
     private static int uses(int seal) {

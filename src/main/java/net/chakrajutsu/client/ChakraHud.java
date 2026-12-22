@@ -62,6 +62,7 @@ public final class ChakraHud {
         event.registerAbove(VanillaGuiLayers.HOTBAR, ChakraJutsuMod.id("teeth"), TeethSlot::renderHotbar);
         event.registerAboveAll(ChakraJutsuMod.id("lotus"), Lotus::render);
         event.registerAboveAll(ChakraJutsuMod.id("seal_wheel"), SealWheel::render);
+        event.registerAboveAll(ChakraJutsuMod.id("nature_wheel"), NatureWheel::render);
     }
 
     private static void render(GuiGraphics g, DeltaTracker delta) {

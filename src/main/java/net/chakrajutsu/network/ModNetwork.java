@@ -16,7 +16,19 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class ModNetwork {
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
-        PayloadRegistrar registrar = event.registrar("12");
+        PayloadRegistrar registrar = event.registrar("13");
+        registrar.playBidirectional(NaturePayload.TYPE, NaturePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.StanceServer.onNature(player, payload.value());
+                else ClientState.nature = payload.value();
+            });
+        });
+        registrar.playBidirectional(StancePayload.TYPE, StancePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.StanceServer.onStance(player, payload.seals());
+                else ClientState.stance = payload.seals();
+            });
+        });
         registrar.playToClient(CoursePayloads.Run.TYPE, CoursePayloads.Run.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.CourseHud.onRun(payload));
         });

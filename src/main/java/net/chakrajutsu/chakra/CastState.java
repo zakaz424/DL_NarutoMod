@@ -37,6 +37,8 @@ public class CastState {
     /** Чакра в глазах (левый Alt + клавиша чакры) и течёт ли она туда сейчас. */
     public float eyes;
     public boolean eyesCharging;
+    /** Заряд двенадцати точек боевой стойки, номер точки = номер печати (chakra.Stance). Пока не наполняется: только данные. */
+    public final float[] points = new float[Stance.MAX];
 
     // Маркеры наполнения: порог техники пройден (звук уже был), упёрся в максимум по контролю.
     public boolean thresholdMarked, atMax;

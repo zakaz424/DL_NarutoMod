@@ -20,7 +20,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * Клавиши мода. Колесо печатей — слой интерфейса (не экран), поэтому всё движение работает как обычно.
  * Пока колесо открыто: камера стоит (мышь водит курсор колеса), ЛКМ/ПКМ/колёсико/цифры хотбара не срабатывают.
  * ПКМ в колесе закрывает его и складывает печать концентрации — она держится, пока зажата ПКМ.
- * ЛКМ в колесе закрывает его и складывает печать концентрации чакры в руке — пока зажата ЛКМ, чакра течёт в руку.
+ * ЛКМ в колесе коротко — печать Конфронтации (режим стойки, SealWheel). ЛКМ, зажатая дольше HAND_HOLD_MS, закрывает колесо и складывает печать
+ * концентрации чакры в руке — пока зажата ЛКМ, чакра течёт в руку (до того, как Обезьяна в стойке станет её заменой).
+ * Левый Alt без клавиши чакры дольше NATURE_DELAY_MS — колесо стихий (NatureWheel); Alt с клавишей чакры — чакра в глаза, как раньше.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class ClientEvents {
@@ -37,6 +39,13 @@ public final class ClientEvents {
     /** Колесо уже открывалось с этого нажатия: пока клавишу не отпустят, второй раз не откроется. */
     private static boolean wheelLatch;
     private static int sentPose = -1;
+    /** ЛКМ в колесе: короткая — Конфронтация, дольше этого — печать чакры в руке. */
+    static final long HAND_HOLD_MS = 250;
+    /** Alt без клавиши чакры столько держат — открывается колесо стихий (успел нажать клавишу чакры — чакра в глаза, колеса нет). */
+    static final long NATURE_DELAY_MS = 150;
+    private static boolean lmbArmed, lmbUsed;
+    private static long lmbAt, altAt;
+    private static boolean altUsed;
 
     @SubscribeEvent
     public static void onClientTickPre(ClientTickEvent.Pre event) {
@@ -44,17 +53,35 @@ public final class ClientEvents {
         Duel.onClientTickPre(mc);
         KunaiStance.onClientTickPre(mc);
         Rhythm.onClientTickPre(mc);
-        if (mc.player == null || !SealWheel.active()) return;
+        if (mc.player == null || !SealWheel.active()) {
+            lmbArmed = false;
+            if (!mc.options.keyAttack.isDown()) lmbUsed = false;
+            return;
+        }
         // Цифры 1…= в колесе — печати, а не слоты хотбара.
         for (KeyMapping k : mc.options.keyHotbarSlots) {
             while (k.consumeClick()) { }
         }
         boolean attack = mc.options.keyAttack.isDown();
         while (mc.options.keyAttack.consumeClick()) attack = true;
-        // ЛКМ (и зажатая ещё до колеса): колесо закрывается, ведущая рука складывает печать концентрации чакры в руке.
-        if (attack && !ClientState.concentration && !ClientState.handFocusing) {
-            SealWheel.finish();
-            ClientState.handFocusing = true;
+        long now = net.minecraft.Util.getMillis();
+        if (!mc.options.keyAttack.isDown() && !attack) lmbUsed = false;
+        if (attack && !lmbArmed && !lmbUsed && !ClientState.concentration && !ClientState.handFocusing) {
+            lmbArmed = true;
+            lmbAt = now;
+        }
+        if (lmbArmed) {
+            if (!mc.options.keyAttack.isDown()) {
+                // Коротко — печать Конфронтации: колесо остаётся, режим стойки (или обратно).
+                lmbArmed = false;
+                SealWheel.toggleStance();
+            } else if (now - lmbAt >= HAND_HOLD_MS) {
+                // Держит дольше (и зажатая ещё до колеса): колесо закрывается, ведущая рука складывает печать концентрации чакры в руке.
+                lmbArmed = false;
+                lmbUsed = true;
+                SealWheel.finish();
+                ClientState.handFocusing = true;
+            }
         }
     }
 
@@ -63,6 +90,7 @@ public final class ClientEvents {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) {
             bodyKey = techniqueKey = eyesKey = wheelLatch = false;
+            NatureWheel.cancel();
             Lotus.stop();
             ClientState.concentration = false;
             ClientState.handFocusing = false;
@@ -113,6 +141,7 @@ public final class ClientEvents {
         if (ClientState.handFocusing && (mc.screen != null || !ClientSetup.isHeld(mc.options.keyAttack))) ClientState.handFocusing = false;
 
         boolean able = mc.screen == null && !ClientState.faint;
+        natureKey(mc, able);
         boolean body = able && ClientSetup.CHAKRA_INFUSE.isDown(), technique = able && ClientSetup.CHAKRA_TECHNIQUE.isDown();
         if (!bodyKey && !techniqueKey) shared = ClientSetup.CHAKRA_INFUSE.getKey().equals(ClientSetup.CHAKRA_TECHNIQUE.getKey());
         if (shared) body = technique = body || technique;
@@ -136,7 +165,7 @@ public final class ClientEvents {
         }
 
         // Поза рук для других игроков.
-        int mode = SealWheel.active() ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION
+        int mode = SealWheel.handsShown() ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION
                 : ClientState.handFocusing ? HandPosePayload.HAND_FOCUS : HandPosePayload.NONE;
         int seal = SealWheel.lastSeal();
         int packed = (mode << 8) | (seal + 1);
@@ -146,9 +175,37 @@ public final class ClientEvents {
         }
     }
 
+    /**
+     * Левый Alt (та же клавиша, что «чакра в глаза»): держишь без клавиши чакры — через NATURE_DELAY_MS открывается колесо стихий, отпустил — выбрано.
+     * Нажал клавишу чакры — колесо закрывается без выбора, и чакра идёт в глаза, как раньше.
+     */
+    private static void natureKey(Minecraft mc, boolean able) {
+        boolean alt = able && ClientSetup.isHeld(ClientSetup.EYES), chakra = ClientSetup.CHAKRA_INFUSE.isDown() || ClientSetup.CHAKRA_TECHNIQUE.isDown();
+        long now = net.minecraft.Util.getMillis();
+        if (!alt) {
+            altAt = 0;
+            altUsed = false;
+            if (NatureWheel.active()) {
+                if (able) NatureWheel.finish();
+                else NatureWheel.cancel();
+            }
+        } else if (NatureWheel.active()) {
+            if (chakra) NatureWheel.cancel();
+        } else if (chakra || SealWheel.active()) {
+            altUsed = true;
+        } else if (!altUsed) {
+            if (altAt == 0) altAt = now;
+            else if (now - altAt >= NATURE_DELAY_MS) {
+                NatureWheel.open();
+                altUsed = true;
+            }
+        }
+    }
+
     /** Удар сбил каст: руки разведены, колесо закрыто без отправки печатей. */
     static void onInterrupted() {
         SealWheel.cancel();
+        NatureWheel.cancel();
         Lotus.stop();
         ClientState.concentration = false;
         ClientState.handFocusing = false;
@@ -177,7 +234,7 @@ public final class ClientEvents {
     /** Пока колесо открыто, мышь водит курсор колеса, а камера стоит. */
     @SubscribeEvent
     public static void onTurn(CalculatePlayerTurnEvent event) {
-        if (!SealWheel.active() && !BodyPose.cameraActive()) return;
+        if (!SealWheel.active() && !NatureWheel.active() && !BodyPose.cameraActive()) return;
         // На стене мышь ведёт BodyPose (поворот относительно стены). Чувствительность −1/3 даёт множитель (s·0.6 + 0.2)³ = 0: поворота нет.
         event.setMouseSensitivity(-1.0 / 3.0);
         event.setCinematicCameraEnabled(false);
@@ -198,6 +255,11 @@ public final class ClientEvents {
         }
         if (event.isAttack() && Rhythm.swallowing()) {
             // ЛКМ только что сделала отскок в ритме — пока её не отпустят, она не бьёт и не копает.
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (NatureWheel.active()) {
             event.setCanceled(true);
             event.setSwingHand(false);
             return;
@@ -229,7 +291,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
-        if (SealWheel.active() || Portion.scroll(event.getScrollDeltaY())) event.setCanceled(true);
+        if (SealWheel.active() || NatureWheel.active() || Portion.scroll(event.getScrollDeltaY())) event.setCanceled(true);
     }
 
     @SubscribeEvent
@@ -248,6 +310,10 @@ public final class ClientEvents {
         FlickerCam.reset();
         bodyKey = techniqueKey = eyesKey = wheelLatch = false;
         ClientState.eyes = ClientState.ally = 0f;
+        ClientState.nature = 0;
+        ClientState.stance = net.chakrajutsu.chakra.Stance.ids(net.chakrajutsu.chakra.Stance.DEFAULT);
+        NatureWheel.cancel();
+        lmbArmed = lmbUsed = altUsed = false;
         ClientState.from = Float.NaN;
         ClanScreen.reset();
         sentPose = -1;

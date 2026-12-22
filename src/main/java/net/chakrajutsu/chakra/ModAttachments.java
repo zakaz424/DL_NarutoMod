@@ -40,5 +40,26 @@ public final class ModAttachments {
                     .copyOnDeath()
                     .build());
 
+    /** Природа чакры: выбранная и открытые стихии одним числом (chakra.Nature). */
+    public static final Supplier<AttachmentType<Integer>> NATURE = ATTACHMENTS.register("nature",
+            () -> AttachmentType.builder(() -> 0)
+                    .serialize(com.mojang.serialization.Codec.INT, v -> v != 0)
+                    .copyOnDeath()
+                    .build());
+
+    /** Печати боевой стойки по номерам (chakra.Stance); по умолчанию — один Тигр. */
+    public static final Supplier<AttachmentType<java.util.List<Integer>>> STANCE = ATTACHMENTS.register("stance",
+            () -> AttachmentType.builder(() -> Stance.ids(Stance.DEFAULT))
+                    .serialize(com.mojang.serialization.Codec.INT.listOf())
+                    .copyOnDeath()
+                    .build());
+
+    /** Геном: приоритеты роста и поле-заглушка кеккей генкая (chakra.Genome). Остаётся навсегда, как и в концепте. */
+    public static final Supplier<AttachmentType<Genome>> GENOME = ATTACHMENTS.register("genome",
+            () -> AttachmentType.builder(() -> Genome.EMPTY)
+                    .serialize(Genome.CODEC, g -> !g.isEmpty())
+                    .copyOnDeath()
+                    .build());
+
     private ModAttachments() {}
 }

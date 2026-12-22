@@ -57,6 +57,10 @@ public final class ClientState {
     /** Техника, которую игрок сейчас учит по свитку (подсказки в меню печатей). */
     public static Jutsu training;
     public static int[] sealUses = new int[HandSeal.values().length];
+    /** Природа чакры одним числом, как в chakra.Nature: выбранная и открытые стихии. */
+    public static int nature;
+    /** Боевая стойка: печати по номерам (chakra.Stance). */
+    public static java.util.List<Integer> stance = net.chakrajutsu.chakra.Stance.ids(net.chakrajutsu.chakra.Stance.DEFAULT);
     public static int[] jutsuCounts = new int[Jutsu.values().length];
     public static long unlockedMask;
 

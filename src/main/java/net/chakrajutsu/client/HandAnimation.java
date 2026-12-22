@@ -105,7 +105,7 @@ public final class HandAnimation {
 
     /** Поза своего игрока: {режим, печать}. */
     static int[] localPose() {
-        if (SealWheel.active()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSeal()};
+        if (SealWheel.handsShown()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSeal()};
         if (ClientMovement.climb() > 0f) return new int[]{HandPosePayload.GRAB, -1}; // выжимается на уступ обеими руками
         if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, -1};
         if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};

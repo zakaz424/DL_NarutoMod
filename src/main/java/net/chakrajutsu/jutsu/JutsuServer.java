@@ -593,6 +593,7 @@ public final class JutsuServer {
         WorldEffects.sendMists(p);
         net.chakrajutsu.item.Teeth.sync(p);
         Dojutsu.sync(p);
+        StanceServer.sync(p);
         sync(p, p.getData(ModAttachments.CHAKRA), st, true);
     }
 
