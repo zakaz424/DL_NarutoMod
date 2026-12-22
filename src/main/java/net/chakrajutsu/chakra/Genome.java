@@ -28,7 +28,21 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         INTELLECT,     // 5. всё обучение + / ловкость чакры −
         MEDICINE,      // 6. медицина + / гендзюцу −
         FORBIDDEN,     // 7. запретное (дзюиндзюцу) + / всё остальное обучение −
-        SEALS;         // 8. печати, призыв, метки, барьеры + / телесная сила −
+        SEALS,         // 8. печати, призыв, метки, барьеры + / телесная сила −
+        // Зеркала (концепт: «Все зеркальные»; хозяин 22.12): та же пара, сильная и слабая стороны наоборот. Номер = номер оригинала + 8.
+        CONTROL,       // 1'. контроль + / объём чакры −
+        VITALITY,      // 2'. здоровье + (заглушка) / кеккей генкай −
+        SAGE,          // 3'. природная энергия + / вторая стихия − (заглушка: пара стихий)
+        NINJUTSU,      // 4'. сила техник (ниндзюцу) + / оружие, свитки, чакра в оружии −
+        AGILITY,       // 5'. ловкость чакры + / всё обучение −
+        GENJUTSU,      // 6'. гендзюцу + / медицина −
+        BROAD,         // 7'. всё остальное обучение + / запретное −
+        BODY;          // 8'. телесная сила + / печати, призыв, барьеры −
+
+        /** Зеркальный геном той же пары. */
+        public Kind mirror() {
+            return values()[ordinal() ^ PAIRS];
+        }
 
         public String id() {
             return name().toLowerCase(Locale.ROOT);
@@ -48,9 +62,16 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         }
     }
 
+    /** Пар геномов: оригинал и зеркало. */
+    public static final int PAIRS = 8;
     public static final int ALL = (1 << Kind.values().length) - 1;
-    /** Заглушки: пока не работают, поэтому не выпадают и не предлагаются (ServerConfig.genomeStubs возвращает их). */
-    public static final int STUBS = Kind.KEKKEI_GENKAI.bit() | Kind.NATURE.bit();
+    /** Заглушки: пока не работают, поэтому не выпадают и не предлагаются (ServerConfig.genomeStubs возвращает их). Вместе с зеркалами. */
+    public static final int STUBS = Kind.KEKKEI_GENKAI.bit() | Kind.NATURE.bit() | Kind.VITALITY.bit() | Kind.SAGE.bit();
+
+    /** Маска с зеркалами всех геномов маски. */
+    public static int mirrors(int mask) {
+        return (mask >>> PAIRS | mask << PAIRS) & ALL;
+    }
     /** Сколько геномов можно отметить предпочтительными и во сколько раз у них выше шанс выпасть. Числа не из концепта — легко поменять. */
     public static final int PREFERRED_MAX = 3, PREFERRED_WEIGHT = 3;
     /** Сильная сторона растёт вдвое быстрее, слабая — вдвое медленнее (В47, ответ хозяина 1). */
@@ -79,10 +100,10 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         return (preferred & k.bit()) != 0;
     }
 
-    /** Отметки игрока: лишние сверх PREFERRED_MAX отбрасываются (младшие номера остаются). */
+    /** Отметки игрока: лишние сверх PREFERRED_MAX отбрасываются (младшие номера остаются), из пары — только одна сторона. */
     public static int trimPreferred(int mask) {
         int out = 0, n = 0;
-        for (Kind k : Kind.values()) if ((mask & k.bit()) != 0 && n < PREFERRED_MAX) {
+        for (Kind k : Kind.values()) if ((mask & k.bit()) != 0 && (out & k.mirror().bit()) == 0 && n < PREFERRED_MAX) {
             out |= k.bit();
             n++;
         }
@@ -94,16 +115,20 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         return draw(preferred, count, 0, rnd);
     }
 
-    /** То же, но геномы из маски banned не выпадают (заглушки). Выпадает не больше, чем осталось. */
+    /** То же, но геномы из маски banned не выпадают (заглушки). Из пары выпадает только одна сторона, иначе они обнулятся. Не больше, чем осталось пар. */
     public static int draw(int preferred, int count, int banned, IntUnaryOperator rnd) {
-        count = Math.max(0, Math.min(Kind.values().length - Integer.bitCount(banned & ALL), count));
+        int pairs = 0;
+        for (int i = 0; i < PAIRS; i++) if ((banned & (1 << i)) == 0 || (banned & (1 << (i + PAIRS))) == 0) pairs++;
+        count = Math.max(0, Math.min(pairs, count));
         int out = 0;
         for (int picked = 0; picked < count; picked++) {
+            int closed = out | mirrors(out) | banned;
             int total = 0;
-            for (Kind k : Kind.values()) if (((out | banned) & k.bit()) == 0) total += weight(preferred, k);
+            for (Kind k : Kind.values()) if ((closed & k.bit()) == 0) total += weight(preferred, k);
+            if (total <= 0) break;
             int roll = rnd.applyAsInt(total);
             for (Kind k : Kind.values()) {
-                if (((out | banned) & k.bit()) != 0) continue;
+                if ((closed & k.bit()) != 0) continue;
                 roll -= weight(preferred, k);
                 if (roll < 0) {
                     out |= k.bit();
@@ -124,8 +149,9 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         return new Genome(draw(pref, count, banned, rnd), pref, true, kekkeiGenkai);
     }
 
+    /** Команда оператора: включённый геном выключает своё зеркало. */
     public Genome withActive(Kind k, boolean on) {
-        return new Genome(on ? active | k.bit() : active & ~k.bit(), preferred, true, kekkeiGenkai);
+        return new Genome(on ? active & ~k.mirror().bit() | k.bit() : active & ~k.bit(), preferred, true, kekkeiGenkai);
     }
 
     public Genome withKekkeiGenkai(String id) {
@@ -152,6 +178,15 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
         if (active(Kind.MEDICINE)) r *= ch == Art.IRYO.ordinal() ? STRONG : ch == Art.GENJUTSU.ordinal() ? WEAK : 1f;
         if (active(Kind.FORBIDDEN)) r *= ch == Art.JUINJUTSU.ordinal() ? STRONG : FORBIDDEN_OTHERS;
         if (active(Kind.SEALS)) r *= ch == Art.FUINJUTSU.ordinal() || ch == Art.KUCHIYOSE.ordinal() ? STRONG : ch == STRENGTH_CH ? WEAK : 1f;
+        // Зеркала: сильная и слабая стороны наоборот; «всё обучение» — обратный множитель.
+        if (active(Kind.CONTROL)) r *= ch == CONTROL_CH ? STRONG : ch == VOLUME_CH ? WEAK : 1f;
+        if (active(Kind.SAGE)) r *= ch == Art.SENJUTSU.ordinal() ? STRONG : 1f;
+        if (active(Kind.NINJUTSU)) r *= ch == Art.NINJUTSU.ordinal() ? STRONG : ch == Art.KENJUTSU.ordinal() || ch == Art.SHURIKENJUTSU.ordinal()
+                || ch == Art.BUKIJUTSU.ordinal() || ch == Art.KUGUTSU.ordinal() ? WEAK : 1f;
+        if (active(Kind.AGILITY)) r *= ch == AGILITY_CH ? STRONG : 1f / INTELLECT_ALL;
+        if (active(Kind.GENJUTSU)) r *= ch == Art.GENJUTSU.ordinal() ? STRONG : ch == Art.IRYO.ordinal() ? WEAK : 1f;
+        if (active(Kind.BROAD)) r *= ch == Art.JUINJUTSU.ordinal() ? WEAK : 1f / FORBIDDEN_OTHERS;
+        if (active(Kind.BODY)) r *= ch == STRENGTH_CH ? STRONG : ch == Art.FUINJUTSU.ordinal() || ch == Art.KUCHIYOSE.ordinal() ? WEAK : 1f;
         return r;
     }
 

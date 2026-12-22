@@ -18,7 +18,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class GenomeScreen extends ModMenuScreen {
     /** Показывать ли геном вкладкой в меню K. */
     static final boolean IN_MENU = true;
-    private static final int COL = 142, ROW = 24;
+    private static final int COL = 142, ROW = 16;
     /** Отметки на экране выбора (ещё не отправлены). */
     private static int marked;
     /** Экран выбора за этот вход уже открывался сам. */
@@ -60,21 +60,23 @@ public final class GenomeScreen extends ModMenuScreen {
         Genome.Kind[] kinds = Genome.Kind.values();
         for (int i = 0; i < kinds.length; i++) {
             Genome.Kind k = kinds[i];
-            int bx = x + 22 + (i / 4) * (COL + 8), by = y + 30 + (i % 4) * ROW;
+            // Пары рядом: слева геном, справа его зеркало; отметить можно только одну сторону пары.
+            int bx = x + 22 + (i / Genome.PAIRS) * (COL + 8), by = y + 26 + (i % Genome.PAIRS) * ROW;
             Button b = Button.builder(Component.translatable("genome.chakrajutsu." + k.id() + ".short"), btn -> {
                         if ((marked & k.bit()) != 0) marked &= ~k.bit();
-                        else if (Integer.bitCount(marked) < Genome.PREFERRED_MAX) marked |= k.bit();
+                        else if (Integer.bitCount(marked) < Genome.PREFERRED_MAX && (marked & k.mirror().bit()) == 0) marked |= k.bit();
                         rebuildWidgets();
-                    }).bounds(bx, by, COL - 18, 18)
+                    }).bounds(bx, by, COL - 18, ROW - 2)
                     .tooltip(Tooltip.create(k.displayName())).build();
-            b.active = !ClientState.genomeDrawn && (banned & k.bit()) == 0 && ((marked & k.bit()) != 0 || Integer.bitCount(marked) < Genome.PREFERRED_MAX);
+            b.active = !ClientState.genomeDrawn && (banned & k.bit()) == 0 && ((marked & k.bit()) != 0
+                    || Integer.bitCount(marked) < Genome.PREFERRED_MAX && (marked & k.mirror().bit()) == 0);
             if ((banned & k.bit()) != 0) b.setTooltip(Tooltip.create(Component.translatable("screen.chakrajutsu.genome.stub")));
             addRenderableWidget(b);
         }
         if (!ClientState.genomeDrawn) addRenderableWidget(Button.builder(Component.translatable("screen.chakrajutsu.genome.done"), btn -> {
             PacketDistributor.sendToServer(new GenomePayload(0, marked, false));
             onClose();
-        }).bounds(x + W / 2 - 60, y + 30 + 4 * ROW + 8, 120, 18).build());
+        }).bounds(x + W / 2 - 60, y + 26 + Genome.PAIRS * ROW + 4, 120, 16).build());
     }
 
     @Override
@@ -86,13 +88,13 @@ public final class GenomeScreen extends ModMenuScreen {
         Genome.Kind[] kinds = Genome.Kind.values();
         for (int i = 0; i < kinds.length; i++) {
             Genome.Kind k = kinds[i];
-            float px = x + 13 + (i / 4) * (COL + 8), py = y + 39 + (i % 4) * ROW;
+            float px = x + 13 + (i / Genome.PAIRS) * (COL + 8), py = y + 33 + (i % Genome.PAIRS) * ROW;
             boolean on = choosing ? (marked & k.bit()) != 0 : (ClientState.genomeActive & k.bit()) != 0;
             int color = choosing ? (on ? HudStyle.AMBER : HudStyle.CHAKRA) : (on ? HudStyle.GREEN : HudStyle.CHAKRA);
             HudStyle.point(ink, px, py, 4.5f, HudStyle.rgb(color), -1, 0f, on ? 0.95f : 0.35f, false);
         }
         g.flush();
-        if (choosing) g.drawString(font, Component.translatable("screen.chakrajutsu.genome.hint"), x + 12, y + 30 + 4 * ROW + 30, FADED, false);
-        else g.drawString(font, Component.translatable("screen.chakrajutsu.genome.legend"), x + 12, y + 30 + 4 * ROW + 6, FADED, false);
+        if (choosing) g.drawString(font, Component.translatable("screen.chakrajutsu.genome.hint"), x + 12, y + 26 + Genome.PAIRS * ROW + 23, FADED, false);
+        else g.drawString(font, Component.translatable("screen.chakrajutsu.genome.legend"), x + 12, y + 26 + Genome.PAIRS * ROW + 4, FADED, false);
     }
 }
