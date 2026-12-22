@@ -178,6 +178,24 @@ public class ThrownKunai extends AbstractArrow {
     }
 
     /** Быстрее броска от руки — бьёт сильнее, как квадрат скорости; медленнее — как обычно. */
+    /** Заряженный кунай пробивает: броня цели действует вполовину (этап 4). */
+    public static final float PIERCE = 0.5f;
+
+    /** Урон, который после полной брони даст столько же, сколько этот после брони, ослабленной на PIERCE. */
+    public static float pierce(LivingEntity l, DamageSource source, float damage) {
+        float armor = l.getArmorValue(), tough = (float) l.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS);
+        if (armor <= 0f || damage <= 0f) return damage;
+        float want = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(l, damage, source, armor * (1f - PIERCE), tough * (1f - PIERCE));
+        // Броня гасит удар нелинейно: подбираем урон, который после полной брони даст want (несколько уточнений).
+        float x = damage;
+        for (int i = 0; i < 8; i++) {
+            float got = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(l, x, source, armor, tough);
+            if (got <= 0f) break;
+            x *= want / got;
+        }
+        return Math.max(damage, x);
+    }
+
     private float damage() {
         double pace = getDeltaMovement().length() / KunaiItem.THROW_SPEED;
         return DAMAGE * (float) Math.max(1, pace * pace);
@@ -332,7 +350,9 @@ public class ThrownKunai extends AbstractArrow {
         DamageSource source = damageSources().trident(this, owner == null ? this : owner);
         boolean shield = target instanceof LivingEntity l && l.isDamageSourceBlocked(source);
         if (owner instanceof LivingEntity l) l.setLastHurtMob(target);
-        if (target.hurt(source, damage()) && target instanceof LivingEntity && !(target instanceof ArmorStand) && owner instanceof ServerPlayer p && p != target) {
+        float damage = damage();
+        if (charged() && target instanceof LivingEntity l) damage = pierce(l, source, damage);
+        if (target.hurt(source, damage) && target instanceof LivingEntity && !(target instanceof ArmorStand) && owner instanceof ServerPlayer p && p != target) {
             p.getData(ModAttachments.CHAKRA).trainShuriken(LEARN);
         }
         if (shield) {

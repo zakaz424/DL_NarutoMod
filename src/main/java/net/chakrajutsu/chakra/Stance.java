@@ -90,6 +90,13 @@ public final class Stance {
     public static final float REPEAT_CAP = 0.5f;
     /** Пружина: пока вливаешь чакру в технику, стойка действует на 40%. */
     public static final float SPRING = 0.4f;
+    /** За столько тиков пружина после техники возвращается к полной силе (1 секунда). */
+    public static final int SPRING_BACK = 20;
+
+    /** Пружина за тик (StanceEffects.tick): во время вливания — SPRING, потом плавно к 1 за SPRING_BACK тиков. */
+    public static void springTick(CastState st) {
+        st.spring = st.infusing ? SPRING : Math.min(1f, st.spring + (1f - SPRING) / SPRING_BACK);
+    }
     /** В воздухе наполняются только эти: так темп не страдает. */
     public static boolean air(HandSeal s) {
         return s == HandSeal.TIGER || s == HandSeal.HORSE || s == HandSeal.SNAKE;
@@ -145,7 +152,7 @@ public final class Stance {
         float cap = capacity(c, stance, s);
         if (cap <= 0f) return 0f;
         float p = Math.min(1f, charge(st, s) / cap) * (1f - wound(st, s));
-        return Math.max(0f, p * (st.infusing ? SPRING : 1f));
+        return Math.max(0f, p * (st.infusing ? SPRING : st.spring));
     }
 
     private Stance() {}

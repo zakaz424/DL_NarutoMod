@@ -94,8 +94,32 @@ public final class ShieldAura {
     /** Насколько ярко сенсорика видит заряженные части тела игрока whose (тело стоит в стороне dist): 0 — никак. */
     private static float sensed(AbstractClientPlayer whose, double dist) {
         if (whose == Minecraft.getInstance().player || ClientState.eyes < Mobility.EYES_MIN) return 0f;
-        double radius = Mobility.senseRadius(ClientState.eyes, ClientState.control, has(whose, BodyStatePayload.LEGS), shielded(whose), has(whose, BodyStatePayload.HAND));
-        return dist > radius ? 0f : bright() * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
+        // Две ауры: своё чутьё + его аура чакры. Птица читает только то, куда смотришь (LOOK_FULL полностью, к LOOK_EDGE гаснет).
+        double radius = ClientState.sense + aura(whose);
+        return dist > radius ? 0f : bright() * look(whose) * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
+    }
+
+    /** Птица видит в этом конусе взгляда полностью, к краю — тусклее, дальше — нет (градусы). */
+    private static final float LOOK_FULL = 30f, LOOK_EDGE = 50f;
+
+    private static float look(AbstractClientPlayer whose) {
+        var cam = Minecraft.getInstance().gameRenderer.getMainCamera();
+        var to = whose.getBoundingBox().getCenter().subtract(cam.getPosition());
+        if (to.lengthSqr() < 1e-4) return 1f;
+        double cos = to.normalize().dot(new net.minecraft.world.phys.Vec3(cam.getLookVector()));
+        float deg = (float) Math.toDegrees(Math.acos(Mth.clamp(cos, -1.0, 1.0)));
+        return 1f - Mth.clamp((deg - LOOK_FULL) / (LOOK_EDGE - LOOK_FULL), 0f, 1f);
+    }
+
+    /** Его аура чакры в блоках (BodyStatePayload, сервер — Mobility.auraOf); не пришла — наименьшая. */
+    private static double aura(AbstractClientPlayer whose) {
+        int a = ClientState.body(whose.getId()) >>> BodyStatePayload.AURA_SHIFT & BodyStatePayload.AURA_MASK;
+        return a > 0 ? a : Mobility.AURA_LEAST;
+    }
+
+    /** Слабая сенсорика (ниже Генина) видит только «заряжен»: всё тело ровно, без частей. */
+    private static boolean coarse() {
+        return net.chakrajutsu.chakra.Rank.controlScale(ClientState.art(net.chakrajutsu.chakra.Art.SENSING)) < net.chakrajutsu.chakra.Rank.GENIN.ordinal();
     }
 
     /** Чем больше чакры в глазах, тем ярче видна чужая (Mobility.eyesBright). */
@@ -110,7 +134,7 @@ public final class ShieldAura {
     static float sensedKunai(net.chakrajutsu.entity.ThrownKunai kunai) {
         float left = kunai.trace();
         if (left <= 0f || ClientState.eyes < Mobility.EYES_MIN) return 0f;
-        double dist = distance(kunai), radius = Mobility.senseRadius(ClientState.eyes, ClientState.control, false, false, false);
+        double dist = distance(kunai), radius = ClientState.sense;
         var me = Minecraft.getInstance().player;
         if (me != null) radius = Math.max(radius, KunaiMark.reach(me, kunai) + 2);
         return dist > radius ? 0f : bright() * left * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
@@ -156,7 +180,7 @@ public final class ShieldAura {
     }
 
     private static boolean charged(AbstractClientPlayer p) {
-        return has(p, BodyStatePayload.LEGS) || has(p, BodyStatePayload.HAND) || shielded(p);
+        return has(p, BodyStatePayload.LEGS) || has(p, BodyStatePayload.HAND) || has(p, BodyStatePayload.HEAD) || shielded(p);
     }
 
     private static boolean shielded(AbstractClientPlayer p) {
@@ -253,15 +277,16 @@ public final class ShieldAura {
             float far = parts[1].getTranslation(at).length();
             if (seen > 0f) {
                 float out = SENSED_OUT + SENSED_FAR * far, alpha = SENSED_ALPHA * seen * (0.85f + 0.15f * Mth.sin(seconds() * 4f));
-                boolean feet = has(whose, BodyStatePayload.LEGS), hand = has(whose, BodyStatePayload.HAND), torso = shielded(whose);
-                boolean near = far <= CALM_RANGE * Mobility.senseRadius(ClientState.eyes, ClientState.control, false, false, false);
+                boolean feet = has(whose, BodyStatePayload.LEGS), hand = has(whose, BodyStatePayload.HAND), torso = shielded(whose), head = has(whose, BodyStatePayload.HEAD);
+                if (coarse() && (feet || hand || torso || head)) feet = hand = torso = head = true; // слабая сенсорика: только «заряжен»
+                boolean near = far <= CALM_RANGE * ClientState.sense;
                 VertexConsumer glow = buffers.getBuffer(SENSED_WALL);
                 for (int i = 0; i < BOX.length; i++) {
-                    boolean full = i == 1 ? torso : i == 2 ? hand : i >= 4 && feet;
+                    boolean full = i == 0 ? head : i == 1 ? torso : i == 2 ? hand : i >= 4 && feet;
                     if (full || near) limb(glow, i, out, alpha * (full ? WALL_CHARGED : WALL_CALM));
                 }
                 glow = buffers.getBuffer(SENSED);
-                for (int i = 0; i < BOX.length; i++) if (i == 1 ? torso : i == 2 ? hand : i >= 4 && feet) {
+                for (int i = 0; i < BOX.length; i++) if (i == 0 ? head : i == 1 ? torso : i == 2 ? hand : i >= 4 && feet) {
                     limb(glow, i, out * RIM_WIDE, alpha * RIM_ALPHA, SENSED_DARK, SENSED_DARK);
                     limb(glow, i, out, alpha);
                 }

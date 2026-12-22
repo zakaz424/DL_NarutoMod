@@ -282,7 +282,9 @@ public final class Mobility {
         HandStrike.checkWeapon(p, st);
         net.minecraft.world.item.ItemStack weapon = HandStrike.weapon(p);
         // Без старых клавиш ладонь и оружие наполняет только Обезьяна в стойке (fillStance), печать руки на ЛКМ не льёт.
-        boolean pours = st.handCharging && !st.infusing && !st.charging && net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys(), arms = pours && !weapon.isEmpty();
+        // ПКМ на Обезьяне в колесе с оружием в руке (этап 4) льёт в оружие и без старых клавиш; в голую ладонь — только старые клавиши.
+        boolean legacy = net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys();
+        boolean pours = st.handCharging && !st.infusing && !st.charging && (legacy || !weapon.isEmpty()), arms = pours && !weapon.isEmpty();
         // Обезьяна в стойке держит заряд оружия, пока оно в руке: кунай не гаснет сразу, а утекает, как ладонь.
         boolean monkey = !weapon.isEmpty() && st.weaponStack == weapon && !defaultStance(p) && StanceServer.stance(p).contains(HandSeal.MONKEY);
         if (arms && st.weaponStack != weapon) { // взял заряжать другое, пока прежнее в другой руке
@@ -299,7 +301,8 @@ public final class Mobility {
         }
         if (!pours || arms) st.hand -= 0.005f;
         // Кунай держит чакру, только пока её льют (или уже бросают): отпустил печать — гаснет.
-        if (!arms) st.weapon -= st.weaponStack.getItem() instanceof net.chakrajutsu.item.KunaiItem && !monkey ? st.throwCharged ? 0f : cap / KUNAI_FADE : 0.005f;
+        // Заряженный кунай больше не гаснет за полсекунды (этап 4): держит чакру, как другое оружие. Со старыми клавишами — как раньше.
+        if (!arms) st.weapon -= legacy && st.weaponStack.getItem() instanceof net.chakrajutsu.item.KunaiItem && !monkey ? st.throwCharged ? 0f : cap / KUNAI_FADE : 0.005f;
         st.hand = Math.max(0f, Math.min(cap, st.hand));
         st.weapon = Math.max(0f, Math.min(cap, st.weapon));
         float held = Math.max(st.hand, st.weapon);
@@ -353,7 +356,29 @@ public final class Mobility {
                 | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT) | (st.lotus ? BodyStatePayload.LOTUS : 0)
                 | st.move << BodyStatePayload.MOVE_SHIFT | shield(st) << BodyStatePayload.SHIELD_SHIFT
                 | (st.charging || st.infusing || st.handCharging || st.eyesCharging || st.quickLegs > 0f ? BodyStatePayload.FILLING : 0)
-                | (st.hand >= 1f || st.weapon >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0);
+                | (st.hand >= 1f || st.weapon >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0)
+                | (st.eyes >= EYES_MIN ? BodyStatePayload.HEAD : 0)
+                | (int) Math.min(BodyStatePayload.AURA_MASK, Math.round(auraOf(p))) << BodyStatePayload.AURA_SHIFT;
+    }
+
+    /** Две ауры (План 0.9.0, этап 6): чувствуешь, если расстояние меньше суммы своего чутья и чужой ауры чакры. */
+    public static final double SENSE_BASE = 16, SENSE_MOST = 64, AURA_LEAST = 8, AURA_MOST = 48, AURA_POINT = 2;
+    /** Сила (ChakraData.might), с которой аура наибольшая: у новичка около 1. */
+    private static final float AURA_MIGHT = 5f;
+
+    /** Чутьё: 16 блоков, Заяц в стойке раздвигает до 64 — наполовину сам, остальное с искусством сенсорики. */
+    public static double senseOf(ServerPlayer p) {
+        float hare = Math.min(1f, StanceEffects.power(p, HandSeal.HARE));
+        float art = Math.min(net.chakrajutsu.chakra.Rank.controlScale(p.getData(ModAttachments.CHAKRA).art(net.chakrajutsu.chakra.Art.SENSING)),
+                net.chakrajutsu.chakra.Rank.SANNIN.ordinal()) / net.chakrajutsu.chakra.Rank.SANNIN.ordinal();
+        return SENSE_BASE + (SENSE_MOST - SENSE_BASE) * hare * (0.5f + 0.5f * art);
+    }
+
+    /** Аура чакры: 8–48 блоков по силе, каждая проведённая точка стойки прибавляет AURA_POINT, Крыса прячет. */
+    public static double auraOf(ServerPlayer p) {
+        float might = p.getData(ModAttachments.CHAKRA).might();
+        double base = AURA_LEAST + (AURA_MOST - AURA_LEAST) * net.minecraft.util.Mth.clamp((might - 1f) / (AURA_MIGHT - 1f), 0f, 1f);
+        return (base + AURA_POINT * JutsuServer.conducted(p).size()) * StanceEffects.auraMult(p);
     }
 
     /** Щит виден и другим: сколько чакры в туловище, грубыми ступенями, чтобы не слать пакет на каждую каплю. */
@@ -705,15 +730,15 @@ public final class Mobility {
         long now = observer.level().getGameTime();
         double fromX = 0, fromZ = 0;
         float ownMight = Math.max(0.1f, own.might());
+        double feel = senseOf(observer);
         for (ServerPlayer s : observer.serverLevel().players()) {
             if (s == observer || s.isSpectator()) continue;
             double dist = s.distanceTo(observer);
             CastState ss = s.getData(ModAttachments.CAST);
-            double radius = senseRadius(st.eyes, own.control(), ss.legs >= Limbs.WALL_MIN, ss.torso >= 1f, ss.hand >= 1f || ss.weapon >= 1f) * StanceEffects.senseMult(observer);
+            double radius = feel + auraOf(s); // своё чутьё + его аура (Крыса прячет — в auraOf)
             if (dist > radius) continue;
             float amount = (ss.infusing ? ss.infused : 0f) + (ss.charging ? ss.legs / Limbs.LEG_MOVES + ss.torso : 0f)
                     + (ss.handCharging ? Math.max(ss.hand, ss.weapon) : 0f);
-            amount *= StanceEffects.auraMult(s); // Крыса прячет
             if (amount <= 0f) continue;
             feels = true;
             // Чем больше объём и контроль противника относительно своих, тем сильнее давит его чакра.

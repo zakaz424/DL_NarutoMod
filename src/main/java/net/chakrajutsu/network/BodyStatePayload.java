@@ -21,7 +21,11 @@ public record BodyStatePayload(int entityId, int flags) implements CustomPacketP
             /** Биты 13–15: сколько чакры в туловище, 0…SHIELD_MAX — для ауры щита (ShieldAura). */
             SHIELD_SHIFT = 13, SHIELD_MAX = 7,
             /** Биты 16–18: прямо сейчас копит чакру (в теле, руке или технике); чакра есть в руке; чакра есть в ногах. */
-            FILLING = 1 << 16, HAND = 1 << 17, LEGS = 1 << 18;
+            FILLING = 1 << 16, HAND = 1 << 17, LEGS = 1 << 18,
+            /** Бит 8: чакра в глазах (голова светится для сенсорики). */
+            HEAD = 1 << 8,
+            /** Биты 25–30: аура чакры, в блоках (Mobility.auraOf) — с какого расстояния его чувствуют вместе с чужим чутьём. */
+            AURA_SHIFT = 25, AURA_MASK = 63;
     public static final Type<BodyStatePayload> TYPE = new Type<>(ChakraJutsuMod.id("body_state"));
     public static final StreamCodec<ByteBuf, BodyStatePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, BodyStatePayload::entityId,

@@ -190,9 +190,11 @@ public final class KunaiStance {
         if (p == null || mc.screen != null || ClientState.faint) return;
         long now = Util.getMillis();
         if (ClientState.handFocusing && HandStrike.weapon(p).getItem() instanceof KunaiItem kunai) {
-            if (mc.options.keyUse.consumeClick()) {
-                while (mc.options.keyUse.consumeClick()) { }
-                sealLatch = true; // ПКМ потрачена на бросок: стойки от неё не будет
+            // Заряд держит ПКМ (Обезьяна в колесе) — бросок по ЛКМ; держит ЛКМ (старые клавиши) — по ПКМ.
+            var key = ClientState.handByUse ? mc.options.keyAttack : mc.options.keyUse;
+            if (key.consumeClick()) {
+                while (key.consumeClick()) { }
+                if (!ClientState.handByUse) sealLatch = true; // ПКМ потрачена на бросок: стойки от неё не будет
                 wanted = now + WANT_MS;
             }
             if (now > wanted || p.getCooldowns().isOnCooldown(kunai) || !armed(p, now)) return;

@@ -636,6 +636,28 @@ public final class Taijutsu {
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, DuelPayload.of(DuelPayload.ANIM, p.getId(), 0, anim, at[0], at[1], at[2], at[3]));
     }
 
+    /** Двойное S: шуншин за спину отменяет свою подсечку не старше стольких тиков. RESOLVED с CANCELLED — метки снимаются молча. */
+    public static final int SWEEP_CANCEL = 10, CANCELLED = 3;
+    /** После отмены бой не рвётся из-за расстояния столько тиков: успеть вернуться. */
+    private static final int CANCEL_KEEP = 40;
+
+    /** Шуншин за спину: своя неотбитая подсечка не старше SWEEP_CANCEL снимается у обоих, откат возвращается. Нечего снимать — false. */
+    public static boolean cancelSweep(LivingEntity a) {
+        long now = a.level().getGameTime();
+        for (Attack at : java.util.List.copyOf(ATTACKS.values())) {
+            if (at.attacker() != a || at.special() != SWEEP || now - at.opened() > SWEEP_CANCEL) continue;
+            ATTACKS.remove(at.id());
+            DuelPayload m = DuelPayload.of(DuelPayload.RESOLVED, at.id(), CANCELLED);
+            send(at.defender(), m);
+            send(a, m);
+            CastState st = a.getData(ModAttachments.CAST);
+            st.launchReadyAt = now;
+            st.duelSureUntil = now + CANCEL_KEEP;
+            return true;
+        }
+        return false;
+    }
+
     private static void resolved(Attack at, boolean defended) {
         DuelPayload m = DuelPayload.of(DuelPayload.RESOLVED, at.id(), defended ? 1 : 0);
         send(at.defender(), m);

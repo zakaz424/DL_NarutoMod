@@ -126,6 +126,19 @@ public final class JutsuServer {
         player.playNotifySound(SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 0.8f);
     }
 
+    /** Печати, проведённые в стойке: в ней и заряжены хотя бы на SealSkip.CONDUCTED вместимости. */
+    static java.util.Set<HandSeal> conducted(ServerPlayer p) {
+        java.util.Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
+        ChakraData c = p.getData(ModAttachments.CHAKRA);
+        CastState st = p.getData(ModAttachments.CAST);
+        java.util.List<HandSeal> stance = StanceServer.stance(p);
+        for (HandSeal s : stance) {
+            float cap = net.chakrajutsu.chakra.Stance.capacity(c, stance, s);
+            if (cap > 0f && net.chakrajutsu.chakra.Stance.charge(st, s) >= SealSkip.CONDUCTED * cap) out.add(s);
+        }
+        return out;
+    }
+
     /** Общая клавиша чакры нажата не раньше, чем за столько тиков (0,4 с) до закрытия колеса, — её нажатие относится к сложенной технике. */
     public static final int EARLY = 8;
 
@@ -134,8 +147,10 @@ public final class JutsuServer {
         st.reset();
         if (seals.isEmpty() || st.faint) return;
 
-        // Складывание печатей чакру не тратит: печати только формируют технику.
-        Jutsu jutsu = Jutsu.match(seals);
+        // Складывание печатей чакру не тратит: печати только формируют технику. Проведённые в стойке печати можно пропустить (SealSkip).
+        JutsuSkill known = player.getData(ModAttachments.SKILL);
+        Jutsu jutsu = SealSkip.choose(seals, conducted(player), SealSkip.skips(player.getData(ModAttachments.CHAKRA).control()), known::isUnlocked, known::count);
+        if (jutsu == null) jutsu = Jutsu.match(seals); // полная цепочка неизвестной — «нужен свиток»
         ServerLevel level = player.serverLevel();
         if (jutsu == null) {
             player.displayClientMessage(Component.translatable("msg.chakrajutsu.seals_wrong"), true);
@@ -272,6 +287,7 @@ public final class JutsuServer {
         jutsu.cast(player, amount);
         st.castUp = false;
         st.castReach = 0f;
+        if (forward < 0 && strafe == 0 && !up) Taijutsu.cancelSweep(player); // двойное S: только что начатая подсечка отменяется
         succeed(player, st, jutsu, List.of());
     }
 
@@ -560,7 +576,8 @@ public final class JutsuServer {
             power[i] = net.chakrajutsu.network.PointsPayload.pack(stance.contains(s) ? net.chakrajutsu.chakra.Stance.power(st, c, stance, s) : 0f);
         }
         int flags = (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() ? net.chakrajutsu.network.PointsPayload.LEGACY : 0)
-                | (st.dodgeReady ? net.chakrajutsu.network.PointsPayload.DODGE : 0);
+                | (st.dodgeReady ? net.chakrajutsu.network.PointsPayload.DODGE : 0)
+                | (int) Math.round(Mobility.senseOf(player)) << net.chakrajutsu.network.PointsPayload.SENSE_SHIFT;
         byte[] all = new byte[37];
         System.arraycopy(fill, 0, all, 0, 12);
         System.arraycopy(wounds, 0, all, 12, 12);

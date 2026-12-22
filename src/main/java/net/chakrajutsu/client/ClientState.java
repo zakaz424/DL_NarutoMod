@@ -118,6 +118,10 @@ public final class ClientState {
     /** 12 точек стойки по порядку HandSeal (PointsPayload): заряд / вместимость, рана, сила печати. */
     public static final float[] pointFill = new float[12], pointWounds = new float[12], pointPower = new float[12];
     /** Старые клавиши заряда включены на сервере (Shift + R, Alt, ЛКМ в колесе); уклонение Змеи готово. */
+    /** Печать руки держит ПКМ (ПКМ на Обезьяне в колесе с оружием в руке), а не ЛКМ: бросок тогда по ЛКМ. */
+    public static boolean handByUse;
+    /** Радиус своего чутья в блоках (сервер, Mobility.senseOf). */
+    public static int sense = 16;
     public static boolean legacyKeys, dodgeReady;
 
     public static void points(net.chakrajutsu.network.PointsPayload m) {
@@ -128,6 +132,7 @@ public final class ClientState {
         }
         legacyKeys = (m.flags() & net.chakrajutsu.network.PointsPayload.LEGACY) != 0;
         dodgeReady = (m.flags() & net.chakrajutsu.network.PointsPayload.DODGE) != 0;
+        sense = m.flags() >>> net.chakrajutsu.network.PointsPayload.SENSE_SHIFT;
     }
 
     /** Сколько держать курсор на печати, мс. */

@@ -12,7 +12,9 @@ import net.chakrajutsu.ChakraJutsuMod;
  * накопила уклонение.
  */
 public record PointsPayload(byte[] fill, byte[] wounds, byte[] power, int flags) implements CustomPacketPayload {
-    public static final int LEGACY = 1, DODGE = 2;
+    public static final int LEGACY = 1, DODGE = 2,
+            /** С бита 8: радиус своего чутья в блоках (Mobility.senseOf). */
+            SENSE_SHIFT = 8;
     public static final Type<PointsPayload> TYPE = new Type<>(ChakraJutsuMod.id("points"));
     public static final StreamCodec<ByteBuf, PointsPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.BYTE_ARRAY, PointsPayload::fill, ByteBufCodecs.BYTE_ARRAY, PointsPayload::wounds, ByteBufCodecs.BYTE_ARRAY, PointsPayload::power,

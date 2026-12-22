@@ -15,6 +15,9 @@ public class ChakraJutsuMod {
     private static final String OLD_MODID = "narutomod";
 
     public ChakraJutsuMod(IEventBus modBus, ModContainer container) {
+        // В среде разработки: короткий ввод (пропуск печатей) не должен подходить двум техникам сразу.
+        if (!net.neoforged.fml.loading.FMLEnvironment.production) for (String clash : net.chakrajutsu.jutsu.SealSkip.collisions())
+            org.slf4j.LoggerFactory.getLogger(MODID).warn("Seal input fits two techniques: {}", clash);
         keepOldWorlds(ModAttachments.ATTACHMENTS);
         keepOldWorlds(ModEntities.ENTITIES);
         keepOldWorlds(ModItems.ITEMS);

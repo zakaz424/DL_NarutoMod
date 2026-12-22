@@ -140,7 +140,8 @@ public final class ClientEvents {
         // Печать концентрации держится, пока зажата ПКМ.
         if (ClientState.concentration && !Lotus.active() && !ClientSetup.isHeld(mc.options.keyUse)) ClientState.concentration = false;
         // Печать чакры в руке — пока зажата ЛКМ (экран — снимается).
-        if (ClientState.handFocusing && (mc.screen != null || !ClientSetup.isHeld(mc.options.keyAttack))) ClientState.handFocusing = false;
+        if (ClientState.handFocusing && (mc.screen != null || !ClientSetup.isHeld(ClientState.handByUse ? mc.options.keyUse : mc.options.keyAttack))) ClientState.handFocusing = false;
+        if (!ClientState.handFocusing) ClientState.handByUse = false;
 
         boolean able = mc.screen == null && !ClientState.faint;
         natureKey(mc, able);
@@ -269,14 +270,24 @@ public final class ClientEvents {
         }
         if (SealWheel.active()) {
             // Если ПКМ уже держит печать концентрации (колесо открыто поверх неё — медитация), колесо не закрываем.
-            if (event.isUseItem() && !ClientState.concentration) {
+            if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal()
+                    && !net.chakrajutsu.jutsu.HandStrike.weapon(Minecraft.getInstance().player).isEmpty()) {
+                // ПКМ на Обезьяне с оружием в руке: колесо закрывается без печатей, пока держишь ПКМ — чакра течёт в оружие.
+                SealWheel.cancel();
+                ClientState.handFocusing = true;
+                ClientState.handByUse = true;
+            } else if (event.isUseItem() && !ClientState.concentration) {
                 // ПКМ: колесо закрывается, руки складывают печать концентрации.
                 SealWheel.finish();
                 ClientState.concentration = true;
             }
             event.setCanceled(true);
             event.setSwingHand(false);
-        } else if (ClientState.handFocusing && event.isAttack()) {
+        } else if (ClientState.handFocusing && ClientState.handByUse && event.isUseItem()) {
+            // ПКМ держит заряд оружия: она не ставит блоки и не ест.
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        } else if (ClientState.handFocusing && !ClientState.handByUse && event.isAttack()) {
             // Пока ЛКМ держит печать руки, она не бьёт и не ломает блоки (удар — следующим нажатием).
             event.setCanceled(true);
             event.setSwingHand(false);

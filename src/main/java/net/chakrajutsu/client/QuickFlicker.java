@@ -42,7 +42,14 @@ final class QuickFlicker {
             if (keys[i].matches(event.getKey(), event.getScanCode())) {
                 // В бою тайдзюцу, пока особые приёмы готовы, их клавиши — приёмы (Duel); на откате двойное нажатие снова шуншин.
                 if (i != UP && Duel.specialsReady() && Duel.specialKey(event.getKey(), event.getScanCode())) {
-                    last = -1;
+                    // Двойное S: первое нажатие — подсечка, второе сразу следом — шуншин за спину, он её отменяет (сервер, Taijutsu.cancelSweep).
+                    long now = Util.getMillis();
+                    if (i == 2 && last == 2 && now - lastAt <= DOUBLE_MS) {
+                        tap(mc.player, i);
+                        return;
+                    }
+                    last = i == 2 ? 2 : -1;
+                    lastAt = now;
                     return;
                 }
                 tap(mc.player, i);

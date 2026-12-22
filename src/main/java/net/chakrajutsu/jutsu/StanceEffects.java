@@ -74,6 +74,7 @@ public final class StanceEffects {
 
     /** Каждый тик сервера, из Mobility.tick: утечка новых точек, Дракон, Бык, Змея. */
     static void tick(ServerPlayer p, ChakraData chakra, CastState st) {
+        Stance.springTick(st);
         List<HandSeal> stance = stance(p);
         for (HandSeal s : HandSeal.values()) {
             if (Stance.legacy(s)) continue;

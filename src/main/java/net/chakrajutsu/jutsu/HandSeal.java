@@ -25,7 +25,9 @@ public enum HandSeal {
     public static final float ONE_HAND = 2f;
 
     public static long holdMs(int uses, boolean oneHand) {
-        return Math.round(holdMs(uses) * (oneHand ? ONE_HAND : 1f));
+        // Печать уровня Бога шиноби одной рукой складывается без замедления.
+        boolean god = net.chakrajutsu.chakra.Rank.forSeal(uses) == net.chakrajutsu.chakra.Rank.GOD;
+        return Math.round(holdMs(uses) * (oneHand && !god ? ONE_HAND : 1f));
     }
 
     /** Время удержания печати после uses успешных техник, где она встречалась. */

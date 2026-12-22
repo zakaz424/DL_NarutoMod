@@ -42,6 +42,8 @@ public class CastState {
     /** Змея: тики с зарядом выше половины (копят уклонение) и готово ли одно уклонение. */
     public int snakeTicks;
     public boolean dodgeReady;
+    /** Пружина стойки: доля силы её эффектов после техники (Stance.springTick), 1 — полная. */
+    public float spring = 1f;
     /** Раны 12 точек по порядку HandSeal (StancePoints): механика ран идёт по ним, wounds[6] — только вид (кровь, дрожь, краснота). */
     public final float[] pointWounds = new float[12];
     /** Что последним ушло игроку о точках (PointsPayload): заряды, раны, силы, флаги. */

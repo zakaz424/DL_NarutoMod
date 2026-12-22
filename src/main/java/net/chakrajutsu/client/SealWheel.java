@@ -177,11 +177,23 @@ public final class SealWheel {
         return -1;
     }
 
+    /** Печать под курсором или клавишей (-1 — нет). */
+    static int hovered() {
+        return hovered;
+    }
+
     private static Set<HandSeal> expected() {
         Jutsu training = ClientState.training;
         if (training == null || ClientState.concentration || stance) return null;
-        List<Set<HandSeal>> seq = training.sequence();
-        return sequence.size() < seq.size() ? seq.get(sequence.size()) : Set.of();
+        // Подсказка ведёт по полной цепочке, но проведённые в стойке печати можно пропустить — следующей годится и печать после них.
+        return net.chakrajutsu.jutsu.SealSkip.next(training, sequence, conducted(), net.chakrajutsu.jutsu.SealSkip.skips(ClientState.control));
+    }
+
+    /** Проведённые в стойке печати (заряжены хотя бы на SealSkip.CONDUCTED): в колесе у них тусклая синяя метка. */
+    static Set<HandSeal> conducted() {
+        Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
+        for (int id : ClientState.stance) if (id >= 0 && id < 12 && ClientState.pointFill[id] >= net.chakrajutsu.jutsu.SealSkip.CONDUCTED) out.add(HandSeal.values()[id]);
+        return out;
     }
 
     private static void updateHover(Minecraft mc) {
@@ -222,7 +234,7 @@ public final class SealWheel {
         Font font = mc.font;
         int cx = width / 2, cy = height / 2, rx = radiusX(width, height), ry = radiusY(height);
         long time = Util.getMillis();
-        Set<HandSeal> expected = expected();
+        Set<HandSeal> expected = expected(), conducted = conducted();
         float pulse = 0.5f + 0.5f * (float) Math.sin(time / 150.0);
 
         // Манга-штрихи — по краю экрана, в колесе остаются только разделители.
@@ -277,6 +289,10 @@ public final class SealWheel {
                 g.flush();
             }
             float side = SealIcons.draw(g, i, x, y - lines * 5f, most);
+            if (!stance && !ClientState.concentration && conducted.contains(HandSeal.values()[i])) { // проведена в стойке — можно пропустить
+                HudStyle.ring(HudStyle.on(g), x + most * 0.42f, y - lines * 5f - most * 0.42f, 6f, HudStyle.rgb(HudStyle.CHAKRA), 0.55f);
+                g.flush();
+            }
             int text = Math.round(y - lines * 5f + side / 2) + 1;
             g.drawCenteredString(font, HandSeal.values()[i].displayName(), Math.round(x), text, 0xFFFFFFFF);
             if (lines > 1) g.drawCenteredString(font, net.chakrajutsu.chakra.Rank.forSeal(uses(i)).text(), Math.round(x), text + 10, 0xFF000000 | rankColor(uses(i)));
