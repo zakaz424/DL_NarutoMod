@@ -330,7 +330,8 @@ public final class MoveAnim {
                 float f = Mth.clamp(t / ROLL_SPIN, 0f, 1f);
                 if (f < 0.85f) arms(o, -1.2f, 0.25f, -1.0f, 0.25f).legs(o, -1.8f, 0.08f, -1.6f, 0.08f);
                 else arms(o, ARMS_BACK, 0.25f, ARMS_BACK, 0.25f).legs(o, -0.6f, 0.05f, 0.3f, 0.05f);
-                body[1] = f >= 1f ? 0f : -f * f * (3f - 2f * f) * 2f * (float) Math.PI;
+                // Через голову вперёд по ходу движения: плюс вокруг оси (dir.z, 0, −dir.x) уводит голову вперёд и вниз, как наклон бега.
+                body[1] = f >= 1f ? 0f : f * f * (3f - 2f * f) * 2f * (float) Math.PI;
                 body[2] = f >= 1f ? 0f : -0.55f * (float) Math.sin(f * Math.PI);
             }
             case SLIDE -> {

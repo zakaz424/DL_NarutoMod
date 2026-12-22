@@ -3,7 +3,7 @@
 ## 0.8.8-alpha
 
 **EN**
-- Landing roll: hold Shift in the last ~0.3 s before you touch the ground after a fast fall or a long jump. The fall damage is absorbed (about 12 blocks for a beginner, up to about 40 with full agility), your speed is kept and the character rolls over the head. Higher up, Shift still grabs walls as before: the roll only works right above the ground.
+- Landing roll: hold Shift in the last ~0.3 s before you touch the ground after a fast fall or a long jump. The fall damage is absorbed (about 12 blocks for a beginner, up to about 40 with full agility), your speed is kept and the character rolls forward over the head in the direction of travel (moving backwards or sideways, it rolls that way), seen the same in third person and by other players. Higher up, Shift still grabs walls as before: the roll only works right above the ground.
 - Braking on the run with chakra is now S (back) instead of Shift.
 - Slide: press Shift while sprinting to slide on your back, feet first. The body is 0.6 blocks high, so you pass under one-block gaps. Under a low ceiling the slide lasts longer; you stand up when you hit something or slow down.
 - Bounce off an enemy: in the air next to an opponent, press jump to push off them like off a wall. You get one more jump (forward too if W is held); the opponent gets a light push down. Once per opponent per jump.
@@ -19,7 +19,7 @@
   - A course is stored as its own structure (id, gates, checkpoints, records), so world generation can create one later, for example a small dungeon around it. No courses are generated yet.
 
 **RU**
-- Перекат при приземлении: зажми Shift в последние ~0,3 с перед касанием земли после быстрого падения или длинного прыжка. Урон от падения гасится (у новичка примерно до 12 блоков, с полной ловкостью до ~40), скорость остаётся, персонаж перекатывается через голову. Выше над землёй Shift по-прежнему цепляет за стену: перекат работает только у самой земли.
+- Перекат при приземлении: зажми Shift в последние ~0,3 с перед касанием земли после быстрого падения или длинного прыжка. Урон от падения гасится (у новичка примерно до 12 блоков, с полной ловкостью до ~40), скорость остаётся, персонаж кувыркается через голову вперёд по ходу движения (движешься назад или боком — туда же); так же это видно от третьего лица и другим игрокам. Выше над землёй Shift по-прежнему цепляет за стену: перекат работает только у самой земли.
 - Торможение на бегу с чакрой теперь на S (назад), а не на Shift.
 - Подкат: на бегу (спринт) нажми Shift — проезжаешь на спине ногами вперёд. Тело высотой 0,6 блока, так что пролезаешь в щели высотой в блок. Под низким потолком скользишь дольше; упёрся или сбросил скорость — встаёшь.
 - Отскок от врага: в воздухе рядом с противником нажми прыжок — оттолкнёшься от него, как от стены. Это ещё один прыжок (с W — и вперёд), а противника слегка толкает вниз. От одного и того же — раз за прыжок.
