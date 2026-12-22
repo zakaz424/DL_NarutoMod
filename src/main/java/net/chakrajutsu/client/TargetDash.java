@@ -109,6 +109,19 @@ final class TargetDash {
         return ClientState.eyes >= net.chakrajutsu.jutsu.Mobility.EYES_ATTACK;
     }
 
+    /** Кого только что бросил захватом: знает, куда кинул, — до этого момента (мс) его видно и бьёт с налёта без чакры в глазах и сквозь туман. */
+    private static int knownId = -1;
+    private static long knownUntil;
+
+    static void know(int id, long ms) {
+        knownId = id;
+        knownUntil = Util.getMillis() + ms;
+    }
+
+    static boolean knows(net.minecraft.world.entity.Entity e) {
+        return e != null && e.getId() == knownId && Util.getMillis() < knownUntil;
+    }
+
     private record Plan(LivingEntity target, Vec3 spot, Vec3 via, double length, boolean behind) {}
 
     private static Plan plan;
@@ -116,16 +129,17 @@ final class TargetDash {
     /** Есть ли противник под прицелом и свободный путь к месту рядом с ним не длиннее range. */
     static boolean find(LocalPlayer p, double range, boolean behind) {
         plan = null;
-        if (behind && !eyes()) return false;
         // Глядя вниз, луч длиннее: спуск рывку почти даром (Reach.cost).
         LivingEntity e = Targeting.aimed(p, range * (1 + Math.max(0, -p.getLookAngle().y)) + Targeting.GAP);
         if (e == null && SealWheel.active()) {
             // Руки складывают печати: мышь водит колесо, прицел не навести — годится тот, кто ближе всего к взгляду.
             e = Targeting.towards(p, range + Targeting.GAP);
         }
-        if (e != null && MistClient.hidden(p, e)) e = null;
+        boolean known = knows(e);
+        if (behind && !eyes() && !known) return false;
+        if (e != null && !known && MistClient.hidden(p, e)) e = null;
         Vec3 spot = e == null ? null : Targeting.spot(p, e, behind);
-        if (spot == null || behind && MistClient.hinders(p, e)) return false;
+        if (spot == null || behind && !known && MistClient.hinders(p, e)) return false;
         Vec3 from = p.position();
         double direct = spot.distanceTo(from);
         if (direct < THERE || net.chakrajutsu.chakra.Reach.cost(from, spot) > range + 2 * Targeting.gap(e)) return false;
@@ -208,7 +222,9 @@ final class TargetDash {
 
     /** Кого сейчас ударит ЛКМ: в темпе или на большой скорости — вблизи без чакры, иначе — на чакре ног. null — некого. */
     static LivingEntity prey(LocalPlayer p) {
-        return eyes() ? reachable(p) : null;
+        if (eyes()) return reachable(p);
+        LivingEntity e = knownId < 0 ? null : inReach(p, false);
+        return knows(e) ? e : null;
     }
 
     /**
@@ -216,7 +232,10 @@ final class TargetDash {
      * или он в чужом тумане, где бьёт с налёта только хозяин тумана.
      */
     static LivingEntity unseen(LocalPlayer p) {
-        if (!eyes()) return ClientConfig.eyesHint() ? reachable(p, KunaiStance.guards(p)) : null;
+        if (!eyes()) {
+            LivingEntity e = ClientConfig.eyesHint() ? reachable(p, KunaiStance.guards(p)) : null;
+            return knows(e) ? null : e;
+        }
         if (Rhythm.prey() != null) return null;
         LivingEntity e = inReach(p, false);
         return e != null && MistClient.hinders(p, e) ? e : null;
@@ -233,7 +252,7 @@ final class TargetDash {
 
     private static LivingEntity reachable(LocalPlayer p, boolean stance) {
         LivingEntity e = inReach(p, stance);
-        return e != null && MistClient.hinders(p, e) ? null : e;
+        return e != null && !knows(e) && MistClient.hinders(p, e) ? null : e;
     }
 
     /** До кого достаёт бросок; скрытого туманом (MistClient.hidden) не выбирает. */
@@ -244,7 +263,7 @@ final class TargetDash {
                 || p.isFallFlying() || p.isPassenger()) return null;
         LivingEntity e = Rhythm.tempo() || p.getDeltaMovement().length() >= STRIKE_SPEED * (ClientMovement.onChakra() ? ClientMovement.threshold() : 1) ? near(p) : null;
         if (e == null) e = far(p);
-        return e != null && MistClient.hidden(p, e) ? null : e;
+        return e != null && !knows(e) && MistClient.hidden(p, e) ? null : e;
     }
 
     /** На чакре: противник под прицелом дальше вытянутой руки, но в дальности рывка, и путь к нему свободен. */
@@ -429,6 +448,7 @@ final class TargetDash {
     static void reset() {
         stop();
         latch = false;
+        knownId = -1;
         backLatch = 0;
         sealTarget = null;
         turned = 1f;

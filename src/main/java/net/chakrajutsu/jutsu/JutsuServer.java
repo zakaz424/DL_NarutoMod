@@ -253,7 +253,7 @@ public final class JutsuServer {
         CastState st = player.getData(ModAttachments.CAST);
         JutsuSkill skill = player.getData(ModAttachments.SKILL);
         Jutsu jutsu = Jutsu.BODY_FLICKER;
-        if (st.faint || st.infusing || st.lotus || st.wallWalking || st.grabSide > 0 || player.level().getGameTime() < st.horrorUntil
+        if (st.faint || st.infusing || st.lotus || st.wallWalking || st.grabSide > 0 || player.level().getGameTime() < st.horrorUntil || Taijutsu.stunned(player)
                 || player.isSpectator() || player.isPassenger() || !player.isAlive() || up && player.getAbilities().mayfly) return;
         if (!skill.isUnlocked(jutsu)) return;
         float mastery = Rank.jutsuScale(skill.count(jutsu), jutsu.requiredUses()), reach = Access.flickerReach(mastery);

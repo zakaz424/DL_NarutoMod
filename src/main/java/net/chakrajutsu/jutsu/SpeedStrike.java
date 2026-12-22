@@ -46,8 +46,11 @@ public final class SpeedStrike {
         long now = level.getGameTime();
         if (st.faint || now < st.horrorUntil || p.isSpectator() || !p.isAlive() || now - st.struckAt < COOLDOWN) return;
         if (!(level.getEntity(id) instanceof LivingEntity e) || !Targeting.valid(p, e)) return;
-        if (e.getBoundingBox().distanceToSqr(p.getEyePosition()) > REACH * REACH || !Targeting.sees(p, e) || WorldEffects.hinders(p, e)) return;
-        if (!Mobility.spendEyes(st)) return;
+        // Только что сам бросил (захват): знает, куда кинул, — догоняет без чакры в глазах и сквозь туман.
+        boolean known = st.chaseId == e.getId() && now <= st.chaseUntil;
+        if (e.getBoundingBox().distanceToSqr(p.getEyePosition()) > REACH * REACH || !Targeting.sees(p, e) || !known && WorldEffects.hinders(p, e)) return;
+        if (known) st.chaseUntil = 0;
+        else if (!Mobility.spendEyes(st)) return;
         float speed = Float.isFinite(claimed) ? Math.min(claimed, st.recentSpeed * SPEED_SLACK) : 0f;
         st.struckAt = now;
         st.strikeMult = Mth.clamp(speed / SPEED_UNIT, 1f, MULT_MAX);

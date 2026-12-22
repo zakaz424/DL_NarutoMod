@@ -74,6 +74,8 @@ public final class ClientMovement {
      * не теряя скорости (Momentum.roll). Выше над землёй Shift, как и раньше, цепляет за стену; пока перекат ждёт земли, зацепа нет.
      */
     static final int ROLL_LEAD = 6, ROLL_TIME = 9;
+    /** Медленнее этого вбок (блоков в тик) — приземлился почти на месте: не кувырок, а присед. */
+    static final double ROLL_STILL = 0.1;
     /** Перекат только если есть что гасить: падал дольше ROLL_FALL блоков или летел быстрее ROLL_SPEED (блоков в тик). */
     private static final double ROLL_FALL = 2.5, ROLL_SPEED = 0.42;
     private static boolean rollPending, shiftWas;
@@ -703,13 +705,13 @@ public final class ClientMovement {
             return;
         }
         if (jump && !wasJump) {
-            // Отскок от стены — по взгляду, с энергией рывка; взгляд в стену отражается наружу.
+            // Отскок от стены — по взгляду, с энергией рывка; взгляд в стену отражается наружу. К противнику или кунаю под прицелом — к ним,
+            // с зажатым Ctrl — на уступ под прицелом, как с земли (призрачный прицел показывает куда, wallAim).
             if (legs >= Limbs.BOOST_MIN) {
-                Vec3 look = p.getLookAngle();
-                double away = look.dot(out);
-                Vec3 dir = away < 0.3 ? look.add(out.scale(0.3 - away)) : look;
+                Vec3 dir = WallState.kickDir(wallSide, p.getLookAngle());
+                boolean aim = Minecraft.getInstance().options.keySprint.isDown() && !p.input.shiftKeyDown;
                 detach(p, Vec3.ZERO);
-                boost(p, MoveBoostPayload.WALL_JUMP, startDash(p, dir, legs, 1.0, true));
+                boost(p, MoveBoostPayload.WALL_JUMP, kickOff(p, dir, legs, aim));
             } else {
                 detach(p, out.scale(0.3));
                 if (!ceiling && headroom(p, 1) > 0.5) p.setDeltaMovement(out.scale(0.3).add(0, 0.2, 0));
@@ -1277,6 +1279,69 @@ public final class ClientMovement {
         }
     }
 
+    /** Оттолкнулся от стены или потолка: к противнику, к кунаю, на уступ под прицелом (aim) или просто рывок по dir. Возвращает потраченное. */
+    private static float kickOff(LocalPlayer p, Vec3 dir, float legs, boolean aim) {
+        float target = dashToTarget(p, legs, 1.0);
+        if (target >= 0) return target;
+        float eff = Limbs.dashLegs(legs, p.getArmorValue());
+        double distance = Rhythm.ramp(dashDistance(eff));
+        int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
+        if (aim) {
+            float aimed = AimJump.start(p, AimJump.Kind.DASH, legs, distance, distance / ticks);
+            if (aimed >= 0) {
+                Rhythm.startAimed(distance, ticks);
+                MoveAnim.play(MoveAnim.KICK);
+                airDashDelay = AFTER_DASH;
+                return aimed;
+            }
+        }
+        launch(p, dir, distance, ticks, true);
+        return legs;
+    }
+
+    /** Рывок вверх вдоль стены (Ctrl + W + прыжок, глядя вверх) — его призрачный прицел не показывает. */
+    private static boolean upWall(LocalPlayer p) {
+        return wallSide != WallState.CEILING && inForward > 0 && p.getLookAngle().y > WALL_DASH_LOOK;
+    }
+
+    /**
+     * На стене и потолке — то же, что на земле с зажатым Ctrl: куда унесёт прыжок (рывок по взгляду от стены), противник и кунай под прицелом,
+     * уступ, на который встанет. Считается оттуда, где окажется, оттолкнувшись (WallState.transition), полёт — обычный, с земной тяжестью.
+     */
+    private static void wallAim(LocalPlayer p, float legs) {
+        var o = Minecraft.getInstance().options;
+        boolean able = legs >= Limbs.BOOST_MIN && wallDash == 0 && !SealWheel.active() && !KunaiStance.guards(p);
+        boolean ready = able && o.keySprint.isDown() && !o.keyShift.isDown() && !upWall(p);
+        float eff = Limbs.dashLegs(legs, p.getArmorValue());
+        double reach = dashDistance(eff), far = Rhythm.nextRamp(reach);
+        int natural = Limbs.dashTicks(eff), ticks = Rhythm.nextRampTicks(far, natural);
+        Vec3 at = p.position(), from = WallState.transition(p, at, wallSide, -1);
+        net.minecraft.world.phys.AABB box = p.getBoundingBox();
+        p.setPos(from.x, from.y, from.z);
+        try {
+            boolean enemy = ready && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
+            if (enemy) TargetDash.mark(p);
+            AimJump.look(p, able && !ready, legs, reach, reach / natural);
+            AimJump.preview(p, ready && !enemy, AimJump.Kind.DASH, legs, far, far / ticks);
+            if (!ready) return;
+            Vec3 goal = enemy ? TargetDash.goal() : AimJump.goal();
+            ghost = goal != null ? new JumpPath.End(goal, true) : enemy ? null : wallLanding(p, from, far, ticks);
+        } finally {
+            p.setPos(at.x, at.y, at.z);
+            p.setBoundingBox(box);
+        }
+    }
+
+    /** Куда унесёт прыжок со стены без цели: тот же полёт, что после kickOff (launch). */
+    private static JumpPath.End wallLanding(LocalPlayer p, Vec3 from, double distance, int ticks) {
+        Vec3 dir = WallState.kickDir(wallSide, p.getLookAngle()).normalize();
+        if (dir.y > 0) dir = new Vec3(dir.x, dir.y * UPWARD, dir.z);
+        Vec3 want = want(p);
+        if (want.lengthSqr() > 1) want = want.normalize();
+        return JumpPath.dash(p.level(), p, from, dir, distance, ticks, new JumpPath.Rules(want, 0, cruiseMax(), PLAIN_AIR, ClientState.speed,
+                ClientState.agility, Rhythm.nextPace(), Rhythm.nextGrow(), Rhythm.nextTempo(distance, ticks), inShift, false, false, LIFT_BUDGET));
+    }
+
     /** Подсветка уступа или перекладины, на которую сейчас прыгнет: Shift — усиленный прыжок, Ctrl — рывок. */
     private static void previewAim(LocalPlayer p) {
         var o = Minecraft.getInstance().options;
@@ -1286,6 +1351,10 @@ public final class ClientMovement {
         if (Rhythm.holding()) {
             AimJump.look(p, false, legs, 0, 0);
             AimJump.preview(p, !SealWheel.active() && hopAims() && !Rhythm.atStruck(p), AimJump.Kind.HOP, legs, Rhythm.nextDistance(), Rhythm.nextSpeed());
+            return;
+        }
+        if (wallSide >= 0) {
+            wallAim(p, legs);
             return;
         }
         boolean up = o.keyShift.isDown(), stands = (p.onGround() || water) && wallSide < 0 && legs >= Limbs.BOOST_MIN;
@@ -2341,7 +2410,11 @@ public final class ClientMovement {
     private static void startRoll(LocalPlayer p) {
         Vec3 flat = new Vec3(planned.x, 0, planned.z);
         double speed = flat.length();
-        flat = speed < 0.05 ? Vec3.directionFromRotation(0, p.getYRot()) : flat.normalize();
+        if (speed < ROLL_STILL) { // прыгнул ровно вверх: кувырка нет — мягко садится на корточки (Shift и так зажат), падение уже погашено
+            p.playSound(SoundEvents.PLAYER_SMALL_FALL, 0.5f, 0.9f);
+            return;
+        }
+        flat = flat.normalize();
         rollLeft = ROLL_TIME;
         Momentum.roll(flat, speed);
         MoveAnim.play(MoveAnim.ROLL);

@@ -40,6 +40,11 @@ final class QuickFlicker {
         var keys = new net.minecraft.client.KeyMapping[]{o.keyUp, o.keyLeft, o.keyDown, o.keyRight, o.keyJump};
         for (int i = 0; i < keys.length; i++) {
             if (keys[i].matches(event.getKey(), event.getScanCode())) {
+                // В бою тайдзюцу, пока особые приёмы готовы, их клавиши — приёмы (Duel); на откате двойное нажатие снова шуншин.
+                if (i != UP && Duel.specialsReady() && Duel.specialKey(event.getKey(), event.getScanCode())) {
+                    last = -1;
+                    return;
+                }
                 tap(mc.player, i);
                 return;
             }
@@ -74,6 +79,12 @@ final class QuickFlicker {
         var enemy = jump && key == 2 ? Targeting.aimed(p, reach * ClientMovement.swift()) : null;
         if (enemy != null && TargetDash.eyes() && !MistClient.hinders(p, enemy)) TargetDash.latchBack();
         PacketDistributor.sendToServer(new FlickerPayload(key == 0 ? 1 : key == 2 ? -1 : 0, key == 1 ? 1 : key == 3 ? -1 : 0, key == UP));
+    }
+
+    /** Шуншин без печатей уже вошёл в тело: двойное нажатие переносит. */
+    static boolean learned() {
+        return ClientState.isUnlocked(Jutsu.BODY_FLICKER)
+                && Access.flickerReach(Rank.jutsuScale(ClientState.count(Jutsu.BODY_FLICKER), Jutsu.BODY_FLICKER.requiredUses())) > 0f;
     }
 
     /** Отказ виден не чаще этого (мс): двойное W — ещё и обычный бег. */
@@ -116,7 +127,7 @@ final class QuickFlicker {
     /** Не мешает остальному: на стене, в окне ритма и с руками в печатях клавиши движения значат другое. */
     private static boolean able(LocalPlayer p) {
         if (KunaiStance.guards(p)) return false;
-        return ClientState.isUnlocked(Jutsu.BODY_FLICKER) && !ClientState.faint && !ClientState.horror && !ClientState.infusing && !SealWheel.active()
+        return ClientState.isUnlocked(Jutsu.BODY_FLICKER) && !ClientState.faint && !ClientState.horror && !ClientState.infusing && !SealWheel.active() && !Duel.stunned()
                 && !Lotus.active() && !ClientMovement.held() && !Rhythm.holding() && !Rhythm.clinging() && !TargetDash.striking()
                 && !p.isSpectator() && !p.isPassenger() && !p.getAbilities().flying && !p.isFallFlying();
     }

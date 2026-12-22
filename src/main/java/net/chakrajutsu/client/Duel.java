@@ -63,7 +63,13 @@ public final class Duel {
     /** Доля тика для отрисовки: метки идут за телом плавно. */
     private static float partial;
 
-    private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai, boolean strong, boolean slash, boolean launch) {
+    /** special — особый приём (Taijutsu.KICK_UP…SWEEP), 0 — обычный удар. */
+    private record Incoming(int kind, float u0, float v0, float u1, float v1, int hold, long until, long since, boolean kunai, boolean strong, boolean slash, int special) {
+        /** Особый приём: метка фиолетовая, мерцает, при защите берётся первой. */
+        boolean launch() {
+            return special > 0;
+        }
+
         /** Разрез кунаем ещё только показан белой линией: отбивать рано. */
         boolean telling() {
             return slash && Util.getMillis() < since + SLASH_TELL_MS;
@@ -127,17 +133,18 @@ public final class Duel {
             case DuelPayload.STUN -> stunUntil = Util.getMillis() + m.a();
             case DuelPayload.AIR -> {
                 if (m.a() == 3) chaseFrom((int) m.at(0), (long) m.at(1));
+                else if (m.a() == 4) thrownAway((int) m.at(0), (long) m.at(1));
                 else if (m.a() == 2) AirCam.cue(m.f().length > 1 ? (long) m.at(1) : 250L);
                 else AirCam.onPayload(m.id(), m.a() == 1, m.f().length > 0 ? (int) m.at(0) : -1);
             }
             case DuelPayload.INCOMING -> {
                 long t = Util.getMillis();
                 // Зеркально: удар в левое плечо защитника виден ему слева — на правом плече нападающего, который стоит к нему лицом.
-                INCOMING.put(m.id(), new Incoming(m.a(), -m.at(0), m.at(1), -m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.f().length > 7 && m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f, m.f().length > 9 && m.at(9) > 0f));
+                INCOMING.put(m.id(), new Incoming(m.a(), -m.at(0), m.at(1), -m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.f().length > 7 && m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f, m.f().length > 9 ? Math.round(m.at(9)) : 0));
             }
             case DuelPayload.OUTGOING -> { // своя атака: как её видит сам нападающий, без зеркала
                 long t = Util.getMillis();
-                OUTGOING.put(m.id(), new Incoming(m.a(), m.at(0), m.at(1), m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f, m.f().length > 9 && m.at(9) > 0f));
+                OUTGOING.put(m.id(), new Incoming(m.a(), m.at(0), m.at(1), m.at(2), m.at(3), (int) m.at(4), t + (long) (m.at(5) * 50f), t, m.at(6) > 0f, m.at(7) > 0f, m.f().length > 8 && m.at(8) > 0f, m.f().length > 9 ? Math.round(m.at(9)) : 0));
             }
             case DuelPayload.RESOLVED -> {
                 Incoming was = INCOMING.remove(m.id());
@@ -146,7 +153,7 @@ public final class Duel {
                 if (m.id() == guarding) guarding = -1;
                 if (m.a() == Taijutsu.MISSED) { // не отбил: краснеет, урон через полсекунды
                     if (was != null && was.slash()) SlashFx.play(opponent, was.u0(), was.v0(), was.u1(), was.v1(), true); // разрез дошёл — красная вспышка
-                    if (was != null) MISSED.put(m.id(), new Incoming(was.kind(), was.u0(), was.v0(), was.u1(), was.v1(), 0, Util.getMillis() + LAND_MS + 150, Util.getMillis(), was.kunai(), was.strong(), was.slash(), was.launch()));
+                    if (was != null) MISSED.put(m.id(), new Incoming(was.kind(), was.u0(), was.v0(), was.u1(), was.v1(), 0, Util.getMillis() + LAND_MS + 150, Util.getMillis(), was.kunai(), was.strong(), was.slash(), was.special()));
                 } else {
                     Incoming hit = MISSED.remove(m.id());
                     if (m.a() == 0 && hit != null && hit.kind() == DuelPayload.LINE && ClientConfig.aimPunch()) punch(hit);
@@ -285,10 +292,31 @@ public final class Duel {
             defend(p, o, false);
             return;
         }
-        if (special >= 0 && launchReady < 1f) refuse(); // откат: полоска мигает красным
+        // Откат: полоска мигает красным. Если шуншин уже в теле — двойное нажатие этих клавиш сейчас мерцание, щелчок ему не мешает.
+        if (special >= 0 && launchReady < 1f) {
+            if (!QuickFlicker.learned()) refuse();
+        }
         else if (special >= 0) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, special));
         attack(p, o, ClientSetup.isHeld(ClientSetup.DUEL_ATTACK));
         defend(p, o, ClientSetup.isHeld(ClientSetup.DUEL_DEFEND));
+    }
+
+    /** Особые приёмы готовы: короткое нажатие их клавиш — приём, а не шуншин (QuickFlicker). На откате двойное нажатие — шуншин. */
+    static boolean specialsReady() {
+        return active() && launchReady >= 1f && !AirCam.active(Minecraft.getInstance().player);
+    }
+
+    /** Клавиша особого приёма (по умолчанию W, A, S, D). */
+    static boolean specialKey(int key, int scan) {
+        return SPECIAL_KEYS.has(k -> k.matches(key, scan));
+    }
+
+    /** Бросил захватом: бой кончился, но куда улетел противник, известно — ему подсветка и удар с налёта без чакры в глазах. */
+    private static void thrownAway(int id, long ms) {
+        TargetDash.know(id, ms);
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.thrown_chase",
+                ClientSetup.TEMPO.getTranslatedKeyMessage(), mc.options.keySprint.getTranslatedKeyMessage(), mc.options.keyJump.getTranslatedKeyMessage()), true);
     }
 
     /** Подброс сейчас нельзя: полоска отката краснеет до этого момента (мс), тихий щелчок. */
@@ -372,6 +400,11 @@ public final class Duel {
                     tappedAt = now;
                 }
             }
+        }
+
+        boolean has(java.util.function.Predicate<net.minecraft.client.KeyMapping> is) {
+            for (var k : keys) if (is.test(k)) return true;
+            return false;
         }
 
         void clear() {
@@ -536,12 +569,13 @@ public final class Duel {
             guardFrom = at;
             guardNow = at;
             if (at != null) {
-                double best = MARK_R;
-                for (var e : INCOMING.entrySet()) { // сперва подброс: его метка главная, берётся с запасом
+                double best = MARK_R, near = MARK_R * LAUNCH_REACH;
+                for (var e : INCOMING.entrySet()) { // сперва особый приём: его метка главная, берётся с запасом; у захвата их две — ближайшая
                     Incoming i = e.getValue();
-                    if (i.launch() && !i.telling() && dist(at, i.u0(), i.v0()) <= MARK_R * LAUNCH_REACH) {
+                    double d = dist(at, i.u0(), i.v0());
+                    if (i.launch() && i.kind() == DuelPayload.POINT && !i.telling() && d <= near) {
+                        near = d;
                         guarding = e.getKey();
-                        break;
                     }
                 }
                 if (guarding < 0) for (var e : INCOMING.entrySet()) { // потом ближайшая точка
@@ -603,6 +637,8 @@ public final class Duel {
     }
 
     private static boolean lineBlocks(Incoming i, LocalPlayer p) {
+        // Подсечку — только навстречу: от её конца к началу (зелёная стрелка над ней).
+        if (i.special() == Taijutsu.SWEEP) return dist(guardFrom, i.u1(), i.v1()) < LINE_TOL && dist(guardNow, i.u0(), i.v0()) < LINE_TOL;
         boolean kunai = p.getMainHandItem().getItem() instanceof KunaiItem;
         if (kunai && crosses(guardFrom, guardNow, i)) return true;
         boolean same = dist(guardFrom, i.u0(), i.v0()) < LINE_TOL && dist(guardNow, i.u1(), i.v1()) < LINE_TOL;
@@ -901,6 +937,22 @@ public final class Duel {
         INK.put(ARROW, b[0], b[1], w * 2.2f, w * 2.2f, rot, mix(c, WHITE, 0.3f), alpha);
     }
 
+    private static final float[] MEET = rgb(GREEN);
+
+    /** Подсечка: зелёная стрелка над её линией, от конца к началу, — вести защиту так, навстречу удару. */
+    private static void meet(float[] a, float[] b, float alpha) {
+        float dx = b[0] - a[0], dy = b[1] - a[1], len = Math.max(1f, Mth.sqrt(dx * dx + dy * dy));
+        float nx = dy / len, ny = -dx / len;
+        if (ny > 0) { // над линией, выше на экране
+            nx = -nx;
+            ny = -ny;
+        }
+        float off = Mth.clamp(a[2] * 0.9f, 3f, 14f) * 2.6f;
+        float[] from = {b[0] + nx * off, b[1] + ny * off, b[2]}, to = {a[0] + nx * off, a[1] + ny * off, a[2]};
+        ribbon(INK, from, to, 3f, MEET, alpha * 0.8f, true);
+        INK.put(ARROW, to[0], to[1], off * 1.2f, off * 1.2f, (float) Math.atan2(to[1] - from[1], to[0] - from[0]), MEET, alpha);
+    }
+
     private static float[] at(LivingEntity o, float u, float v, float size) {
         return HudStyle.screen(world(o, u, v), size);
     }
@@ -924,9 +976,10 @@ public final class Duel {
             if (i.kind() == DuelPayload.LINE) {
                 float[] a = at(o, i.u0(), i.v0(), LINE_HEAD * p), b = at(o, i.u1(), i.v1(), LINE_TAIL);
                 stroke(a, b, c, left, 0.55f + 0.45f * left, t, true, true);
+                if (i.special() == Taijutsu.SWEEP) meet(a, b, 0.6f + 0.4f * left);
             } else {
                 float[] a = at(o, i.u0(), i.v0(), DOT_R * 1.7f * size * p);
-                int icon = i.launch() ? UP : i.kunai() ? KUNAI : i.strong() ? STAR : FIST;
+                int icon = i.launch() ? i.special() == Taijutsu.THROW ? FIST : UP : i.kunai() ? KUNAI : i.strong() ? STAR : FIST;
                 point(INK, a[0], a[1], a[2], c, icon, left, 1f, true);
             }
         }

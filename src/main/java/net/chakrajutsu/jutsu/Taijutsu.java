@@ -97,14 +97,30 @@ public final class Taijutsu {
             net.chakrajutsu.entity.ThrownKunai shot, long opened, int special) {}
 
     /** Особые удары (Attack.special): подброс ногой (AirCombo), апперкот (оглушение), захват и бросок, подсечка. */
-    private static final int KICK_UP = 1, UPPERCUT = 2, THROW = 3, SWEEP = 4;
-    /** Бросок: скорость вбок и вверх (летит блоков на пять), сколько тиков оглушён и сколько бой держится, пока он летит. */
-    private static final double THROW_AHEAD = 0.8, THROW_UP = 0.55;
-    private static final int THROWN_STUN = 16, THROWN_HOLD = 50;
+    public static final int KICK_UP = 1, UPPERCUT = 2, THROW = 3, SWEEP = 4;
+    /** Бросок: скорость вбок и вверх (улетает блоков на пять, за пределы боя), сколько тиков оглушён. */
+    private static final double THROW_AHEAD = 0.65, THROW_UP = 0.5;
+    private static final int THROWN_STUN = 16;
+    /** Бросивший знает, куда кинул: столько тиков догоняет его рывком без чакры в глазах и сквозь туман. */
+    public static final int CHASE_THROWN = 40;
     /** Подсечка: сбит с ног на столько тиков (дольше апперкота). */
     private static final int SWEPT = 30;
-    /** Метки захвата (грудь) и подсечки (голени). */
-    private static final float[] CHEST = {0f, 1.15f, 0f, 1.15f}, SHINS = {0f, 0.3f, 0f, 0.3f};
+    /** Захват — две метки разом, на плечах; подсечка — сильный удар ногой поперёк голеней. */
+    private static final float[] GRAB_LEFT = {-0.24f, 1.38f, -0.24f, 1.38f}, GRAB_RIGHT = {0.24f, 1.38f, 0.24f, 1.38f};
+    private static final float SWEEP_U = 0.4f, SWEEP_V = 0.3f;
+
+    /** Две метки одного захвата: сколько дошло, отбита ли хоть одна. */
+    private static final class Grab {
+        final long at;
+        int missed;
+        boolean parried;
+
+        Grab(long at) {
+            this.at = at;
+        }
+    }
+
+    private static final Map<Integer, Grab> GRABS = new HashMap<>();
     /** Оглушение апперкотом (тики): не атакует, не защищается, не ходит. */
     public static final int STUN = 20;
     /** Контратака (точный повтор линии): урон и рана как у обычной линии. */
@@ -378,8 +394,14 @@ public final class Taijutsu {
                 case DuelPayload.SWEEP -> SWEEP;
                 default -> UPPERCUT;
             };
-            float[] mark = special == THROW ? CHEST : special == SWEEP ? SHINS : CHIN;
-            open(p, t, DuelPayload.POINT, mark.clone(), false, false, null, special);
+            if (special == THROW) { // две метки разом: не отбил ни одной — бросок, отбил одну — дойдёт другая, как простой удар
+                Grab g = new Grab(now);
+                GRABS.put(open(p, t, DuelPayload.POINT, GRAB_LEFT.clone(), false, false, null, special), g);
+                GRABS.put(open(p, t, DuelPayload.POINT, GRAB_RIGHT.clone(), false, false, null, special), g);
+            } else if (special == SWEEP) { // сильный удар ногой поперёк голеней, с той или другой стороны; отбивают ведя навстречу
+                float s = p.getRandom().nextBoolean() ? 1f : -1f;
+                open(p, t, DuelPayload.LINE, new float[]{SWEEP_U * s, SWEEP_V, -SWEEP_U * s, SWEEP_V}, true, false, null, special);
+            } else open(p, t, DuelPayload.POINT, CHIN.clone(), false, false, null, special);
             sendState(p, st);
             return;
         }
@@ -413,21 +435,41 @@ public final class Taijutsu {
         open(a, d, kind, at, strong, kunai, null, 0);
     }
 
-    private static void open(LivingEntity a, LivingEntity d, int kind, float[] at, boolean strong, boolean kunai, net.chakrajutsu.entity.ThrownKunai shot, int special) {
+    private static int open(LivingEntity a, LivingEntity d, int kind, float[] at, boolean strong, boolean kunai, net.chakrajutsu.entity.ThrownKunai shot, int special) {
         int id = nextId++;
         int zones = kind == DuelPayload.LINE ? zones(at[0], at[1], at[2], at[3]) : 1 << zone(at[0], at[1]);
         int hold = (strong ? STRONG : 0) + (kunai && !(d.getMainHandItem().getItem() instanceof KunaiItem) ? KUNAI_HOLD : 0);
         boolean slash = kunai && shot == null;
         int window = Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0) + hold + (slash ? SLASH_TELL : 0);
         ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window, shot, d.level().getGameTime(), special));
-        send(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f, special > 0 ? 1f : 0f));
+        // Последнее число — какой особый приём (0 — обычный удар): подсечку отбивают только навстречу, захват рисуется кулаком.
+        send(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f, (float) special));
         // Нападающему — своя метка (полупрозрачная зелёная), чтобы не путать с чужими.
-        send(a, DuelPayload.of(DuelPayload.OUTGOING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f, special > 0 ? 1f : 0f));
+        send(a, DuelPayload.of(DuelPayload.OUTGOING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f, (float) special));
         if (shot == null) { // точка — рука, линия — нога, с кунаем — разрез
             int anim = look(kunai, kind, special);
             // Разрез: кого режут и каким видом удара — чтобы все видели вспышку клинка на его теле.
             PacketDistributor.sendToPlayersTrackingEntityAndSelf(a, DuelPayload.of(DuelPayload.ANIM, a.getId(), 0, anim, at[0], at[1], at[2], at[3], d.getId(), kind, window * 50f));
         }
+        return id;
+    }
+
+    /** Для проверок: какие удары сейчас летят в d (id), где их метка и каким видом. */
+    static List<Integer> pending(LivingEntity d) {
+        List<Integer> out = new ArrayList<>();
+        for (Attack at : ATTACKS.values()) if (at.defender() == d) out.add(at.id());
+        out.sort(null);
+        return out;
+    }
+
+    static float[] markOf(int id) {
+        Attack at = ATTACKS.get(id);
+        return at == null ? null : at.at();
+    }
+
+    static int kindOf(int id) {
+        Attack at = ATTACKS.get(id);
+        return at == null ? -1 : at.kind();
     }
 
     /** Каким движением бьёт. */
@@ -490,6 +532,8 @@ public final class Taijutsu {
             st.duelDefense -= 1f;
         }
         ATTACKS.remove(id);
+        Grab grab = GRABS.remove(id);
+        if (grab != null) grab.parried = true; // отбил одну метку захвата — броска не будет
         ServerLevel level = ((ServerLevel) p.level());
         Vec3 mid = p.position().add(at.attacker().position()).scale(0.5).add(0, 1.2, 0);
         level.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.2, 0.15, 0.2);
@@ -544,19 +588,21 @@ public final class Taijutsu {
     }
 
     /**
-     * Захват дошёл: противник летит через плечо туда, куда смотрит бросающий, и падает оземь. Пока летит, бой из-за расстояния не кончается;
-     * приземлившись, он недолго оглушён.
+     * Захват дошёл (обе метки): противник летит через плечо туда, куда смотрит бросающий, — за пределы боя, бой кончается. Приземлившись, он
+     * недолго оглушён. Бросивший знает, куда кинул: CHASE_THROWN тиков догоняет его рывком без чакры в глазах и сквозь туман.
      */
     private static void thrown(LivingEntity a, LivingEntity d) {
         if (!d.isAlive()) return;
         Vec3 look = a.getLookAngle().multiply(1, 0, 1);
         look = look.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, a.getYRot()) : look.normalize();
+        end(a);
         d.setDeltaMovement(look.x * THROW_AHEAD, THROW_UP, look.z * THROW_AHEAD);
         d.hurtMarked = true;
         d.fallDistance = 0;
-        long until = d.level().getGameTime() + THROWN_HOLD;
-        a.getData(ModAttachments.CAST).duelThrownUntil = until;
-        d.getData(ModAttachments.CAST).duelThrownUntil = until;
+        CastState as = a.getData(ModAttachments.CAST);
+        as.chaseId = d.getId();
+        as.chaseUntil = d.level().getGameTime() + CHASE_THROWN;
+        send(a, DuelPayload.of(DuelPayload.AIR, a.getId(), 4, d.getId(), CHASE_THROWN * 50f));
         stun(d, THROWN_STUN);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(d, DuelPayload.of(DuelPayload.ANIM, d.getId(), 0, DuelPayload.ANIM_LAUNCHED, 0f, 1.2f, 0f, 1.2f));
         ((ServerLevel) d.level()).sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.2, d.getZ(), 1, 0, 0, 0, 0);
@@ -610,7 +656,10 @@ public final class Taijutsu {
         if (at.kunai()) train(a, Art.KENJUTSU, LEARN_HIT);
         if (at.special() == KICK_UP) AirCombo.landed(a, d); // подброс дошёл — противник взлетает
         else if (at.special() == UPPERCUT && d.isAlive()) stun(d);
-        else if (at.special() == THROW) thrown(a, d);
+        else if (at.special() == THROW) {
+            Grab g = GRABS.remove(at.id());
+            if (g != null && ++g.missed == 2 && !g.parried) thrown(a, d); // не отбил ни одной
+        }
         else if (at.special() == SWEEP) swept(d);
     }
 
@@ -649,11 +698,14 @@ public final class Taijutsu {
                     && d.distanceTo(a) <= END;
             if (still) land.add(at);
             else { // ушёл из боя — удар мимо
+                GRABS.remove(at.id());
                 if (at.shot() != null) at.shot().duelDrop();
                 resolved(at, true);
             }
         }
         for (Attack at : land) if (at.defender().isAlive() && at.attacker().isAlive()) hit(at);
+        long now = event.getServer().overworld().getGameTime();
+        GRABS.values().removeIf(g -> now - g.at > 400); // бой оборвался посреди захвата
     }
 
     @SubscribeEvent

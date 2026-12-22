@@ -222,6 +222,13 @@ public final class WallState {
      * Перенос ступней при смене опоры (−1 — обычная стойка). Клиент и сервер вызывают его с одной и той же позицией,
      * поэтому приходят в одну точку и сервер не «отдёргивает» игрока.
      */
+    /** Прыжок со стены или потолка — рывок по взгляду; взгляд в стену отражается наружу (ClientMovement, призрачный прицел). */
+    public static Vec3 kickDir(int side, Vec3 look) {
+        Vec3 out = out(side);
+        double away = look.dot(out);
+        return away < 0.3 ? look.add(out.scale(0.3 - away)) : look;
+    }
+
     public static Vec3 transition(Entity e, Vec3 pos, int from, int to) {
         if (from == to) return pos;
         if (to == CEILING) {

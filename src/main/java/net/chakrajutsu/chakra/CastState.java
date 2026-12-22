@@ -78,6 +78,9 @@ public class CastState {
     public long slideUntil, springAt;
     /** Тайдзюцу: брошенный летит — до этого тика бой не кончается из-за расстояния (у обоих). */
     public long duelThrownUntil;
+    /** Тайдзюцу: кого только что бросил и до какого тика догоняет его ударом с налёта без чакры в глазах (знает, куда кинул). */
+    public int chaseId = -1;
+    public long chaseUntil;
 
     /** Когда нажал ПКМ с кунаем и до какого игрового времени тот отбивает снаряды спереди (Access.parryTicks). */
     public long parryFrom, parryUntil;

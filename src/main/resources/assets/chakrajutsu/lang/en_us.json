@@ -28,6 +28,7 @@
   "item.chakrajutsu.kunai": "Kunai",
   "item.chakrajutsu.kiriko_kunai": "Kiriko's Kunai",
   "item.chakrajutsu.leg_weights": "Leg Weights",
+  "msg.chakrajutsu.thrown_chase": "Thrown! You know where: %s on them — strike in flight, %s + %s — dash to them",
   "msg.chakrajutsu.chase": "%s + %s: dash after them!",
   "msg.chakrajutsu.chase_legs": "No chakra in the legs to dash after them",
   "command.chakrajutsu.heal": "Body restored, players: %s",
