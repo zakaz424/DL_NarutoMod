@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0.5-alpha
+
+**EN**
+- Kunai and Kiriko kunai in first person are held as before 0.9.0 again (the vanilla held-item position). In third person the grip by the handle stays.
+
+**RU**
+- Кунай и кирико-кунай от первого лица снова держатся как до 0.9.0 (ванильное положение предмета в руке). От третьего лица хват за рукоять остаётся.
+
 ## 0.9.0.4-alpha
 
 **EN**
