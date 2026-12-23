@@ -213,7 +213,8 @@ public final class Mobility {
         // Все точки (почти) полны, а R держат — перегруз (Overload). Пока есть незаполненная, поток идёт в неё, полные не тратят.
         if (Overload.full(chakra, st, stance)) Overload.push(p, chakra, st, stance);
         if (total == 0) return;
-        float rate = Limbs.fillRate(chakra.controlNow());
+        // Ползунок порции задаёт и скорость вливания в точки (хозяин 23.12, 0.9.0.6): выше обычной — быстрее, ниже — медленнее, ×1 — как было.
+        float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Access.fillPace(st.portion, chakra.controlNow(), stance.contains(HandSeal.TIGER));
         boolean any = false;
         for (HandSeal s : HandSeal.values()) {
             if (!fills(p, chakra, st, stance, s, stands)) continue;

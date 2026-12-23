@@ -101,7 +101,7 @@ public final class KunaiThrow {
         boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
         KunaiVolley.warnThrow(p);
         var chakra = p.getData(ModAttachments.CHAKRA);
-        float speed = KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()) * net.chakrajutsu.jutsu.StanceEffects.throwMult(p), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
+        float speed = KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()) * net.chakrajutsu.jutsu.StanceEffects.throwBoost(p), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
         var used = stack.getItem();
         if (KunaiVolley.release(p, stack, speed, spread)) {
             p.awardStat(Stats.ITEM_USED.get(used));
@@ -118,6 +118,7 @@ public final class KunaiThrow {
         kunai.shoot(look.x, look.y, look.z, speed, spread);
         Vec3 run = p.getKnownMovement();
         kunai.setDeltaMovement(kunai.getDeltaMovement().add(run.x, 0, run.z));
+        kunai.syncLaunch();
         chakra.trainShuriken(LEARN);
         p.level().addFreshEntity(kunai);
         p.level().playSound(null, kunai, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.7f, 1.6f);

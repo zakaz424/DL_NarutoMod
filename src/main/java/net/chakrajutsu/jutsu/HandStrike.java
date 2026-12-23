@@ -172,6 +172,7 @@ public final class HandStrike {
         if (shot instanceof net.chakrajutsu.entity.ThrownKunai thrownKunai) // свечение в полёте — на модели летящего куная
             thrownKunai.setGlow(net.chakrajutsu.chakra.KunaiGlowPack.pack(nature.ordinal(), Math.min(1f, shot.getPersistentData().getFloat(CHARGE) / 6f), 0f));
         if (nature == net.chakrajutsu.chakra.Nature.WIND) shot.setDeltaMovement(shot.getDeltaMovement().scale(1f + StanceEffects.WIND_THROW));
+        if (shot instanceof ThrownKunai fast) fast.syncLaunch(); // ветер разогнал — клиенту полную скорость
         st.weaponNature = net.chakrajutsu.chakra.Nature.NONE;
         WindBlade.drop(p, st); // бросок: клинок рассеивается, кунай летит с обычным ветром
         st.weapon = 0f;

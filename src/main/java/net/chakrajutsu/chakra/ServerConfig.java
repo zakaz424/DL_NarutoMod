@@ -116,6 +116,12 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.water_wall").define("waterWall", false);
     private static final ModConfigSpec.DoubleValue WALL_TURN_ANGLE = BUILDER.comment("Wall run: from the wall in front (plane 2) onto the side wall of an inner corner (plane 4) only when your path turns at least this many degrees away from straight up the wall.")
             .translation("config.chakrajutsu.wall_turn_angle").defineInRange("wallTurnAngle", 60.0, 0.0, 90.0);
+    private static final ModConfigSpec.BooleanValue FILL_BY_PORTION = BUILDER.comment("The portion slider also sets how fast R pours chakra into the points: above the usual portion faster, below it slower.")
+            .translation("config.chakrajutsu.fill_by_portion").define("fillByPortion", true);
+    private static final ModConfigSpec.DoubleValue FILL_PACE_LEAST = BUILDER.comment("Slowest pouring into the points, at the smallest portion (times the usual).")
+            .translation("config.chakrajutsu.fill_pace_least").defineInRange("fillPaceLeast", 0.25, 0.01, 1.0);
+    private static final ModConfigSpec.DoubleValue FILL_PACE_MOST = BUILDER.comment("Fastest pouring into the points, at the biggest portion (times the usual).")
+            .translation("config.chakrajutsu.fill_pace_most").defineInRange("fillPaceMost", 2.0, 1.0, 10.0);
     private static final ModConfigSpec.DoubleValue QUAKE_DAMAGE = BUILDER.comment("Snake + Ox landing: shockwave damage at the centre (less towards the edge; grows with the fall and the Ox charge).")
             .translation("config.chakrajutsu.quake_damage").defineInRange("quakeDamage", 8.0, 0.0, 200.0);
     private static final ModConfigSpec.DoubleValue QUAKE_MIN_FALL = BUILDER.comment("Snake + Ox landing: shockwave only from this many blocks above the safe fall.")
@@ -141,6 +147,9 @@ public final class ServerConfig {
     public static int horseMinJumps() { return SPEC.isLoaded() ? HORSE_MIN_JUMPS.get() : HORSE_MIN_JUMPS.getDefault(); }
     public static double horseTempoFrom() { return SPEC.isLoaded() ? HORSE_TEMPO.get() : HORSE_TEMPO.getDefault(); }
     public static float horseHopCost() { return num(HORSE_HOP_COST); }
+    public static boolean fillByPortion() { return !SPEC.isLoaded() || FILL_BY_PORTION.get(); }
+    public static double fillPaceLeast() { return SPEC.isLoaded() ? FILL_PACE_LEAST.get() : 0.25; }
+    public static double fillPaceMost() { return SPEC.isLoaded() ? FILL_PACE_MOST.get() : 2.0; }
     public static float wallTurnAngle() { return SPEC.isLoaded() ? (float) (double) WALL_TURN_ANGLE.get() : 60f; }
     public static float quakePower() { return num(QUAKE_POWER); }
     public static float anvilPerBlock() { return num(ANVIL_PER_BLOCK); }

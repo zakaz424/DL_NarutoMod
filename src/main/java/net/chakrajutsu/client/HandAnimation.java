@@ -123,7 +123,7 @@ public final class HandAnimation {
 
     /** Поза своего игрока: {режим, печать}. */
     static int[] localPose() {
-        if (SealWheel.handsShown()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSeal()};
+        if (SealWheel.handsShownSelf()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSealSelf()};
         if (ClientMovement.climb() > 0f) return new int[]{HandPosePayload.GRAB, -1}; // выжимается на уступ обеими руками
         if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, -1};
         if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};
@@ -322,6 +322,8 @@ public final class HandAnimation {
      * дальше, до GRAB_SWAP, всё тело поворачивается вместе с головой; за GRAB_SWAP держащая рука меняется.
      */
     private static final float GRAB_SWAP = 180f, GRAB_SWAP_PAST = 6f;
+    /** Полширины плеч, блоки: на столько уходит вбок центр тела, висящего спиной к стене на одной руке. */
+    private static final double HOLD_SHOULDER = 0.3125;
 
     private static final class Turn {
         /** Куда повёрнут: 1 — вправо, −1 — влево, 0 — лицом к стене; сколько градусов показано сейчас. */
@@ -345,6 +347,12 @@ public final class HandAnimation {
         // По кратчайшей дуге: при смене руки на 180° тело не проворачивается через стену.
         t.shown = net.minecraft.util.Mth.wrapDegrees(t.shown + net.minecraft.util.Mth.wrapDegrees(want - t.shown) * Math.min(1f, dt * 12f));
         return t.shown;
+    }
+
+    /** Поворот корпуса на зацепе, градусы от стены (плюс — вправо). */
+    private static float shownTurn(AbstractClientPlayer p) {
+        Turn t = TURNS.get(p.getId());
+        return t == null ? 0f : t.shown;
     }
 
     /** Насколько корпус ушёл за взгляд вдоль стены: 0 на 90°, 1 на 180° (спиной к стене). */
@@ -381,6 +389,10 @@ public final class HandAnimation {
             double r = Math.toRadians(yaw), press = GRAB_PRESS + (GRAB_SIDE - GRAB_PRESS) * away;
             event.getPoseStack().pushPose();
             event.getPoseStack().translate(-Math.sin(r) * press, 0, Math.cos(r) * press);
+            // Вис на одной руке: кисть держит одну точку, а тело ходит вокруг неё (хозяин 23.12, 0.9.0.6). Плечо держащей руки остаётся под хватом:
+            // на 90° тело прямо под ним, к 180° центр уходит вбок на полширины плеч. Только вид — хитбокс не двигается.
+            double hold = Math.max(0, -Math.cos(Math.toRadians(turn))) * HOLD_SHOULDER * (net.chakrajutsu.chakra.GrabTurn.leftHolds(Math.signum(turn)) ? 1 : -1);
+            event.getPoseStack().translate(Math.cos(r) * hold, 0, Math.sin(r) * hold);
             event.getPoseStack().mulPose(new Quaternionf().rotateAxis((float) Math.toRadians(GRAB_LEAN * (1f - away)), (float) -Math.cos(r), 0f, (float) -Math.sin(r)));
             leaned = true;
         }
@@ -420,7 +432,7 @@ public final class HandAnimation {
             float climb = p == Minecraft.getInstance().player ? Math.max(0f, ClientMovement.climb()) : 0f;
             boolean ceiling = grab == net.chakrajutsu.chakra.WallState.CEILING;
             grabArms(m, ceiling, climb, turned(p));
-            if (!ceiling) holdBehind(m, turned(p), swung(p));
+            if (!ceiling) holdBehind(m, turned(p), swung(p), shownTurn(p));
             if (!ceiling) grabLegs(m, turned(p)); // под блоком ноги свободно свисают
             m.rightPants.copyFrom(m.rightLeg);
             m.leftPants.copyFrom(m.leftLeg);
@@ -476,14 +488,16 @@ public final class HandAnimation {
      * Вис на одной руке: держащая рука тянется к стене. Взгляд вдоль стены (90°) — рука поднята вбок к стене; спиной к стене (180°) — вверх-назад.
      * Тело вращается вокруг неё вместе с головой, как пират на мачте.
      */
-    static void holdBehind(PlayerModel<?> m, float turn, float swing) {
+    static void holdBehind(PlayerModel<?> m, float turn, float swing, float degrees) {
         float one = Math.max(0f, Math.min(1f, (Math.abs(turn) - 0.5f) * 2f));
         if (one <= 0f) return;
         boolean leftHolds = turn > 0f; // повернулся вправо — стена слева
         ModelPart arm = leftHolds ? m.leftArm : m.rightArm;
         float out = leftHolds ? -1f : 1f;
         float x = -0.25f + (2.7f + 0.25f) * swing, z = out * 2.3f * (1f - swing);
-        toward(arm, one, x, 0f, z);
+        // Тело повернулось за взглядом дальше 90° — руку раскручиваем обратно на столько же: кисть не крутится вокруг своей оси, а держит хват.
+        float twist = -(float) Math.toRadians(degrees - Math.signum(degrees) * GRAB_AWAY) * Math.min(1f, swing * 4f);
+        toward(arm, one, x, twist, z);
     }
 
     /** Зацеп за стену: ноги прижаты к ней. */

@@ -37,9 +37,13 @@ final class Portion {
     }
 
     /** Колесо повернули на delta. true — оно изменило порцию, предметы не листает. */
+    private static final net.chakrajutsu.chakra.WheelSteps WHEEL = new net.chakrajutsu.chakra.WheelSteps();
+
     static boolean scroll(double delta) {
         if (!open()) return false;
-        set = Mth.clamp(set + (int) Math.signum(delta), -Access.PORTION_DOWN, Access.bigger(ClientState.control, StanceMove.tiger()) ? Access.PORTION_UP : 0);
+        int step = WHEEL.step(delta, net.minecraft.Util.getMillis());
+        if (step == 0) return true;
+        set = Mth.clamp(set + step, -Access.PORTION_DOWN, Access.bigger(ClientState.control, StanceMove.tiger()) ? Access.PORTION_UP : 0);
         return true;
     }
 

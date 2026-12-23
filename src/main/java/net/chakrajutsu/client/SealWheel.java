@@ -78,6 +78,20 @@ public final class SealWheel {
         return false;
     }
 
+    /**
+     * От первого лица руки видны всегда, пока колесо открыто, и печати уровня Бога тоже (хозяин 23.12, 0.9.0.6: «от первого лица должно быть видно,
+     * что ты собираешь печати»). Другим игрокам печать Бога по-прежнему не видна (handsShown).
+     */
+    public static boolean handsShownSelf() {
+        return active;
+    }
+
+    /** Последняя набранная печать, и уровня Бога тоже (для своего вида от первого лица). */
+    public static int lastSealSelf() {
+        if (!sequence.isEmpty()) return sequence.get(sequence.size() - 1).ordinal();
+        return stance ? HandAnimation.CONFRONT : -1;
+    }
+
     public static boolean stance() {
         return active && stance;
     }

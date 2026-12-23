@@ -116,6 +116,33 @@ public class ThrownKunai extends AbstractArrow {
     /**
      * Чакра руки разгоняет кунай настолько, чтобы от одной скорости он бил на more сильнее: урон растёт как квадрат скорости.
      */
+    /**
+     * Ванильные пакеты появления и скорости режут каждую ось до ±3,9 блока за тик (0.9.0.6). Кунай быстрее (Обезьяна с порцией выше ×1,
+     * заряд оружия) на клиенте летел по урезанной скорости — не туда, куда целился, — и только потом сервер переставлял его в цель.
+     * Полную скорость передаём своим полем LAUNCH: клиент берёт её вместо урезанной.
+     */
+    public static final double PACKET_AXIS = 3.9;
+
+    public void syncLaunch() {
+        if (level().isClientSide) return;
+        Vec3 v = getDeltaMovement();
+        if (Math.max(Math.abs(v.x), Math.max(Math.abs(v.y), Math.abs(v.z))) > PACKET_AXIS - 0.01) entityData.set(LAUNCH, v.toVector3f());
+    }
+
+    /** Полная скорость полёта, переданная клиенту (ноль — хватает ванильной). */
+    public Vec3 launch() {
+        return new Vec3(entityData.get(LAUNCH));
+    }
+
+    /** На клиенте полная скорость уже взята. */
+    private boolean launched;
+
+    @Override
+    public void onAddedToLevel() {
+        super.onAddedToLevel();
+        syncLaunch();
+    }
+
     public void hasten(float more) {
         if (more <= 0f) return;
         charge = 0.5f + 0.5f * Math.min(1f, more / RESIDUE_FULL);
@@ -178,7 +205,9 @@ public class ThrownKunai extends AbstractArrow {
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (STUCK.equals(key)) setBoundingBox(makeBoundingBox());
-        if (LAUNCH.equals(key) && level().isClientSide && tickCount == 0 && hastened()) {
+        // Не только в первый тик: данные могут прийти и на тик позже появления, тогда кунай летел по урезанной скорости.
+        if (LAUNCH.equals(key) && level().isClientSide && !launched && !inGround && hastened()) {
+            launched = true;
             Vec3 v = new Vec3(entityData.get(LAUNCH));
             setDeltaMovement(v.length() > MAX_SPEED ? v.normalize().scale(MAX_SPEED) : v);
         }

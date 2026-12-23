@@ -196,6 +196,16 @@ public final class StanceEffects {
         return 1f + MONKEY_THROW * power(p, HandSeal.MONKEY);
     }
 
+    /**
+     * Бросок куная с Обезьяной: ускорение по тому, что влито сейчас, и из ладони уходит порция по ползунку (хозяин 23.12, 0.9.0.6:
+     * «чакра в руках должна тратиться от бросков куная»). Пустая ладонь — обычный бросок; «выплеснуть всё» — уходит весь заряд.
+     */
+    public static float throwBoost(ServerPlayer p) {
+        float mult = throwMult(p);
+        if (mult > 1f) Stance.spend(p.getData(ModAttachments.CAST), p.getData(ModAttachments.CHAKRA), HandSeal.MONKEY);
+        return mult;
+    }
+
     /** Тигр без Лошади: прыжки и рывки сразу на наибольшей скорости, но во столько раз дороже. */
     public static final float TIGER_COST = 1.3f;
 

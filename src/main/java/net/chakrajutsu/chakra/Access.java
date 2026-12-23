@@ -110,6 +110,12 @@ public final class Access {
         return portion(set, control, false);
     }
 
+    /** Скорость вливания в точки по ползунку: множитель той же порции, в пределах из конфига (fillPaceLeast … fillPaceMost). */
+    public static float fillPace(float set, float control, boolean tiger) {
+        if (!ServerConfig.fillByPortion()) return 1f;
+        return Math.max((float) ServerConfig.fillPaceLeast(), Math.min((float) ServerConfig.fillPaceMost(), portion(set, control, tiger)));
+    }
+
     public static float portion(float set, float control, boolean tiger) {
         if (set > 0 && !bigger(control, tiger)) return 1f;
         if (set < 0) { // до минимума, общего для всех: каждый шаг уменьшает порцию в одно и то же число раз
