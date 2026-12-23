@@ -145,7 +145,10 @@ public final class Mobility {
             if (legacy) st.torso -= 0.01f;
         }
 
-        if (st.waterWalking && p.getPose() == net.minecraft.world.entity.Pose.SLIDING) WaterSlide.tick(p); // слайд по воде: волны и брызги видят все
+        if (st.waterWalking && p.getPose() == net.minecraft.world.entity.Pose.SLIDING) {
+            WaterSlide.tick(p); // слайд по воде: волны и брызги видят все
+            WaterWall.sliding(p);
+        } else WaterWall.notSliding(p); // слайд по воде кончился — встаёт стена воды
         // Места стойки увеличивают и старые точки (ноги, туловище, ладонь, глаза): держим заряд до их вместимости, а не до базовой.
         java.util.List<HandSeal> held = StanceServer.stance(p);
         tickHand(p, chakra, st, vessel(chakra, held, HandSeal.MONKEY, cap));
@@ -324,12 +327,20 @@ public final class Mobility {
         WindBlade.tick(p, chakra, st, weapon, arms, cap); // полный кунай с ветром и ПКМ держат дальше — растёт клинок
         float held = Math.max(st.hand, st.weapon);
         long now = p.level().getGameTime();
+        boolean kunai = st.weaponStack.getItem() instanceof net.chakrajutsu.item.KunaiItem;
+        // Свечение заряженного куная рисуется на самой модели (client.KunaiGlow): сюда — только его заряд, наблюдателям и себе.
+        int glow = kunai && st.weapon > 0.5f ? net.chakrajutsu.chakra.KunaiGlowPack.pack(st.weaponNature.ordinal(), st.weapon / Math.max(1f, cap), st.windBlade) : 0;
+        if (glow != st.sentGlow && (glow == 0 || st.sentGlow == 0 || now % 2 == 0)) {
+            st.sentGlow = glow;
+            PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, new net.chakrajutsu.network.WeaponGlowPayload(p.getId(), glow));
+        }
         if (held > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
             Vec3 at = hand(p, st.handCharging && !arms);
             int n = 1 + (int) (held / 15f);
             // Заряжено оружие — светится оно, а не только ладонь.
             double along = st.weapon < st.hand ? 0.06 : 0.16;
-            if (st.weapon >= st.hand && st.weapon > 0.5f) // заряженное оружие: у каждой стихии своя форма и цвет
+            if (st.weapon >= st.hand && st.weapon > 0.5f && kunai) NatureAura.sparks(p.serverLevel(), st.weaponNature, at); // кунай светится сам, частицы — мелкая добавка
+            else if (st.weapon >= st.hand && st.weapon > 0.5f) // заряженное оружие: у каждой стихии своя форма и цвет
                 NatureAura.hand(p, st.weaponNature, at, st.weapon / Math.max(1f, cap), st.windBlade);
             else CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, along, along, along, 0.004);
         }
@@ -499,6 +510,7 @@ public final class Mobility {
             int body = bodyFlags(target, st);
             if (body != 0) PacketDistributor.sendToPlayer(viewer, new BodyStatePayload(target.getId(), body));
             if (st.sentShroud != 0) PacketDistributor.sendToPlayer(viewer, new net.chakrajutsu.network.ShroudPayload(target.getId(), st.sentShroud));
+            if (st.sentGlow != 0) PacketDistributor.sendToPlayer(viewer, new net.chakrajutsu.network.WeaponGlowPayload(target.getId(), st.sentGlow));
         }
     }
 
@@ -590,6 +602,7 @@ public final class Mobility {
         float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
         float perBlock = Math.max(0.05f, FALL_COST + (FALL_COST_MASTER - FALL_COST) * eff)
                 * (ox ? net.chakrajutsu.chakra.ServerConfig.fallOxCost() : dog ? net.chakrajutsu.chakra.ServerConfig.fallDogCost() : 1f);
+        float fall = event.getDistance(), oxFill = ox ? Math.min(1f, st.points[HandSeal.OX.ordinal()] / Math.max(1f, Limbs.capacity(chakra.control()))) : 0f;
         float want = over * share, need = want * perBlock, got = Math.min(st.points[sn], need);
         st.points[sn] -= got;
         float saved = got / perBlock;
@@ -597,7 +610,9 @@ public final class Mobility {
         train(p, chakra, AGILITY_JUMP);
         ServerLevel level = p.serverLevel();
         int n = 8 + (int) Math.min(40f, saved * 2);
-        level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), n, 0.5, 0.05, 0.5, 0.05);
+        // Другим — облако чакры у ступней; себе — несколько искр, иначе от первого лица оно закрывает прицел.
+        for (ServerPlayer other : level.players()) level.sendParticles(other, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), false,
+                p.getX(), p.getY() + 0.1, p.getZ(), other == p ? 3 : n, 0.5, 0.05, 0.5, 0.05);
         net.minecraft.world.level.block.state.BlockState ground = level.getBlockState(p.getOnPos());
         if (ox && saved > 2f) { // тяжёлое приземление: пыль кольцом и ударная волна
             for (int i = 0; i < 16; i++) {
@@ -607,7 +622,9 @@ public final class Mobility {
                 level.sendParticles(ParticleTypes.CLOUD, p.getX() + Math.cos(a) * 1.2, p.getY() + 0.1, p.getZ() + Math.sin(a) * 1.2, 0, Math.cos(a), 0.02, Math.sin(a), 0.25);
             }
             level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 0.6f + Math.min(0.6f, over / 30f), 0.8f);
-        } else level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_LAND, SoundSource.PLAYERS, 0.5f, 0.9f);
+        }
+        if (ox) OxQuake.land(p, fall, over, oxFill); // ударная волна (ниже порога высоты её нет)
+        if (!(ox && saved > 2f)) level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_LAND, SoundSource.PLAYERS, 0.5f, 0.9f);
     }
 
     /** Отпустил кнопку вливания без сложенной техники. Переборщил с чакрой на воде — отпрыгивает. */

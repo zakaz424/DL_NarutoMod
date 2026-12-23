@@ -86,7 +86,34 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.nature_jump").defineInRange("natureJump", 0.12, 0.0, 2.0);
     private static final ModConfigSpec.DoubleValue NATURE_SPEED = BUILDER.comment("Lightning in the legs: extra movement speed (share).")
             .translation("config.chakrajutsu.nature_speed").defineInRange("natureSpeed", 0.2, 0.0, 3.0);
+    private static final ModConfigSpec.DoubleValue WATER_WALL_MIN = BUILDER.comment("Water wall after a slide on water: height (blocks) after a slow slide.")
+            .translation("config.chakrajutsu.water_wall_min").defineInRange("waterWallMin", 1.5, 0.5, 10.0);
+    private static final ModConfigSpec.DoubleValue WATER_WALL_MAX = BUILDER.comment("Water wall after a slide on water: height (blocks) after a fast slide.")
+            .translation("config.chakrajutsu.water_wall_max").defineInRange("waterWallMax", 5.0, 0.5, 12.0);
+    private static final ModConfigSpec.DoubleValue WATER_WALL_MIN_SEC = BUILDER.comment("Water wall: how long (seconds) the lowest one stands.")
+            .translation("config.chakrajutsu.water_wall_min_sec").defineInRange("waterWallMinSec", 1.0, 0.25, 10.0);
+    private static final ModConfigSpec.DoubleValue WATER_WALL_MAX_SEC = BUILDER.comment("Water wall: how long (seconds) the highest one stands.")
+            .translation("config.chakrajutsu.water_wall_max_sec").defineInRange("waterWallMaxSec", 4.0, 0.25, 15.0);
+    private static final ModConfigSpec.DoubleValue QUAKE_MIN_FALL = BUILDER.comment("Snake + Ox landing: shockwave only from this many blocks above the safe fall.")
+            .translation("config.chakrajutsu.quake_min_fall").defineInRange("quakeMinFall", 3.0, 0.0, 64.0);
+    private static final ModConfigSpec.DoubleValue QUAKE_RADIUS = BUILDER.comment("Snake + Ox landing: largest shockwave radius (blocks).")
+            .translation("config.chakrajutsu.quake_radius").defineInRange("quakeRadius", 8.0, 1.0, 32.0);
+    private static final ModConfigSpec.DoubleValue QUAKE_POWER = BUILDER.comment("Snake + Ox landing: knockback at the centre.")
+            .translation("config.chakrajutsu.quake_power").defineInRange("quakePower", 1.4, 0.0, 6.0);
+    private static final ModConfigSpec.DoubleValue ANVIL_PER_BLOCK = BUILDER.comment("Snake + Ox landing right on someone: damage per block fallen, like an anvil.")
+            .translation("config.chakrajutsu.anvil_per_block").defineInRange("anvilPerBlock", 2.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue ANVIL_MAX = BUILDER.comment("Snake + Ox landing right on someone: most damage.")
+            .translation("config.chakrajutsu.anvil_max").defineInRange("anvilMax", 40.0, 0.0, 200.0);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static float quakeMinFall() { return num(QUAKE_MIN_FALL); }
+    public static float quakeRadius() { return num(QUAKE_RADIUS); }
+    public static float quakePower() { return num(QUAKE_POWER); }
+    public static float anvilPerBlock() { return num(ANVIL_PER_BLOCK); }
+    public static float anvilMax() { return num(ANVIL_MAX); }
+    public static float waterWallMin() { return num(WATER_WALL_MIN); }
+    public static float waterWallMax() { return num(WATER_WALL_MAX); }
+    public static float waterWallMinSec() { return num(WATER_WALL_MIN_SEC); }
+    public static float waterWallMaxSec() { return num(WATER_WALL_MAX_SEC); }
     public static float natureUpkeep() { return num(NATURE_UPKEEP); }
     public static float natureSwim() { return num(NATURE_SWIM); }
     public static float natureJump() { return num(NATURE_JUMP); }

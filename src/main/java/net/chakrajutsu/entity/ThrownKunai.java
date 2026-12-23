@@ -71,6 +71,8 @@ public class ThrownKunai extends AbstractArrow {
     /** Яркость этого следа (0…1) в миг удара и игровое время, когда он угаснет совсем. */
     private static final EntityDataAccessor<Float> RESIDUE = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Long> RESIDUE_END = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.LONG);
+    /** Стихия и сила заряда для свечения на модели в полёте (KunaiGlowPack), 0 — нет. */
+    private static final EntityDataAccessor<Integer> GLOW = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.INT);
     /** Чакра, с которой он летит: воткнётся — останется следом. */
     private float charge;
 
@@ -101,6 +103,7 @@ public class ThrownKunai extends AbstractArrow {
         builder.define(STUCK, false);
         builder.define(RESIDUE, 0f);
         builder.define(RESIDUE_END, 0L);
+        builder.define(GLOW, 0);
     }
 
     /**
@@ -217,6 +220,11 @@ public class ThrownKunai extends AbstractArrow {
         entityData.set(RESIDUE_END, tag.getLong("ResidueEnd"));
         entityData.set(SHOWN, getPickupItemStackOrigin().copy());
     }
+
+    public void setGlow(int packed) { entityData.set(GLOW, packed); }
+
+    /** Светится в полёте; воткнулся — гаснет. */
+    public int glow() { return stuck() ? 0 : entityData.get(GLOW); }
 
     public ItemStack shown() {
         return entityData.get(SHOWN);

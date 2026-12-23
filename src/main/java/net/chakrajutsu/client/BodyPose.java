@@ -236,8 +236,18 @@ public final class BodyPose {
     /** Следующий переход стена → потолок — изнутри угла (ClientMovement, дошёл по стене до потолка). */
     static boolean innerCeiling;
 
+    /**
+     * Взгляд в мире, который держится, пока тело поворачивается на новую грань (хозяин 23.12: на любом переходе взгляд сам не
+     * поворачивается — раньше доворот наклона зависел от стороны, угла и того, какой пакет пришёл первым). Мышь его по-прежнему ведёт.
+     */
+    private static Vector3f hold;
+
     private static void change(Player p, Blend b, int was, int to) {
         int from = b.side;
+        if (p == Minecraft.getInstance().player) {
+            Quaternionf before = b.frame();
+            hold = camActive ? before.transform(dir(localYaw, localPitch)) : dir(p.getYRot(), p.getXRot());
+        }
         Quaternionf now = b.frame(), turned = b.wall.path().mul(new Quaternionf(now).conjugate()).normalize();
         if (turned.w < 0) turned.set(-turned.x, -turned.y, -turned.z, -turned.w);
         // Пол ↔ потолок — кувырок через бок: вперёд остаётся впереди (WallFrame.turn).
@@ -264,6 +274,7 @@ public final class BodyPose {
             // смотрел на потолок, на который лезешь, и стоя на нём смотришь на него же (хозяин 23.12).
             if (innerCeiling && from >= 0 && from != WallState.CEILING && to == WallState.CEILING) lift = Math.min(90f, pitch + 90f) - pitch;
             innerCeiling = false;
+            lift = 0f; // взгляд держит hold — доворот больше не нужен
             lifted = 0f;
         }
         if (was == to || was >= 0 && to >= 0 && was != WallState.CEILING && to != WallState.CEILING) {
@@ -431,6 +442,7 @@ public final class BodyPose {
                 face(p, localYaw, localPitch);
             }
             camActive = false;
+            hold = null;
             lastMouseX = Double.NaN;
             return;
         }
@@ -440,7 +452,15 @@ public final class BodyPose {
             localYaw = p.getYRot();
             localPitch = p.getXRot();
         }
+        if (hold != null) {
+            // Тело ещё поворачивается: локальный взгляд ставится так, чтобы в мире он смотрел туда же (hold), потом его ведёт мышь.
+            Vector3f local = b.frame().conjugate(new Quaternionf()).transform(new Vector3f(hold));
+            float lp = pitchOf(local);
+            if (Math.abs(lp) < 89f) localYaw = yawOf(local);
+            localPitch = Math.max(-90f, Math.min(90f, lp));
+        }
         turnByMouse(mc);
+        if (hold != null) hold = b.t >= 1f ? null : b.frame().transform(dir(localYaw, localPitch));
         if (lift != 0f && b.t > lifted) {
             localPitch = Math.max(-90f, Math.min(90f, localPitch + lift * (b.t - lifted)));
             lifted = b.t;
@@ -558,6 +578,7 @@ public final class BodyPose {
         MoveAnim.reset();
         SAVED.clear();
         camActive = false;
+        hold = null;
         lastMouseX = Double.NaN;
         lastEye = null;
     }

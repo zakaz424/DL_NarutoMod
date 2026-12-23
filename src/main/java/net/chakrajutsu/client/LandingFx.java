@@ -47,6 +47,13 @@ public final class LandingFx {
         PacketDistributor.sendToServer(new LandingPayload(p.getId(), fall));
     }
 
+    /** Рядом ударила волна Быка (QuakeClient): та же дрожь, если она включена. */
+    static void shake(float k) {
+        if (!ClientConfig.Switch.LAND_SHAKE.on()) return;
+        shakeAt = Util.getMillis();
+        shake = Math.max(0f, Math.min(1f, k));
+    }
+
     /** Приземлился кто-то другой. */
     public static void seen(int id, float fall) {
         Minecraft mc = Minecraft.getInstance();

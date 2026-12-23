@@ -251,19 +251,19 @@ public class ChakraData {
         return m[m.length - 1];
     }
 
-    /** Предел ян (телесной): прежние 100 × рост к Богу шиноби. */
+    /** Предел ян (телесной) — та же кривая, что у инь (хозяин 23.12: ян кончался в разы быстрее инь): у Бога шиноби столько же. */
     public static float yangCap() {
-        return spiritCap() * DEFAULT_MAX / SPIRIT_CAP;
+        return spiritCap();
     }
 
     /** Ян качается отдельно от инь (хозяин 23.12): бег, удары, полученный урон (ServerConfig). Шаг растёт с самим объёмом. */
     public void growBodyMax(float amount) {
         if (amount <= 0f) return;
-        bodyMax = Math.min(yangCap(), bodyMax + amount * Math.max(1f, bodyMax / DEFAULT_MAX));
+        bodyMax = Math.min(yangCap(), bodyMax + amount * Rank.volumeBoost(bodyMax)); // шаг растёт, как у инь
     }
 
     /** Во сколько раз ян больше начальной. */
-    public float yangBoost() { return Math.max(1f, bodyMax / DEFAULT_MAX); }
+    public float yangBoost() { return Rank.volumeBoost(bodyMax); } // восстановление ян растёт, как у инь
 
     public void setBodyMax(float v) {
         bodyMax = Math.max(1f, v);

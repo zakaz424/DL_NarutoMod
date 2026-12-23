@@ -40,6 +40,8 @@ public class CastState {
     public final net.chakrajutsu.chakra.Nature[] pointNature = filledNone();
     /** Что последним ушло о покровах (ShroudPayload). */
     public int sentShroud;
+    /** Заряд куная в руке, разосланный для свечения на модели (KunaiGlowPack). */
+    public int sentGlow;
 
     private static net.chakrajutsu.chakra.Nature[] filledNone() {
         net.chakrajutsu.chakra.Nature[] a = new net.chakrajutsu.chakra.Nature[Stance.MAX];

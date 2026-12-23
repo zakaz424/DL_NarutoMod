@@ -59,6 +59,16 @@ public final class NatureAura {
         }
     }
 
+    /** Кунай светится на модели (client.KunaiGlow): частицы — только мелкая добавка: искры молнии, огонёк, капли. */
+    static void sparks(ServerLevel level, Nature n, Vec3 at) {
+        switch (n) {
+            case LIGHTNING -> level.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 1, 0.08, 0.08, 0.08, 0.02);
+            case FIRE -> { if (level.getGameTime() % 2 == 0) level.sendParticles(ParticleTypes.SMALL_FLAME, at.x, at.y + 0.05, at.z, 1, 0.04, 0.02, 0.04, 0.005); }
+            case WATER -> { if (level.getGameTime() % 6 == 0) level.sendParticles(ParticleTypes.DRIPPING_WATER, at.x, at.y - 0.05, at.z, 1, 0.04, 0.02, 0.04, 0); }
+            default -> { }
+        }
+    }
+
     /** Брошенный кунай: dir — куда летит. */
     static void flight(ServerLevel level, Nature n, Vec3 at, Vec3 dir, float strength) {
         Emit e = (type, pos, count, s, speed) -> level.sendParticles(type, pos.x, pos.y, pos.z, count, s.x, s.y, s.z, speed);

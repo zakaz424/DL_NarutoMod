@@ -95,6 +95,18 @@ public final class ClientState {
         else SHROUD.put(entityId, packed);
     }
 
+    private static final java.util.Map<Integer, Integer> GLOW = new java.util.HashMap<>();
+
+    public static void setWeaponGlow(int entityId, int packed) {
+        if (packed == 0) GLOW.remove(entityId);
+        else GLOW.put(entityId, packed);
+    }
+
+    /** Заряд куная в руке у сущности для свечения на модели (KunaiGlowPack), 0 — нет. */
+    public static int weaponGlow(int entityId) {
+        return GLOW.getOrDefault(entityId, 0);
+    }
+
     public static int shroud(int entityId) {
         return SHROUD.getOrDefault(entityId, 0);
     }

@@ -267,7 +267,8 @@ public final class ShieldAura {
             mist = whose != null && !drowned && MistClient.inMist(p);
             boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && has(whose, BodyStatePayload.LEGS);
             float seen = whose == null ? 0f : sensed(whose, Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.position())));
-            int shroud = whose == null || drowned || ClientState.legacyKeys ? 0 : ClientState.shroud(whose.getId()) & 0x7FFF;
+            int shroudAll = whose == null || drowned || ClientState.legacyKeys ? 0 : ClientState.shroud(whose.getId());
+            int shroud = shroudAll & 0x7FFF;
             if (s <= 0f && !fist && !legs && seen <= 0f && shroud == 0) return;
             M m = getParentModel();
             ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
@@ -304,6 +305,8 @@ public final class ShieldAura {
             VertexConsumer vc = buffers.getBuffer(TYPE);
             // Покров Быка — по всему телу; его стихия — своей формой (огонь и без стихии — языки, как у щита раньше).
             int oxNature = (shroud >> 12 & 7) - 1;
+            // Покров Быка (0.9.0, хозяин 23.12 — как у Эя): по всему телу течёт плотная оболочка, языки тянутся вверх и назад.
+            if (s > 0f && !ClientState.legacyKeys) for (int part = 0; part < BOX.length; part++) shell(vc, part, s, t, p.getId());
             if (oxNature <= 0) for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, PICK, 0f);
             else if (s > 0f) for (int part = 0; part < BOX.length; part++) shape(vc, p.getId(), part, oxNature, t, 0.5f + 0.5f * s);
             // Покровы точек — на своём месте, контуром, как аура в сенсорике; стихия — формой, цвет один (чакра).
@@ -311,9 +314,11 @@ public final class ShieldAura {
             for (int r = 0; r < 4; r++) {
                 int v = shroud >> r * 3 & 7;
                 if (v == 0) continue;
+                float amount = (1 + (shroudAll >> 18 + r * 2 & 3)) / 4f; // толщина — от того, сколько чакры в точке
                 for (int part : where[r]) {
-                    limb(vc, part, 0.35f, 0.32f * (0.85f + 0.15f * Mth.sin(t * 4f + part)));
-                    shape(vc, p.getId() * 13 + r, part, v - 1, t, 0.6f);
+                    shell(vc, part, amount, t, p.getId() * 13 + r);
+                    if (v == 1 || v == 4) for (int i = 0; i < 2 + Math.round(4 * amount); i++) tongue(vc, p.getId() * 13 + r * 5 + part, i, t, 0.35f * amount, new int[]{part}, 0f);
+                    shape(vc, p.getId() * 13 + r, part, v - 1, t, 0.4f + 0.6f * amount);
                 }
             }
             if (fist) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 3, i, t, LIMB_POWER, FIST, LIMB_FROM);
@@ -429,6 +434,48 @@ public final class ShieldAura {
                 vc.addVertex(at.x + a2.x + b2.x * j2, at.y + a2.y + b2.y * j2, at.z + a2.z + b2.z * j2).setColor(edge);
                 vc.addVertex(at.x - a2.x * j1 + b2.x, at.y - a2.y * j1 + b2.y, at.z - a2.z * j1 + b2.z).setColor(edge);
             }
+        }
+
+        /**
+         * Покров (0.9.0): оболочка снаружи скина и брони, её поверхность всё время течёт и колышется, верх тянется вверх и назад по ходу
+         * движения. Толщина и яркость — от того, сколько чакры (amount 0…1). Цвет — цвет чакры, у всех стихий один.
+         */
+        private void shell(VertexConsumer vc, int part, float amount, float t, int seed) {
+            float[] box = BOX[part];
+            float out = 0.9f + 2.4f * amount, amp = 0.4f + 1.2f * amount, base = (0.07f + 0.13f * amount);
+            int cells = 3;
+            for (int face = 0; face < 6; face++) {
+                int ax = face / 2, u = (ax + 1) % 3, v = (ax + 2) % 3;
+                boolean plus = face % 2 == 1;
+                for (int i = 0; i < cells; i++) {
+                    for (int k = 0; k < cells; k++) {
+                        shellPoint(box, ax, u, v, plus, i / (float) cells, k / (float) cells, out, amp, t, seed, part, base, vc);
+                        shellPoint(box, ax, u, v, plus, (i + 1) / (float) cells, k / (float) cells, out, amp, t, seed, part, base, vc);
+                        shellPoint(box, ax, u, v, plus, (i + 1) / (float) cells, (k + 1) / (float) cells, out, amp, t, seed, part, base, vc);
+                        shellPoint(box, ax, u, v, plus, i / (float) cells, (k + 1) / (float) cells, out, amp, t, seed, part, base, vc);
+                    }
+                }
+            }
+        }
+
+        private final float[] sp = new float[3];
+
+        private void shellPoint(float[] box, int ax, int u, int v, boolean plus, float fu, float fv, float out, float amp, float t, int seed, int part,
+                                float base, VertexConsumer vc) {
+            sp[ax] = plus ? box[ax + 3] + out : box[ax] - out;
+            sp[u] = Mth.lerp(fu, box[u] - out, box[u + 3] + out);
+            sp[v] = Mth.lerp(fv, box[v] - out, box[v + 3] + out);
+            // Течёт: два бегущих синуса и медленный третий; вверх (в модели y вниз) верх тянется сильнее.
+            float n = 0.5f + 0.25f * Mth.sin(sp[0] * 0.9f + sp[1] * 0.35f + t * 3.3f + seed) + 0.25f * Mth.sin(sp[2] * 1.1f - sp[1] * 0.6f + t * 4.7f);
+            float up = Mth.clamp((box[4] - sp[1]) / Math.max(1f, box[4] - box[1]), 0f, 1f);
+            float push = amp * n;
+            float dx = sp[0] - (box[0] + box[3]) / 2, dy = sp[1] - (box[1] + box[4]) / 2, dz = sp[2] - (box[2] + box[5]) / 2;
+            float len = Math.max(0.01f, Mth.sqrt(dx * dx + dy * dy + dz * dz));
+            at.set(sp[0] + dx / len * push, sp[1] + dy / len * push - amp * 0.9f * up * (0.6f + 0.4f * Mth.sin(t * 6f + sp[0] + sp[2])), sp[2] + dz / len * push).div(16f);
+            parts[part].transformPosition(at);
+            at.fma(0.25f * up, drag); // в рывке верх оболочки стелется назад
+            float alpha = base * (0.55f + 0.45f * n);
+            vc.addVertex(at.x, at.y, at.z).setColor(SpeedLines.argb(alpha, n > 0.75f ? CORE : GLOW));
         }
 
         /** Часть тела, светящаяся чакрой: к концу (кулак, стопы) ярче. */

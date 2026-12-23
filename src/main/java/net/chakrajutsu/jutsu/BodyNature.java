@@ -119,7 +119,7 @@ public final class BodyNature {
     /** Области тела для покрова: голова (глаза, горло), туловище (Собака), руки (Обезьяна), ноги, всё тело (Бык). */
     public static final int HEAD = 0, TORSO = 1, HANDS = 2, LEGS = 3, WHOLE = 4, REGIONS = 5;
 
-    /** По 3 бита на область: 0 — пусто, иначе 1 + стихия; биты 15–17 — сила покрова Быка (0…7). */
+    /** По 3 бита на область: 0 — пусто, иначе 1 + стихия; биты 15–17 — сила покрова Быка (0…7); с бита 18 по 2 бита — сколько чакры в области (0…3). */
     static int packed(CastState st, List<HandSeal> stance, ChakraData chakra) {
         int v = 0;
         v |= region(st, stance, HandSeal.BIRD, HandSeal.DRAGON) << HEAD * 3;
@@ -127,12 +127,23 @@ public final class BodyNature {
         v |= region(st, stance, HandSeal.MONKEY) << HANDS * 3;
         v |= region(st, stance, HandSeal.TIGER, HandSeal.HORSE, HandSeal.SNAKE) << LEGS * 3;
         v |= region(st, stance, HandSeal.OX) << WHOLE * 3;
+        v |= amount(st, stance, chakra, HandSeal.BIRD, HandSeal.DRAGON) << 18 + HEAD * 2;
+        v |= amount(st, stance, chakra, HandSeal.DOG) << 18 + TORSO * 2;
+        v |= amount(st, stance, chakra, HandSeal.MONKEY) << 18 + HANDS * 2;
+        v |= amount(st, stance, chakra, HandSeal.TIGER, HandSeal.HORSE, HandSeal.SNAKE) << 18 + LEGS * 2;
         if (stance.contains(HandSeal.OX)) {
             float cap = Math.max(1f, Stance.capacity(chakra, stance, HandSeal.OX));
             int ox = Math.round(Math.min(1f, Stance.charge(st, HandSeal.OX) / cap) * 7);
             v |= Math.max(0, Math.min(7, ox)) << 15;
         }
         return v;
+    }
+
+    /** Сколько чакры в области (0…3 — доля вместимости): от неё толщина покрова. */
+    private static int amount(CastState st, List<HandSeal> stance, ChakraData chakra, HandSeal... seals) {
+        float most = 0f;
+        for (HandSeal s : seals) if (stance.contains(s)) most = Math.max(most, Stance.charge(st, s) / Math.max(1f, Stance.capacity(chakra, stance, s)));
+        return Math.max(0, Math.min(3, Math.round(Math.min(1f, most) * 3f)));
     }
 
     private static int region(CastState st, List<HandSeal> stance, HandSeal... seals) {

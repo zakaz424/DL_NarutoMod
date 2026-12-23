@@ -793,7 +793,8 @@ public final class ClientMovement {
                 return;
             }
         }
-        if ((p.onGround() && move.y < -0.01) || move.y < -0.01 && waterUnder(p, out) || !p.level().noCollision(p, WallState.below(p.position(), wallSide))) {
+        // Встаёт на землю только спускаясь (хозяин 23.12): ветки и листва сбоку от ствола, пока лезешь вверх или вбок, не снимают со стены.
+        if (move.y < -0.01 && (p.onGround() || waterUnder(p, out) || !p.level().noCollision(p, WallState.below(p.position(), wallSide)))) {
             // Спустился низко (до земли меньше 1,4 от линии тела): встаёт на землю вертикально, камера плавно возвращается.
             detach(p, new Vec3(0, -0.1, 0));
             wallCooldown = 10;
@@ -2652,7 +2653,9 @@ public final class ClientMovement {
         if (p.tickCount % 3 == 0 && !state.isAir() && moving) {
             p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state), p.getX() + ox, p.getY(), p.getZ() + oz, 0, 0, 0);
         }
-        if (p.getRandom().nextDouble() < 0.6) {
+        // От первого лица на стене ступни у самой камеры: искр меньше, иначе они висят облаком посреди экрана.
+        boolean own = Minecraft.getInstance().options.getCameraType().isFirstPerson() && p == Minecraft.getInstance().player;
+        if (p.getRandom().nextDouble() < (own ? 0.12 : 0.6)) {
             double a = p.getRandom().nextDouble() * Math.PI * 2;
             p.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX() + ox + Math.cos(a) * 0.3 * (1 - Math.abs(facing.getStepX())),
                     p.getY() + (facing == Direction.UP ? -0.08 : Math.sin(a) * 0.3), p.getZ() + oz + (facing == Direction.UP ? Math.sin(a) : Math.cos(a)) * 0.3 * (1 - Math.abs(facing.getStepZ())), 0, 0, 0);

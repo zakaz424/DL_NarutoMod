@@ -43,6 +43,8 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.enemy_blood_hex").define("enemyBloodHex", "730508", BloodColor::hex);
     private static final ModConfigSpec.BooleanValue THEIR_BLOOD = BUILDER.comment("Show every player's blood in the colour that player chose.")
             .translation("config.chakrajutsu.their_blood").define("theirBlood", false);
+    private static final ModConfigSpec.BooleanValue WATER_WAKE = BUILDER.comment("A wake on the water behind anyone running or sliding on it (turned off by itself when the Wakes mod is installed).")
+            .translation("config.chakrajutsu.water_wake").define("waterWake", true);
     private static final ModConfigSpec.DoubleValue KUNAI_MARK_FAR = BUILDER.comment("How far (blocks) your own charged kunai mark is seen with full chakra in the eyes; with less, proportionally closer.")
             .translation("config.chakrajutsu.kunai_mark_far").defineInRange("kunaiMarkFar", 128.0, 16.0, 256.0);
     private static final ModConfigSpec SPEC = BUILDER.build();
@@ -52,7 +54,7 @@ public final class ClientConfig {
     enum Switch {
         SHIFT_HINT(ClientConfig.SHIFT_HINT), JUMP_GHOST(ClientConfig.JUMP_GHOST), AIR_DASHES(ClientConfig.AIR_DASHES), PORTION(ClientConfig.PORTION),
         EYES_HINT(ClientConfig.EYES_HINT), AIM_PUNCH(ClientConfig.AIM_PUNCH), LAND_SHAKE(ClientConfig.LAND_SHAKE), OLD_FIGURE(ClientConfig.OLD_FIGURE),
-        CHAKRA_LINES(ClientConfig.CHAKRA_LINES), SEAL_GUIDE(ClientConfig.SEAL_GUIDE);
+        CHAKRA_LINES(ClientConfig.CHAKRA_LINES), SEAL_GUIDE(ClientConfig.SEAL_GUIDE), WATER_WAKE(ClientConfig.WATER_WAKE);
 
         private final ModConfigSpec.BooleanValue value;
 

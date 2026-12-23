@@ -169,6 +169,8 @@ public final class HandStrike {
         net.chakrajutsu.chakra.Nature nature = st.weaponNature != net.chakrajutsu.chakra.Nature.NONE || !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()
                 ? st.weaponNature : StanceEffects.nature(p);
         shot.getPersistentData().putInt(NATURE, nature.ordinal());
+        if (shot instanceof net.chakrajutsu.entity.ThrownKunai thrownKunai) // свечение в полёте — на модели летящего куная
+            thrownKunai.setGlow(net.chakrajutsu.chakra.KunaiGlowPack.pack(nature.ordinal(), Math.min(1f, shot.getPersistentData().getFloat(CHARGE) / 6f), 0f));
         if (nature == net.chakrajutsu.chakra.Nature.WIND) shot.setDeltaMovement(shot.getDeltaMovement().scale(1f + StanceEffects.WIND_THROW));
         st.weaponNature = net.chakrajutsu.chakra.Nature.NONE;
         WindBlade.drop(p, st); // бросок: клинок рассеивается, кунай летит с обычным ветром
@@ -182,7 +184,8 @@ public final class HandStrike {
         if (!(event.getEntity() instanceof AbstractArrow shot) || !(shot.level() instanceof ServerLevel level)
                 || !shot.getPersistentData().contains(CHARGE) || shot.getDeltaMovement().lengthSqr() < 0.01) return;
         net.chakrajutsu.chakra.Nature n = net.chakrajutsu.chakra.Nature.byId(shot.getPersistentData().getInt(NATURE));
-        NatureAura.flight(level, n, shot.position(), shot.getDeltaMovement(), Math.min(1f, shot.getPersistentData().getFloat(CHARGE) / 6f));
+        if (shot instanceof net.chakrajutsu.entity.ThrownKunai) NatureAura.sparks(level, n, shot.position()); // кунай светится сам
+        else NatureAura.flight(level, n, shot.position(), shot.getDeltaMovement(), Math.min(1f, shot.getPersistentData().getFloat(CHARGE) / 6f));
     }
 
     @SubscribeEvent

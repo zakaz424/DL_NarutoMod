@@ -112,6 +112,15 @@ public final class ModNetwork {
         registrar.playToClient(KunaiSensePayload.TYPE, KunaiSensePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.TensionVignette.kunai(payload));
         });
+        registrar.playToClient(WeaponGlowPayload.TYPE, WeaponGlowPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> ClientState.setWeaponGlow(payload.entityId(), payload.packed()));
+        });
+        registrar.playToClient(QuakePayload.TYPE, QuakePayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.QuakeClient.add(payload.x(), payload.y(), payload.z(), payload.radius()));
+        });
+        registrar.playToClient(WaterWallPayload.TYPE, WaterWallPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.WaterWallClient.add(payload.x(), payload.y(), payload.z(), payload.height(), payload.ticks()));
+        });
         registrar.playToClient(ShroudPayload.TYPE, ShroudPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.setShroud(payload.entityId(), payload.packed()));
         });
