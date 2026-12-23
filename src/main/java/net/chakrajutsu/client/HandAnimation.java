@@ -325,19 +325,20 @@ public final class HandAnimation {
      * разворачивает туда корпус на GRAB_TURN; вернул взгляд ближе GRAB_BACK — снова держится обеими. GRAB_SIDE — отступ модели
      * от стены, когда она висит к ней боком: между ними рука.
      */
-    private static final float GRAB_AWAY = 90f, GRAB_BACK = 70f, GRAB_TURN = 90f, GRAB_SIDE = -0.1f;
+    private static final float GRAB_AWAY = 90f, GRAB_BACK = 70f, GRAB_TURN = 90f, GRAB_SIDE = 0.3f - net.chakrajutsu.chakra.HangPose.GAP;
     /**
      * Вис на одной руке, «пират на мачте» (хозяин 23.12, 0.9.0.4): на GRAB_AWAY (взгляд вдоль стены) одна рука отпускает и корпус смотрит туда же;
      * дальше, до GRAB_SWAP, всё тело поворачивается вместе с головой; за GRAB_SWAP держащая рука меняется.
      */
     private static final float GRAB_SWAP = 180f, GRAB_SWAP_PAST = 6f;
-    /** Полширины плеч, блоки: на столько уходит вбок центр тела, висящего спиной к стене на одной руке. */
-    private static final double HOLD_SHOULDER = 0.3125;
 
     private static final class Turn {
         /** Куда повёрнут: 1 — вправо, −1 — влево, 0 — лицом к стене; сколько градусов показано сейчас. */
         float side, shown;
         long at;
+        /** Вис на одной руке (HangPose): какая рука держит (как side), где хват по стене, где показан центр тела, время кадра. */
+        float hand, g, along;
+        long hangAt;
     }
 
     private static final java.util.Map<Integer, Turn> TURNS = new java.util.HashMap<>();
@@ -346,15 +347,23 @@ public final class HandAnimation {
     private static float grabTurn(AbstractClientPlayer p, float wall) {
         Turn t = TURNS.computeIfAbsent(p.getId(), id -> new Turn());
         long now = Util.getMillis();
-        if (now - t.at > 400) t.side = t.shown = 0f; // зацепился заново
+        if (now - t.at > 400) t.side = t.shown = t.hand = t.along = 0f; // зацепился заново
         float dt = Math.min(0.1f, (now - t.at) / 1000f);
         t.at = now;
         float off = net.minecraft.util.Mth.wrapDegrees(p.getYHeadRot() - wall);
         t.side = net.chakrajutsu.chakra.GrabTurn.side(t.side, off);
+        if (t.side != t.hand) {
+            // Одна рука взялась — хват над её плечом; на 180° хват берёт другая рука над своим плечом (центр тела не прыгает).
+            if (t.hand == 0f) t.g = net.chakrajutsu.chakra.HangPose.start(t.side);
+            else if (t.side == -t.hand) t.g = net.chakrajutsu.chakra.HangPose.swap(t.g, t.hand);
+            t.hand = t.side;
+        }
         boolean climbs = p == Minecraft.getInstance().player && ClientMovement.climb() > 0f;
         float want = climbs ? 0f : net.chakrajutsu.chakra.GrabTurn.body(t.side, off); // корпус вслед за головой от 90° до 180°
         // По кратчайшей дуге: при смене руки на 180° тело не проворачивается через стену.
         t.shown = net.minecraft.util.Mth.wrapDegrees(t.shown + net.minecraft.util.Mth.wrapDegrees(want - t.shown) * Math.min(1f, dt * 12f));
+        // Около 180° знак угла не должен перескакивать раньше смены руки: иначе на один кадр держала бы другая рука.
+        if (t.side != 0f && t.shown * t.side < -90f) t.shown += 360f * t.side;
         return t.shown;
     }
 
@@ -364,10 +373,75 @@ public final class HandAnimation {
         return t == null ? 0f : t.shown;
     }
 
-    /** Насколько корпус ушёл за взгляд вдоль стены: 0 на 90°, 1 на 180° (спиной к стене). */
-    private static float swung(AbstractClientPlayer p) {
+    /** От центра модели до грани стены на зацепе (блоки): лицом к стене вплотную, на одной руке — HangPose.GAP. */
+    private static float gap(float shown) {
+        float away = Math.min(1f, Math.abs(shown) / GRAB_TURN);
+        return 0.3f - (GRAB_PRESS + (GRAB_SIDE - GRAB_PRESS) * away);
+    }
+
+    /** Насколько висит на одной руке (0…1) при показанном повороте. */
+    private static float oneHanded(float shown) {
+        return Math.max(0f, Math.min(1f, (Math.abs(shown) / GRAB_TURN - 0.5f) * 2f));
+    }
+
+    /**
+     * Вис на одной руке: где тело по схеме HangPose — вдоль стены (блоки, плюс — вправо от взгляда в стену) и вверх. Хитбокс на месте.
+     * Хват не уходит за край грани (ствол 1×1): держится за ближайшую точку на ней.
+     */
+    private static double[] hang(AbstractClientPlayer p, float yaw, float shown) {
         Turn t = TURNS.get(p.getId());
-        return t == null ? 0f : Math.max(0f, Math.min(1f, (Math.abs(t.shown) - GRAB_AWAY) / (GRAB_SWAP - GRAB_AWAY)));
+        if (t == null) return new double[2];
+        long now = Util.getMillis();
+        float dt = Math.min(0.1f, (now - t.hangAt) / 1000f);
+        t.hangAt = now;
+        double r = Math.toRadians(yaw);
+        net.minecraft.world.phys.Vec3 n = new net.minecraft.world.phys.Vec3(Math.round(-Math.sin(r)), 0, Math.round(Math.cos(r)));
+        net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(Math.round(-Math.cos(r)), 0, Math.round(-Math.sin(r)));
+        float g = t.hand == 0f ? 0f : onFace(p, n, a, t.g, gripHeight(p, n, a, t.g));
+        float target = t.hand == 0f ? 0f : net.chakrajutsu.chakra.HangPose.centre(g, t.hand, shown);
+        t.along += (target - t.along) * Math.min(1f, dt * 12f);
+        float side = Math.signum(shown), one = oneHanded(shown);
+        float lift = side == 0f ? 0f : one * net.chakrajutsu.chakra.HangPose.lift(gap(shown), side, shown, gripHeight(p, n, a, g));
+        return new double[]{t.along, lift};
+    }
+
+    /** Высота хвата над ступнями: на стене — по схеме; если стена там кончается (уступ), — за её верх. */
+    private static float gripHeight(AbstractClientPlayer p, net.minecraft.world.phys.Vec3 n, net.minecraft.world.phys.Vec3 a, float g) {
+        float gy = net.chakrajutsu.chakra.HangPose.gripHeight();
+        net.minecraft.world.phys.Vec3 at = p.position().add(a.scale(g)).add(n.scale(0.35));
+        net.minecraft.core.BlockPos bp = net.minecraft.core.BlockPos.containing(at.x, p.getY() + gy, at.z);
+        for (int i = 0; i < 3; i++, bp = bp.below()) {
+            var shape = p.level().getBlockState(bp).getCollisionShape(p.level(), bp);
+            if (shape.isEmpty()) continue;
+            double top = bp.getY() + shape.max(net.minecraft.core.Direction.Axis.Y) - p.getY();
+            return (float) Math.max(1.0, Math.min(gy, top + 0.03));
+        }
+        return gy;
+    }
+
+    /** Хват g, сдвинутый на грань стены (не ближе 0,08 к краю): на стволе 1×1 рука не держится за воздух. */
+    private static float onFace(AbstractClientPlayer p, net.minecraft.world.phys.Vec3 n, net.minecraft.world.phys.Vec3 a, float g, float gy) {
+        double y = p.getY() + gy - 0.1;
+        net.minecraft.world.phys.Vec3 base = p.position().add(n.scale(0.35));
+        if (!solidAt(p, base, y)) return g;
+        double lo = 0, hi = 0;
+        for (int dir = -1; dir <= 1; dir += 2) {
+            int last = 0;
+            for (int k = 1; k <= 3 && solidAt(p, base.add(a.scale(dir * k)), y); k++) last = k;
+            net.minecraft.world.phys.Vec3 c = base.add(a.scale(dir * last));
+            net.minecraft.core.BlockPos bp = net.minecraft.core.BlockPos.containing(c.x, y, c.z);
+            boolean xAxis = a.x != 0;
+            double s = xAxis ? a.x : a.z, low = xAxis ? bp.getX() : bp.getZ(), own = xAxis ? p.getX() : p.getZ();
+            double e1 = (low - own) * s, e2 = (low + 1 - own) * s;
+            if (dir < 0) lo = Math.min(e1, e2);
+            else hi = Math.max(e1, e2);
+        }
+        return lo + 0.16 > hi ? (float) ((lo + hi) / 2) : (float) Math.max(lo + 0.08, Math.min(hi - 0.08, g));
+    }
+
+    private static boolean solidAt(AbstractClientPlayer p, net.minecraft.world.phys.Vec3 at, double y) {
+        net.minecraft.core.BlockPos bp = net.minecraft.core.BlockPos.containing(at.x, y, at.z);
+        return !p.level().getBlockState(bp).getCollisionShape(p.level(), bp).isEmpty();
     }
 
     /** Доля поворота, показанная в этом кадре (−1…1). */
@@ -398,10 +472,9 @@ public final class HandAnimation {
             double r = Math.toRadians(yaw), press = GRAB_PRESS + (GRAB_SIDE - GRAB_PRESS) * away;
             event.getPoseStack().pushPose();
             event.getPoseStack().translate(-Math.sin(r) * press, 0, Math.cos(r) * press);
-            // Вис на одной руке: кисть держит одну точку, а тело ходит вокруг неё (хозяин 23.12, 0.9.0.6). Плечо держащей руки остаётся под хватом:
-            // на 90° тело прямо под ним, к 180° центр уходит вбок на полширины плеч. Только вид — хитбокс не двигается.
-            double hold = Math.max(0, -Math.cos(Math.toRadians(turn))) * HOLD_SHOULDER * (net.chakrajutsu.chakra.GrabTurn.leftHolds(Math.signum(turn)) ? 1 : -1);
-            event.getPoseStack().translate(Math.cos(r) * hold, 0, Math.sin(r) * hold);
+            // Вис на одной руке (хозяин 23.12, 0.9.0.7): кисть держит точку G, плечо под ней, тело ходит вокруг (HangPose). Только вид — хитбокс не двигается.
+            double[] hang = hang(player, yaw, turn);
+            event.getPoseStack().translate(Math.round(-Math.cos(r)) * hang[0], hang[1], Math.round(-Math.sin(r)) * hang[0]);
             event.getPoseStack().mulPose(new Quaternionf().rotateAxis((float) Math.toRadians(GRAB_LEAN * (1f - away)), (float) -Math.cos(r), 0f, (float) -Math.sin(r)));
             leaned = true;
         }
@@ -441,7 +514,7 @@ public final class HandAnimation {
             float climb = p == Minecraft.getInstance().player ? Math.max(0f, ClientMovement.climb()) : 0f;
             boolean ceiling = grab == net.chakrajutsu.chakra.WallState.CEILING;
             grabArms(m, ceiling, climb, turned(p));
-            if (!ceiling) holdBehind(m, turned(p), swung(p), shownTurn(p));
+            if (!ceiling) holdBehind(m, shownTurn(p));
             if (!ceiling) grabLegs(m, turned(p)); // под блоком ноги свободно свисают
             m.rightPants.copyFrom(m.rightLeg);
             m.leftPants.copyFrom(m.leftLeg);
@@ -494,19 +567,21 @@ public final class HandAnimation {
     }
 
     /**
-     * Вис на одной руке: держащая рука тянется к стене. Взгляд вдоль стены (90°) — рука поднята вбок к стене; спиной к стене (180°) — вверх-назад.
-     * Тело вращается вокруг неё вместе с головой, как пират на мачте.
+     * Вис на одной руке: держащая рука прямая от плеча до хвата и кончается в нём, тыльная сторона кисти к стене — кисть не крутится,
+     * сколько бы ни поворачивалось тело (HangPose). Пока рука только отпускает, поза переходит плавно (по кватерниону, без рывков углов).
      */
-    static void holdBehind(PlayerModel<?> m, float turn, float swing, float degrees) {
-        float one = Math.max(0f, Math.min(1f, (Math.abs(turn) - 0.5f) * 2f));
+    static void holdBehind(PlayerModel<?> m, float shown) {
+        float one = oneHanded(shown);
         if (one <= 0f) return;
-        boolean leftHolds = turn > 0f; // повернулся вправо — стена слева
-        ModelPart arm = leftHolds ? m.leftArm : m.rightArm;
-        float out = leftHolds ? -1f : 1f;
-        float x = -0.25f + (2.7f + 0.25f) * swing, z = out * 2.3f * (1f - swing);
-        // Тело повернулось за взглядом дальше 90° — руку раскручиваем обратно на столько же: кисть не крутится вокруг своей оси, а держит хват.
-        float twist = -(float) Math.toRadians(degrees - Math.signum(degrees) * GRAB_AWAY) * Math.min(1f, swing * 4f);
-        toward(arm, one, x, twist, z);
+        float side = Math.signum(shown);
+        ModelPart arm = side > 0 ? m.leftArm : m.rightArm;
+        float[] to = net.chakrajutsu.chakra.HangPose.arm(gap(shown), side, shown);
+        Quaternionf q = new Quaternionf().rotationZYX(arm.zRot, arm.yRot, arm.xRot).slerp(new Quaternionf().rotationZYX(to[2], to[1], to[0]), one);
+        org.joml.Matrix3f r = new org.joml.Matrix3f().set(q);
+        float[] e = net.chakrajutsu.chakra.HangPose.euler(new double[]{r.m00, r.m01, r.m02}, new double[]{r.m10, r.m11, r.m12}, new double[]{r.m20, r.m21, r.m22});
+        arm.xRot = e[0];
+        arm.yRot = e[1];
+        arm.zRot = e[2];
     }
 
     /** Зацеп за стену: ноги прижаты к ней. */
