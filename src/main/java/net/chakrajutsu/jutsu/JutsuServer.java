@@ -69,7 +69,7 @@ public final class JutsuServer {
 
     /** Лотос: тело тоже восстанавливается, чакра стекается к телу кольцом. */
     private static void lotusAura(ServerPlayer player, ChakraData chakra, ServerLevel level, long now, float place) {
-        chakra.regenBody(LOTUS_BODY * place * chakra.yangBoost()); // ян в лотосе — по своему объёму, как инь (×10 у Бога шиноби)
+        // Ян в лотосе — вровень с инь (meditationYang), отдельной добавки нет.
         if (now % 3 != 0 || chakra.spirit() >= chakra.spiritMax() && chakra.body() >= chakra.bodyCap()) return;
         double a = now * 0.21, r = 1.3;
         int streams = place > 1f ? 5 : 3; // сильное место видно: чакра стекается гуще
@@ -347,6 +347,7 @@ public final class JutsuServer {
                     regen *= place;
                     // Опыт концентрации — только реально восстановленная чакра (полный запас ничего не даёт).
                     chakra.addMeditation(chakra.regenSpirit(regen) / Rank.volumeBoost(chakra.spiritMax()));
+                    meditationYang(chakra, regen);
                     concentrationAura(player, level, skill, now);
                     if (now % HEAL_PERIOD == 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
                         player.heal(Rank.along(skill, CONCENTRATION_HEAL) * (st.lotus ? LOTUS_HEAL_MULT : 1f) * place);
@@ -354,6 +355,7 @@ public final class JutsuServer {
                     if (st.lotus) lotusAura(player, chakra, level, now, place);
                 } else {
                     chakra.regenSpirit(regen);
+                    if (meditating(player, st)) meditationYang(chakra, regen);
                 }
             }
         }
@@ -496,14 +498,25 @@ public final class JutsuServer {
     private static void tickBody(ServerPlayer player, ChakraData chakra, CastState st) {
         int food = player.getFoodData().getFoodLevel();
         float mult = (meditating(player, st) ? MEDITATION_BODY_MULT : 1f) * chakra.yangBoost(); // ян восстанавливается по своему объёму
-        if (food >= 18) chakra.regenBody(BODY_REGEN_FULL * mult);
-        else if (food >= 7) chakra.regenBody(BODY_REGEN_FED * mult);
+        // В медитации ян восполняется вровень с инь (meditationYang, хозяин 23.12) — от сытости не зависит.
+        if (!meditating(player, st)) {
+            if (food >= 18) chakra.regenBody(BODY_REGEN_FULL * mult);
+            else if (food >= 7) chakra.regenBody(BODY_REGEN_FED * mult);
+        }
         // Просто сидит в медитации (без печати концентрации — та лечит сама): понемногу возвращается и здоровье, если сыт.
         if (meditating(player, st) && !st.concentration && food >= 7 && player.level().getGameTime() % HEAL_PERIOD == 0
                 && player.isAlive() && player.getHealth() < player.getMaxHealth()) player.heal(MEDITATION_HEAL);
     }
 
     /** Медитация: неподвижно в приседе дольше MEDITATION_DELAY, поза лотоса или печать концентрации; не в бою. */
+    /**
+     * Медитация (хозяин 23.12: «пока что одинаково, как инь»): ян восполняется с той же долей за тик, что и инь — полный запас ян набирается
+     * за то же время, что и инь, при любой сытости. Раньше ян брал только ×3 от сытости, а инь в концентрации — свой большой множитель.
+     */
+    static void meditationYang(ChakraData chakra, float yinPerTick) {
+        chakra.regenBody(yinPerTick / Math.max(1f, chakra.spiritMax()) * chakra.bodyMax());
+    }
+
     public static boolean meditating(ServerPlayer player, CastState st) {
         return st.duelWith < 0 && (st.lotus || st.concentration || st.stillTicks >= MEDITATION_DELAY);
     }

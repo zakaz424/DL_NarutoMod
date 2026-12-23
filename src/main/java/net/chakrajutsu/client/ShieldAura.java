@@ -311,11 +311,11 @@ public final class ShieldAura {
             // Покровы v6 (хозяин 23.12): все стихии, кроме огня (ждёт утверждения), — плоской аурой лицом к камере со своим силуэтом и вторым слоем.
             float[] aura = new float[6];
             int oxAura = Math.max(0, oxNature);
-            boolean oxFlat = s > 0f && !ClientState.legacyKeys && oxAura != 1;
+            boolean oxFlat = s > 0f && !ClientState.legacyKeys;
             if (oxFlat) aura[oxAura] = s;
             for (int r = 0; r < 4; r++) {
                 int v = shroud >> r * 3 & 7;
-                if (v > 0 && v - 1 != 1) aura[v - 1] = Math.max(aura[v - 1], (1 + (shroudAll >> 18 + r * 2 & 3)) / 4f);
+                if (v > 0) aura[v - 1] = Math.max(aura[v - 1], (1 + (shroudAll >> 18 + r * 2 & 3)) / 4f);
             }
             if (s > 0f && !ClientState.legacyKeys && !oxFlat) for (int part = 0; part < BOX.length; part++) shell(vc, part, s, t, p.getId());
             if (oxFlat) { /* аурой ниже */ } else if (oxNature <= 0) for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, FirstPersonBody.drawing ? PICK_BODY : PICK, 0f);
@@ -324,7 +324,7 @@ public final class ShieldAura {
             int[][] where = {{0}, {1}, {2, 3}, {4, 5}};
             for (int r = 0; r < 4; r++) {
                 int v = shroud >> r * 3 & 7;
-                if (v == 0 || v - 1 != 1) continue; // кроме огня — общей аурой (natureAura)
+                if (v >= 0) continue; // все стихии — общей аурой (natureAura); старые оболочки точек не рисуются
                 float amount = (1 + (shroudAll >> 18 + r * 2 & 3)) / 4f; // толщина — от того, сколько чакры в точке
                 for (int part : where[r]) {
                     if (FirstPersonBody.drawing && part == 0) continue;
@@ -380,6 +380,15 @@ public final class ShieldAura {
                         float x = BOLT[i][0] * wide, y = BOLT[i][1] * high + lift;
                         if (tip) { x *= 0.85f + 0.3f * rnd(id, beat, i); y += (rnd(id, beat, i + 40) - 0.5f) * 12f; }
                         if (i == BOLT.length - 1) x = 0f;
+                        boltX[count] = x; boltY[count++] = y;
+                    }
+                }
+                case 1 -> { // огонь (хозяин 23.12: «огонёк» из shrouds-v5): у ног узко, к плечам шире, сверху рваные языки разной высоты
+                    float[][] fire = {{30, 0}, {60, 66}, {90, 132}, {90, 190}, {93, 238}, {78, 204}, {72, 270}, {54, 204}, {36, 294}, {20, 204}, {0, 312}};
+                    for (int i = 0; i < fire.length; i++) {
+                        float x = fire[i][0], y = fire[i][1];
+                        if (i >= 4 && i % 2 == 0 || i == fire.length - 1) { x += 6f * Mth.sin(t * 5f + i); y += 10f * Mth.sin(t * 3.7f + i * 1.3f); }
+                        if (i == fire.length - 1) x = 0f;
                         boltX[count] = x; boltY[count++] = y;
                     }
                 }
@@ -541,6 +550,9 @@ public final class ShieldAura {
                         float side = k % 2 == 0 ? -1 : 1, size = (2 + rnd(id, slow, k) * 2) * px;
                         square(vc, side * (12 + rnd(id, slow, k + 5) * 8) * px, (8 + rnd(id, slow, k + 9) * 32 + (t * 2f) % 6f) * px, size, light);
                     }
+                }
+                case 1 -> { // огонь: угольки летят вверх
+                    for (int k = 0; k < 4 + Math.round(4 * amount); k++) square(vc, (rnd(id, k, 7) * 36 - 18) * px, (30 + (k * 7 + t * 14f) % 30f) * px, px, light);
                 }
                 default -> { // обычная: редкие спокойные искорки плывут вверх
                     for (int k = 0; k < 5; k++) square(vc, (rnd(id, k, 3) * 32 - 16) * px, (8 + (k * 11 + t * 6f) % 44f) * px, px, light);
