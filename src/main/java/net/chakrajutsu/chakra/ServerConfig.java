@@ -124,6 +124,12 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.fill_pace_most").defineInRange("fillPaceMost", 2.0, 1.0, 10.0);
     private static final ModConfigSpec.DoubleValue MONKEY_HANG_COST = BUILDER.comment("Monkey: share of the usual palm cost while hanging on a wall or ceiling on Shift (1 = as before 0.9.0.7, smaller = hangs longer).")
             .translation("config.chakrajutsu.monkey_hang_cost").defineInRange("monkeyHangCost", 0.2, 0.01, 1.0);
+    private static final ModConfigSpec.DoubleValue SLIDE_JUMP_HIGHER = BUILDER.comment("Jump out of a slide (during it and slideJumpTicks after): how much higher than a plain jump (0.25 = +25% height).")
+            .translation("config.chakrajutsu.slide_jump_higher").defineInRange("slideJumpHigher", 0.25, 0.0, 2.0);
+    private static final ModConfigSpec.DoubleValue SLIDE_JUMP_FARTHER = BUILDER.comment("Jump out of a slide: how much more forward speed it keeps (0.35 = +35%); never faster than the slide itself can go.")
+            .translation("config.chakrajutsu.slide_jump_farther").defineInRange("slideJumpFarther", 0.35, 0.0, 2.0);
+    private static final ModConfigSpec.IntValue SLIDE_JUMP_TICKS = BUILDER.comment("Ticks after a slide ends during which a jump still counts as a slide jump (6 = 0.3 s).")
+            .translation("config.chakrajutsu.slide_jump_ticks").defineInRange("slideJumpTicks", 6, 0, 40);
     private static final ModConfigSpec.DoubleValue QUAKE_DAMAGE = BUILDER.comment("Snake + Ox landing: shockwave damage at the centre (less towards the edge; grows with the fall and the Ox charge).")
             .translation("config.chakrajutsu.quake_damage").defineInRange("quakeDamage", 8.0, 0.0, 200.0);
     private static final ModConfigSpec.DoubleValue QUAKE_MIN_FALL = BUILDER.comment("Snake + Ox landing: shockwave only from this many blocks above the safe fall.")
@@ -152,6 +158,9 @@ public final class ServerConfig {
     public static boolean fillByPortion() { return !SPEC.isLoaded() || FILL_BY_PORTION.get(); }
     public static double fillPaceLeast() { return SPEC.isLoaded() ? FILL_PACE_LEAST.get() : 0.25; }
     public static double fillPaceMost() { return SPEC.isLoaded() ? FILL_PACE_MOST.get() : 2.0; }
+    public static double slideJumpHigher() { return SPEC.isLoaded() ? SLIDE_JUMP_HIGHER.get() : 0.25; }
+    public static double slideJumpFarther() { return SPEC.isLoaded() ? SLIDE_JUMP_FARTHER.get() : 0.35; }
+    public static int slideJumpTicks() { return SPEC.isLoaded() ? SLIDE_JUMP_TICKS.get() : 6; }
     public static float monkeyHangCost() { return SPEC.isLoaded() ? (float) (double) MONKEY_HANG_COST.get() : 0.2f; }
     public static float wallTurnAngle() { return SPEC.isLoaded() ? (float) (double) WALL_TURN_ANGLE.get() : 60f; }
     public static float quakePower() { return num(QUAKE_POWER); }

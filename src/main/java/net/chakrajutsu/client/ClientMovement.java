@@ -90,6 +90,8 @@ public final class ClientMovement {
     static final int SLIDE_TIME = 14;
     private static final double SLIDE_MIN = 0.2, SLIDE_BOOST = 1.25, SLIDE_MOST = 1.0, SLIDE_KEEP = 0.95, SLIDE_ROOF_KEEP = 0.98, SLIDE_END = 0.12;
     private static int slideLeft;
+    /** Сколько тиков ещё прыжок считается прыжком из подката (SlideJump). */
+    private static int slideJumpLeft;
     private static double slideSpeed;
     private static Vec3 slideDir = Vec3.ZERO;
 
@@ -2522,6 +2524,8 @@ public final class ClientMovement {
 
     /** Подкат: Shift на бегу; лежит SLIDE_TIME тиков, под низким потолком — пока не выйдет или не встанет скорость. */
     private static void tickSlide(LocalPlayer p, boolean press) {
+        if (slideJumpLeft > 0) slideJumpLeft--;
+        if (slideLeft > 0) slideJumpLeft = net.chakrajutsu.chakra.ServerConfig.slideJumpTicks() + 1;
         if (slideLeft > 0) {
             boolean roof = !p.level().noCollision(p, p.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(p.position()).deflate(0.01));
             slideLeft--;
@@ -2692,6 +2696,10 @@ public final class ClientMovement {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player || wallSide >= 0) return;
         jumped = true;
         crest = false;
+        if (slideJumpLeft > 0 || slideLeft > 0) { // прыжок из подката: выше и дальше; прыжки на чакре ниже задают скорость сами
+            slideJumpLeft = 0;
+            p.setDeltaMovement(net.chakrajutsu.chakra.SlideJump.boost(p.getDeltaMovement(), SLIDE_MOST));
+        }
         airDashDelay = AFTER_JUMP;
         grabDelay = GRAB_AFTER_JUMP;
         var options = Minecraft.getInstance().options;

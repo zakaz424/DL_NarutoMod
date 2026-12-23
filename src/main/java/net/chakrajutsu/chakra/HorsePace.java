@@ -50,6 +50,14 @@ public final class HorsePace {
         return Math.max(0, Math.min(1, (pace - 1.0) / (max() - 1.0)));
     }
 
+    /**
+     * Одна Лошадь, R зажата (хозяин 23.12, 0.9.0.7): прыжок с Ctrl или Shift на бегу — это следующий прыжок разгона на чакре сердца, а не
+     * бесплатный отскок темпа. Так разгон идёт дальше 120% до предела Тигра, как в 0.9.0.2; без R — отскок темпа держит скорость.
+     */
+    public static boolean rushes(boolean jump, boolean ctrlOrShift, boolean chakraKey, boolean moving, boolean horseCharged) {
+        return jump && ctrlOrShift && chakraKey && moving && horseCharged;
+    }
+
     /** Одна Лошадь: на такой скорости разгона включается темп. */
     public static boolean tempo(double pace) {
         return pace >= ServerConfig.horseTempoFrom() - 1.0E-6;

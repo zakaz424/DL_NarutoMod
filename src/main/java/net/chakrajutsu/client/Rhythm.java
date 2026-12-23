@@ -462,6 +462,8 @@ public final class Rhythm {
     /** Зажато всё для рывка на чакре (R, Ctrl, прыжок, движение), и чакры в ногах хватает — он важнее темпа. */
     private static boolean wantsDash() {
         var o = Minecraft.getInstance().options;
+        if (StanceMove.horseOnly()) return net.chakrajutsu.chakra.HorsePace.rushes(o.keyJump.isDown(), o.keySprint.isDown() || o.keyShift.isDown(),
+                ClientEvents.charging(), moving(), StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.HORSE)); // платит сердце, а не ноги
         return o.keyJump.isDown() && o.keySprint.isDown() && ClientEvents.charging() && moving() && ClientMovement.legs() >= Limbs.BOOST_MIN;
     }
 
