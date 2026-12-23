@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.0.1-alpha
+
+**EN**
+- First person: the leading hand is only the vanilla one (right or left by the "Main Hand" setting), the body model no longer draws a second copy of it. The other arm of the body model still hangs along the body.
+- First person: the body is tied to your view, not to the body's turn, so it no longer swims under the camera on the run; while running it is moved back by as much as the run pose leans forward.
+- Wall run, inner corner (planes: 1 ceiling, 2 the wall in front — running up, 3 floor, 4 the side wall): you switch from 2 to 4 only when your path turns at least 60° away from straight up the wall. Before, the slightest sideways turn took you onto 4. The angle is in the server config (wallTurnAngle).
+- The wall of water after a slide on water is off for now (server config waterWall, off by default) until it is reworked. The slide and the wake stay.
+
+**RU**
+- Первое лицо: ведущая рука — только ванильная (правая или левая по настройке «Ведущая рука»), модель тела больше не рисует её копию. Вторая рука модели тела по-прежнему висит вдоль тела.
+- Первое лицо: тело привязано к взгляду, а не к повороту тела, и больше не плавает под камерой на бегу; в беге оно отодвинуто назад на столько, на сколько наклоняется поза бега.
+- Бег по стене, внутренний угол (плоскости: 1 — потолок, 2 — стена перед тобой, бежишь вверх, 3 — пол, 4 — боковая стена): со 2 на 4 переходишь, только если путь отклонён от «прямо вверх по стене» не меньше чем на 60°. Раньше хватало малейшего поворота вбок. Угол — в серверном конфиге (wallTurnAngle).
+- Стена воды после слайда по воде пока выключена (серверный конфиг waterWall, по умолчанию выкл.) до переделки. Слайд и след на воде остаются.
+
 ## 0.9.0-alpha
 
 **EN**

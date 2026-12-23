@@ -73,7 +73,7 @@ public final class WaterWall {
     /** Слайд кончился (или его не было): если он шёл по воде — поднимаем стену. */
     static void notSliding(ServerPlayer p) {
         Float speed = SLIDING.remove(p.getUUID());
-        if (speed == null) return;
+        if (speed == null || !net.chakrajutsu.chakra.ServerConfig.waterWall()) return; // выключено до переделки (хозяин, 0.9.0.1)
         Vec3 at = new Vec3(p.getX(), surfaceY(p), p.getZ());
         raise(p.serverLevel(), at, height(speed));
     }

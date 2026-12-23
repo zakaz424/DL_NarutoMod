@@ -126,12 +126,23 @@ public final class WallStep {
         }
     }
 
+    /**
+     * Плоскости у угла (нумерация хозяина, 0.9.0.1): 1 — потолок, 2 — стена перед тобой (бежишь вверх), 3 — пол, 4 — соседняя боковая стена.
+     * Со стены 2 на стену 4 переходит, только если путь заметно отклонён вбок от «вверх по стене»: не меньше wallTurnAngle (по умолчанию 60°).
+     * Раньше хватало малейшей боковой составляющей — и, чуть повернув взгляд, игрок случайно уходил на 4.
+     */
+    public static boolean turnsAside(Vec3 move) {
+        double side = Math.sqrt(move.x * move.x + move.z * move.z), up = Math.abs(move.y);
+        return Math.toDegrees(Math.atan2(side, up)) >= net.chakrajutsu.chakra.ServerConfig.wallTurnAngle();
+    }
+
     /** Упёрся на стене в соседний блок сбоку: переход на его стену или null. */
     public static To inner(Entity e, int from, Vec3 move) {
         Vec3 flat = new Vec3(move.x, 0, move.z);
         if (flat.length() < 0.01) return null;
         Direction d = Direction.getNearest(flat.x, 0, flat.z);
         if (d.getAxis() == WallState.into(from).getAxis()
+                || from >= 0 && from < 4 && !turnsAside(move)
                 || e.level().noCollision(e, e.getBoundingBox().deflate(0.01).move(d.getStepX() * 0.06, 0, d.getStepZ() * 0.06))) return null;
         int next = d.get2DDataValue();
         Vec3 feet = WallState.inner(e, e.position(), from, next);

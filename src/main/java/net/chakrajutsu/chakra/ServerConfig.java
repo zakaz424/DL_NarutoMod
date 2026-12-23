@@ -100,6 +100,10 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.yang_regen_seal").defineInRange("yangRegenSeal", 0.05, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue YANG_REGEN_SEAL_COST = BUILDER.comment("Seal that speeds up yang recovery: how much of its charge it spends per tick.")
             .translation("config.chakrajutsu.yang_regen_seal_cost").defineInRange("yangRegenSealCost", 0.02, 0.0, 5.0);
+    private static final ModConfigSpec.BooleanValue WATER_WALL = BUILDER.comment("A slide on water raises a wall of water at the end (off until it is reworked).")
+            .translation("config.chakrajutsu.water_wall").define("waterWall", false);
+    private static final ModConfigSpec.DoubleValue WALL_TURN_ANGLE = BUILDER.comment("Wall run: from the wall in front (plane 2) onto the side wall of an inner corner (plane 4) only when your path turns at least this many degrees away from straight up the wall.")
+            .translation("config.chakrajutsu.wall_turn_angle").defineInRange("wallTurnAngle", 60.0, 0.0, 90.0);
     private static final ModConfigSpec.DoubleValue QUAKE_DAMAGE = BUILDER.comment("Snake + Ox landing: shockwave damage at the centre (less towards the edge; grows with the fall and the Ox charge).")
             .translation("config.chakrajutsu.quake_damage").defineInRange("quakeDamage", 8.0, 0.0, 200.0);
     private static final ModConfigSpec.DoubleValue QUAKE_MIN_FALL = BUILDER.comment("Snake + Ox landing: shockwave only from this many blocks above the safe fall.")
@@ -118,6 +122,8 @@ public final class ServerConfig {
     public static float quakeMinFall() { return num(QUAKE_MIN_FALL); }
     public static float quakeRadius() { return num(QUAKE_RADIUS); }
     public static float quakeDamage() { return num(QUAKE_DAMAGE); }
+    public static boolean waterWall() { return SPEC.isLoaded() && WATER_WALL.get(); }
+    public static float wallTurnAngle() { return SPEC.isLoaded() ? (float) (double) WALL_TURN_ANGLE.get() : 60f; }
     public static float quakePower() { return num(QUAKE_POWER); }
     public static float anvilPerBlock() { return num(ANVIL_PER_BLOCK); }
     public static float anvilMax() { return num(ANVIL_MAX); }
