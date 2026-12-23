@@ -115,8 +115,11 @@ public final class FirstPersonBody {
         if (!drawing || event.getEntity() != Minecraft.getInstance().player) return;
         var model = event.getRenderer().getModel();
         model.head.visible = model.hat.visible = false;
-        // Складывает печати или висит на зацепе — обе руки модели (хозяин 23.12, 0.9.0.3); ванильную в это время прячет HandAnimation.
-        if (HandAnimation.localPose()[0] != 0) return;
+        // Печати и вис лицом к стене: руки экранные, как ванильная (HandAnimation.onRenderHand); обе руки модели прячем (хозяин 23.12, 0.9.0.4).
+        if (HandAnimation.screenArms()) {
+            model.rightArm.visible = model.leftArm.visible = model.rightSleeve.visible = model.leftSleeve.visible = false;
+            return;
+        }
         // Ведущая рука от первого лица — только ванильная (хозяин, 0.9.0.1: «дублируется правая рука … ведущая без дубля: правая, если основная правая,
         // и левая, если левая»). Вторую руку модели оставляем: её ваниль без предмета не рисует.
         boolean right = event.getEntity().getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;

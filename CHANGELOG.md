@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0.4-alpha
+
+**EN**
+- First person, folding seals: the hands are on-screen hands again, fixed in front of the camera like the vanilla hand, and you see them fold every seal. No more doubled hands when the wheel opens and no more both hands vanishing while folding; the body's model arms are hidden at that time.
+- First person, hanging on a wall grab: both hands are on-screen hands, the left one an exact mirror of the right.
+- Hanging on one hand ("pirate on a mast"): up to 90° from the wall both hands hold; at 90° (looking along the wall) one hand lets go and the body faces the same way; from 90° to 180° the whole body turns together with the head around the holding hand, which reaches to the wall — sideways at 90°, up and back at 180°; just past 180° the holding hand changes. Looking back closer than 70° to the wall — both hands again. Seen in third person and by other players.
+
+**RU**
+- Первое лицо, складывание печатей: руки снова экранные, закреплены перед камерой, как ванильная рука, и видно, как они складывают каждую печать. Руки больше не двоятся при открытии колеса и не пропадают обе при складывании; руки модели тела в это время скрыты.
+- Первое лицо, вис на зацепе за стену: обе руки экранные, левая — точное зеркало правой.
+- Вис на одной руке («пират на мачте»): до 90° от стены держатся обе руки; на 90° (взгляд вдоль стены) одна рука отпускает, и тело смотрит туда же; от 90° до 180° всё тело поворачивается вместе с головой вокруг держащей руки, а она тянется к стене — вбок на 90°, вверх и назад на 180°; чуть за 180° держащая рука меняется. Вернул взгляд ближе 70° к стене — снова обе руки. Видно от 3-го лица и другим игрокам.
+
 ## 0.9.0.3-alpha
 
 **EN**
