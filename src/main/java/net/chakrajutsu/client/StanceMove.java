@@ -34,6 +34,11 @@ final class StanceMove {
         return net.chakrajutsu.chakra.Stance.tempo(net.chakrajutsu.chakra.Stance.seals(ClientState.stance));
     }
 
+    /** Лошадь без Тигра (новые клавиши): прыжки с разгоном на её чакре, без рывков. */
+    static boolean horseOnly() {
+        return !ClientState.legacyKeys && horse() && !tiger();
+    }
+
     static boolean monkey() {
         return charged(HandSeal.MONKEY);
     }

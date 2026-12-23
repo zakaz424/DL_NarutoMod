@@ -187,14 +187,7 @@ public final class Mobility {
             }
         }
 
-        // Одна Лошадь (без Тигра) тоже даёт прыжки на чакре (хозяин 23.12): половина её заряда переливается в ноги, другая — на разгон до темпа.
-        // После разделения точек ноги наполнял только Тигр, и с одной Лошадью прыгать и разгоняться было не на чем.
-        if (!net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && held.contains(HandSeal.HORSE) && !held.contains(HandSeal.TIGER)) {
-            float horse = st.points[HandSeal.HORSE.ordinal()], room = vessel(chakra, held, HandSeal.HORSE, legCap) - st.legs;
-            float move = Math.max(0f, Math.min(room, horse - st.legs) * 0.5f);
-            st.points[HandSeal.HORSE.ordinal()] -= move;
-            st.legs += move;
-        }
+        // Одна Лошадь ноги не наполняет (хозяин 23.12, 0.9.0.2): её прыжки платят из её точки (HORSE_JUMP), рывков у неё нет.
         float legVessel = held.contains(HandSeal.TIGER) ? vessel(chakra, held, HandSeal.TIGER, legCap) : vessel(chakra, held, HandSeal.HORSE, legCap);
         st.legs = Math.max(0f, Math.min(legVessel, st.legs));
         st.torso = Math.max(0f, Math.min(vessel(chakra, held, HandSeal.DOG, cap), st.torso));
@@ -751,6 +744,19 @@ public final class Mobility {
             Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);
             p.resetFallDistance();
             st.boostSoften = (float) Limbs.jumpExtra(taken) + 1.5f;
+            st.boostUntil = p.level().getGameTime() + 100;
+            train(p, chakra, AGILITY_JUMP);
+            net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.HORSE_JUMP) { // прыжок одной Лошади: платит её точка (сердце), ноги и Тигр не тратятся
+            int hs = HandSeal.HORSE.ordinal();
+            float most = (float) (net.chakrajutsu.chakra.ServerConfig.horseHopCost() * net.chakrajutsu.chakra.ServerConfig.horseStepMost() / net.chakrajutsu.chakra.ServerConfig.horseStep());
+            float taken = Math.max(0f, Math.min(Math.min(used, most), st.points[hs]));
+            st.points[hs] -= taken;
+            Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);
+            p.resetFallDistance();
+            st.boostSoften = (float) Limbs.dashDistance(Limbs.BOOST_MIN) + 3f;
             st.boostUntil = p.level().getGameTime() + 100;
             train(p, chakra, AGILITY_JUMP);
             net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);

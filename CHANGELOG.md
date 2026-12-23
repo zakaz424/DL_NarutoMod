@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0.2-alpha
+
+**EN**
+- Horse alone (no Tiger) no longer pours chakra into the legs and gives no dashes. Its chakra jumps (Shift or Ctrl + jump) speed up instead: the first one is a plain jump, each next one in a row comes closer to the Tiger's jump by a step that depends on the portion slider — smallest +2%, usual +5%, biggest +20%. From 120% the tempo starts; the top is the Tiger's top speed, and even at the biggest portion it takes at least two jumps after the first (server config: horseStep, horseStepLeast, horseStepMost, horseMinJumps, horseTempoFrom).
+- Each such jump spends the Horse point (heart), not the legs: 3 at the usual portion, less or more with the slider (horseHopCost). Keeping the tempo with free bounces costs nothing.
+- Builds are kept in DL_NarutoMod/build/libs/0.x/ and go into the Modrinth test profile; older chakrajutsu jars there are switched off (.disabled), not removed.
+
+**RU**
+- Одна Лошадь (без Тигра) больше не наливает чакру в ноги и рывков не даёт. Её прыжки на чакре (Shift или Ctrl + прыжок) разгоняются: первый — обычный прыжок, каждый следующий подряд ближе к прыжку Тигра на прибавку, которая зависит от ползунка порции: самая малая +2%, обычная +5%, самая большая +20%. С 120% начинается темп; предел — наибольшая скорость Тигра, и даже на самой большой порции до неё не меньше двух прыжков после первого (серверный конфиг: horseStep, horseStepLeast, horseStepMost, horseMinJumps, horseTempoFrom).
+- Каждый такой прыжок тратит точку Лошади (сердце), а не ноги: 3 на обычной порции, меньше или больше по ползунку (horseHopCost). Держать темп бесплатными отскоками ничего не стоит.
+- Сборки хранятся в DL_NarutoMod/build/libs/0.x/ и сами ложатся в тестовый профиль Modrinth; прошлые chakrajutsu там выключаются (.disabled), а не удаляются.
+
 ## 0.9.0.1-alpha
 
 **EN**

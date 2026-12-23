@@ -217,9 +217,24 @@ tasks.register('installTestJar') {
     doLast {
         def mods = new File(dir)
         def built = jarFile.get().asFile
-        mods.listFiles().findAll { it.name.startsWith('chakrajutsu') && it.name.endsWith('.jar') && it.name != built.name }.each { old ->
+        // Игра из этого лаунчера запущена (её java лежит в папке Modrinth) — профиль не трогаем, пока она открыта.
+        def root = mods.parentFile?.parentFile?.parentFile?.canonicalPath?.toLowerCase()
+        if (root != null && ProcessHandle.allProcesses().anyMatch { h -> h.info().command().orElse('').toLowerCase().startsWith(root) }) {
+            logger.warn("Профиль Modrinth не тронут: игра открыта. Сборка лежит в build/libs и в архиве; соберите ещё раз (или installTestJar) после выхода.")
+            return
+        }
+        // Игра открыта — её jar заперт: тогда ничего не меняем (иначе включёнными остались бы два), выключенное возвращаем.
+        def done = []
+        def ok = mods.listFiles().findAll { it.name.startsWith('chakrajutsu') && it.name.endsWith('.jar') && it.name != built.name }.every { old ->
             def off = new File(mods, old.name + '.disabled')
-            if (off.exists() || !old.renameTo(off)) logger.warn("Не выключил ${old.name}: игра открыта или такой .disabled уже есть")
+            if (off.exists() || !old.renameTo(off)) return false
+            done << [old, off]
+            true
+        }
+        if (!ok) {
+            done.each { pair -> pair[1].renameTo(pair[0]) }
+            logger.warn("Профиль Modrinth не тронут: игра открыта (jar заперт). Сборка лежит в build/libs и в архиве.")
+            return
         }
         def on = new File(mods, built.name)
         try { java.nio.file.Files.copy(built.toPath(), on.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }

@@ -100,6 +100,18 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.yang_regen_seal").defineInRange("yangRegenSeal", 0.05, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue YANG_REGEN_SEAL_COST = BUILDER.comment("Seal that speeds up yang recovery: how much of its charge it spends per tick.")
             .translation("config.chakrajutsu.yang_regen_seal_cost").defineInRange("yangRegenSealCost", 0.02, 0.0, 5.0);
+    private static final ModConfigSpec.DoubleValue HORSE_STEP = BUILDER.comment("Horse alone: the first chakra jump is a plain one; each next one in a row adds this much speed at the usual portion (0.05 = +5%), up to the Tiger's top speed.")
+            .translation("config.chakrajutsu.horse_step").defineInRange("horseStep", 0.05, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue HORSE_STEP_LEAST = BUILDER.comment("Horse alone: the same at the smallest portion on the slider.")
+            .translation("config.chakrajutsu.horse_step_least").defineInRange("horseStepLeast", 0.02, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue HORSE_STEP_MOST = BUILDER.comment("Horse alone: the same at the biggest portion on the slider.")
+            .translation("config.chakrajutsu.horse_step_most").defineInRange("horseStepMost", 0.2, 0.0, 1.0);
+    private static final ModConfigSpec.IntValue HORSE_MIN_JUMPS = BUILDER.comment("Horse alone: even at the biggest portion the top speed takes at least this many jumps after the first one.")
+            .translation("config.chakrajutsu.horse_min_jumps").defineInRange("horseMinJumps", 2, 1, 20);
+    private static final ModConfigSpec.DoubleValue HORSE_TEMPO = BUILDER.comment("Horse alone: tempo starts once the jumps reach this speed (1.2 = 120% of vanilla).")
+            .translation("config.chakrajutsu.horse_tempo").defineInRange("horseTempoFrom", 1.2, 1.0, 3.0);
+    private static final ModConfigSpec.DoubleValue HORSE_HOP_COST = BUILDER.comment("Horse alone: chakra of the Horse point spent on each chakra jump.")
+            .translation("config.chakrajutsu.horse_hop_cost").defineInRange("horseHopCost", 3.0, 0.0, 100.0);
     private static final ModConfigSpec.BooleanValue WATER_WALL = BUILDER.comment("A slide on water raises a wall of water at the end (off until it is reworked).")
             .translation("config.chakrajutsu.water_wall").define("waterWall", false);
     private static final ModConfigSpec.DoubleValue WALL_TURN_ANGLE = BUILDER.comment("Wall run: from the wall in front (plane 2) onto the side wall of an inner corner (plane 4) only when your path turns at least this many degrees away from straight up the wall.")
@@ -123,6 +135,12 @@ public final class ServerConfig {
     public static float quakeRadius() { return num(QUAKE_RADIUS); }
     public static float quakeDamage() { return num(QUAKE_DAMAGE); }
     public static boolean waterWall() { return SPEC.isLoaded() && WATER_WALL.get(); }
+    public static double horseStep() { return SPEC.isLoaded() ? HORSE_STEP.get() : HORSE_STEP.getDefault(); }
+    public static double horseStepLeast() { return SPEC.isLoaded() ? HORSE_STEP_LEAST.get() : HORSE_STEP_LEAST.getDefault(); }
+    public static double horseStepMost() { return SPEC.isLoaded() ? HORSE_STEP_MOST.get() : HORSE_STEP_MOST.getDefault(); }
+    public static int horseMinJumps() { return SPEC.isLoaded() ? HORSE_MIN_JUMPS.get() : HORSE_MIN_JUMPS.getDefault(); }
+    public static double horseTempoFrom() { return SPEC.isLoaded() ? HORSE_TEMPO.get() : HORSE_TEMPO.getDefault(); }
+    public static float horseHopCost() { return num(HORSE_HOP_COST); }
     public static float wallTurnAngle() { return SPEC.isLoaded() ? (float) (double) WALL_TURN_ANGLE.get() : 60f; }
     public static float quakePower() { return num(QUAKE_POWER); }
     public static float anvilPerBlock() { return num(ANVIL_PER_BLOCK); }

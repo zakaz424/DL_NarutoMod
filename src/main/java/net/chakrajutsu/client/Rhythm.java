@@ -34,7 +34,16 @@ public final class Rhythm {
     /** От противника отскок гасит темп сильнее, чем от опоры: вокруг него нельзя скакать без конца. */
     private static final double KEEP_STRUCK = 0.8;
     /** Разгон: с какой скоростью начинается каждый следующий прыжок или рывок на чакре подряд; дальше последнего не растёт. */
-    private static final double[] STACK = {1.0, 1.1, 1.2, 1.3, 1.35, 1.38, 1.4};
+    private static double stage(int n) {
+        return net.chakrajutsu.chakra.HorsePace.stage(n, !StanceMove.horse());
+    }
+
+    /** Одна Лошадь: скорость прошлого прыжка подряд (0 — разгона нет); прибавка — от порции на ползунке (HorsePace.next). */
+    private static double horsePace;
+
+    private static float along() {
+        return net.chakrajutsu.chakra.Access.portionAlong(Portion.set());
+    }
     /** За сколько тиков полёт набирает следующую ступень, пока земля далеко; близко — успевает ровно к ней. */
     private static final int GROW_TICKS = 14;
     /** Предел длины рывка (блоки) и скорости (блоков в тик). Эти и пороги ниже — для метки Джонина в скорости, у других × ClientMovement.swift. */
@@ -113,6 +122,7 @@ public final class Rhythm {
 
     /** Ещё один прыжок или рывок на чакре подряд. Возвращает, во сколько раз он быстрее обычного. */
     static double chain() {
+        if (StanceMove.horseOnly()) horsePace = net.chakrajutsu.chakra.HorsePace.next(combo == 0 ? 0 : horsePace, along());
         combo++;
         grown = 1;
         grows = true;
@@ -123,13 +133,15 @@ public final class Rhythm {
         landed = window = aimed = late = dive = lapsed = false;
         offEdge = 0;
         landing = -1;
+        // Одна Лошадь: темп включает сам разгон, с horseTempoFrom (120%).
+        if (StanceMove.horseOnly() && able() && net.chakrajutsu.chakra.HorsePace.tempo(pace())) tempo = true;
         return pace();
     }
 
     /** Разгон сейчас: во столько раз быстрее прыжок, рывок и падение. */
     static double pace() {
-        if (combo > 0 && !StanceMove.horse()) return STACK[STACK.length - 1]; // Тигр без Лошади: сразу наибольшая скорость, без разгона
-        return combo == 0 ? 1.0 : STACK[Math.min(combo, STACK.length) - 1];
+        if (StanceMove.horseOnly()) return combo == 0 ? 1.0 : horsePace; // одна Лошадь: свой разгон от порции
+        return stage(combo); // Тигр без Лошади — сразу наибольшая
     }
 
     /** Неопытный в полёте теряет скорость (ClientMovement.tickCruise): с меньшей начнётся и следующий прыжок. */
@@ -139,8 +151,8 @@ public final class Rhythm {
 
     /** Полёт на чакре разгоняется сам, понемногу, до следующей ступени; share — с какой силой. Возвращает, во сколько раз он ускорился за тик. */
     static double grow(double share) {
-        if (!grows || combo == 0 || !StanceMove.horse()) return 1;
-        double full = STACK[Math.min(combo + 1, STACK.length) - 1] / pace(), was = grown;
+        if (!grows || combo == 0 || !StanceMove.horse() || StanceMove.horseOnly()) return 1;
+        double full = stage(combo + 1) / pace(), was = grown;
         if (was >= full) return 1;
         grown = Math.min(full, was + share * (landing > 0 ? (full - was) / landing : (full - 1) / GROW_TICKS));
         return grown / was;
@@ -173,8 +185,8 @@ public final class Rhythm {
 
     /** Во сколько раз следующий прыжок или рывок быстрее обычного, если сделать его сейчас; ничего не меняет (JumpGhost). */
     static double nextPace() {
-        if (!StanceMove.horse()) return STACK[STACK.length - 1];
-        return STACK[Math.min(combo + 1, STACK.length) - 1];
+        if (StanceMove.horseOnly()) return net.chakrajutsu.chakra.HorsePace.next(combo == 0 ? 0 : horsePace, along());
+        return stage(combo + 1);
     }
 
     /** Длина, которую дала бы ramp; ничего не меняет. */
@@ -196,7 +208,8 @@ public final class Rhythm {
     /** Во сколько раз разгонится сам собой полёт следующего прыжка или рывка (grow). */
     static double nextGrow() {
         if (!StanceMove.horse()) return 1;
-        return STACK[Math.min(combo + 2, STACK.length) - 1] / nextPace();
+        if (StanceMove.horseOnly()) return 1;
+        return stage(combo + 2) / nextPace();
     }
 
     /** За сколько тиков пролетает рывок длины d из ramp: скорость не ниже прошлой, но не выше предела. */
@@ -268,6 +281,7 @@ public final class Rhythm {
 
     static void stop() {
         distance = 0;
+        horsePace = 0;
         grown = 1;
         grows = false;
         combo = focus = cling = pass = 0;

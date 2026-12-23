@@ -2702,6 +2702,10 @@ public final class ClientMovement {
                 return;
             }
         }
+        if (StanceMove.horseOnly()) {
+            horseJump(p, up, dash);
+            return;
+        }
         if (!up && !dash || legs < Limbs.BOOST_MIN || !up && KunaiStance.guards(p)) { // в стойке с кунаем Ctrl+прыжок — обычный прыжок
             Rhythm.stop();
             return;
@@ -2748,6 +2752,38 @@ public final class ClientMovement {
         }
         water = false;
         boost(p, up ? MoveBoostPayload.JUMP : MoveBoostPayload.DASH, legs);
+    }
+
+    /**
+     * Прыжок одной Лошади (хозяин 23.12, 0.9.0.2), Shift или Ctrl + прыжок: первый — ровно обычный, каждый следующий подряд ближе к прыжку
+     * Тигра на прибавку от порции (HorsePace), с 120% — темп. Платит точка Лошади (сердце). Рывков к врагу и на блок у неё нет.
+     */
+    private static void horseJump(LocalPlayer p, boolean up, boolean dash) {
+        if (!up && !dash || !StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.HORSE) || !up && KunaiStance.guards(p)) {
+            Rhythm.stop();
+            return;
+        }
+        boolean first = !Rhythm.running();
+        float along = net.chakrajutsu.chakra.Access.portionAlong(Portion.set());
+        double pace = Rhythm.chain(), k = net.chakrajutsu.chakra.HorsePace.share(pace);
+        // Предел — прыжок Тигра на той же порции.
+        float tigerLegs = Limbs.legPart(Limbs.capacity(ClientState.control), ClientState.control, Portion.share());
+        Vec3 v = p.getDeltaMovement();
+        Leap top = leapOf(p, v, Math.max(Limbs.BOOST_MIN, tigerLegs), net.chakrajutsu.chakra.HorsePace.max());
+        Vec3 now = v.add(top.v().subtract(v).scale(k));
+        double h = v.horizontalDistance();
+        cruise = k > 0 && top.cruise() > 0 ? h + (top.cruise() - h) * k : 0;
+        cruiseLeast = top.least() * k;
+        MoveAnim.play(MoveAnim.JUMP);
+        clearCorner(p);
+        p.setDeltaMovement(now);
+        double speed = now.horizontalDistance();
+        if (k > 0 && speed > 0.05) { // отскоки темпа летят с этой скоростью
+            double d = Math.max(speed * 5, 4.8 * swift());
+            Rhythm.start(d, Math.max(3, (int) Math.ceil(d / speed)));
+        }
+        water = false;
+        boost(p, MoveBoostPayload.HORSE_JUMP, net.chakrajutsu.chakra.HorsePace.cost(first, along));
     }
 
     /**
@@ -2841,8 +2877,8 @@ public final class ClientMovement {
     private static void boost(Player p, int kind, float used) {
         jumped = true;
         if (used > 0) chakraAir = chakraChain = true;
-        spent += used;
-        if (used > 1f && net.chakrajutsu.chakra.Access.allAtOnce(Portion.set(), ClientState.control)) allOut(p); // всё разом — заметно
+        if (kind != MoveBoostPayload.HORSE_JUMP) spent += used; // Лошадь платит своей точкой, ноги целы
+        if (kind != MoveBoostPayload.HORSE_JUMP && used > 1f && net.chakrajutsu.chakra.Access.allAtOnce(Portion.set(), ClientState.control)) allOut(p); // всё разом — заметно
         PacketDistributor.sendToServer(new MoveBoostPayload(kind, used));
         p.playSound(SoundEvents.BREEZE_JUMP, 0.5f, 1.2f);
         for (int i = 0; i < 8; i++) {
