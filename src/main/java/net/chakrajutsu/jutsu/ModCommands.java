@@ -154,9 +154,18 @@ public final class ModCommands {
     /** /dev max — всё на максимум: у каждого умения метка Бога шиноби. */
     private static int devMax(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
+        devMax(p);
+        resyncAll(p);
+        ctx.getSource().sendSuccess(() -> Component.literal("Всё прокачано до максимума (Бог шиноби).").withStyle(ChatFormatting.GOLD), false);
+        return 1;
+    }
+
+    /** Всё до предела: инь и ян (запас и максимум), контроль, искусства, уровни всех 12 печатей (и их точек), техники, все стихии. */
+    static void devMax(ServerPlayer p) {
         ChakraData c = p.getData(ModAttachments.CHAKRA);
         c.setSpiritMax(ChakraData.spiritCap());
         c.setSpirit(c.spiritMax());
+        c.setBodyMax(ChakraData.yangCap()); // ян качается отдельно — dev max поднимает и его (0.9)
         c.setBody(c.bodyMax());
         c.setControl(1f);
         c.setMeditation(Rank.meditationAt(Rank.GOD.ordinal()));
@@ -172,14 +181,23 @@ public final class ModCommands {
             skill.unlock(j);
             skill.setCount(j, Rank.jutsuAt(Rank.GOD.ordinal(), j.requiredUses()));
         }
-        resyncAll(p);
-        ctx.getSource().sendSuccess(() -> Component.literal("Всё прокачано до максимума (Бог шиноби).").withStyle(ChatFormatting.GOLD), false);
-        return 1;
+        int nature = p.getData(ModAttachments.NATURE);
+        for (net.chakrajutsu.chakra.Nature n : net.chakrajutsu.chakra.Nature.values()) nature = net.chakrajutsu.chakra.Nature.setOpen(nature, n, true);
+        p.setData(ModAttachments.NATURE, nature);
+        c.clearExhausted();
     }
 
     /** /dev reset — как новый игрок (дневник повторно не выдаётся). */
     private static int devReset(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
+        devReset(p);
+        resyncAll(p);
+        ctx.getSource().sendSuccess(() -> Component.literal("Сброшено к стартовым значениям.").withStyle(ChatFormatting.GOLD), false);
+        return 1;
+    }
+
+    /** Как новый игрок: инь и ян (ChakraData.fresh), уровни печатей и техники, заряды и стихии точек; дневник повторно не выдаётся. */
+    static void devReset(ServerPlayer p) {
         p.setData(ModAttachments.CHAKRA, ChakraData.fresh());
         JutsuSkill skill = new JutsuSkill();
         skill.setJournalGiven();
@@ -187,9 +205,11 @@ public final class ModCommands {
         CastState st = p.getData(ModAttachments.CAST);
         st.reset();
         st.legs = st.torso = st.hand = st.weapon = st.eyes = 0f;
-        resyncAll(p);
-        ctx.getSource().sendSuccess(() -> Component.literal("Сброшено к стартовым значениям.").withStyle(ChatFormatting.GOLD), false);
-        return 1;
+        java.util.Arrays.fill(st.points, 0f);
+        java.util.Arrays.fill(st.lastCharge, 0f);
+        java.util.Arrays.fill(st.sealWork, 0f);
+        st.ramOwed = 0f;
+        BodyNature.clear(st);
     }
 
     private static int change(CommandContext<CommandSourceStack> ctx, java.util.function.Consumer<ChakraData> op) throws CommandSyntaxException {

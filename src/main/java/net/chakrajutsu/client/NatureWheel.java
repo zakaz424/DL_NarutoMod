@@ -14,8 +14,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * Колесо стихий на левом Alt (План 0.9.0, этап 7): природу чакры выбираешь до того, как вливать чакру. Флик-меню (хозяин 23.12): зажал Alt,
  * коротко дёрнул мышью в сторону стихии, отпустил — выбрана стихия по направлению рывка (NatureWheelFlick), точно наводить не надо. Сдвиг
- * меньше порога — выбор не меняется; флик к закрытой мигает красным и выбор не меняет. К обычной чакре флика нет (все пять сторон заняты):
- * её выбирают двойным коротким Alt без сдвига. Пять стихий по кругу, сверху по часовой (каждая сильнее следующей), обычная чакра — в центре.
+ * меньше порога — обычная чакра (центр, хозяин 23.12); флик к закрытой мигает красным и выбор не меняет. Ушёл из окна (Alt+Tab) — выбор
+ * не меняется. Пять стихий по кругу, сверху по часовой (каждая сильнее следующей), обычная чакра — в центре.
  * Выбранная обведена зелёным, та, куда флик, — янтарным. Камера, пока колесо открыто, стоит; ходить можно.
  */
 public final class NatureWheel {
@@ -43,15 +43,16 @@ public final class NatureWheel {
         originX = mc.mouseHandler.xpos();
         originY = mc.mouseHandler.ypos();
         vx = vy = 0;
-        hovered = Nature.selected(ClientState.nature);
+        hovered = Nature.NONE;
         flicked = false;
         refused = Nature.NONE;
+        away = false;
     }
 
+    /** Пока колесо открыто, окно теряло фокус (Alt+Tab): отпускание Alt тогда ничего не выбирает. */
+    private static boolean away;
+
     private static boolean flicked;
-    private static long lastTap;
-    /** Два коротких Alt без сдвига за это время — обычная чакра. */
-    static final long DOUBLE_TAP_MS = 350;
 
     /** Куда указывает флик со сдвигом (dx, dy) в пикселях экрана: null — сдвиг меньше NatureWheelFlick.FLICK. Сверху по часовой, как AROUND. */
     static Nature flick(double dx, double dy) {
@@ -62,12 +63,9 @@ public final class NatureWheel {
     static void finish() {
         if (!active) return;
         active = false;
-        long now = Util.getMillis();
-        // Двойной Alt без сдвига — обычная чакра (к ней флика нет: все пять сторон заняты стихиями).
-        if (!flicked && now - openedAt < DOUBLE_TAP_MS) {
-            if (now - lastTap < DOUBLE_TAP_MS) hovered = Nature.NONE;
-            lastTap = now;
-        } else lastTap = 0;
+        // Отпустил без флика — обычная чакра; флик был только к закрытой или окно теряло фокус — выбор прежний.
+        if (away || !Minecraft.getInstance().isWindowActive() || !flicked && refused != Nature.NONE) return;
+        if (!flicked) hovered = Nature.NONE;
         if (Nature.isOpen(Nature.open(ClientState.nature), hovered) && hovered != Nature.selected(ClientState.nature)) {
             PacketDistributor.sendToServer(new NaturePayload(hovered.ordinal()));
             ClientState.nature = Nature.choose(ClientState.nature, hovered); // сразу, не дожидаясь сервера
@@ -81,6 +79,7 @@ public final class NatureWheel {
     }
 
     private static void updateCursor(Minecraft mc) {
+        if (!mc.isWindowActive()) away = true;
         double scale = mc.getWindow().getGuiScale();
         // Флик: направление по накопленному сдвигу мыши от места, где открыл. Набрал порог — стихия выбрана, дальше мышь можно не вести.
         Nature f = flick(mc.mouseHandler.xpos() - originX, mc.mouseHandler.ypos() - originY);
@@ -94,7 +93,7 @@ public final class NatureWheel {
                 flicked = true;
             }
         }
-        if (!flicked) hovered = Nature.selected(ClientState.nature);
+        if (!flicked) hovered = refused != Nature.NONE ? Nature.selected(ClientState.nature) : Nature.NONE; // что выберется при отпускании
         double rx = (mc.mouseHandler.xpos() - originX) / scale / RADIUS, ry = (mc.mouseHandler.ypos() - originY) / scale / RADIUS;
         double rr = Math.sqrt(rx * rx + ry * ry);
         if (rr > CURSOR_LIMIT) {
@@ -128,7 +127,7 @@ public final class NatureWheel {
             double a = -Math.PI / 2 + i * Math.PI * 2 / AROUND.length;
             float x = i < 0 ? cx : cx + (float) Math.cos(a) * RADIUS, y = i < 0 ? cy : cy + (float) Math.sin(a) * RADIUS;
             boolean free = Nature.isOpen(open, n);
-            if (n == hovered && flicked) HudStyle.ring(ink, x, y, HEX * 1.25f, HudStyle.rgb(HudStyle.AMBER), 0.85f * appear);
+            if (n == hovered && (flicked || refused == Nature.NONE)) HudStyle.ring(ink, x, y, HEX * 1.25f, HudStyle.rgb(HudStyle.AMBER), 0.85f * appear); // выберется при отпускании, центр тоже
             if (n == refused && Util.getMillis() - refusedAt < 450) HudStyle.ring(ink, x, y, HEX * 1.25f, HudStyle.rgb(HudStyle.RED), 0.9f * appear);
             if (n == selected) HudStyle.ring(ink, x, y, HEX * 1.45f, HudStyle.rgb(HudStyle.GREEN), 0.9f * appear);
         }
