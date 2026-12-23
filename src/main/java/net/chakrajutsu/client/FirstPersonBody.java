@@ -51,7 +51,9 @@ public final class FirstPersonBody {
         if (!mc.options.getCameraType().isFirstPerson() || event.getCamera().isDetached() || event.getCamera().getEntity() != p) return;
         if (p.isInvisible() || p.isSpectator() || p.isSleeping() || p.isFallFlying() || p.isAutoSpinAttack() || p.isPassenger()) return;
         if (p.getPose() != Pose.STANDING && p.getPose() != Pose.CROUCHING) return; // слайд, кувырок, плавание, лёжа
-        if (ClientState.meditation > 0f) return; // в медитации камера отъезжает и тело видно и так
+        // В медитации (печать концентрации, лотос) тело не рисуем: иначе двоится. ClientState.meditation — это опыт медитации, не «сижу сейчас»:
+        // из-за него тело не рисовалось вовсе у всех, кто хоть раз медитировал (хозяин 23.12: «первое лицо не включается»).
+        if (ClientState.concentration || Lotus.active() || Lotus.sitting(p)) return;
         EntityRenderer<? super LocalPlayer> r = mc.getEntityRenderDispatcher().getRenderer(p);
         if (!(r instanceof PlayerRenderer renderer)) return;
         float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);

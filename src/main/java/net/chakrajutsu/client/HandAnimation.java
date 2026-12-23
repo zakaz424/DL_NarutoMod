@@ -107,6 +107,11 @@ public final class HandAnimation {
     /** В зацепе отвернулся от стены. */
     private static boolean away;
 
+    /** Свой игрок держит чакру в ладони (руки подняты к кадру). */
+    static boolean focusing() {
+        return localPose()[0] == HandPosePayload.HAND_FOCUS;
+    }
+
     /** Поза своего игрока: {режим, печать}. */
     static int[] localPose() {
         if (SealWheel.handsShown()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSeal()};
@@ -223,7 +228,7 @@ public final class HandAnimation {
             // Чакра течёт в ладонь: лёгкая дрожь и синие искры у кисти.
             float t = now / 1000f;
             p[1] += 0.002f * (float) Math.sin(t * 47);
-            if (player.getRandom().nextFloat() < 0.6f) {
+            if (false) { // 0.9.0: без частиц — кисть светится сама (HandGlow)
                 Vec3 eye = player.getEyePosition(event.getPartialTick());
                 Vec3 look = player.getViewVector(event.getPartialTick());
                 Vec3 right = look.cross(overhead(player)).normalize();

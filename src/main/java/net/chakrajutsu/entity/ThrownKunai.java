@@ -75,6 +75,13 @@ public class ThrownKunai extends AbstractArrow {
     private static final EntityDataAccessor<Integer> GLOW = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.INT);
     /** Чакра, с которой он летит: воткнётся — останется следом. */
     private float charge;
+    /**
+     * Быстрее этого (блоков за тик) кунай не летит (хозяин 23.12: игра зависла от куная с полным зарядом у Бога). Раньше скорость росла как корень
+     * из вложенного урона без предела: на максимуме — сотни и тысячи блоков за тик, и за один тик кунай пролетал (и грузил) огромный отрезок мира.
+     * Урон сверх того, что даёт предельная скорость, хранится отдельно (extra) и бьёт при попадании.
+     */
+    public static final double MAX_SPEED = 8.0;
+    private float extra;
 
     /** Кого этим броском уже задел: второй раз не ранит. */
     private final IntOpenHashSet struck = new IntOpenHashSet();
@@ -113,6 +120,7 @@ public class ThrownKunai extends AbstractArrow {
         if (more <= 0f) return;
         charge = 0.5f + 0.5f * Math.min(1f, more / RESIDUE_FULL);
         setDeltaMovement(getDeltaMovement().scale(Math.sqrt(1 + more / DAMAGE)));
+        limitSpeed();
         entityData.set(LAUNCH, getDeltaMovement().toVector3f());
     }
 
@@ -170,7 +178,10 @@ public class ThrownKunai extends AbstractArrow {
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (STUCK.equals(key)) setBoundingBox(makeBoundingBox());
-        if (LAUNCH.equals(key) && level().isClientSide && tickCount == 0 && hastened()) setDeltaMovement(new Vec3(entityData.get(LAUNCH)));
+        if (LAUNCH.equals(key) && level().isClientSide && tickCount == 0 && hastened()) {
+            Vec3 v = new Vec3(entityData.get(LAUNCH));
+            setDeltaMovement(v.length() > MAX_SPEED ? v.normalize().scale(MAX_SPEED) : v);
+        }
     }
 
     /** Скорость с сервера урезана: пока летит туда же, своя точнее. Отбили — летит обычной. */
@@ -201,7 +212,20 @@ public class ThrownKunai extends AbstractArrow {
 
     private float damage() {
         double pace = getDeltaMovement().length() / KunaiItem.THROW_SPEED;
-        return DAMAGE * (float) Math.max(1, pace * pace);
+        return DAMAGE * (float) Math.max(1, pace * pace) + extra;
+    }
+
+    /** Срезает скорость до MAX_SPEED; что срезано от урона (квадрат скорости), уходит в extra. Только на сервере. */
+    public void limitSpeed() {
+        Vec3 v = getDeltaMovement();
+        double s = v.length();
+        if (!(s > MAX_SPEED)) {
+            if (Double.isNaN(s)) setDeltaMovement(Vec3.ZERO);
+            return;
+        }
+        double was = s / KunaiItem.THROW_SPEED, now = MAX_SPEED / KunaiItem.THROW_SPEED;
+        extra += (float) Math.min(1e6, DAMAGE * (was * was - now * now));
+        setDeltaMovement(Double.isInfinite(s) ? new Vec3(0, 0, MAX_SPEED) : v.scale(MAX_SPEED / s));
     }
 
     @Override
@@ -209,6 +233,7 @@ public class ThrownKunai extends AbstractArrow {
         super.addAdditionalSaveData(tag);
         tag.putFloat("Charge", charge);
         tag.putFloat("Residue", entityData.get(RESIDUE));
+        tag.putFloat("Extra", extra);
         tag.putLong("ResidueEnd", entityData.get(RESIDUE_END));
     }
 
@@ -217,6 +242,7 @@ public class ThrownKunai extends AbstractArrow {
         super.readAdditionalSaveData(tag);
         charge = tag.getFloat("Charge");
         entityData.set(RESIDUE, tag.getFloat("Residue"));
+        extra = tag.getFloat("Extra");
         entityData.set(RESIDUE_END, tag.getLong("ResidueEnd"));
         entityData.set(SHOWN, getPickupItemStackOrigin().copy());
     }
@@ -238,6 +264,7 @@ public class ThrownKunai extends AbstractArrow {
     public void tick() {
         if (level() instanceof ServerLevel level && !inGround) KunaiSense.tick(level, this);
         if (!level().isClientSide && !inGround && bounceAt != null) bounceNow();
+        if (!level().isClientSide && !inGround) limitSpeed(); // ветер и рикошеты тоже не разгонят сверх предела
         if (!level().isClientSide && !inGround && !isNoPhysics()) strikeThrough();
         if (!isRemoved()) super.tick();
         if (!level().isClientSide) entityData.set(STUCK, inGround);

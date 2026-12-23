@@ -153,6 +153,11 @@ public final class Mobility {
         java.util.List<HandSeal> held = StanceServer.stance(p);
         tickHand(p, chakra, st, vessel(chakra, held, HandSeal.MONKEY, cap));
         tickEyes(chakra, st, vessel(chakra, held, HandSeal.BIRD, Limbs.eyeCapacity(chakra.control(), chakra.art(net.chakrajutsu.chakra.Art.SENSING))));
+        // В творческом режиме события падения нет (урона нет) — волну ловим по приземлению сами.
+        if (p.getAbilities().mayfly && !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
+            if (!p.onGround()) st.airFall = p.fallDistance;
+            else if (st.airFall > 0f) { quake(p, st, st.airFall); st.airFall = 0f; }
+        }
         // На стене и на зацепе не падают: высота спуска по стене не копится в урон.
         if (st.wallWalking || st.grabSide > 0) p.resetFallDistance();
 
@@ -182,7 +187,16 @@ public final class Mobility {
             }
         }
 
-        st.legs = Math.max(0f, Math.min(vessel(chakra, held, HandSeal.TIGER, legCap), st.legs));
+        // Одна Лошадь (без Тигра) тоже даёт прыжки на чакре (хозяин 23.12): половина её заряда переливается в ноги, другая — на разгон до темпа.
+        // После разделения точек ноги наполнял только Тигр, и с одной Лошадью прыгать и разгоняться было не на чем.
+        if (!net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && held.contains(HandSeal.HORSE) && !held.contains(HandSeal.TIGER)) {
+            float horse = st.points[HandSeal.HORSE.ordinal()], room = vessel(chakra, held, HandSeal.HORSE, legCap) - st.legs;
+            float move = Math.max(0f, Math.min(room, horse - st.legs) * 0.5f);
+            st.points[HandSeal.HORSE.ordinal()] -= move;
+            st.legs += move;
+        }
+        float legVessel = held.contains(HandSeal.TIGER) ? vessel(chakra, held, HandSeal.TIGER, legCap) : vessel(chakra, held, HandSeal.HORSE, legCap);
+        st.legs = Math.max(0f, Math.min(legVessel, st.legs));
         st.torso = Math.max(0f, Math.min(vessel(chakra, held, HandSeal.DOG, cap), st.torso));
         broadcastPose(p, st);
         broadcastBody(p, st);
@@ -346,7 +360,7 @@ public final class Mobility {
             if (st.weapon >= st.hand && st.weapon > 0.5f && kunai) NatureAura.sparks(p.serverLevel(), st.weaponNature, at); // кунай светится сам, частицы — мелкая добавка
             else if (st.weapon >= st.hand && st.weapon > 0.5f) // заряженное оружие: у каждой стихии своя форма и цвет
                 NatureAura.hand(p, st.weaponNature, at, st.weapon / Math.max(1f, cap), st.windBlade);
-            else CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, along, along, along, 0.004);
+            // чакра в ладони — без частиц: кисть светится сама (client.HandGlow, хозяин 23.12)
         }
     }
 
@@ -536,6 +550,9 @@ public final class Mobility {
     public static void onFall(LivingFallEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
+        // Ударная волна Змеи и Быка — от всей высоты падения (с вершины прыжка), до того как отскок и гашение её срежут:
+        // раньше отскок на чакре обнулял «падение» до высоты, откуда прыгнул, и волна не срабатывала почти никогда (хозяин 23.12).
+        if (!net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) quake(p, st, event.getDistance());
         if (st.waterWalking) {
             // Встал на воду с высоты: вода гасит удар, как и без чакры.
             event.setDistance(0f);
@@ -594,6 +611,17 @@ public final class Mobility {
      * со Змеёй Собака — дёшево (fallDogCost), а остаток принимает её щит (как любой урон телу). Бык и Собака без Змеи, Тигр и Лошадь
      * падение не гасят. Перекат на Shift — бесплатный, как был.
      */
+    /** Волна: в стойке Змея и Бык с зарядом, упал с высоты не ниже порога (quakeMinFall сверх безопасной). Возвращает, скольких задело. */
+    static int quake(ServerPlayer p, CastState st, float fall) {
+        java.util.List<HandSeal> stance = StanceServer.stance(p);
+        int ox = HandSeal.OX.ordinal();
+        if (st.faint || p.isInWater() || !stance.contains(HandSeal.SNAKE) || !stance.contains(HandSeal.OX) || st.points[ox] <= 0.5f) return 0;
+        float over = fall - (float) p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        float oxFill = Math.min(1f, st.points[ox] / Math.max(1f, Limbs.capacity(chakra.control())));
+        return OxQuake.land(p, fall, over, oxFill);
+    }
+
     static void snakeFall(ServerPlayer p, CastState st, LivingFallEvent event) {
         float safe = (float) p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
         float over = event.getDistance() - safe;
@@ -627,7 +655,6 @@ public final class Mobility {
             }
             level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 0.6f + Math.min(0.6f, over / 30f), 0.8f);
         }
-        if (ox) OxQuake.land(p, fall, over, oxFill); // ударная волна (ниже порога высоты её нет)
         if (!(ox && saved > 2f)) level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_LAND, SoundSource.PLAYERS, 0.5f, 0.9f);
     }
 

@@ -68,7 +68,7 @@ public final class KunaiStance {
     private static final float[][] BACK_DRAWN = {BACK, BACK, BACK, CROSSED},
             BACK_THROW = {BACK, {0.9f, 0f, 0.35f, -0.2f, 0f, 0f}, {0.95f, 0f, 0.25f, -1.5f, 0f, 0f}, SPREAD};
     /** Куда смотрит остриё (для правой руки: вбок к середине, вверх, вперёд) в стойке, в замахе и в броске. */
-    private static final float[] BLADE_GUARD = {-0.2f, 0.2f, 0.9f}; // прямой хват: остриё вперёд (хозяин 23.12)
+    private static final float[] BLADE_GUARD = {-0.85f, -0.3f, -0.35f};
     private static final float[][] BLADE_DRAWN = {{0.85f, 0.1f, 0.25f}, {0f, 1f, 0.1f}, {0f, 0.8f, -0.6f}, {-0.6f, 0.6f, 0.2f}},
             BLADE_THROWN = {{0.05f, 0.05f, 1f}, {0.05f, 0.05f, 1f}, {0.05f, -0.3f, 1f}, {-0.3f, -0.3f, 1f}};
     /** Поворот корпуса плечом вперёд (радианы): стойка, замах, бросок. */
@@ -78,7 +78,7 @@ public final class KunaiStance {
     private static final float DROP = 2.3f, STEP = 4.6f, WIDE = 0.15f, BONE = 6f;
 
     /** Середина рукояти от середины модели куная вдоль него (пиксели) и размер в руке. */
-    private static final float GRIP = -7f, SIZE = 0.72f, SIZE_FIRST = 0.5f;
+    private static final float GRIP = -3.5f, SIZE = 0.72f, SIZE_FIRST = 0.5f;
 
     private static final class State {
         float weight;
@@ -548,7 +548,7 @@ public final class KunaiStance {
     /** Вторая рука у Санина: ждёт за нижним краем экрана. */
     private static final float[] EYE_AWAY = {0.2f, -1f, -0.55f, 15f, 0f};
     /** Куда смотрит остриё перед камерой: {к середине, вверх, вперёд}. */
-    private static final float[] EDGE_GUARD = {0.2f, 0.25f, 0.9f}; // прямой хват: остриё вперёд
+    private static final float[] EDGE_GUARD = {-0.85f, -0.1f, -0.35f};
     private static final float[][] EDGE_DRAWN = {{0.9f, 0.1f, 0.3f}, {0.2f, 0.8f, 0.4f}, {0.1f, 1f, -0.2f}, {-0.5f, 0.8f, -0.1f}},
             EDGE_THROWN = {{0.05f, 0.06f, 1f}, {0.05f, 0.06f, 1f}, {0.05f, -0.7f, 1f}, {0.05f, 0.06f, 1f}};
 

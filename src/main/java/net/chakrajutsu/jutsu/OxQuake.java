@@ -38,6 +38,11 @@ final class OxQuake {
         return ServerConfig.quakePower() * Math.min(1f, over / 20f + 0.25f) * (0.5f + 0.5f * Mth.clamp(ox, 0f, 1f));
     }
 
+    /** Урон волной у самого центра: растёт с высотой и зарядом Быка. */
+    static float damage(float over, float ox) {
+        return ServerConfig.quakeDamage() * Math.min(1f, over / 20f + 0.3f) * (0.5f + 0.5f * Mth.clamp(ox, 0f, 1f));
+    }
+
     /** Урон «наковальней» тому, на кого упал: как у ванильной наковальни — за каждый блок высоты, не больше предела. */
     static float anvil(float fall) {
         return Math.min(ServerConfig.anvilMax(), ServerConfig.anvilPerBlock() * Math.max(0f, fall - 1f));
@@ -65,6 +70,7 @@ final class OxQuake {
                 continue;
             }
             float k = (float) (1.0 - d / r);
+            e.hurt(p.damageSources().playerAttack(p), damage(over, ox) * (0.4f + 0.6f * k)); // волна бьёт: у центра сильнее
             Vec3 dir = d < 1e-3 ? new Vec3(1, 0, 0) : new Vec3(dx / d, 0, dz / d);
             double kb = push * (0.35 + 0.65 * k) * (1.0 - e.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE) * 0.6);
             e.setDeltaMovement(e.getDeltaMovement().add(dir.x * kb, 0.25 + 0.35 * k * push, dir.z * kb));
@@ -77,8 +83,7 @@ final class OxQuake {
             int n = 10 + (int) (rr * 5);
             for (int i = 0; i < n; i++) {
                 double a = i * Math.PI * 2 / n, x = p.getX() + Math.cos(a) * rr, z = p.getZ() + Math.sin(a) * rr;
-                if (!ground.isAir()) net.chakrajutsu.effect.Fx.send(level, new BlockParticleOption(ParticleTypes.BLOCK, ground), x, p.getY() + 0.1, z, 2, 0.15, 0.05, 0.15, 0.1);
-                if (ring == 3) net.chakrajutsu.effect.Fx.send(level, ParticleTypes.POOF, x, p.getY() + 0.2, z, 1, 0.1, 0.05, 0.1, 0.02);
+                if (ring >= 2) net.chakrajutsu.effect.Fx.send(level, ParticleTypes.POOF, x, p.getY() + 0.2, z, 1, 0.1, 0.05, 0.1, 0.02);
             }
         }
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.5f + Math.min(0.6f, over / 30f), 0.6f);

@@ -226,6 +226,13 @@ public final class ShieldAura {
         return flag == BodyStatePayload.HAND ? ClientState.hand >= 1f : ClientState.legs >= Limbs.WALL_MIN; // заряд куная светится на самом кунае (KunaiGlow)
     }
 
+    private static final Matrix4f IDENTITY = new Matrix4f();
+
+    /** Чакра в ладони (Обезьяна, HandGlow). */
+    static boolean handCharged(AbstractClientPlayer p) {
+        return has(p, BodyStatePayload.HAND);
+    }
+
     /** Секунды; начинаются заново раз в час, чтобы хватало точности. */
     private static float seconds() {
         return Util.getMillis() % 3_600_000L / 1000f;
@@ -266,11 +273,12 @@ public final class ShieldAura {
             boolean drowned = whose != null && whose != Minecraft.getInstance().player && MistClient.drowned(p);
             if (drowned) s = 0f;
             mist = whose != null && !drowned && MistClient.inMist(p);
+            boolean palm = whose != null && !drowned && has(whose, BodyStatePayload.HAND) && !FirstPersonBody.drawing;
             boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && has(whose, BodyStatePayload.LEGS);
             float seen = whose == null ? 0f : sensed(whose, Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.position())));
             int shroudAll = whose == null || drowned || ClientState.legacyKeys ? 0 : ClientState.shroud(whose.getId());
             int shroud = shroudAll & 0x7FFF;
-            if (s <= 0f && !fist && !legs && seen <= 0f && shroud == 0) return;
+            if (s <= 0f && !fist && !legs && !palm && seen <= 0f && shroud == 0) return;
             M m = getParentModel();
             ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
             for (int i = 0; i < model.length; i++) {
@@ -334,6 +342,11 @@ public final class ShieldAura {
                 }
             }
             if (!FirstPersonBody.drawing) for (int k = 0; k < aura.length; k++) if (aura[k] > 0f) natureAura(vc, p.getId(), t, aura[k], k);
+            if (palm) { // чакра в ладони — пиксельным светом у кисти (HandGlow), вместо частиц
+                boolean slim = whose.getSkin().model() == net.minecraft.client.resources.PlayerSkin.Model.SLIM;
+                Vector3f hand = parts[2].transformPosition((slim ? -0.5f : -1f) / 16f, 10f / 16f, 0f, new Vector3f());
+                HandGlow.draw(vc, IDENTITY, hand, 1f / 16f, slim ? 1.5f : 2f, 2f, t, p.getId());
+            }
             if (fist) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 3, i, t, LIMB_POWER, FIST, LIMB_FROM);
             if (legs) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 5, i, t, LIMB_POWER, LEGS, LIMB_FROM);
         }

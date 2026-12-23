@@ -20,12 +20,14 @@ public final class ServerConfig {
             .comment("A technique with a nature (fireball, great breakthrough, earth wall, lightning strike, hiding mist) needs that nature chosen on the left Alt before pouring chakra; otherwise it fizzles and half the chakra is lost.")
             .translation("config.chakrajutsu.element_must_match").define("elementMustMatch", true);
     // Перегруз чакры (Overload): все точки стойки полны, а R держат дальше.
-    private static final ModConfigSpec.DoubleValue OVERLOAD_TOUGHNESS = BUILDER.comment("Overload: chakra you can pour past a full stance with no harm, at zero control.")
-            .translation("config.chakrajutsu.overload_toughness").defineInRange("overloadToughness", 20.0, 0.0, 10000.0);
-    private static final ModConfigSpec.DoubleValue OVERLOAD_CONTROL = BUILDER.comment("Overload: how much control adds to that (×(1 + this × control)). It always runs out.")
-            .translation("config.chakrajutsu.overload_control").defineInRange("overloadControlToughness", 4.0, 0.0, 100.0);
-    private static final ModConfigSpec.DoubleValue OVERLOAD_SPAN = BUILDER.comment("Overload: chakra past the toughness until the blast (warning first, wounds from a third of it).")
-            .translation("config.chakrajutsu.overload_span").defineInRange("overloadSpan", 60.0, 1.0, 10000.0);
+    private static final ModConfigSpec.DoubleValue OVERLOAD_TOUGHNESS = BUILDER.comment("Overload: seconds you can keep holding R past a full stance with no harm, at zero control.")
+            .translation("config.chakrajutsu.overload_toughness").defineInRange("overloadSafeSeconds", 1.5, 0.0, 600.0);
+    private static final ModConfigSpec.DoubleValue OVERLOAD_CONTROL = BUILDER.comment("Overload: the same at full control (God of Shinobi).")
+            .translation("config.chakrajutsu.overload_control").defineInRange("overloadSafeSecondsMaster", 5.0, 0.0, 600.0);
+    private static final ModConfigSpec.DoubleValue OVERLOAD_SPAN = BUILDER.comment("Overload: seconds of warnings after that until the blast, at zero control (shaking and sparks grow, wounds from a third of it).")
+            .translation("config.chakrajutsu.overload_span").defineInRange("overloadBlastSeconds", 3.0, 0.05, 600.0);
+    private static final ModConfigSpec.DoubleValue OVERLOAD_SPAN_MASTER = BUILDER.comment("Overload: the same at full control.")
+            .translation("config.chakrajutsu.overload_span_master").defineInRange("overloadBlastSecondsMaster", 10.0, 0.05, 600.0);
     private static final ModConfigSpec.DoubleValue OVERLOAD_RATE = BUILDER.comment("Overload: how fast chakra pours past full, in fill rates (1 = as fast as filling).")
             .translation("config.chakrajutsu.overload_rate").defineInRange("overloadRate", 1.0, 0.0, 100.0);
     private static final ModConfigSpec.DoubleValue OVERLOAD_DECAY = BUILDER.comment("Overload: how much fades per tick once you let go of R.")
@@ -98,6 +100,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.yang_regen_seal").defineInRange("yangRegenSeal", 0.05, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue YANG_REGEN_SEAL_COST = BUILDER.comment("Seal that speeds up yang recovery: how much of its charge it spends per tick.")
             .translation("config.chakrajutsu.yang_regen_seal_cost").defineInRange("yangRegenSealCost", 0.02, 0.0, 5.0);
+    private static final ModConfigSpec.DoubleValue QUAKE_DAMAGE = BUILDER.comment("Snake + Ox landing: shockwave damage at the centre (less towards the edge; grows with the fall and the Ox charge).")
+            .translation("config.chakrajutsu.quake_damage").defineInRange("quakeDamage", 8.0, 0.0, 200.0);
     private static final ModConfigSpec.DoubleValue QUAKE_MIN_FALL = BUILDER.comment("Snake + Ox landing: shockwave only from this many blocks above the safe fall.")
             .translation("config.chakrajutsu.quake_min_fall").defineInRange("quakeMinFall", 3.0, 0.0, 64.0);
     private static final ModConfigSpec.DoubleValue QUAKE_RADIUS = BUILDER.comment("Snake + Ox landing: largest shockwave radius (blocks).")
@@ -113,6 +117,7 @@ public final class ServerConfig {
     public static float yangRegenSealCost() { return num(YANG_REGEN_SEAL_COST); }
     public static float quakeMinFall() { return num(QUAKE_MIN_FALL); }
     public static float quakeRadius() { return num(QUAKE_RADIUS); }
+    public static float quakeDamage() { return num(QUAKE_DAMAGE); }
     public static float quakePower() { return num(QUAKE_POWER); }
     public static float anvilPerBlock() { return num(ANVIL_PER_BLOCK); }
     public static float anvilMax() { return num(ANVIL_MAX); }
@@ -161,6 +166,7 @@ public final class ServerConfig {
     public static float overloadToughness() { return num(OVERLOAD_TOUGHNESS); }
     public static float overloadControlToughness() { return num(OVERLOAD_CONTROL); }
     public static float overloadSpan() { return num(OVERLOAD_SPAN); }
+    public static float overloadSpanMaster() { return num(OVERLOAD_SPAN_MASTER); }
     public static float overloadRate() { return num(OVERLOAD_RATE); }
     public static float overloadDecay() { return num(OVERLOAD_DECAY); }
     public static float overloadWounds() { return num(OVERLOAD_WOUNDS); }
