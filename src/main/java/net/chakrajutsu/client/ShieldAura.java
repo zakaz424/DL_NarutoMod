@@ -307,14 +307,17 @@ public final class ShieldAura {
             // Покров Быка — по всему телу; его стихия — своей формой (огонь и без стихии — языки, как у щита раньше).
             int oxNature = (shroud >> 12 & 7) - 1;
             // Покров Быка (0.9.0, хозяин 23.12 — как у Эя): по всему телу течёт плотная оболочка, языки тянутся вверх и назад.
-            if (s > 0f && !ClientState.legacyKeys) for (int part = 0; part < BOX.length; part++) shell(vc, part, s, t, p.getId());
+            // Молния (хозяин 23.12, v6 — как у Эя): вместо оболочки — аура из зубьев молнии лицом к камере и дуги разрядов (boltAura).
+            float bolt = oxNature == 3 && s > 0f ? s : 0f;
+            for (int r = 0; r < 4; r++) if ((shroud >> r * 3 & 7) == 4) bolt = Math.max(bolt, (1 + (shroudAll >> 18 + r * 2 & 3)) / 4f);
+            if (s > 0f && !ClientState.legacyKeys && oxNature != 3) for (int part = 0; part < BOX.length; part++) shell(vc, part, s, t, p.getId());
             if (oxNature <= 0) for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, FirstPersonBody.drawing ? PICK_BODY : PICK, 0f);
-            else if (s > 0f) for (int part = 0; part < BOX.length; part++) shape(vc, p.getId(), part, oxNature, t, 0.5f + 0.5f * s);
+            else if (s > 0f && oxNature != 3) for (int part = 0; part < BOX.length; part++) shape(vc, p.getId(), part, oxNature, t, 0.5f + 0.5f * s);
             // Покровы точек — на своём месте, контуром, как аура в сенсорике; стихия — формой, цвет один (чакра).
             int[][] where = {{0}, {1}, {2, 3}, {4, 5}};
             for (int r = 0; r < 4; r++) {
                 int v = shroud >> r * 3 & 7;
-                if (v == 0) continue;
+                if (v == 0 || v == 4) continue; // молния точки — общей аурой (boltAura)
                 float amount = (1 + (shroudAll >> 18 + r * 2 & 3)) / 4f; // толщина — от того, сколько чакры в точке
                 for (int part : where[r]) {
                     if (FirstPersonBody.drawing && part == 0) continue;
@@ -323,6 +326,7 @@ public final class ShieldAura {
                     shape(vc, p.getId() * 13 + r, part, v - 1, t, 0.4f + 0.6f * amount);
                 }
             }
+            if (bolt > 0f && !FirstPersonBody.drawing) boltAura(vc, p.getId(), t, bolt);
             if (fist) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 3, i, t, LIMB_POWER, FIST, LIMB_FROM);
             if (legs) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 5, i, t, LIMB_POWER, LEGS, LIMB_FROM);
         }
@@ -346,6 +350,108 @@ public final class ShieldAura {
 
         private final Vector3f a2 = new Vector3f(), b2 = new Vector3f();
 
+        /**
+         * Силуэт ауры молнии, правая половина (утверждён хозяином 23.12, preview-0.9/shrouds-v6-lightning.png): отступ от оси и высота от
+         * ступней, рост тела — 192. Каждый зуб — длинный скос вверх-наружу до кончика (нечётные точки) и короткий срез обратно; верх тоже зубья.
+         */
+        private static final float[][] BOLT = {{40, -8}, {70, 28}, {50, 30}, {82, 68}, {60, 70}, {94, 110}, {72, 112}, {106, 154}, {80, 155},
+                {104, 198}, {74, 186}, {70, 232}, {44, 210}, {34, 256}, {10, 228}, {0, 266}};
+        private final float[] boltX = new float[BOLT.length], boltY = new float[BOLT.length];
+        private final Vector3f feet = new Vector3f(), upV = new Vector3f(), rightV = new Vector3f(), fwdV = new Vector3f(), e1 = new Vector3f(), back = new Vector3f();
+
+        /**
+         * Покров молнии: 1) широкая плоская аура из зубьев молнии позади тела, всегда лицом к камере, полупрозрачная, кромка ярче, по сетке
+         * пикселей; зубья скачком меняют длину и ползут вверх; 2) 1–3 длинные дуги с белым ядром и синей кромкой обвивают тело, к концам
+         * тоньше, скачком меняют форму. Заряд (0…1) — яркость, число и длина дуг; размер ауры — чуть-чуть.
+         */
+        private void boltAura(VertexConsumer vc, int id, float t, float amount) {
+            // Ступни, макушка — из частей модели (камера в начале координат).
+            a2.set(0, 12 / 16f, 0); parts[4].transformPosition(a2);
+            b2.set(0, 12 / 16f, 0); parts[5].transformPosition(b2);
+            feet.set(a2).add(b2).mul(0.5f);
+            upV.set(0, -8 / 16f, 0); parts[0].transformPosition(upV);
+            upV.sub(feet);
+            float tall = upV.length();
+            if (tall < 0.1f) return;
+            upV.div(tall);
+            upV.cross(feet, rightV); // поперёк взгляда: аура лицом к камере
+            if (rightV.lengthSquared() < 1.0E-6f) return;
+            rightV.normalize();
+            float unit = tall / 192f, px = tall / 32f; // пиксель скина
+            int beat = (int) (t * 8f);
+            float lift = (beat * 9 % 30) - 8f, wide = 0.85f + 0.15f * amount, high = 0.9f + 0.1f * amount;
+            for (int i = 0; i < BOLT.length; i++) {
+                boolean tip = i % 2 == 1 || i == BOLT.length - 1;
+                float x = BOLT[i][0] * wide, y = BOLT[i][1] * high + lift;
+                if (tip) { x *= 0.85f + 0.3f * rnd(id, beat, i); y += (rnd(id, beat, i + 40) - 0.5f) * 12f; }
+                if (i == BOLT.length - 1) x = 0f;
+                // По сетке пикселей: углы ступенями, как у света глаз.
+                boltX[i] = Math.round(x * unit / px) * px;
+                boltY[i] = Math.max(0f, Math.round(y * unit / px) * px);
+            }
+            int fill = SpeedLines.argb(0.16f + 0.14f * amount, GLOW), rim = SpeedLines.argb(0.45f + 0.3f * amount, GLOW);
+            // Заливка: полоса от оси до края между соседними точками, справа и слева. Чуть позади тела.
+            back.set(feet).normalize(0.35f); // позади тела: тело заслоняет ауру, вокруг она видна
+            for (int side = -1; side <= 1; side += 2) {
+                for (int i = 0; i < BOLT.length - 1; i++) {
+                    boltPoint(0f, boltY[i], fill, vc);
+                    boltPoint(side * boltX[i], boltY[i], fill, vc);
+                    boltPoint(side * boltX[i + 1], boltY[i + 1], fill, vc);
+                    boltPoint(0f, boltY[i + 1], fill, vc);
+                }
+                // Кромка: полоса в пиксель внутрь от края.
+                for (int i = 0; i < BOLT.length - 1; i++) {
+                    float k0 = Math.max(0f, boltX[i] - px), k1 = Math.max(0f, boltX[i + 1] - px);
+                    boltPoint(side * k0, boltY[i], rim, vc);
+                    boltPoint(side * boltX[i], boltY[i], rim, vc);
+                    boltPoint(side * boltX[i + 1], boltY[i + 1], rim, vc);
+                    boltPoint(side * k1, boltY[i + 1], rim, vc);
+                }
+            }
+            // Дуги: петля вокруг тела, в мире (горизонталь — от оси x мира).
+            e1.set(1, 0, 0).fma(-upV.x, upV);
+            if (e1.lengthSquared() < 1.0E-4f) e1.set(0, 0, 1);
+            e1.normalize();
+            upV.cross(e1, fwdV).normalize();
+            int arcs = 1 + Math.round(2 * amount), flick = (int) (t * 10f);
+            for (int k = 0; k < arcs; k++) {
+                float t0 = rnd(id, flick, k * 7) * Mth.TWO_PI, turn = (0.45f + 0.4f * rnd(id, flick, k * 7 + 1)) * (rnd(id, flick, k * 7 + 2) < 0.5f ? -1 : 1);
+                float y0 = (0.15f + 0.45f * rnd(id, flick, k * 7 + 3)) * tall, rise = (0.35f + 0.35f * rnd(id, flick, k * 7 + 4)) * tall * (0.6f + 0.4f * amount);
+                float r0 = 0.42f + 0.15f * rnd(id, flick, k * 7 + 5);
+                int steps = 18;
+                float kx = 0f, ky = 0f;
+                arcPoint(t0, y0, r0 + 0.5f * amount, 0f, 0f, a2);
+                for (int i = 1; i <= steps; i++) {
+                    float s = i / (float) steps;
+                    if (rnd(id * 3 + k, flick, i) < 0.08f) { kx = (rnd(id, flick, i + 50) - 0.5f) * 0.25f; ky = (rnd(id, flick, i + 70) - 0.5f) * 0.2f; }
+                    float rr = r0 + (1f - Mth.sin(s * Mth.PI)) * (0.25f + 0.5f * amount);
+                    arcPoint(t0 + turn * Mth.PI * s, y0 + rise * s + ky, rr, kx, s, b2);
+                    kx *= 0.5f; ky *= 0.5f;
+                    float thick = Mth.sin(s * Mth.PI) * (0.6f + 0.4f * amount);
+                    base.set(a2); tip.set(b2); base.lerp(tip, 0.5f, mid);
+                    if (across(0.05f * thick + 0.008f)) {
+                        int edge = SpeedLines.argb(0.7f * (0.5f + 0.5f * amount), 0x2A6EFF);
+                        vertex(vc, base, -1f, edge); vertex(vc, base, 1f, edge); vertex(vc, tip, 1f, edge); vertex(vc, tip, -1f, edge);
+                    }
+                    if (thick > 0.2f && across(0.018f * thick + 0.004f)) {
+                        int core = SpeedLines.argb(0.95f, 0xF2FBFF);
+                        vertex(vc, base, -1f, core); vertex(vc, base, 1f, core); vertex(vc, tip, 1f, core); vertex(vc, tip, -1f, core);
+                    }
+                    a2.set(b2);
+                }
+            }
+        }
+
+        /** Точка ауры: x — вбок (лицом к камере), y — вверх от ступней; чуть позади тела. */
+        private void boltPoint(float x, float y, int color, VertexConsumer vc) {
+            at.set(feet).fma(x, rightV).fma(y, upV).add(back);
+            vc.addVertex(at.x, at.y, at.z).setColor(color);
+        }
+
+        /** Точка дуги вокруг оси тела: угол ang, высота y над ступнями, радиус r, излом kx вбок. */
+        private void arcPoint(float ang, float y, float r, float kx, float s, Vector3f into) {
+            into.set(feet).fma(y, upV).fma(Mth.cos(ang) * r + kx, e1).fma(Mth.sin(ang) * r, fwdV);
+        }
         /** Полоска a…b лицом к камере шириной wide; цвет от ca к cb. */
         private void ribbon(VertexConsumer vc, Vector3f a, Vector3f b, float wide, int ca, int cb) {
             base.set(a);
