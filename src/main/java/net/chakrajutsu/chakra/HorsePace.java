@@ -58,6 +58,14 @@ public final class HorsePace {
         return jump && ctrlOrShift && chakraKey && moving && horseCharged;
     }
 
+    /**
+     * Скорость прыжка одной Лошади (хозяин 23.12, 0.9.0.8): разгон только вперёд — к скорости прыжка Тигра top на долю k, а вверх как у обычного
+     * прыжка v. На блок по пути поднимет облёт препятствий (ClientMovement.riseOver), темп не сбивается.
+     */
+    public static net.minecraft.world.phys.Vec3 jump(net.minecraft.world.phys.Vec3 v, net.minecraft.world.phys.Vec3 top, double k) {
+        return new net.minecraft.world.phys.Vec3(v.x + (top.x - v.x) * k, v.y, v.z + (top.z - v.z) * k);
+    }
+
     /** Одна Лошадь: на такой скорости разгона включается темп. */
     public static boolean tempo(double pace) {
         return pace >= ServerConfig.horseTempoFrom() - 1.0E-6;

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0.8-alpha
+
+**EN**
+- Strike through (Tiger + charged Boar): LMB at a target in dash reach hits it and you fly straight through, keeping your speed, on the ground and in the air. No eye chakra needed; Bird in the stance only makes the reach longer. If a block stands right behind the target, you stop in front of it as before. Without Boar the dash strike is unchanged.
+- Boar's old "ram" (extra damage and knockback on every close hit) is replaced by the strike through: Boar's power and its portion now go only into that strike.
+- Air dash dots under the crosshair are all empty without a charged Tiger in the stance (there are no air dashes then).
+- Horse alone: chakra jumps speed you up only forward; the height stays that of a plain jump. A block in the way is flown over by the usual obstacle lift, so tempo is not broken.
+
+**RU**
+- Удар насквозь (Тигр + заряженный Кабан): ЛКМ по цели в дальности рывка бьёт её, и ты пролетаешь прямо сквозь неё, не теряя скорости, — и с земли, и в воздухе. Чакра в глазах не нужна; Птица в стойке только удлиняет рывок. Если сразу за целью блок — встаёшь перед ней, как раньше. Без Кабана рывок с ударом прежний.
+- Прежний «таран» Кабана (прибавка урона и отбрасывание на каждый удар вблизи) заменён ударом насквозь: сила Кабана и его порция теперь уходят только в этот удар.
+- Точки воздушных рывков под прицелом все пустые, если в стойке нет заряженного Тигра (рывков в воздухе тогда и нет).
+- Одна Лошадь: прыжки на чакре разгоняют только вперёд, высота — как у обычного прыжка. Блок на пути облетается обычным подъёмом над препятствиями, темп не сбивается.
 ## 0.9.0.7-alpha
 
 **EN**

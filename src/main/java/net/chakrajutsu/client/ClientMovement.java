@@ -2786,7 +2786,7 @@ public final class ClientMovement {
         float tigerLegs = Limbs.legPart(Limbs.capacity(ClientState.control), ClientState.control, Portion.share());
         Vec3 v = p.getDeltaMovement();
         Leap top = leapOf(p, v, Math.max(Limbs.BOOST_MIN, tigerLegs), net.chakrajutsu.chakra.HorsePace.max());
-        Vec3 now = v.add(top.v().subtract(v).scale(k));
+        Vec3 now = net.chakrajutsu.chakra.HorsePace.jump(v, top.v(), k); // вперёд, а не вверх (0.9.0.8)
         double h = v.horizontalDistance();
         cruise = k > 0 && top.cruise() > 0 ? h + (top.cruise() - h) * k : 0;
         cruiseLeast = top.least() * k;
