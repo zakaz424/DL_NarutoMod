@@ -217,13 +217,8 @@ tasks.register('installTestJar') {
     doLast {
         def mods = new File(dir)
         def built = jarFile.get().asFile
-        // Игра из этого лаунчера запущена (её java лежит в папке Modrinth) — профиль не трогаем, пока она открыта.
-        def root = mods.parentFile?.parentFile?.parentFile?.canonicalPath?.toLowerCase()
-        if (root != null && ProcessHandle.allProcesses().anyMatch { h -> h.info().command().orElse('').toLowerCase().startsWith(root) }) {
-            logger.warn("Профиль Modrinth не тронут: игра открыта. Сборка лежит в build/libs и в архиве; соберите ещё раз (или installTestJar) после выхода.")
-            return
-        }
-        // Игра открыта — её jar заперт: тогда ничего не меняем (иначе включёнными остались бы два), выключенное возвращаем.
+        // Открытой игре это не мешает (хозяин 23.12: «игра от этого не сломается»). Если Windows не даст выключить старый jar,
+        // выключенное возвращаем, а новую кладём выключенной: включённой остаётся одна версия.
         def done = []
         def ok = mods.listFiles().findAll { it.name.startsWith('chakrajutsu') && it.name.endsWith('.jar') && it.name != built.name }.every { old ->
             def off = new File(mods, old.name + '.disabled')
@@ -231,12 +226,12 @@ tasks.register('installTestJar') {
             done << [old, off]
             true
         }
+        def on = new File(mods, built.name)
         if (!ok) {
             done.each { pair -> pair[1].renameTo(pair[0]) }
-            logger.warn("Профиль Modrinth не тронут: игра открыта (jar заперт). Сборка лежит в build/libs и в архиве.")
-            return
+            on = new File(mods, built.name + '.disabled')
+            logger.warn("Старый jar не выключился (заперт): ${built.name} положен выключенным (.disabled). Включите его в Modrinth.")
         }
-        def on = new File(mods, built.name)
         try { java.nio.file.Files.copy(built.toPath(), on.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
         catch (Exception e) { logger.warn("Не положил ${built.name} в профиль: ${e.message}") }
     }
