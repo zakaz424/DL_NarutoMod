@@ -240,6 +240,14 @@ public final class JutsuServer {
         if (infused >= jutsu.minChakra) {
             JutsuSkill skill = player.getData(ModAttachments.SKILL);
             ChakraData chakra = player.getData(ModAttachments.CHAKRA);
+            if (net.chakrajutsu.chakra.ServerConfig.elementMustMatch() && !jutsu.natureFits(StanceServer.nature(player))) {
+                // Стихия не та (или обычная чакра): форма не складывается — пшик, половина влитой чакры рассеивается.
+                chakra.regenSpirit(infused * jutsu.costFactor(player) * 0.5f);
+                player.displayClientMessage(Component.translatable("msg.chakrajutsu.wrong_nature", jutsu.nature().displayName()), true);
+                CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 14, 0.3, 0.2, 0.3, 0.03);
+                player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.9f);
+                return;
+            }
             if (player.getRandom().nextFloat() < skill.misfireChance(jutsu)) {
                 // Осечка: половина влитой чакры рассеивается, остальное возвращается.
                 chakra.regenSpirit(infused * jutsu.costFactor(player) * 0.5f);

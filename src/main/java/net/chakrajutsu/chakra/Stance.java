@@ -86,12 +86,44 @@ public final class Stance {
 
     // ---- Заряд точек (План 0.9.0, этап 1). Четыре печати хранят чакру в старых запасах, остальные восемь — в CastState.points.
 
-    /** Повтор печати добавляет её новой точке +50% вместимости за каждый (у четырёх старых вместимость прежняя). */
-    public static final float REPEAT_CAP = 0.5f;
+    /**
+     * Места делятся между печатями без остатка, по весу (хозяин 23.12): один Тигр при трёх местах занимает все три, Тигр и Лошадь — по
+     * полтора, Тигр, Тигр, Лошадь — два и одно. Каждое место сверх первого даёт точке +SLOT_CAP вместимости и +SLOT_POWER силы.
+     */
+    public static final float SLOT_CAP = 0.25f, SLOT_POWER = 0.1f;
+    /** Порция (R + колесо мыши) — сила всех печатей стойки; расход растёт быстрее силы: сила^SPEND_POW. */
+    public static final float SPEND_POW = 1.5f;
+    /** За столько тиков точка при обычной порции тратит свою полную вместимость (держать стойку стоит чакры). */
+    public static final float UPKEEP_TICKS = 1200f;
     /** Пружина: пока вливаешь чакру в технику, стойка действует на 40%. */
     public static final float SPRING = 0.4f;
     /** За столько тиков пружина после техники возвращается к полной силе (1 секунда). */
     public static final int SPRING_BACK = 20;
+
+    /** Сколько мест стойки приходится на печать: все места делятся между её печатями по весу (дробно). */
+    public static float slots(List<HandSeal> stance, HandSeal s, float control) {
+        if (stance.isEmpty()) return 0f;
+        return places(control) * weight(stance, s) / (float) stance.size();
+    }
+
+    /** Во сколько раз больше вместимость и сила от доли мест (одно место — ×1). */
+    public static float slotCap(List<HandSeal> stance, HandSeal s, float control) {
+        return 1f + SLOT_CAP * Math.max(0f, slots(stance, s, control) - 1f);
+    }
+
+    public static float slotPower(List<HandSeal> stance, HandSeal s, float control) {
+        return 1f + SLOT_POWER * Math.max(0f, slots(stance, s, control) - 1f);
+    }
+
+    /** Сила всех печатей от порции: самая малая порция — слабее, самая большая — сильнее (Access.portion). */
+    public static float portionPower(CastState st, ChakraData c) {
+        return Access.portion(st.portion, c.control());
+    }
+
+    /** Расход стойки от порции: растёт быстрее силы, чтобы средние положения были выгодны. */
+    public static float portionSpend(CastState st, ChakraData c) {
+        return (float) Math.pow(portionPower(st, c), SPEND_POW);
+    }
 
     /** Пружина за тик (StanceEffects.tick): во время вливания — SPRING, потом плавно к 1 за SPRING_BACK тиков. */
     public static void springTick(CastState st) {
@@ -160,7 +192,7 @@ public final class Stance {
             case SNAKE -> Limbs.legCapacity(c.control()) / 2f;
             default -> Limbs.capacity(c.control());
         };
-        return legacy(s) ? base : base * (1f + REPEAT_CAP * Math.max(0, weight(stance, s) - 1));
+        return stance.contains(s) ? base * slotCap(stance, s, c.control()) : base;
     }
 
     /** Рана точки печати: 0 — цела, 1 — печать выключена, пока не заживёт (раны 12 точек, StancePoints). */
@@ -172,7 +204,7 @@ public final class Stance {
     public static float power(CastState st, ChakraData c, List<HandSeal> stance, HandSeal s) {
         float cap = capacity(c, stance, s);
         if (cap <= 0f) return 0f;
-        float p = Math.min(1f, charge(st, s) / cap) * (1f - wound(st, s));
+        float p = Math.min(1f, charge(st, s) / cap) * (1f - wound(st, s)) * slotPower(stance, s, c.control()) * portionPower(st, c);
         return Math.max(0f, p * (st.infusing ? SPRING : st.spring));
     }
 

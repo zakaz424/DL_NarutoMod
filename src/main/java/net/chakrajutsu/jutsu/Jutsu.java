@@ -49,6 +49,23 @@ public enum Jutsu {
         static final Object[] SUBSTITUTION = {HandSeal.RAM, HandSeal.BOAR, HandSeal.OX, HandSeal.DOG, HandSeal.SNAKE};
     }
 
+    /** Стихия техники: её надо выбрать на Alt перед впуском чакры (ServerConfig.elementMustMatch). NONE — техника без стихии. */
+    public net.chakrajutsu.chakra.Nature nature() {
+        return switch (this) {
+            case FIRE_FIREBALL -> net.chakrajutsu.chakra.Nature.FIRE;
+            case GREAT_BREAKTHROUGH -> net.chakrajutsu.chakra.Nature.WIND;
+            case EARTH_WALL -> net.chakrajutsu.chakra.Nature.EARTH;
+            case LIGHTNING_STRIKE -> net.chakrajutsu.chakra.Nature.LIGHTNING;
+            case HIDING_MIST -> net.chakrajutsu.chakra.Nature.WATER;
+            default -> net.chakrajutsu.chakra.Nature.NONE;
+        };
+    }
+
+    /** Подходит ли выбранная стихия: у техники без стихии — любая. */
+    public boolean natureFits(net.chakrajutsu.chakra.Nature chosen) {
+        return nature() == net.chakrajutsu.chakra.Nature.NONE || nature() == chosen;
+    }
+
     /** Множитель интеллекта (геном) для N. Пока у всех 1.0. */
     public static final float INTELLIGENCE_MULTIPLIER = 1.0f;
 

@@ -12,16 +12,20 @@ import net.chakrajutsu.network.NaturePayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Колесо стихий на левом Alt (План 0.9.0, этап 7): природу чакры выбираешь до того, как вливать чакру. Держишь Alt — колесо, ведёшь мышью,
- * отпускаешь — выбрано. Пять стихий по кругу (каждая сильнее следующей), в центре — обычная чакра. Закрытые стихии тусклые, навёл на
- * закрытую — красная, не выбирается. Выбранная обведена зелёным кольцом. Как и колесо печатей — слой интерфейса: камера стоит, мышь
- * водит виртуальный курсор, ходить можно. Пока выбор ни на что не влияет (что стихия меняет в технике и оружии — потом).
+ * Колесо стихий на левом Alt (План 0.9.0, этап 7): природу чакры выбираешь до того, как вливать чакру. Флик-меню (хозяин 23.12): зажал Alt,
+ * коротко дёрнул мышью в сторону стихии, отпустил — выбрана стихия по направлению рывка (NatureWheelFlick), точно наводить не надо. Сдвиг
+ * меньше порога — выбор не меняется; флик к закрытой мигает красным и выбор не меняет. К обычной чакре флика нет (все пять сторон заняты):
+ * её выбирают двойным коротким Alt без сдвига. Пять стихий по кругу, сверху по часовой (каждая сильнее следующей), обычная чакра — в центре.
+ * Выбранная обведена зелёным, та, куда флик, — янтарным. Камера, пока колесо открыто, стоит; ходить можно.
  */
 public final class NatureWheel {
     /** Пять стихий по кругу, начиная сверху, по часовой: огонь, ветер, молния, земля, вода. */
     private static final Nature[] AROUND = {Nature.FIRE, Nature.WIND, Nature.LIGHTNING, Nature.EARTH, Nature.WATER};
     /** Радиус круга стихий и метки в пикселях интерфейса; ближе CENTER (доля радиуса) к середине — обычная чакра. */
     private static final float RADIUS = 58f, MARK = 12f, HEX = 24f, CENTER = 0.45f, CURSOR_LIMIT = 1.3f;
+    /** Красное мигание отказа. */
+    private static long refusedAt;
+    private static Nature refused = Nature.NONE;
 
     private static boolean active;
     private static long openedAt;
@@ -40,12 +44,30 @@ public final class NatureWheel {
         originY = mc.mouseHandler.ypos();
         vx = vy = 0;
         hovered = Nature.selected(ClientState.nature);
+        flicked = false;
+        refused = Nature.NONE;
+    }
+
+    private static boolean flicked;
+    private static long lastTap;
+    /** Два коротких Alt без сдвига за это время — обычная чакра. */
+    static final long DOUBLE_TAP_MS = 350;
+
+    /** Куда указывает флик со сдвигом (dx, dy) в пикселях экрана: null — сдвиг меньше NatureWheelFlick.FLICK. Сверху по часовой, как AROUND. */
+    static Nature flick(double dx, double dy) {
+        return NatureWheelFlick.at(dx, dy);
     }
 
     /** Отпустил Alt: открытая стихия выбирается, закрытая — нет. */
     static void finish() {
         if (!active) return;
         active = false;
+        long now = Util.getMillis();
+        // Двойной Alt без сдвига — обычная чакра (к ней флика нет: все пять сторон заняты стихиями).
+        if (!flicked && now - openedAt < DOUBLE_TAP_MS) {
+            if (now - lastTap < DOUBLE_TAP_MS) hovered = Nature.NONE;
+            lastTap = now;
+        } else lastTap = 0;
         if (Nature.isOpen(Nature.open(ClientState.nature), hovered) && hovered != Nature.selected(ClientState.nature)) {
             PacketDistributor.sendToServer(new NaturePayload(hovered.ordinal()));
             ClientState.nature = Nature.choose(ClientState.nature, hovered); // сразу, не дожидаясь сервера
@@ -60,24 +82,26 @@ public final class NatureWheel {
 
     private static void updateCursor(Minecraft mc) {
         double scale = mc.getWindow().getGuiScale();
-        double nx = (mc.mouseHandler.xpos() - originX) / scale / RADIUS, ny = (mc.mouseHandler.ypos() - originY) / scale / RADIUS;
-        double r = Math.sqrt(nx * nx + ny * ny);
-        if (r > CURSOR_LIMIT) {
-            double k = CURSOR_LIMIT / r;
-            nx *= k;
-            ny *= k;
-            originX = mc.mouseHandler.xpos() - nx * RADIUS * scale;
-            originY = mc.mouseHandler.ypos() - ny * RADIUS * scale;
+        // Флик: направление по накопленному сдвигу мыши от места, где открыл. Набрал порог — стихия выбрана, дальше мышь можно не вести.
+        Nature f = flick(mc.mouseHandler.xpos() - originX, mc.mouseHandler.ypos() - originY);
+        if (f != null) {
+            if (!flicked && !Nature.isOpen(Nature.open(ClientState.nature), f) && refused != f) {
+                refused = f;
+                refusedAt = Util.getMillis();
+            }
+            if (Nature.isOpen(Nature.open(ClientState.nature), f)) {
+                hovered = f;
+                flicked = true;
+            }
         }
-        vx = nx;
-        vy = ny;
-        if (r < CENTER) {
-            hovered = Nature.NONE;
-            return;
+        if (!flicked) hovered = Nature.selected(ClientState.nature);
+        double rx = (mc.mouseHandler.xpos() - originX) / scale / RADIUS, ry = (mc.mouseHandler.ypos() - originY) / scale / RADIUS;
+        double rr = Math.sqrt(rx * rx + ry * ry);
+        if (rr > CURSOR_LIMIT) {
+            originX = mc.mouseHandler.xpos() - rx * CURSOR_LIMIT / rr * RADIUS * scale;
+            originY = mc.mouseHandler.ypos() - ry * CURSOR_LIMIT / rr * RADIUS * scale;
         }
-        double step = Math.PI * 2 / AROUND.length, angle = Math.atan2(vy, vx) + Math.PI / 2 + step / 2;
-        angle = (angle % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-        hovered = AROUND[(int) (angle / step) % AROUND.length];
+        vx = vy = 0;
     }
 
     static void render(GuiGraphics g, DeltaTracker delta) {
@@ -104,7 +128,8 @@ public final class NatureWheel {
             double a = -Math.PI / 2 + i * Math.PI * 2 / AROUND.length;
             float x = i < 0 ? cx : cx + (float) Math.cos(a) * RADIUS, y = i < 0 ? cy : cy + (float) Math.sin(a) * RADIUS;
             boolean free = Nature.isOpen(open, n);
-            if (n == hovered) HudStyle.ring(ink, x, y, HEX * 1.25f, HudStyle.rgb(free ? HudStyle.AMBER : HudStyle.RED), 0.85f * appear);
+            if (n == hovered && flicked) HudStyle.ring(ink, x, y, HEX * 1.25f, HudStyle.rgb(HudStyle.AMBER), 0.85f * appear);
+            if (n == refused && Util.getMillis() - refusedAt < 450) HudStyle.ring(ink, x, y, HEX * 1.25f, HudStyle.rgb(HudStyle.RED), 0.9f * appear);
             if (n == selected) HudStyle.ring(ink, x, y, HEX * 1.45f, HudStyle.rgb(HudStyle.GREEN), 0.9f * appear);
         }
         g.flush();
@@ -117,8 +142,6 @@ public final class NatureWheel {
             HudStyle.label(g, mc.font, n.displayName(), x, y, n == hovered ? HudStyle.TEXT_GOLD : HudStyle.TEXT, appear * (free ? 1f : 0.45f), now - openedAt);
         }
         HudStyle.label(g, mc.font, Component.translatable("hud.chakrajutsu.nature"), cx, cy - RADIUS - MARK - 22f, HudStyle.TEXT_CHAKRA, appear, now - openedAt);
-        // Виртуальный курсор.
-        HudStyle.point(ink, cx + (float) vx * RADIUS, cy + (float) vy * RADIUS, 2.5f, HudStyle.rgb(HudStyle.CHAKRA_LIGHT), -1, 0f, 0.8f * appear, false);
         g.flush();
     }
 

@@ -198,8 +198,15 @@ public final class ClientEvents {
         } else if (chakra || SealWheel.active()) {
             altUsed = true;
         } else if (!altUsed) {
-            if (altAt == 0) altAt = now;
-            else if (now - altAt >= NATURE_DELAY_MS) {
+            if (altAt == 0) {
+                altAt = now;
+                if (!ClientState.legacyKeys) {
+                    NatureWheel.open();
+                    altUsed = true;
+                }
+            }
+            // Без старых клавиш Alt + R нет — колесо открывается сразу; со старыми ждёт NATURE_DELAY_MS, чтобы Alt + R успел.
+            else if (!ClientState.legacyKeys || now - altAt >= NATURE_DELAY_MS) {
                 NatureWheel.open();
                 altUsed = true;
             }
@@ -272,6 +279,13 @@ public final class ClientEvents {
             // Если ПКМ уже держит печать концентрации (колесо открыто поверх неё — медитация), колесо не закрываем.
             if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal()
                     && !net.chakrajutsu.jutsu.HandStrike.weapon(Minecraft.getInstance().player).isEmpty()) {
+                if (!ClientState.legacyKeys && !StanceMove.has(net.chakrajutsu.jutsu.HandSeal.MONKEY)) {
+                    // Оружие заряжает только Обезьяна в стойке: без неё — подсказка, а колесо остаётся открытым.
+                    Minecraft.getInstance().player.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.no_monkey"), true);
+                    event.setCanceled(true);
+                    event.setSwingHand(false);
+                    return;
+                }
                 // ПКМ на Обезьяне с оружием в руке: колесо закрывается без печатей, пока держишь ПКМ — чакра течёт в оружие.
                 SealWheel.cancel();
                 ClientState.handFocusing = true;

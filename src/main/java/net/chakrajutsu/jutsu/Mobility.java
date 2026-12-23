@@ -192,12 +192,8 @@ public final class Mobility {
             if (!fills(p, chakra, st, stance, s, stands)) continue;
             float share = net.chakrajutsu.chakra.Stance.weight(stance, s) / (float) total;
             float r = (s == HandSeal.TIGER || s == HandSeal.HORSE ? legFill(p, chakra, st) : rate * (1f - net.chakrajutsu.chakra.Stance.wound(st, s))) * share;
-            // Обезьяна с оружием в руке наполняет оружие (как печать руки до 0.9), с пустой рукой — ладонь.
-            net.minecraft.world.item.ItemStack weapon = s == HandSeal.MONKEY ? HandStrike.weapon(p) : net.minecraft.world.item.ItemStack.EMPTY;
-            if (!weapon.isEmpty() && st.weaponStack != weapon) {
-                st.weapon = 0f;
-                st.weaponStack = weapon;
-            }
+            // R на Обезьяне наполняет только ладонь, даже с оружием в руке (хозяин 23.12): оружие — только ПКМ на Обезьяне в колесе.
+            net.minecraft.world.item.ItemStack weapon = net.minecraft.world.item.ItemStack.EMPTY;
             float room = net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - (weapon.isEmpty() ? net.chakrajutsu.chakra.Stance.charge(st, s) : st.weapon);
             float cost = net.chakrajutsu.chakra.Stance.cost(s);
             float got = chakra.drainSpirit(Math.max(0f, Math.min(r * (s == HandSeal.MONKEY ? Taijutsu.armFill(st) : 1f), room)) * cost) / cost;
@@ -215,7 +211,7 @@ public final class Mobility {
     private static boolean fills(ServerPlayer p, ChakraData chakra, CastState st, java.util.List<HandSeal> stance, HandSeal s, boolean stands) {
         if (s == HandSeal.HORSE && stance.contains(HandSeal.TIGER)) return false; // одни ноги: с Тигром их наполняет он, Лошадь не удваивает поток
         return stance.contains(s) && (stands || net.chakrajutsu.chakra.Stance.air(s)) && net.chakrajutsu.chakra.Stance.wound(st, s) < 1f
-                && (s == HandSeal.MONKEY && !HandStrike.weapon(p).isEmpty() ? st.weapon : net.chakrajutsu.chakra.Stance.charge(st, s))
+                && net.chakrajutsu.chakra.Stance.charge(st, s)
                 < net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - 0.01f;
     }
 
@@ -285,7 +281,8 @@ public final class Mobility {
         // Без старых клавиш ладонь и оружие наполняет только Обезьяна в стойке (fillStance), печать руки на ЛКМ не льёт.
         // ПКМ на Обезьяне в колесе с оружием в руке (этап 4) льёт в оружие и без старых клавиш; в голую ладонь — только старые клавиши.
         boolean legacy = net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys();
-        boolean pours = st.handCharging && !st.infusing && !st.charging && (legacy || !weapon.isEmpty()), arms = pours && !weapon.isEmpty();
+        // ПКМ на Обезьяне льёт в оружие, только если Обезьяна в стойке (без старых клавиш); иначе клиент показывает «нет Обезьяны в стойке».
+        boolean pours = st.handCharging && !st.infusing && !st.charging && (legacy || !weapon.isEmpty() && monkeyStance(p)), arms = pours && !weapon.isEmpty();
         // Обезьяна в стойке держит заряд оружия, пока оно в руке: кунай не гаснет сразу, а утекает, как ладонь.
         boolean monkey = !weapon.isEmpty() && st.weaponStack == weapon && !defaultStance(p) && StanceServer.stance(p).contains(HandSeal.MONKEY);
         // Обезьяна держит на Shift за стену и потолок, пока в ладони есть чакра: полной хватает на два обычных зацепа (ловкость и сила продлевают).
@@ -295,6 +292,7 @@ public final class Mobility {
             st.weapon = 0f;
             st.weaponStack = weapon;
         }
+        if (arms) st.weaponNature = StanceServer.nature(p); // оружие берёт стихию, выбранную сейчас на Alt
         if (pours) {
             float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Rank.along(net.chakrajutsu.chakra.Rank.meditationScale(chakra.handFocus()), HAND_RATE)
                     * Taijutsu.armFill(st);
@@ -316,8 +314,30 @@ public final class Mobility {
             int n = 1 + (int) (held / 15f);
             // Заряжено оружие — светится оно, а не только ладонь.
             double along = st.weapon < st.hand ? 0.06 : 0.16;
-            CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, along, along, along, 0.004);
+            if (st.weapon >= st.hand && st.weaponNature != net.chakrajutsu.chakra.Nature.NONE) // оружие со стихией светится её цветом
+                CloneEcho.particles(p, natureDust(st.weaponNature), at.x, at.y, at.z, n + 1, along, along, along, 0.004);
+            else CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, along, along, along, 0.004);
         }
+    }
+
+    static boolean monkeyStance(ServerPlayer p) {
+        return StanceServer.stance(p).contains(HandSeal.MONKEY);
+    }
+
+    /** Цвет стихии (как шестиугольник в колесе стихий): оружие и брошенный кунай светятся им. */
+    public static int natureColor(net.chakrajutsu.chakra.Nature n) {
+        return switch (n) {
+            case FIRE -> 0xFF6A2A;
+            case WIND -> 0x7FE08A;
+            case LIGHTNING -> 0x9AD8FF;
+            case EARTH -> 0xC8913A;
+            case WATER -> 0x3E7BFF;
+            default -> 0x5AB4FF;
+        };
+    }
+
+    public static net.minecraft.core.particles.DustParticleOptions natureDust(net.chakrajutsu.chakra.Nature n) {
+        return new net.minecraft.core.particles.DustParticleOptions(Vec3.fromRGB24(natureColor(n)).toVector3f(), 1.1f);
     }
 
     /** За столько тиков гаснет полный заряд куная, когда печать отпустили. */

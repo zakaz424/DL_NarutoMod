@@ -163,8 +163,12 @@ public final class HandStrike {
             more = 0f;
         }
         shot.getPersistentData().putFloat(CHARGE, more);
-        shot.getPersistentData().putInt(NATURE, StanceEffects.nature(p).ordinal());
-        if (StanceEffects.nature(p) == net.chakrajutsu.chakra.Nature.WIND) shot.setDeltaMovement(shot.getDeltaMovement().scale(StanceEffects.throwNature(p)));
+        // Стихия — та, с которой оружие заряжали (ПКМ на Обезьяне); со старыми клавишами — выбранная сейчас.
+        net.chakrajutsu.chakra.Nature nature = st.weaponNature != net.chakrajutsu.chakra.Nature.NONE || !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()
+                ? st.weaponNature : StanceEffects.nature(p);
+        shot.getPersistentData().putInt(NATURE, nature.ordinal());
+        if (nature == net.chakrajutsu.chakra.Nature.WIND) shot.setDeltaMovement(shot.getDeltaMovement().scale(1f + StanceEffects.WIND_THROW));
+        st.weaponNature = net.chakrajutsu.chakra.Nature.NONE;
         st.weapon = 0f;
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.4f, 1.7f);
     }
@@ -174,7 +178,9 @@ public final class HandStrike {
     public static void onFly(EntityTickEvent.Post event) {
         if (!(event.getEntity() instanceof AbstractArrow shot) || !(shot.level() instanceof ServerLevel level)
                 || !shot.getPersistentData().contains(CHARGE) || shot.getDeltaMovement().lengthSqr() < 0.01) return;
-        level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), shot.getX(), shot.getY(), shot.getZ(), 4, 0.08, 0.08, 0.08, 0.01);
+        net.chakrajutsu.chakra.Nature n = net.chakrajutsu.chakra.Nature.byId(shot.getPersistentData().getInt(NATURE));
+        if (n != net.chakrajutsu.chakra.Nature.NONE) level.sendParticles(Mobility.natureDust(n), shot.getX(), shot.getY(), shot.getZ(), 5, 0.08, 0.08, 0.08, 0.01);
+        else level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), shot.getX(), shot.getY(), shot.getZ(), 4, 0.08, 0.08, 0.08, 0.01);
     }
 
     @SubscribeEvent

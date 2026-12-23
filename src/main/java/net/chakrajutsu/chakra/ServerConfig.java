@@ -16,6 +16,9 @@ public final class ServerConfig {
     private static final ModConfigSpec.BooleanValue LEGACY_CHARGE_KEYS = BUILDER
             .comment("Keep the old charge keys next to the stance: Shift + R fills the torso, Alt + chakra key fills the eyes, a held LMB in the seal wheel fills the hand. Off (0.9): Dog, Bird and Monkey in the stance do this, and R fills the stance; Tiger keeps the legs.")
             .translation("config.chakrajutsu.legacy_charge_keys").define("legacyChargeKeys", false);
+    private static final ModConfigSpec.BooleanValue ELEMENT_MUST_MATCH = BUILDER
+            .comment("A technique with a nature (fireball, great breakthrough, earth wall, lightning strike, hiding mist) needs that nature chosen on the left Alt before pouring chakra; otherwise it fizzles and half the chakra is lost.")
+            .translation("config.chakrajutsu.element_must_match").define("elementMustMatch", true);
     private static final ModConfigSpec SPEC = BUILDER.build();
 
     public static void register(ModContainer container) {
@@ -35,6 +38,11 @@ public final class ServerConfig {
     /** Старые клавиши заряда (Shift + R — туловище, Alt — глаза, ЛКМ в колесе — рука) рядом со стойкой; по умолчанию выключены (0.9: Собака, Птица, Обезьяна в стойке). */
     public static boolean legacyChargeKeys() {
         return SPEC.isLoaded() && LEGACY_CHARGE_KEYS.get();
+    }
+
+    /** Стихийной технике нужна выбранная на Alt та же стихия (хозяин 23.12); до загрузки мира — да. */
+    public static boolean elementMustMatch() {
+        return !SPEC.isLoaded() || ELEMENT_MUST_MATCH.get();
     }
 
     private ServerConfig() {}

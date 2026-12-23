@@ -76,10 +76,16 @@ public final class StanceEffects {
     static void tick(ServerPlayer p, ChakraData chakra, CastState st) {
         Stance.springTick(st);
         List<HandSeal> stance = stance(p);
+        float spend = Stance.portionSpend(st, chakra);
         for (HandSeal s : HandSeal.values()) {
-            if (Stance.legacy(s)) continue;
             float cap = Stance.capacity(chakra, stance, s);
-            float v = st.points[s.ordinal()];
+            // Держать стойку стоит чакры: каждая её точка тратит заряд по порции (R + колесо). Ноги (Тигр, Лошадь) тратятся движением.
+            float upkeep = stance.contains(s) && s != HandSeal.TIGER && s != HandSeal.HORSE ? cap * spend / Stance.UPKEEP_TICKS : 0f;
+            if (Stance.legacy(s)) {
+                if (upkeep > 0f) Stance.add(st, s, -Math.min(upkeep, Stance.charge(st, s)));
+                continue;
+            }
+            float v = st.points[s.ordinal()] - upkeep;
             if (!stance.contains(s)) v -= cap / LOST_TICKS;
             else if (!st.charging) v -= POINT_FADE;
             st.points[s.ordinal()] = Math.max(0f, Math.min(cap, v));

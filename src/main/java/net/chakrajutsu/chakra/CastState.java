@@ -34,6 +34,8 @@ public class CastState {
     /** Чакра в оружии — отдельный запас: та же печать с оружием в руке наполняет его, а не ладонь. Убрал это оружие из рук — она пропала. */
     public float weapon, sentWeapon;
     public net.minecraft.world.item.ItemStack weaponStack = net.minecraft.world.item.ItemStack.EMPTY;
+    /** Стихия, выбранная на Alt, когда оружие заряжали (ПКМ на Обезьяне): с ней оно и бьёт, и светится её цветом. */
+    public net.chakrajutsu.chakra.Nature weaponNature = net.chakrajutsu.chakra.Nature.NONE;
     /** Чакра в глазах (левый Alt + клавиша чакры) и течёт ли она туда сейчас. */
     public float eyes;
     public boolean eyesCharging;

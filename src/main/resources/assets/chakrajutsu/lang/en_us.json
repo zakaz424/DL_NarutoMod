@@ -1,4 +1,7 @@
 {
+  "msg.chakrajutsu.wrong_nature": "Wrong nature: this needs %s, choose it on the left Alt before pouring chakra",
+  "msg.chakrajutsu.no_monkey": "No Monkey in the stance: only it charges a weapon",
+  "config.chakrajutsu.element_must_match": "Nature techniques need that nature chosen",
   "hint.chakrajutsu.wheel_attack_stance": "Click: stance (Confrontation)",
   "hint.chakrajutsu.wheel_use_weapon": "Hold: chakra into the weapon",
   "genome.chakrajutsu.control.short": "Control",
