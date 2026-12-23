@@ -209,6 +209,13 @@ public final class BodyPose {
         return dx * dx + dz * dz > min * min;
     }
 
+    /** Куда смотрит «верх» своего тела сейчас (на полу — вверх, на стене — от стены): для тела от первого лица. */
+    static Vector3f selfUp() {
+        var p = net.minecraft.client.Minecraft.getInstance().player;
+        Blend b = p == null ? null : BLENDS.get(p.getId());
+        return b == null || b.upright() ? new Vector3f(0, 1, 0) : b.frame().transform(new Vector3f(0, 1, 0));
+    }
+
     private static Blend update(Player p) {
         Blend b = BLENDS.computeIfAbsent(p.getId(), k -> new Blend());
         long now = Util.getMillis();

@@ -316,6 +316,7 @@ public final class ShieldAura {
                 if (v == 0) continue;
                 float amount = (1 + (shroudAll >> 18 + r * 2 & 3)) / 4f; // толщина — от того, сколько чакры в точке
                 for (int part : where[r]) {
+                    if (FirstPersonBody.drawing && part == 0) continue;
                     shell(vc, part, amount, t, p.getId() * 13 + r);
                     if (v == 1 || v == 4) for (int i = 0; i < 2 + Math.round(4 * amount); i++) tongue(vc, p.getId() * 13 + r * 5 + part, i, t, 0.35f * amount, new int[]{part}, 0f);
                     shape(vc, p.getId() * 13 + r, part, v - 1, t, 0.4f + 0.6f * amount);
@@ -441,6 +442,7 @@ public final class ShieldAura {
          * движения. Толщина и яркость — от того, сколько чакры (amount 0…1). Цвет — цвет чакры, у всех стихий один.
          */
         private void shell(VertexConsumer vc, int part, float amount, float t, int seed) {
+            if (FirstPersonBody.drawing && part == 0) return; // от первого лица покров головы был бы прямо в камере
             float[] box = BOX[part];
             float out = 0.9f + 2.4f * amount, amp = 0.4f + 1.2f * amount, base = (0.07f + 0.13f * amount);
             int cells = 3;

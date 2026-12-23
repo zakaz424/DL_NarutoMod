@@ -1,4 +1,5 @@
 {
+  "config.chakrajutsu.first_person_body": "Своё тело от первого лица",
   "config.chakrajutsu.quake_min_fall": "Приземление с Быком: волна с такой высоты",
   "config.chakrajutsu.quake_radius": "Приземление с Быком: наибольший радиус волны",
   "config.chakrajutsu.quake_power": "Приземление с Быком: отброс в центре",
