@@ -136,6 +136,15 @@ public final class WallStep {
         return Math.toDegrees(Math.atan2(side, up)) >= net.chakrajutsu.chakra.ServerConfig.wallTurnAngle();
     }
 
+    /**
+     * Со стены на потолок (с 4 или 2 на 1) — только если путь заметно идёт вверх: не меньше wallTurnAngle от горизонтали, как порог 2 → 4 (хозяин 23.12, 0.9.0.7).
+     * Бег вдоль стены с Ctrl чуть приподнимает путь, и раньше под потолком персонаж сам лез на него.
+     */
+    public static boolean climbsUp(Vec3 move) {
+        double side = Math.sqrt(move.x * move.x + move.z * move.z);
+        return move.y > 0 && Math.toDegrees(Math.atan2(move.y, side)) >= net.chakrajutsu.chakra.ServerConfig.wallTurnAngle();
+    }
+
     /** Упёрся на стене в соседний блок сбоку: переход на его стену или null. */
     public static To inner(Entity e, int from, Vec3 move) {
         Vec3 flat = new Vec3(move.x, 0, move.z);

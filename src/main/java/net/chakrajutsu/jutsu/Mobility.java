@@ -98,6 +98,7 @@ public final class Mobility {
         StanceEffects.tick(p, chakra, st);
         Overload.tick(st); // отпустил R при полной стойке — перегруз спадает
         if (st.slideUntil != 0 && p.level().getGameTime() > st.slideUntil) slide(p, st, false);
+        if (st.wallSide != 0 || st.grabSide != 0) p.resetFallDistance(); // на стене, потолке и в зацепе падения нет — рывок с них считает его заново
         if (p.level().getGameTime() % 10 == 0) BodyStrength.apply(p);
         tickQuickCharge(p, chakra, st);
         // Вода и стены: при слабом контроле чакра утекает из ступней быстрее — и пока её доливаешь, тоже.
@@ -120,10 +121,6 @@ public final class Mobility {
             float cost = torso ? 1f : Limbs.LEG_COST;
             float got = chakra.drainChakra(Math.max(0f, Math.min(rate, room)) * cost, net.chakrajutsu.chakra.YinYang.MOVEMENT) / cost;
             if (torso) st.torso += got; else st.legs += got;
-            if (got > 0 && p.level().getGameTime() % 4 == 0) {
-                double y = torso ? p.getY() + 1.1 : p.getY() + 0.15;
-                CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), y, p.getZ(), 2, 0.25, 0.1, 0.25, 0.003);
-            }
         } else {
             if (st.waterWalking || snow) {
                 chakra.trainControl(0.0001f);
@@ -233,8 +230,7 @@ public final class Mobility {
             if (s == HandSeal.BIRD) chakra.trainArt(net.chakrajutsu.chakra.Art.SENSING, got * SENSING_FILL);
             any |= got > 0f;
         }
-        if (any && p.level().getGameTime() % 4 == 0)
-            CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.8, p.getZ(), 3, 0.3, 0.5, 0.3, 0.003);
+        // Без старых голубых частиц у тела (хозяин 23.12): наполнение видно на схеме точек и в свечении.
     }
 
     /** Течёт ли сейчас чакра в эту печать: она в стойке, не полна, не ранена насквозь, а в воздухе — только Тигр, Лошадь и Змея. */
@@ -316,7 +312,7 @@ public final class Mobility {
         boolean monkey = !weapon.isEmpty() && st.weaponStack == weapon && !defaultStance(p) && StanceServer.stance(p).contains(HandSeal.MONKEY);
         // Обезьяна держит на Shift за стену и потолок, пока в ладони есть чакра: полной хватает на два обычных зацепа (ловкость и сила продлевают).
         if (st.grabSide > 0 && StanceServer.stance(p).contains(HandSeal.MONKEY))
-            st.hand -= cap / (2f * net.chakrajutsu.chakra.Access.hangTicks(chakra.agility(), chakra.strength()));
+            st.hand -= cap * net.chakrajutsu.chakra.ServerConfig.monkeyHangCost() / (2f * net.chakrajutsu.chakra.Access.hangTicks(chakra.agility(), chakra.strength()));
         if (arms && st.weaponStack != weapon) { // взял заряжать другое, пока прежнее в другой руке
             st.weapon = 0f;
             st.weaponStack = weapon;
@@ -325,7 +321,9 @@ public final class Mobility {
         if (pours) {
             float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Rank.along(net.chakrajutsu.chakra.Rank.meditationScale(chakra.handFocus()), HAND_RATE)
                     * Taijutsu.armFill(st);
-            float got = chakra.drainChakra(Math.max(0f, Math.min(rate, cap - (arms ? st.weapon : st.hand))), net.chakrajutsu.chakra.YinYang.HAND);
+            // Заряжаешь кунай (оружие) — чакра сперва перетекает в него из ладони, ладонь пустеет (хозяин 23.12, 0.9.0.7); пуста — льётся из тела, как было.
+            float fromPalm = arms ? palmToWeapon(st, rate, cap) : 0f;
+            float got = chakra.drainChakra(Math.max(0f, Math.min(rate - fromPalm, cap - (arms ? st.weapon : st.hand))), net.chakrajutsu.chakra.YinYang.HAND);
             if (arms) st.weapon += got;
             else st.hand += got;
             chakra.addHandFocus(got);
@@ -361,6 +359,24 @@ public final class Mobility {
     /** Вместимость старой точки: со стойкой — по её местам (Stance.capacity), не меньше базовой. */
     static float vessel(ChakraData c, java.util.List<HandSeal> stance, HandSeal s, float base) {
         return !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && stance.contains(s) ? Math.max(base, net.chakrajutsu.chakra.Stance.capacity(c, stance, s)) : base;
+    }
+
+    /** Из ладони в оружие за тик: не больше rate и места в оружии. Сколько перетекло. */
+    public static float palmToWeapon(CastState st, float rate, float cap) {
+        float moved = Math.max(0f, Math.min(Math.min(rate, st.hand), cap - st.weapon));
+        st.hand -= moved;
+        st.weapon += moved;
+        return moved;
+    }
+
+    /** Рывок к кунаю по пути из ticks тиков начался сейчас: до прилёта и ещё 2 с после него падение не ранит. */
+    public static void kunaiFlight(CastState st, long now, float ticks) {
+        st.safeFallUntil = now + Math.max(0, Math.min(200, (int) ticks)) + 40;
+    }
+
+    /** Не ранит ли сейчас падение (рывок к кунаю). */
+    public static boolean safeFall(CastState st, long now) {
+        return now <= st.safeFallUntil;
     }
 
     static boolean monkeyStance(ServerPlayer p) {
@@ -544,6 +560,10 @@ public final class Mobility {
     public static void onFall(LivingFallEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         CastState st = p.getData(ModAttachments.CAST);
+        if (safeFall(st, p.level().getGameTime())) { // рывок к кунаю
+            event.setDistance(0f);
+            return;
+        }
         // Ударная волна Змеи и Быка — от всей высоты падения (с вершины прыжка), до того как отскок и гашение её срежут:
         // раньше отскок на чакре обнулял «падение» до высоты, откуда прыгнул, и волна не срабатывала почти никогда (хозяин 23.12).
         if (!net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) quake(p, st, event.getDistance());
@@ -716,6 +736,12 @@ public final class Mobility {
     public static void onBoost(ServerPlayer p, int kind, float used) {
         CastState st = p.getData(ModAttachments.CAST);
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.KUNAI_FLIGHT) {
+            // Рывок к кунаю (хозяин 23.12, 0.9.0.7): урона от падения не бывает — ни с земли, ни со стены, ни при прилёте ниже.
+            p.resetFallDistance();
+            kunaiFlight(st, p.level().getGameTime(), used);
+            return;
+        }
         if (st.faint) return;
         if (kind == net.chakrajutsu.network.MoveBoostPayload.MAGNET) {
             // Сошёл с края на бегу: тянет к земле, приземление мягче на несколько блоков.

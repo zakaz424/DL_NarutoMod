@@ -265,7 +265,8 @@ public final class ShieldAura {
 
     /** Чакра в ладони (Обезьяна, HandGlow). */
     static boolean handCharged(AbstractClientPlayer p) {
-        return has(p, BodyStatePayload.HAND);
+        // Кунай заряжен — светится он сам: перчатку поверх него не рисуем, слои не наслаиваются (хозяин 23.12, 0.9.0.7).
+        return has(p, BodyStatePayload.HAND) && ClientState.weaponGlow(p.getId()) == 0;
     }
 
     /** Секунды; начинаются заново раз в час, чтобы хватало точности. */

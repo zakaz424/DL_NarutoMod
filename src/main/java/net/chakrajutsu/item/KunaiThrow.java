@@ -101,7 +101,7 @@ public final class KunaiThrow {
         boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
         KunaiVolley.warnThrow(p);
         var chakra = p.getData(ModAttachments.CHAKRA);
-        float speed = KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()) * net.chakrajutsu.jutsu.StanceEffects.throwBoost(p), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
+        float speed = KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()) * net.chakrajutsu.jutsu.StanceEffects.throwBoost(p, !charged), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
         var used = stack.getItem();
         if (KunaiVolley.release(p, stack, speed, spread)) {
             p.awardStat(Stats.ITEM_USED.get(used));

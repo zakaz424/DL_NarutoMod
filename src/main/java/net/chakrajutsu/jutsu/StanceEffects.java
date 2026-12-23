@@ -201,8 +201,13 @@ public final class StanceEffects {
      * «чакра в руках должна тратиться от бросков куная»). Пустая ладонь — обычный бросок; «выплеснуть всё» — уходит весь заряд.
      */
     public static float throwBoost(ServerPlayer p) {
+        return throwBoost(p, true);
+    }
+
+    /** spend = false — кунай уже заряжен из ладони (ПКМ на Обезьяне): второй раз из неё не берём. */
+    public static float throwBoost(ServerPlayer p, boolean spend) {
         float mult = throwMult(p);
-        if (mult > 1f) Stance.spend(p.getData(ModAttachments.CAST), p.getData(ModAttachments.CHAKRA), HandSeal.MONKEY);
+        if (spend && mult > 1f) Stance.spend(p.getData(ModAttachments.CAST), p.getData(ModAttachments.CHAKRA), HandSeal.MONKEY);
         return mult;
     }
 

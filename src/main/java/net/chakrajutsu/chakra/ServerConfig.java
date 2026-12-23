@@ -122,6 +122,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.fill_pace_least").defineInRange("fillPaceLeast", 0.25, 0.01, 1.0);
     private static final ModConfigSpec.DoubleValue FILL_PACE_MOST = BUILDER.comment("Fastest pouring into the points, at the biggest portion (times the usual).")
             .translation("config.chakrajutsu.fill_pace_most").defineInRange("fillPaceMost", 2.0, 1.0, 10.0);
+    private static final ModConfigSpec.DoubleValue MONKEY_HANG_COST = BUILDER.comment("Monkey: share of the usual palm cost while hanging on a wall or ceiling on Shift (1 = as before 0.9.0.7, smaller = hangs longer).")
+            .translation("config.chakrajutsu.monkey_hang_cost").defineInRange("monkeyHangCost", 0.2, 0.01, 1.0);
     private static final ModConfigSpec.DoubleValue QUAKE_DAMAGE = BUILDER.comment("Snake + Ox landing: shockwave damage at the centre (less towards the edge; grows with the fall and the Ox charge).")
             .translation("config.chakrajutsu.quake_damage").defineInRange("quakeDamage", 8.0, 0.0, 200.0);
     private static final ModConfigSpec.DoubleValue QUAKE_MIN_FALL = BUILDER.comment("Snake + Ox landing: shockwave only from this many blocks above the safe fall.")
@@ -150,6 +152,7 @@ public final class ServerConfig {
     public static boolean fillByPortion() { return !SPEC.isLoaded() || FILL_BY_PORTION.get(); }
     public static double fillPaceLeast() { return SPEC.isLoaded() ? FILL_PACE_LEAST.get() : 0.25; }
     public static double fillPaceMost() { return SPEC.isLoaded() ? FILL_PACE_MOST.get() : 2.0; }
+    public static float monkeyHangCost() { return SPEC.isLoaded() ? (float) (double) MONKEY_HANG_COST.get() : 0.2f; }
     public static float wallTurnAngle() { return SPEC.isLoaded() ? (float) (double) WALL_TURN_ANGLE.get() : 60f; }
     public static float quakePower() { return num(QUAKE_POWER); }
     public static float anvilPerBlock() { return num(ANVIL_PER_BLOCK); }

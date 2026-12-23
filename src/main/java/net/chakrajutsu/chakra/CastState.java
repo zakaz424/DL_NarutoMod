@@ -111,6 +111,8 @@ public class CastState {
 
     // Усиленное движение: до какого тика смягчается падение и на сколько блоков.
     public long boostUntil;
+    /** До какого тика падение не ранит совсем: рывок к кунаю (0.9.0.7). */
+    public long safeFallUntil;
     public float boostSoften;
     /** Подкат: до какого тика держится поза SLIDING, если клиент не сказал встать (0 — не лежит); когда последний раз оттолкнулся от противника. */
     public long slideUntil, springAt;

@@ -773,7 +773,7 @@ public final class ClientMovement {
             wallFeedback(p, side, move.length() > 0.01);
             return;
         }
-        if (!keep && move.y > 0.01 && p.verticalCollision && !p.verticalCollisionBelow) {
+        if (!keep && move.y > 0.01 && WallStep.climbsUp(move) && p.verticalCollision && !p.verticalCollisionBelow) {
             // Дошёл по стене до потолка — переходит на него, вниз головой.
             Vec3 to = WallState.transition(p, p.position(), wallSide, WallState.CEILING);
             if (solidAbove(p, to) && p.level().noCollision(p, WallState.box(to, WallState.CEILING).deflate(0.01))) {

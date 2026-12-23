@@ -146,6 +146,8 @@ final class AimJump {
         sprinting = p.isSprinting();
         carry = carry(p, found);
         p.setDeltaMovement(found.path.get(1).subtract(p.position()));
+        if (kind == Kind.KUNAI) net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                new net.chakrajutsu.network.MoveBoostPayload(net.chakrajutsu.network.MoveBoostPayload.KUNAI_FLIGHT, found.path.size()));
         return found.chakra;
     }
 
