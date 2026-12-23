@@ -195,3 +195,16 @@ idea {
         downloadJavadoc = true
     }
 }
+// Архив сборок (хозяин 23.12): каждая сборка ложится в DL_NarutoMod/build/libs/<0.x>/, папка на минорную версию (0.8, 0.9 …).
+// clean стирает build, кроме этих папок архива. На GitHub (CI) архивной папки нет — там ничего не копируется.
+def archiveRoot = file("${rootDir}/../DL_NarutoMod/build/libs")
+tasks.register('archiveJar', Copy) {
+    onlyIf { archiveRoot.exists() && System.getenv('CI') == null }
+    from(tasks.named('jar'))
+    into(new File(archiveRoot, mod_version.tokenize('.').take(2).join('.')))
+}
+tasks.named('build') { finalizedBy 'archiveJar' }
+tasks.named('clean', Delete).configure {
+    it.delete.clear()
+    it.delete(fileTree(layout.buildDirectory) { exclude { e -> def s = e.relativePath.segments; s.length >= 3 && s[0] == 'libs' } })
+}
