@@ -28,7 +28,7 @@ def call(path: str, token: str, body: bytes | None = None, ctype: str | None = N
         with urllib.request.urlopen(urllib.request.Request(API + path, data=body, headers=headers), timeout=180) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
-        sys.exit(f"CurseForge answered {e.code}: {e.read().decode(errors='replace')[:1500]}")
+        sys.exit(f"::error::CurseForge answered {e.code}: {e.read().decode(errors='replace')[:1500]}")
 
 
 def main() -> None:
@@ -59,7 +59,7 @@ def main() -> None:
     if missing and not dry:
         sys.exit("Not set: " + ", ".join(missing))
     if missing:
-        print("Not set yet: " + ", ".join(missing))
+        print("::warning::Not set yet: " + ", ".join(missing))
     if project and not project.isdigit():
         sys.exit("CURSEFORGE_PROJECT_ID must be a number")
 
@@ -68,7 +68,7 @@ def main() -> None:
         unknown = [t for t in targets if t not in known]
         if unknown:
             sys.exit(f"CurseForge does not know: {', '.join(unknown)}")
-        print("Token accepted, all version names are known")
+        print(f"::notice::Token accepted, version names are known, project id {project or 'not set'}")
     if dry:
         print("DRY RUN: nothing uploaded")
         return
@@ -83,7 +83,7 @@ def main() -> None:
     ])
     # No retries: a lost answer does not mean a lost upload, and a second try could publish twice.
     answer = call(f"/projects/{project}/upload-file", token, body, f"multipart/form-data; boundary={boundary}")
-    print(f"Uploaded, CurseForge file id {answer.get('id')}")
+    print(f"::notice::Uploaded, CurseForge file id {answer.get('id')}")
 
 
 if __name__ == "__main__":
