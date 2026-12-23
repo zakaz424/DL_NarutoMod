@@ -45,6 +45,24 @@ final class SenseMarks {
         return (float) Math.max(real, LEAST / SCREEN * 2 * Math.tan(fov / 2) * dist);
     }
 
+    /** Дальность метки своего куная: обычное чутьё (или рывок к нему), а с чакрой в глазах — до kunaiMarkFar на полном заряде. */
+    static double kunaiRange(ThrownKunai k) {
+        var me = Minecraft.getInstance().player;
+        double base = ClientState.sense;
+        if (me != null) base = Math.max(base, KunaiMark.reach(me, k) + 2);
+        float eyes = Math.min(1f, ClientState.eyes / net.chakrajutsu.chakra.Limbs.hold(ClientState.control));
+        return Math.max(base, base + (ClientConfig.kunaiMarkFar() - base) * eyes);
+    }
+
+    /** Метка куная с чакрой: 0 — не видно; иначе ровная, тусклее лишь к краю дальности. */
+    static float kunaiMark(ThrownKunai k) {
+        if (k.trace() <= 0f || ClientState.eyes < Mobility.EYES_MIN) return 0f;
+        Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        double dist = Math.sqrt(cam.distanceToSqr(k.position())), range = kunaiRange(k);
+        if (dist > range) return 0f;
+        return (float) Math.min(1.0, 0.45 + 0.55 * (range - dist) / Math.max(8.0, range * 0.25));
+    }
+
     /** Насколько метка проявилась. */
     static float shown(double dist, boolean body) {
         float from = body ? BODY_FROM : KUNAI_FROM, full = body ? BODY_FULL : KUNAI_FULL;
@@ -67,7 +85,8 @@ final class SenseMarks {
             boolean body = e instanceof AbstractClientPlayer;
             Vec3 at;
             if (e instanceof ThrownKunai k) {
-                alpha = ShieldAura.sensedKunai(k);
+                // Метка куная с чакрой — всегда, пока он в дальности глаз (стоишь, бежишь, смотришь прямо), а не только когда ярко чуется.
+                alpha = kunaiMark(k);
                 at = k.getPosition(partial).add(0, 0.1, 0);
             } else if (e instanceof AbstractClientPlayer p) {
                 alpha = FlickerSmear.hides(p) ? 0f : ShieldAura.sensedBody(p);
@@ -76,7 +95,7 @@ final class SenseMarks {
             if (alpha <= 0f) continue;
             double dist = at.distanceTo(cam);
             // Метка куная тише: она лишь не даёт ему потеряться вдали; ярче — когда к нему сейчас привёл бы рывок.
-            alpha = shown(dist, body) * Math.min(1f, 0.55f + 0.45f * alpha);
+            alpha = body ? shown(dist, true) * Math.min(1f, 0.55f + 0.45f * alpha) : alpha * Math.max(0.6f, shown(dist, false));
             if (e instanceof ThrownKunai k && !AimJump.aimsAt(k)) alpha *= 0.75f;
             if (alpha < 0.02f) continue;
             if (mc.level.clip(new ClipContext(cam, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player)).getType() != HitResult.Type.MISS) alpha *= HIDDEN;

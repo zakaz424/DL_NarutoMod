@@ -1,4 +1,13 @@
 {
+  "config.chakrajutsu.aim_short": "Даль прицельных прыжка и рывка без Птицы (доля)",
+  "config.chakrajutsu.jump_aim_share": "Цена прыжка Shift к прицелу, доля от рывка",
+  "config.chakrajutsu.kunai_mark_far": "Дальность метки куная при полных глазах",
+  "config.chakrajutsu.wind_blade_min": "Клинок ветра: длина при нулевом контроле (блоки)",
+  "config.chakrajutsu.wind_blade_max": "Клинок ветра: длина у Бога (блоки)",
+  "config.chakrajutsu.wind_blade_grow": "Клинок ветра: рост в секунду (блоки)",
+  "config.chakrajutsu.wind_blade_cost": "Клинок ветра: чакры на блок",
+  "config.chakrajutsu.wind_blade_upkeep": "Клинок ветра: заряд куная в секунду на блок",
+  "config.chakrajutsu.wind_blade_damage": "Клинок ветра: прибавка урона на блок",
   "config.chakrajutsu.ram_return_seconds": "Баран: за сколько секунд полный заряд возвращается вдвое",
   "config.chakrajutsu.idle_leak": "Утечка точек стойки в покое (доля в секунду, у Бога нет)",
   "config.chakrajutsu.yang_run": "Рост ян за секунду бега",

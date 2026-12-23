@@ -33,8 +33,30 @@ public final class NatureAura {
 
     /** В руке игрока: at — где клинок, вдоль взгляда. */
     static void hand(ServerPlayer p, Nature n, Vec3 at, float strength) {
+        hand(p, n, at, strength, 0f);
+    }
+
+    /** blade — длина клинка ветра (WindBlade), 0 — без клинка. */
+    static void hand(ServerPlayer p, Nature n, Vec3 at, float strength, float blade) {
         Emit e = (type, pos, count, s, speed) -> CloneEcho.particles(p, type, pos.x, pos.y, pos.z, count, s.x, s.y, s.z, speed);
         draw(p.serverLevel(), e, n, at, p.getLookAngle(), strength, p.level().getGameTime(), false);
+        if (n == Nature.WIND && blade > 0.05f) bladeOf(e, at, p.getLookAngle(), blade, p.level().getGameTime());
+    }
+
+    /** Длинный клинок ветра от острия: узкий, полупрозрачный, сужается к концу, кромки мерцают. */
+    static void bladeOf(Emit e, Vec3 at, Vec3 dir, float length, long now) {
+        dir = dir.normalize();
+        Vec3 u = dir.cross(new Vec3(0, 1, 0));
+        u = u.lengthSqr() < 1.0e-6 ? new Vec3(1, 0, 0) : u.normalize();
+        java.util.Random r = new java.util.Random(now * 7 + 3);
+        int steps = Math.max(4, Math.round(length * 9));
+        for (int i = 0; i <= steps; i++) {
+            double s = 0.3 + length * i / steps, half = 0.07 * (1 - (double) i / (steps + 1)) + 0.01;
+            Vec3 mid = at.add(dir.scale(s));
+            e.at(dust(WIND, 0.3f), mid, 1, Vec3.ZERO, 0);
+            if (r.nextInt(3) != 0) e.at(dust(WIND, 0.4f), mid.add(u.scale(half)), 1, Vec3.ZERO, 0);
+            if (r.nextInt(3) != 0) e.at(dust(WIND, 0.4f), mid.subtract(u.scale(half)), 1, Vec3.ZERO, 0);
+        }
     }
 
     /** Брошенный кунай: dir — куда летит. */

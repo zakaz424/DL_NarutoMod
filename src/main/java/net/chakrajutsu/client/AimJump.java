@@ -124,8 +124,16 @@ final class AimJump {
      * Прыжок, рывок или отскок длиной reach со скоростью speed (блоков в тик) на цель под прицелом. Возвращает нужную
      * чакру или −1, если цели нет или до неё не долететь.
      */
+    /** Доля дальности прыжка и рывка к прицелу: без Птицы aimShort (конфиг), с полной Птицей — 1. */
+    static double sight() {
+        float bird = StanceMove.has(net.chakrajutsu.jutsu.HandSeal.BIRD) ? Math.min(1f, ClientState.pointFill[net.chakrajutsu.jutsu.HandSeal.BIRD.ordinal()]) : 0f;
+        double lo = net.chakrajutsu.chakra.ServerConfig.aimShort();
+        return lo + (1 - lo) * bird;
+    }
+
     static float start(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
-        if (!StanceMove.tiger()) return -1f; // прыжок на цель (уступ, стена, перекладина, кунай) — от Тигра
+        // Рывок на цель и к кунаю — от Тигра; прыжок Shift к призрачному прицелу — от Змеи (хозяин 23.12). Даль обоих растёт с Птицей (sight).
+        if (kind == Kind.JUMP ? !StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.SNAKE) : !StanceMove.tiger()) return -1f;
         Plan found = find(p, kind, legs, reach, speed);
         if (found == null) return -1f;
         found = astray(p, found, kind, legs);
@@ -182,6 +190,7 @@ final class AimJump {
             Plan kunai = toKunai(p, kind, legs, reach, speed);
             if (kunai != null || kind == Kind.KUNAI) return kunai;
         }
+        if (kind == Kind.JUMP || kind == Kind.DASH) reach *= sight(); // без Птицы — коротко, с полной — во всю даль
         double high = high(kind, legs, reach);
         Vec3 eye = p.getEyePosition();
         List<BlockPos> tried = new ArrayList<>();
@@ -310,7 +319,8 @@ final class AimJump {
         double far = Math.sqrt(h * h + Math.pow(Math.max(0, dy) / climb, 2));
         for (double apex = Math.max(dy, 0) + 0.2; apex <= high + 0.01; apex += 0.3) {
             double up = Math.sqrt(2 * apex / g), time = up + Math.sqrt(2 * (apex - dy) / g);
-            if (!dash && h > time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.swift())) continue; // с такой высоты не долететь — выше
+            // С такой высоты не долететь — выше. Прыжок к прицелу долетает и так далеко, как рывок Ctrl (reach), если она дана.
+            if (!dash && h > Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.swift()), reach)) continue;
             // Длина дуги — почти ломаная через верхнюю точку.
             double length = Math.hypot(h * up / time, apex) + Math.hypot(h * (1 - up / time), apex - dy);
             int n = (int) Math.ceil(dash ? Math.max(3, length / speed) : time);
@@ -325,8 +335,10 @@ final class AimJump {
                     path.add(new Vec3(Mth.lerp(s, from.x, to.x), y, Mth.lerp(s, from.z, to.z)));
                 }
                 if (!free(p, path)) continue;
+                // Прыжок дешевле рывка той же длины: доля jumpAimShare (конфиг) от его цены, но не меньше, чем стоит сама высота.
                 float need = dash ? (float) (legs * Math.min(1, far / reach))
-                        : Limbs.jumpLegs(apex - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.swift());
+                        : Math.max(Limbs.jumpLegs(apex - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.swift()),
+                                reach > 0 ? (float) (net.chakrajutsu.chakra.ServerConfig.jumpAimShare() * legs * Math.min(1, far / reach)) : 0f);
                 BlockPos at = BlockPos.containing(to.x, to.y - 0.01, to.z);
                 VoxelShape shape = shape(p, at);
                 if (shape.isEmpty()) shape = shape(p, at = at.below()); // забор выше своего блока

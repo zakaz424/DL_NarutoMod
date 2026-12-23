@@ -1,4 +1,13 @@
 {
+  "config.chakrajutsu.aim_short": "Aimed jump and dash reach without Bird (share)",
+  "config.chakrajutsu.jump_aim_share": "Aimed Shift jump price, share of the dash",
+  "config.chakrajutsu.kunai_mark_far": "Kunai mark range with full chakra in the eyes",
+  "config.chakrajutsu.wind_blade_min": "Wind blade: longest at zero control (blocks)",
+  "config.chakrajutsu.wind_blade_max": "Wind blade: longest for a God (blocks)",
+  "config.chakrajutsu.wind_blade_grow": "Wind blade: growth per second (blocks)",
+  "config.chakrajutsu.wind_blade_cost": "Wind blade: chakra per block",
+  "config.chakrajutsu.wind_blade_upkeep": "Wind blade: kunai charge per second per block",
+  "config.chakrajutsu.wind_blade_damage": "Wind blade: extra damage per block",
   "config.chakrajutsu.ram_return_seconds": "Ram: seconds to return a full charge twice over",
   "config.chakrajutsu.idle_leak": "Stance points leak at rest (share per second, none for a God)",
   "config.chakrajutsu.yang_run": "Yang growth per second of running",

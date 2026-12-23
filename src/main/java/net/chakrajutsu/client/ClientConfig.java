@@ -43,7 +43,10 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.enemy_blood_hex").define("enemyBloodHex", "730508", BloodColor::hex);
     private static final ModConfigSpec.BooleanValue THEIR_BLOOD = BUILDER.comment("Show every player's blood in the colour that player chose.")
             .translation("config.chakrajutsu.their_blood").define("theirBlood", false);
+    private static final ModConfigSpec.DoubleValue KUNAI_MARK_FAR = BUILDER.comment("How far (blocks) your own charged kunai mark is seen with full chakra in the eyes; with less, proportionally closer.")
+            .translation("config.chakrajutsu.kunai_mark_far").defineInRange("kunaiMarkFar", 128.0, 16.0, 256.0);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static double kunaiMarkFar() { return SPEC.isLoaded() ? KUNAI_MARK_FAR.get() : 128.0; }
 
     /** Что можно выключить на вкладке «Экран». */
     enum Switch {

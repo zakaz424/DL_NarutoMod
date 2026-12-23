@@ -40,6 +40,8 @@ public class CastState {
     public float overload;
     /** Баран (хозяин 23.12): сколько ещё вернётся в запас — вдвое больше влитого в его точку. Пробили точку или G — пропадает. Не сохраняется. */
     public float ramOwed;
+    /** Клинок ветра из куная: длина в блоках (WindBlade). Не сохраняется. */
+    public float windBlade;
     /** Заряд точек в конце прошлого тика стойки и накопленная работа точки (для уровня печати). Не сохраняется. */
     public final float[] lastCharge = new float[12], sealWork = new float[12];
     public boolean overloadPushed, overloadWarned;

@@ -145,8 +145,11 @@ public final class Mobility {
             if (legacy) st.torso -= 0.01f;
         }
 
-        tickHand(p, chakra, st, cap);
-        tickEyes(chakra, st, Limbs.eyeCapacity(chakra.control(), chakra.art(net.chakrajutsu.chakra.Art.SENSING)));
+        if (st.waterWalking && p.getPose() == net.minecraft.world.entity.Pose.SLIDING) WaterSlide.tick(p); // слайд по воде: волны и брызги видят все
+        // Места стойки увеличивают и старые точки (ноги, туловище, ладонь, глаза): держим заряд до их вместимости, а не до базовой.
+        java.util.List<HandSeal> held = StanceServer.stance(p);
+        tickHand(p, chakra, st, vessel(chakra, held, HandSeal.MONKEY, cap));
+        tickEyes(chakra, st, vessel(chakra, held, HandSeal.BIRD, Limbs.eyeCapacity(chakra.control(), chakra.art(net.chakrajutsu.chakra.Art.SENSING))));
         // На стене и на зацепе не падают: высота спуска по стене не копится в урон.
         if (st.wallWalking || st.grabSide > 0) p.resetFallDistance();
 
@@ -171,8 +174,8 @@ public final class Mobility {
             }
         }
 
-        st.legs = Math.max(0f, Math.min(legCap, st.legs));
-        st.torso = Math.max(0f, Math.min(cap, st.torso));
+        st.legs = Math.max(0f, Math.min(Math.max(vessel(chakra, held, HandSeal.TIGER, legCap), vessel(chakra, held, HandSeal.HORSE, legCap)), st.legs));
+        st.torso = Math.max(0f, Math.min(vessel(chakra, held, HandSeal.DOG, cap), st.torso));
         broadcastPose(p, st);
         broadcastBody(p, st);
     }
@@ -317,6 +320,7 @@ public final class Mobility {
         if (!arms) st.weapon -= legacy && st.weaponStack.getItem() instanceof net.chakrajutsu.item.KunaiItem && !monkey ? st.throwCharged ? 0f : cap / KUNAI_FADE : 0.005f;
         st.hand = Math.max(0f, Math.min(cap, st.hand));
         st.weapon = Math.max(0f, Math.min(cap, st.weapon));
+        WindBlade.tick(p, chakra, st, weapon, arms, cap); // полный кунай с ветром и ПКМ держат дальше — растёт клинок
         float held = Math.max(st.hand, st.weapon);
         long now = p.level().getGameTime();
         if (held > 0.5f && now % (st.handCharging ? 2 : 5) == 0) {
@@ -325,9 +329,14 @@ public final class Mobility {
             // Заряжено оружие — светится оно, а не только ладонь.
             double along = st.weapon < st.hand ? 0.06 : 0.16;
             if (st.weapon >= st.hand && st.weapon > 0.5f) // заряженное оружие: у каждой стихии своя форма и цвет
-                NatureAura.hand(p, st.weaponNature, at, st.weapon / Math.max(1f, cap));
+                NatureAura.hand(p, st.weaponNature, at, st.weapon / Math.max(1f, cap), st.windBlade);
             else CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, along, along, along, 0.004);
         }
+    }
+
+    /** Вместимость старой точки: со стойкой — по её местам (Stance.capacity), не меньше базовой. */
+    static float vessel(ChakraData c, java.util.List<HandSeal> stance, HandSeal s, float base) {
+        return !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && stance.contains(s) ? Math.max(base, net.chakrajutsu.chakra.Stance.capacity(c, stance, s)) : base;
     }
 
     static boolean monkeyStance(ServerPlayer p) {
@@ -365,8 +374,8 @@ public final class Mobility {
             float got = chakra.drainChakra(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - st.eyes)), net.chakrajutsu.chakra.YinYang.EYES);
             st.eyes += got;
             chakra.trainArt(net.chakrajutsu.chakra.Art.SENSING, got * SENSING_FILL);
-        } else {
-            st.eyes -= EYES_FADE;
+        } else if (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
+            st.eyes -= EYES_FADE; // новые точки: глаза — Птица, её слабая утечка в StanceEffects.tick
         }
         st.eyes = Math.max(0f, Math.min(cap, st.eyes));
     }
@@ -643,6 +652,18 @@ public final class Mobility {
             train(p, chakra, AGILITY_ROLL);
             return;
         }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.SNAKE_JUMP) { // прыжок к прицелу: платит Змея, ноги не трогает
+            int sn = HandSeal.SNAKE.ordinal();
+            float taken = Math.max(0f, Math.min(used, st.points[sn]));
+            st.points[sn] -= taken;
+            Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);
+            p.resetFallDistance();
+            st.boostSoften = (float) Limbs.jumpExtra(taken) + 1.5f;
+            st.boostUntil = p.level().getGameTime() + 100;
+            train(p, chakra, AGILITY_JUMP);
+            p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
+            return;
+        }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.SLIDE) {
             slide(p, st, used > 0);
             if (used > 0) train(p, chakra, AGILITY_ROLL);
@@ -864,6 +885,7 @@ public final class Mobility {
         st.weaponNature = net.chakrajutsu.chakra.Nature.NONE;
         st.overload = 0f;
         st.ramOwed = 0f; // невозвращённое Бараном пропадает
+        WindBlade.drop(p, st);
         java.util.Arrays.fill(st.lastCharge, 0f); // рассеянное — не работа печатей
         st.charging = false;
         if (st.prepared != null) {

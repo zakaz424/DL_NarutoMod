@@ -111,7 +111,7 @@ public final class StanceEffects {
             if (Stance.legacy(s)) {
                 // В покое — слабая утечка (у Бога шиноби нет). Ноги общие у Тигра и Лошади — течёт один раз.
                 boolean once = s != HandSeal.HORSE || !stance.contains(HandSeal.TIGER);
-                if (s != HandSeal.MONKEY && s != HandSeal.BIRD && once && stance.contains(s) && !st.charging && !ServerConfig.legacyChargeKeys())
+                if (s != HandSeal.MONKEY && once && stance.contains(s) && !st.charging && !ServerConfig.legacyChargeKeys())
                     upkeep += Stance.idleLeak(cap, chakra.control());
                 if (upkeep > 0f) Stance.add(st, s, -Math.min(upkeep, Stance.charge(st, s)));
                 continue;
@@ -171,7 +171,7 @@ public final class StanceEffects {
 
     /** Защитные печати: ждут удара и до него не тратят. */
     static boolean guards(HandSeal s) {
-        return s == HandSeal.OX || s == HandSeal.DOG || s == HandSeal.SNAKE;
+        return s == HandSeal.OX || s == HandSeal.DOG || s == HandSeal.SNAKE || s == HandSeal.BIRD; // Птица: глаза ждут, тратятся на чтение и рывок за спину
     }
 
     /** Множитель восстановления синей чакры (Баран). */

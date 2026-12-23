@@ -1399,7 +1399,12 @@ public final class ClientMovement {
         // Рывок с земли летит с разгоном — на цель под прицелом он считается так же, как в onJump.
         double far = ready && !up ? Rhythm.nextRamp(reach) : reach;
         int natural = Limbs.dashTicks(Limbs.dashLegs(legs, p.getArmorValue())), ticks = ready && !up ? Rhythm.nextRampTicks(far, natural) : natural;
-        AimJump.preview(p, (ready || rush || hook) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, far, ready ? far / ticks : speed);
+        if (up && !ClientState.legacyKeys && StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.SNAKE) && (p.onGround() || water) && wallSide < 0 && !SealWheel.active()) {
+            float snake = snakeLegs(); // прыжок к прицелу от Змеи: призрак — по её заряду и дали рывка
+            double jr = dashReach(p, Limbs.capacity(ClientState.control));
+            AimJump.preview(p, snake >= Limbs.BOOST_MIN, AimJump.Kind.JUMP, snake, jr, jr / Limbs.dashTicks(Limbs.dashLegs(snake, p.getArmorValue())));
+            ready = snake >= Limbs.BOOST_MIN;
+        } else AimJump.preview(p, (ready || rush || hook) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, far, ready ? far / ticks : speed);
         if ((rush || hook) && !ready && !enemy && !AimJump.active() && AimJump.goal() != null) ghost = new JumpPath.End(AimJump.goal(), true); // на лету — на кунае
         // Стоит с зажатым Shift или Ctrl: где окажется, если прыгнуть сейчас.
         if (ready && (up || !KunaiStance.guards(p)) && !Duel.active() && !Lotus.active()) {
@@ -1467,6 +1472,11 @@ public final class ClientMovement {
     }
 
     /** Дальность рывка с такой чакрой в ногах. */
+    /** Сколько чакры в Змее (для прыжка к прицелу): доля заряда × вместимость (половина ног). */
+    static float snakeLegs() {
+        return ClientState.pointFill[net.chakrajutsu.jutsu.HandSeal.SNAKE.ordinal()] * Limbs.legCapacity(ClientState.control) / 2f;
+    }
+
     static double dashReach(LocalPlayer p, float legs) {
         return dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * (p.isSprinting() ? 1.3 : 1.0);
     }
@@ -2419,9 +2429,13 @@ public final class ClientMovement {
         boolean air = !p.onGround() && !water && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && !held() && !p.onClimbable();
         if (!air) {
             if (rollPending && p.onGround() && inShift && !water && !p.isInWater()) startRoll(p);
+            else if (inShift && water && wasAir && !p.isInWater() && (lastFall >= ROLL_FALL || planned.horizontalDistance() >= ROLL_SPEED)) waterSlide(p);
             rollPending = false;
+            wasAir = false;
             return;
         }
+        wasAir = true;
+        lastFall = p.fallDistance;
         if (rollPending || !inShift || AimJump.active() || TargetDash.active() || AirCam.active(p) || ClientState.faint) return;
         Vec3 v = p.getDeltaMovement();
         if (p.fallDistance < ROLL_FALL && v.horizontalDistance() < ROLL_SPEED) return;
@@ -2429,6 +2443,24 @@ public final class ClientMovement {
         rollPending = true;
         p.resetFallDistance();
         PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.ROLL, 0f));
+    }
+
+    /** Приземлился на воду с Shift: вместо кувырка — слайд по поверхности, за спиной волны клином, из-под ног брызги веером (их рассылает сервер). */
+    private static boolean wasAir;
+    private static float lastFall;
+
+    private static void waterSlide(LocalPlayer p) {
+        Vec3 flat = new Vec3(planned.x, 0, planned.z);
+        double speed = Math.max(flat.length(), ROLL_SPEED);
+        slideDir = flat.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, p.getYRot()) : flat.normalize();
+        slideSpeed = Math.min(SLIDE_MOST, speed * SLIDE_BOOST);
+        slideLeft = SLIDE_TIME;
+        p.resetFallDistance();
+        Momentum.stop();
+        MoveAnim.play(MoveAnim.SLIDE);
+        p.setForcedPose(net.minecraft.world.entity.Pose.SLIDING);
+        PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.SLIDE, 1f));
+        p.playSound(SoundEvents.PLAYER_SPLASH_HIGH_SPEED, 0.6f, 1.1f);
     }
 
     private static void startRoll(LocalPlayer p) {
@@ -2457,7 +2489,7 @@ public final class ClientMovement {
             slideLeft--;
             slideSpeed *= roof ? SLIDE_ROOF_KEEP : SLIDE_KEEP;
             if (roof && slideLeft == 0) slideLeft = 1;
-            if (p.horizontalCollision || !p.onGround() && !roof || slideSpeed < SLIDE_END || water || p.isInWater() || held() || ClientState.faint) slideLeft = 0;
+            if (p.horizontalCollision || !p.onGround() && !water && !roof || slideSpeed < SLIDE_END || p.isInWater() || held() || ClientState.faint) slideLeft = 0;
             if (slideLeft > 0) {
                 Vec3 v = p.getDeltaMovement();
                 p.setDeltaMovement(slideDir.x * slideSpeed, v.y, slideDir.z * slideSpeed);
@@ -2465,7 +2497,7 @@ public final class ClientMovement {
             } else endSlide(p);
             return;
         }
-        if (!press || !p.onGround() || water || p.isInWater() || held() || !p.isSprinting() || strode < SLIDE_MIN || Duel.active() || ClientEvents.charging()
+        if (!press || !p.onGround() && !water || p.isInWater() || held() || !p.isSprinting() || strode < SLIDE_MIN || Duel.active() || ClientEvents.charging()
                 || AimJump.active() || TargetDash.active() || ClientState.faint || ClientState.horror) return;
         Vec3 flat = new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo);
         slideDir = flat.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, p.getYRot()) : flat.normalize();
@@ -2625,6 +2657,19 @@ public final class ClientMovement {
         var options = Minecraft.getInstance().options;
         boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
         float legs = part();
+        // Shift + прыжок к прицелу — от Змеи, платит она (хозяин 23.12); даль — как у рывка Ctrl, Птица растягивает её до полной.
+        if (up && !ClientState.legacyKeys && StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.SNAKE)) {
+            float snake = snakeLegs();
+            double reach = dashReach(p, Limbs.capacity(ClientState.control));
+            float aimed = snake >= Limbs.BOOST_MIN ? AimJump.start(p, AimJump.Kind.JUMP, snake, reach, reach / Limbs.dashTicks(Limbs.dashLegs(snake, p.getArmorValue()))) : -1f;
+            if (aimed >= 0) {
+                MoveAnim.play(MoveAnim.JUMP);
+                clearCorner(p);
+                water = false;
+                boost(p, MoveBoostPayload.SNAKE_JUMP, aimed);
+                return;
+            }
+        }
         if (!up && !dash || legs < Limbs.BOOST_MIN || !up && KunaiStance.guards(p)) { // в стойке с кунаем Ctrl+прыжок — обычный прыжок
             Rhythm.stop();
             return;
@@ -2633,12 +2678,6 @@ public final class ClientMovement {
             MoveAnim.play(MoveAnim.JUMP);
             clearCorner(p);
             double pace = Rhythm.chain();
-            float aimed = AimJump.start(p, AimJump.Kind.JUMP, legs, 0, 0);
-            if (aimed >= 0) {
-                water = false;
-                boost(p, MoveBoostPayload.JUMP, aimed);
-                return;
-            }
             leap(p, legs, pace);
         } else {
             boolean run = p.isSprinting();

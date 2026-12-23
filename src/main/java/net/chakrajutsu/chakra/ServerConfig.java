@@ -54,7 +54,31 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.yang_hit").defineInRange("yangHit", 0.05, 0.0, 100.0);
     private static final ModConfigSpec.DoubleValue YANG_HURT = BUILDER.comment("Yang (bodily) volume growth per point of damage taken.")
             .translation("config.chakrajutsu.yang_hurt").defineInRange("yangHurt", 0.02, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue WB_MIN = BUILDER.comment("Wind blade from a kunai: longest blade (blocks) at zero control.")
+            .translation("config.chakrajutsu.wind_blade_min").defineInRange("windBladeMin", 1.0, 0.0, 16.0);
+    private static final ModConfigSpec.DoubleValue WB_MAX = BUILDER.comment("Wind blade: longest blade (blocks) for a God of shinobi.")
+            .translation("config.chakrajutsu.wind_blade_max").defineInRange("windBladeMax", 3.0, 0.0, 16.0);
+    private static final ModConfigSpec.DoubleValue WB_GROW = BUILDER.comment("Wind blade: growth, blocks per second while pouring.")
+            .translation("config.chakrajutsu.wind_blade_grow").defineInRange("windBladeGrow", 1.0, 0.01, 16.0);
+    private static final ModConfigSpec.DoubleValue WB_COST = BUILDER.comment("Wind blade: chakra per block of blade grown.")
+            .translation("config.chakrajutsu.wind_blade_cost").defineInRange("windBladeCost", 20.0, 0.0, 1000.0);
+    private static final ModConfigSpec.DoubleValue WB_UPKEEP = BUILDER.comment("Wind blade: kunai charge spent per second per block of blade.")
+            .translation("config.chakrajutsu.wind_blade_upkeep").defineInRange("windBladeUpkeep", 1.0, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue WB_DAMAGE = BUILDER.comment("Wind blade: extra melee damage share per block of blade.")
+            .translation("config.chakrajutsu.wind_blade_damage").defineInRange("windBladeDamage", 0.35, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue JUMP_AIM_SHARE = BUILDER.comment("Shift jump to the ghost crosshair: share of the Ctrl dash price for the same distance.")
+            .translation("config.chakrajutsu.jump_aim_share").defineInRange("jumpAimShare", 0.5, 0.0, 2.0);
+    private static final ModConfigSpec.DoubleValue AIM_SHORT = BUILDER.comment("Aimed Shift jump (Snake) and Ctrl dash (Tiger): share of the full reach without Bird; a full Bird gives the whole reach.")
+            .translation("config.chakrajutsu.aim_short").defineInRange("aimShort", 0.4, 0.05, 1.0);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static float aimShort() { return num(AIM_SHORT); }
+    public static float jumpAimShare() { return SPEC.isLoaded() ? num(JUMP_AIM_SHARE) : 0.5f; }
+    public static float windBladeMin() { return num(WB_MIN); }
+    public static float windBladeMax() { return num(WB_MAX); }
+    public static float windBladeGrow() { return num(WB_GROW); }
+    public static float windBladeCost() { return num(WB_COST); }
+    public static float windBladeUpkeep() { return num(WB_UPKEEP); }
+    public static float windBladeDamage() { return num(WB_DAMAGE); }
     public static float yangRun() { return num(YANG_RUN); }
     public static float yangHit() { return num(YANG_HIT); }
     public static float yangHurt() { return num(YANG_HURT); }

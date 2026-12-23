@@ -169,6 +169,7 @@ public final class HandStrike {
         shot.getPersistentData().putInt(NATURE, nature.ordinal());
         if (nature == net.chakrajutsu.chakra.Nature.WIND) shot.setDeltaMovement(shot.getDeltaMovement().scale(1f + StanceEffects.WIND_THROW));
         st.weaponNature = net.chakrajutsu.chakra.Nature.NONE;
+        WindBlade.drop(p, st); // бросок: клинок рассеивается, кунай летит с обычным ветром
         st.weapon = 0f;
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.4f, 1.7f);
     }

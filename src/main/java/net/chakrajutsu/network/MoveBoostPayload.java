@@ -29,7 +29,9 @@ public record MoveBoostPayload(int kind, float used) implements CustomPacketPayl
             /** Отскок от противника в воздухе; used — id противника: его чуть толкает вниз. */
             SPRING = 14,
             /** Подкат на бегу: used 1 — лёг в позу SLIDING (хитбокс 0,6), 0 — встал. */
-            SLIDE = 15;
+            SLIDE = 15,
+            /** Прыжок Shift к прицелу от Змеи: платит её точка. */
+            SNAKE_JUMP = 16;
     public static final Type<MoveBoostPayload> TYPE = new Type<>(ChakraJutsuMod.id("move_boost"));
     public static final StreamCodec<ByteBuf, MoveBoostPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MoveBoostPayload::kind,
