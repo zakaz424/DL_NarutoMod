@@ -57,9 +57,11 @@ final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
         ShieldAura.kunai(kunai, ps, buffers);
         ps.scale(SIZE, SIZE, SIZE);
         ps.mulPose(Axis.ZP.rotationDegrees(-45f)); // на рисунке остриё смотрит вправо вверх
-        KunaiGlow.thrown = kunai.glow(); // свечение стихии на модели летящего куная
+        KunaiGlow.thrown = kunai.glow(); // чакра стихии на летящем и воткнутом кунае
+        KunaiGlow.flying = !kunai.stuck();
         items.renderStatic(kunai.shown(), ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, ps, buffers, kunai.level(), kunai.getId());
         KunaiGlow.thrown = 0;
+        KunaiGlow.flying = false;
         ps.popPose();
         super.render(kunai, yaw, partial, ps, buffers, light);
     }

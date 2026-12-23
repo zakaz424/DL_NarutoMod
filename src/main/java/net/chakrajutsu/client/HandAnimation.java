@@ -93,6 +93,11 @@ public final class HandAnimation {
     };
     private static final float[] shownWrist = new float[3];
 
+    /** Сгиб запястья в печати чакры в руке (градусы). */
+    static float[] focusWrist() {
+        return WRIST[HAND_FOCUS];
+    }
+
     /** Сторона стены, за которую игрок зацепился в воздухе, −1 — нет. */
     static int grabSide(AbstractClientPlayer p) {
         if (p == Minecraft.getInstance().player) return ClientMovement.grabSide();
@@ -135,7 +140,7 @@ public final class HandAnimation {
      * Какой рукой складывает печать на стене, потолке и в зацепе: 1 — правой, −1 — левой, 0 — стоит на земле, обеими. Ведущей, а если в зацепе
      * отвернулся от стены — той, что свободна: другая держится.
      */
-    private static int oneHand(AbstractClientPlayer p) {
+    static int oneHand(AbstractClientPlayer p) {
         int grab = grabSide(p);
         if (grab < 0 && net.chakrajutsu.chakra.WallState.side(p) < 0) return 0;
         float turn = grab >= 0 && grab != net.chakrajutsu.chakra.WallState.CEILING ? turned(p) : 0f;
@@ -271,6 +276,10 @@ public final class HandAnimation {
             float[] wrist = grips ? WRIST[GRAB] : shownWrist;
             arm.wrist(wrist[0] * rad, side * wrist[1] * rad, side * wrist[2] * rad);
             arm.render(ps, event.getMultiBufferSource(), skin, event.getPackedLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, sleeves);
+            if (!grips && side == (only == 0 ? 1 : only) && ShieldAura.handCharged(player)) {
+                arm.forearm().translateAndRotate(ps);
+                HandGlow.draw(event.getMultiBufferSource().getBuffer(ShieldAura.AURA), ps, side, slim, wrist, player, 0f, true);
+            }
             ps.popPose();
         }
     }

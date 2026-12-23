@@ -3,11 +3,25 @@
 ## 0.9.0.6-alpha
 
 **EN**
+- A thrown kunai faster than vanilla allows (Monkey with a portion above ×1, a charged weapon) now flies where you aim on screen too. Vanilla sends at most 3.9 blocks per tick on each axis, so the client drew the kunai along a clipped, bent path and the server then moved it into the target; now the full speed is sent separately.
+- Throwing a kunai with Monkey in the stance spends chakra from the palm: one portion by the slider (everything at "pour out all"). The speed-up follows what was in the palm; an empty palm gives a plain throw.
+- The portion slider also sets how fast R pours chakra into the points: above the usual portion faster (up to ×2), below it slower (down to ×0.25), the usual as before (server config: fillByPortion, fillPaceLeast, fillPaceMost).
+- One wheel click moves the slider exactly one step. Mice with smooth or high-resolution scrolling send several events (or a delta of 2) per click, and each moved the slider.
+- First person: the hands are seen folding God-level seals too (they are folded without hands, so before nothing was seen). Other players still do not see them.
+- Hanging on one hand: the hand holds one point on the wall and does not twist around itself; the body moves around it — right under the grip at 90°, half a shoulder width to the side at 180° (looks only, the hitbox stays).
+- Meditation help: a mouse cursor appears; pointing at a point of the big body scheme highlights it and its seal's line, pointing at a line highlights its point. Every seal's line now says where its point is.
 - Chakra shroud redrawn: blue chakra made of solid pixels with a bright rim and a stepped glow. The element is told by the shape, and only the accent is coloured: fire tongues, a water swirl, wind rings, thin lightning arcs, a stone shell that cracks with amber light. The shroud is carried by your real movement: it drifts sideways with a trail and torn-off pieces when you strafe and stretches like a candle flame when you run, jump or fall.
 - Charged kunai: a thin rim of chakra along the blade; from 80% charge it swells into a full sheath. Wind grows a blade from the tip, and a thrown kunai leaves a light trail.
 - Charged hand (Monkey): a chakra glove around the hand instead of a shroud on the whole body, in first and third person. The element is now visible on the hand.
 
 **RU**
+- Брошенный кунай быстрее, чем позволяет ваниль (Обезьяна с порцией выше ×1, заряженное оружие), теперь и на экране летит туда, куда целишься. Ваниль передаёт не больше 3,9 блока за тик по каждой оси, поэтому клиент рисовал кунай по урезанному, кривому пути, а сервер потом переставлял его в цель; теперь полная скорость передаётся отдельно.
+- Бросок куная с Обезьяной в стойке тратит чакру из ладони: одну порцию по ползунку (при «выплеснуть всё» — всё). Ускорение — по тому, что было в ладони; пустая ладонь — обычный бросок.
+- Ползунок порции задаёт и скорость вливания в точки на R: выше обычной — быстрее (до ×2), ниже — медленнее (до ×0,25), обычная — как было (серверный конфиг: fillByPortion, fillPaceLeast, fillPaceMost).
+- Один щелчок колеса двигает ползунок ровно на одно деление. Мыши с плавной или высокоточной прокруткой шлют на щелчок несколько событий (или delta 2), и каждое двигало ползунок.
+- Первое лицо: руки видно и при печатях уровня Бога (они складываются без рук, и раньше не было видно ничего). Другим игрокам они по-прежнему не видны.
+- Вис на одной руке: кисть держит одну точку на стене и не крутится вокруг себя; тело ходит вокруг неё — на 90° прямо под хватом, на 180° на полширины плеч вбок (только вид, хитбокс на месте).
+- Справка в медитации: появляется курсор; наводишь на точку крупной схемы тела — подсвечиваются она и строка её печати, наводишь на строку — её точка. В строке каждой печати теперь написано, где её точка.
 - Покров чакры нарисован заново: синяя чакра из сплошных пикселей со светлой кромкой и ступенчатым сиянием. Стихия видна по форме, цветной только акцент: язычки огня, завиток воды, кольца ветра, тонкие дуги молнии, каменная оболочка, которая лопается с янтарным светом. Покров сносит настоящим движением: при ходьбе вбок тянется след и отрываются куски, на бегу, в прыжке и падении чакра вытягивается, как пламя свечи.
 - Заряженный кунай: тонкая кромка чакры по лезвию, с 80% заряда она раздувается в полный чехол. У ветра из острия растёт клинок, за брошенным кунаем тянется светлый след.
 - Заряженная рука (Обезьяна): перчатка чакры вокруг кисти вместо покрова на всём теле, от первого и третьего лица. Теперь на руке видно стихию.
