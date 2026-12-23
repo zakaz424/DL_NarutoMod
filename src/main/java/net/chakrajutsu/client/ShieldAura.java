@@ -99,7 +99,7 @@ public final class ShieldAura {
 
     private static Vector3f moving(LivingEntity p) {
         float t = seconds(), x = (float) (p.getX() - p.xo), y = (float) (p.getY() - p.yo), z = (float) (p.getZ() - p.zo);
-        if (x * x + y * y + z * z > 9f) x = y = z = 0f; // перенёсся, а не пробежал
+        if (x * x + y * y + z * z > 64f) x = y = z = 0f; // быстрее 8 блоков за тик — перенёсся, а не разогнался (разгон доходит до 4,2)
         float[] v = MOVES.computeIfAbsent(p, k -> new float[4]);
         float k = Math.min(1f, Mth.clamp(t - v[3], 0f, 0.25f) * 9f);
         v[0] += (x - v[0]) * k;
