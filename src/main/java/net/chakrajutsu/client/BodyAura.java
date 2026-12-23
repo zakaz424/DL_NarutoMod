@@ -3,8 +3,10 @@ package net.chakrajutsu.client;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.chakrajutsu.client.ChakraPixels.Cache;
@@ -316,9 +318,9 @@ final class BodyAura {
 
     /**
      * Покров стихии e. feet и head — ступни и макушка в пространстве камеры, cameraUp — верх экрана; move — ход игрока (блоков за тик, сглажен);
-     * s — сила 0…1; far — игрок далеко: без второго слоя, внешнего ореола и искр.
+     * s — сила 0…1; far — игрок далеко: без второго слоя, внешнего ореола и искр; since — сколько секунд держит предельную скорость (меньше нуля — нет).
      */
-    static void draw(VertexConsumer vc, Vector3f feet, Vector3f head, Vector3f cameraUp, Vector3f move, int e, double s, boolean far, double t) {
+    static void draw(VertexConsumer vc, Vector3f feet, Vector3f head, Vector3f cameraUp, Vector3f move, int e, double s, boolean far, double t, double since) {
         if (feet.distance(head) < .1f) return;
         double speed = Math.sqrt(move.x * move.x + move.z * move.z + move.y * move.y * .5), run = clamp((speed - .21) / .07), walk = clamp(speed / .2);
         Vector3f back = new Vector3f(move).negate();
@@ -327,17 +329,17 @@ final class BodyAura {
         Plane plane = new Plane(feet, head, cameraUp, back, e, t);
         // Шаг поперёк взгляда сносит рисунок в своей плоскости, бег гнёт весь покров назад.
         double side = speed < .02 ? 0 : Math.max(-1, Math.min(1, move.dot(plane.right) / .2)) * (1 - run);
-        double b = .5 + .5 * s;
+        double gone = clamp((speed - .35) / .45), b = (.5 + .5 * s) * (1 - gone); // на скорости покров перетекает в комету
         int beat = floor(t * BEAT), str = round(s * 16), r = round(run * 8), v = round(side * 8);
         Shape shape = SHAPES.get(new Key(e, str, beat, r, v, false), BodyAura::build);
         int[] c = new int[CODES];
-        if (shape.trail != null) {
+        if (shape.trail != null && gone < 1) {
             c[1] = argb(.55 * b, MID);
             c[2] = argb(.36 * b, MID);
             c[3] = argb(.2 * b, MID);
             plane.sheet(vc, shape.trail, -7, 1, c);
         }
-        if (e != EARTH && !far) {
+        if (e != EARTH && !far && gone < 1) {
             c[FILL] = argb(.18 * b, DEEP);
             c[STEP] = c[EDGE] = argb(.2 * b, DEEP);
             c[RIM] = argb(.32 * b, MID);
@@ -356,12 +358,231 @@ final class BodyAura {
         c[HALO] = argb(.42 * b, MID);
         c[HALO + 1] = far ? 0 : argb(.3 * b, DEEP);
         c[HALO + 2] = far ? 0 : argb(.15 * b, DEEP);
-        if (e == EARTH) {
+        if (gone >= 1 || e == EARTH && gone > .5) {
+            // весь покров уже в комете
+        } else if (e == EARTH) {
             crack(vc, plane, shape.body, s, t, c);
             if (r > 4) fallen(vc, plane, s, floor(t * BEAT) / BEAT, c);
         } else plane.sheet(vc, shape.body, -5, 1, c);
         plane.lean = (float) (-side * 6);
         if (!far || e == BOLT) accent(vc, plane, e, s, t, r > 4);
+        double fast = clamp((speed - .4) / 2);
+        if (gone > 0) comet(vc, plane, feet, head, new Vector3f(move).negate().normalize(), e, s, gone, fast, clamp((speed - .9) / 2.6), t, since);
+        if (fast > 0) rush(vc, plane, move, e, s, fast, t);
+    }
+
+    // ------------------------------------------------------------------ скорость (хозяин 23.12: капля, на пределе пуля; Дизайн.md, «Чакра на скорости»)
+
+    /** Пиксельные полосы летят мимо тела назад: чем быстрее, тем их больше и они длиннее; каждая третья — цвета стихии. */
+    private static void rush(VertexConsumer vc, Plane p, Vector3f move, int e, double s, double fast, double t) {
+        Vector3f d = new Vector3f(move).negate().normalize(), mid = new Vector3f(p.feet).fma(17 * p.px, p.up), z = new Vector3f(mid).negate().normalize();
+        Vector3f side = new Vector3f(d).cross(z);
+        if (side.lengthSquared() < 1.0E-4f) side.set(p.up);
+        side.normalize();
+        Vector3f w = new Vector3f(d).cross(p.up);
+        if (w.lengthSquared() < .01f) w.set(p.right);
+        w.normalize();
+        Vector3f h = new Vector3f(w).cross(d).normalize();
+        int n = round(8 + 14 * fast);
+        for (int i = 0; i < n; i++) {
+            double c = t * (2.2 + 1.2 * hash(i, 1)) + hash(i, 2), f = c - Math.floor(c);
+            int q = floor(c);
+            double a = hash(i, q) * TAU, r = 9 + 8 * hash(i, q, 3), len = (8 + 34 * fast) * (.5 + .5 * hash(i, q, 4)) * Math.sin(Math.PI * Math.min(1, f + .15)), from = -10 + f * (30 + 40 * fast);
+            Vector3f o = new Vector3f(mid).fma((float) (Math.cos(a) * r) * p.px, w).fma((float) (Math.sin(a) * r * 1.35) * p.px, h), sd = new Vector3f(d).cross(new Vector3f(o).negate().normalize());
+            if (sd.lengthSquared() < 1.0E-4f) continue;
+            sd.normalize();
+            int rgb = i % 3 == 0 && e != CHAKRA ? HUE[e][1] : i % 2 == 0 ? HOT : MID;
+            double k = (.5 + .5 * s) * (1 - f * .6);
+            for (int x = 0; x < len; x++) {
+                double u = x / len;
+                int jag = e == BOLT ? Math.floorMod(x, 6) < 3 ? 0 : 1 : e == WATER ? round(Math.sin(x * .5 + q)) : e == EARTH ? x / 5 % 2 : 0;
+                if (from + x < 15 && Math.abs(new Vector3f(o).sub(mid).dot(side)) < 11 * p.px) continue; // не поверх лица и груди
+                strip(vc, p, o, d, sd, from + x, jag, 1, u < .3 && i % 2 == 0 ? 2 : 1, argb(k * (u < .4 ? .95 : u < .7 ? .6 : .3), rgb));
+            }
+        }
+    }
+
+    private record Speed(int e, int beat, int fast, int bullet) {}
+
+    private static final Cache<Speed, int[]> COMETS = new Cache<>(64);
+    /** Ступеней разгона: форма кометы считается заново только на новой ступени и на новом кадре анимации. */
+    private static final double STEPS = 32;
+
+    /** Длина кометы, с какого места она сужается в хвост. */
+    private static int length(double fast, double bullet) { return round(40 + 64 * fast + 22 * bullet); }
+    private static double taper(double bullet) { return 26 + 26 * bullet; }
+
+    /** Плоский рисунок кометы носом к y = 0: полосы одного цвета {x, y, длина, что}. */
+    private static int[] cometShape(Speed key) {
+        int e = key.e, n = length(key.fast / STEPS, key.bullet / STEPS);
+        double bullet = key.bullet / STEPS, tq = key.beat / (double) BEAT, from = taper(bullet), r = 17 + 23 * bullet;
+        Grid g = new Grid(72, 200, 36, 8);
+        for (int y = 0; y < n; y++) {
+            // Нос: круглый, а с разгоном — длинный и острый, как у пули.
+            double q = clamp((y - from) / (n - from)), sway = Math.sin(tq * 13 - y * .13) * 3 * q * (1 - .6 * bullet);
+            double nose = y < r ? Math.pow(1 - Math.pow(Math.max(0, (r - y - .5) / r), 2 - .3 * bullet), .5 + .32 * bullet) : 1;
+            double W = (17 - 2.5 * bullet) * nose * Math.pow(1 - q, .72 - .2 * bullet);
+            for (int m = -1; m <= 1; m += 2) {
+                double yy = e == EARTH ? y / 6 * 6 : y, wild = (wave(e, yy * .8 + (m > 0 ? 5 : 0) - tq * 30, 0) - .35) * (.15 * (1 - bullet) + .85 * Math.min(1, q * 3)) * (1 - .35 * bullet);
+                double full = e == EARTH && y > 6 ? W * (1 + .35 * wild) : W * (1 + .55 * wild) + (e == BOLT ? 2.2 * wild : 0);
+                boolean split = e == FIRE && q > .45;
+                double cutAt = 15 * Math.pow(.55, .72), part = (q - .45) / .55;
+                if (split) full = cutAt * 1.2;
+                for (int x = 0; x < full; x++) {
+                    if (split) { // хвост огня расходится на три языка
+                        double at1 = (m > 0 ? x : -x - 1) / cutAt, lick = Math.sin(tq * 9 - y * .2) * .12 * part;
+                        boolean in = false;
+                        for (int j = -1; j <= 1; j++) {
+                            double left = 1 - part / (j == 0 ? 1 : j < 0 ? .72 : .84);
+                            in |= left > 0 && Math.abs(at1 - j * (.6 + .15 * part) - lick) < .42 * Math.pow(left, .7);
+                        }
+                        if (!in) continue;
+                    }
+                    g.set(round(sway) + (m > 0 ? x : -x - 1), y, q > .5 ? STEP : FILL);
+                }
+            }
+        }
+        g.rim();
+        g.halo(3, -7);
+        return g.runs();
+    }
+
+    /**
+     * Чакра на скорости: весь игрок внутри одной кометы носом вперёд — на прыжке круглая капля, на пределе острая пуля.
+     * d — назад по ходу, k — насколько покров уже перетёк в неё, fast — разгон (длина хвоста), bullet — насколько она уже пуля.
+     */
+    private static void comet(VertexConsumer vc, Plane p, Vector3f feet, Vector3f head, Vector3f d, int e, double s, double k, double fast, double bullet, double t, double since) {
+        float px = p.px;
+        Speed key = new Speed(e, floor(t * BEAT), round(fast * STEPS), round(bullet * STEPS));
+        fast = key.fast / STEPS;
+        bullet = key.bullet / STEPS;
+        Vector3f at = new Vector3f(head).lerp(feet, .45f), z = new Vector3f(at).negate().normalize(), side = new Vector3f(d).cross(z);
+        if (side.lengthSquared() < .01f) side.set(p.right);
+        side.normalize();
+        at.fma((float) -(21 + 17 * bullet) * px, d).fma(-5 * px, z);
+        int n = length(fast, bullet);
+        double from = taper(bullet), turned = Math.abs(d.dot(z)), seen = 1 - .85 * turned * turned; // хвост в сторону глаза не закрывает игрока
+        double b = (.5 + .5 * s) * k;
+        int fill = mix(MID, DEEP, .45);
+        int[] rgb = new int[CODES];
+        double[] al = new double[CODES];
+        rgb[FILL] = fill; al[FILL] = .4;
+        rgb[STEP] = mix(fill, MID, .6); al[STEP] = .44;
+        rgb[RIM] = mix(MID, HOT, .6); al[RIM] = 1;
+        rgb[HALO] = MID; al[HALO] = .42;
+        rgb[HALO + 1] = DEEP; al[HALO + 1] = .3;
+        rgb[HALO + 2] = DEEP; al[HALO + 2] = .15;
+        if (turned > .5) ring(vc, p, new Vector3f(head).lerp(feet, .45f), z, e, b * clamp((turned - .5) / .35), 17 - 2.5 * bullet, floor(t * BEAT) / (double) BEAT);
+        if (since >= 0 && since < .22) { // вспышка: пуля на миг белеет
+            double flash = 1 - since / .22;
+            rgb[RIM] = mix(rgb[RIM], 0xFFFFFF, flash);
+            rgb[FILL] = mix(rgb[FILL], HOT, .75 * flash);
+            rgb[STEP] = mix(rgb[STEP], HOT, .75 * flash);
+            al[FILL] = al[STEP] = .44 + .25 * flash;
+            al[HALO] = .42 + .4 * flash;
+        }
+        if (since >= 0) shock(vc, p, at, side, d, z, b, since);
+        int[] r = COMETS.get(key, BodyAura::cometShape);
+        for (int i = 0; i < r.length; i += 4) {
+            int y = r[i + 1], v = r[i + 3];
+            double far = clamp((y - from) / (n - from));
+            int color = argb(al[v] * b * seen * (1 - .6 * Math.floor(far * 5) / 5), rgb[v]);
+            if (color >>> 24 >= 4) strip(vc, p, at, side, d, r[i], y, r[i + 2], 1, color);
+        }
+    }
+    /** Хлопок длится столько секунд, слабые дуги потом идут раз в EVERY секунд и живут LIFE. */
+    private static final double POP = .75, EVERY = 24 / 14.0, LIFE = .95;
+
+    /** Ударная волна: один сильный хлопок в миг выхода на предел, дальше редкие слабые дуги. Все расходятся от пули наружу. */
+    private static void shock(VertexConsumer vc, Plane p, Vector3f nose, Vector3f side, Vector3f d, Vector3f z, double b, double since) {
+        for (int i = 0; i < 2; i++) { // хлопок двойной: следом за толстой дугой тонкая
+            double f = (since - i * .1) / (POP - i * .1);
+            if (f >= 0 && f < 1) burst(vc, p, nose, side, d, z, f, i == 0 ? 36 : 22, i == 0 ? 6 : 2, b * (i == 0 ? 1 : .7));
+        }
+        if (since < POP) { // осколки света разлетаются от носа
+            double f = since / POP, out = 1 - Math.pow(1 - f, 2.5);
+            for (int i = 0; i < 22; i++) {
+                double turn = hash(i, 11) * TAU, r = 8 + (22 + 26 * hash(i, 12)) * out;
+                Vector3f v1 = new Vector3f(side).mul((float) Math.cos(turn)).fma((float) Math.sin(turn), new Vector3f(side).cross(d));
+                Vector3f o = new Vector3f(nose).fma((float) (6 + 30 * hash(i, 13) + 34 * f) * p.px, d);
+                for (int k = 0; k < (f < .5 ? 3 : 2); k++) {
+                    quadAt(vc, new Vector3f(o).fma((float) (r - k) * p.px, v1).fma(k * .8f * p.px, d), d, side, p.px * .55f, argb(b * (1 - f) * (1 - k * .25), i % 3 == 0 ? MID : HOT));
+                }
+            }
+        }
+        double calm = since - POP;
+        if (calm < 0) return;
+        double f = calm % EVERY / LIFE;
+        if (f < 1) burst(vc, p, nose, side, d, z, f, 15, 1, b * .42);
+    }
+
+    /** Одна волна: сбоку — дуги вдоль боков, вдоль взгляда — круг. f — возраст 0…1, reach — как далеко уйдёт, most — толщина в начале. */
+    private static void burst(VertexConsumer vc, Plane p, Vector3f nose, Vector3f side, Vector3f d, Vector3f z, double f, double reach, int most, double b) {
+        float px = p.px;
+        double turned = Math.abs(d.dot(z)), out = 1 - Math.pow(1 - f, 2.2), a = b * Math.min(1, .5 + f * 8) * Math.pow(1 - f, 1.2);
+        int rgb = f < .35 ? HOT : f < .7 ? mix(MID, HOT, .5) : MID, thick = Math.max(1, round(most * (1 - f)));
+        if (turned < .85) {
+            double off = 4 + reach * out, start = 2 + 16 * f, end = 18 + 12 * Math.min(1, most / 3.0) + (12 + reach) * out, was = -1;
+            for (int y = round(start); y < end; y++) {
+                double near = clamp((y - start * .6) / 40), x = 14.5 * Math.pow(1 - Math.pow(1 - near, 1.7), .82) + off * (.55 + .45 * clamp((y - start) / 14));
+                double tip = Math.min(1, Math.min(y - start + 1, end - y) / 7), fade = a * (tip < .34 ? .35 : tip < .7 ? .7 : 1) * (1 - turned);
+                int wide = Math.max(1, round(thick * Math.min(1, tip + .3))), x0 = round(was < 0 ? x : Math.min(was + 1, x)), x1 = round(x) + wide;
+                was = round(x);
+                for (int m = -1; m <= 1; m += 2) for (int k = x0; k < x1; k++) {
+                    quadAt(vc, new Vector3f(nose).fma(y * px, d).fma(m * (k + .5f) * px, side), d, side, px / 2, argb(fade, rgb));
+                }
+            }
+        }
+        double force = a * clamp((turned - .5) / .35);
+        if (force <= 0) return;
+        Vector3f o = new Vector3f(nose).fma((float) (16 + 20 * f) * px, d).fma(5 * px, z), tall = side, wide = new Vector3f(tall).cross(z).normalize();
+        Set<Long> cells = new HashSet<>();
+        for (int layer = 0; layer < thick * 2; layer++) {
+            double R = 16 + reach * .85 * out + layer * .5;
+            int m = round(TAU * R / .5);
+            for (int j = 0; j < m; j++) {
+                double turn = j / (double) m * TAU;
+                int x = floor(Math.cos(turn) * R), y = floor(Math.sin(turn) * R);
+                if (cells.add((long) x << 32 ^ y & 0xFFFFFFFFL)) quadAt(vc, new Vector3f(o).fma((x + .5f) * px, wide).fma((y + .5f) * px, tall), wide, tall, px * .5f, argb(force * .9, rgb));
+            }
+        }
+    }
+
+    private static void quadAt(VertexConsumer vc, Vector3f o, Vector3f right, Vector3f up, float half, int color) {
+        Vector3f q = new Vector3f();
+        vertex(vc, q.set(o).fma(-half, right).fma(half, up), color);
+        vertex(vc, q.set(o).fma(half, right).fma(half, up), color);
+        vertex(vc, q.set(o).fma(half, right).fma(-half, up), color);
+        vertex(vc, q.set(o).fma(-half, right).fma(-half, up), color);
+    }
+
+    /** Комета, летящая от глаза или в глаз: её сечение — круг с краем стихии вокруг игрока. */
+    private static void ring(VertexConsumer vc, Plane p, Vector3f o, Vector3f z, int e, double b, double radius, double t) {
+        Vector3f right = new Vector3f(p.up).cross(z).normalize(), up = new Vector3f(z).cross(right);
+        o.fma(-6 * p.px, z);
+        for (int y = -26; y < 26; y++) for (int x = -26; x < 26; x++) {
+            double far = Math.hypot(x + .5, y + .5), a = Math.atan2(y + .5, x + .5) / TAU + .5, R = radius;
+            switch (e) {
+                case BOLT -> { double f = a * 14 - Math.floor(a * 14); R += (f < .7 ? f / .7 : (1 - f) / .3) * (2 + 3 * hash(floor(a * 14), floor(t * 8))) - 1.5; }
+                case WATER -> R += 1.3 * Math.sin(a * TAU * 6 - t * 7);
+                case EARTH -> { double f = (a * 7 - Math.floor(a * 7) - .5) * TAU / 7; R = (radius + 1) * Math.cos(Math.PI / 7) / Math.cos(f); }
+                case FIRE -> { double f = a * 9 + t * 1.6; R += 2.6 * Math.pow(f - Math.floor(f), 1.5) - .6; }
+                case WIND -> { double f = a * 3 - t * 2.4; R += 2.4 * (f - Math.floor(f)) - .8; }
+                default -> R += .5 * Math.sin(a * TAU * 3 + t * 4);
+            }
+            double in = R - far;
+            int c = in < -3 ? 0 : in < -2 ? argb(.15 * b, DEEP) : in < -1 ? argb(.3 * b, DEEP) : in < 0 ? argb(.42 * b, MID) : in < 1.05 ? argb(b, mix(MID, HOT, .6)) : argb(.26 * b, mix(MID, DEEP, .45));
+            if (c != 0) strip(vc, p, o, right, up, x, y, 1, 1, c);
+        }
+    }
+
+    private static void strip(VertexConsumer vc, Plane p, Vector3f o, Vector3f d, Vector3f s, double x, double y, double w, double h, int color) {
+        Vector3f q = new Vector3f();
+        float x0 = (float) x * p.px, x1 = (float) (x + w) * p.px, y0 = (float) y * p.px, y1 = (float) (y + h) * p.px;
+        vertex(vc, q.set(o).fma(x0, d).fma(y1, s), color);
+        vertex(vc, q.set(o).fma(x1, d).fma(y1, s), color);
+        vertex(vc, q.set(o).fma(x1, d).fma(y0, s), color);
+        vertex(vc, q.set(o).fma(x0, d).fma(y0, s), color);
     }
 
     // ------------------------------------------------------------------ камень

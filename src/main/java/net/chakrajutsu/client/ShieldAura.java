@@ -100,13 +100,26 @@ public final class ShieldAura {
     private static Vector3f moving(LivingEntity p) {
         float t = seconds(), x = (float) (p.getX() - p.xo), y = (float) (p.getY() - p.yo), z = (float) (p.getZ() - p.zo);
         if (x * x + y * y + z * z > 64f) x = y = z = 0f; // быстрее 8 блоков за тик — перенёсся, а не разогнался (разгон доходит до 4,2)
-        float[] v = MOVES.computeIfAbsent(p, k -> new float[4]);
+        float[] v = MOVES.computeIfAbsent(p, k -> new float[5]);
         float k = Math.min(1f, Mth.clamp(t - v[3], 0f, 0.25f) * 9f);
         v[0] += (x - v[0]) * k;
         v[1] += (y - v[1]) * k;
         v[2] += (z - v[2]) * k;
         v[3] = t;
+        // Предельная скорость: v[4] — когда вышел на неё (0 — не вышел). Новый хлопок — только после сброса до темпа, иначе он бил бы подряд.
+        float speed = Mth.sqrt(v[0] * v[0] + v[2] * v[2] + v[1] * v[1] * 0.5f);
+        if (speed >= LIMIT && v[4] == 0f) v[4] = t;
+        else if (speed < LIMIT_RESET) v[4] = 0f;
         return new Vector3f(v[0], v[1], v[2]);
+    }
+
+    /** Блоков за тик: отсюда предельная скорость (хлопок и редкие дуги), ниже второй — хлопок снова наготове. */
+    private static final float LIMIT = 3.6f, LIMIT_RESET = 2.6f;
+
+    /** Сколько секунд он держит предельную скорость (для BodyAura.draw); меньше нуля — не держит. */
+    private static double limitSince(LivingEntity p) {
+        float[] v = MOVES.get(p);
+        return v == null || v[4] == 0f ? -1 : seconds() - v[4];
     }
 
     /** Что видит сенсорика: на виду и отдельно то, что за стеной (рисуется только там, где заслонено). */
@@ -426,7 +439,11 @@ public final class ShieldAura {
             boolean bent = p instanceof AbstractClientPlayer q && (KunaiStance.active(q) || BodyPose.sit(q) > 0f || HandAnimation.poseOf(q)[0] != 0);
             if (far < FAR) for (int i = 0; i < (bent ? 2 : BOX.length); i++) bodyLight(vc, i, 0.34f * (0.5f + 0.5f * most)); // согнутые руки и ноги рисует не модель
             Vector3f up = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
-            for (int k = 0; k < aura.length; k++) if (aura[k] > 0f) BodyAura.draw(vc, feet, crown, up, move, k, aura[k], far > FAR, t);
+            double since = limitSince(p); // ударная волна одна, сколько бы стихий ни было на теле
+            for (int k = 0; k < aura.length; k++) if (aura[k] > 0f) {
+                BodyAura.draw(vc, feet, crown, up, move, k, aura[k], far > FAR, t, since);
+                since = -1;
+            }
         }
 
         private final Vector3f[] corner = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};
