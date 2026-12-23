@@ -208,3 +208,22 @@ tasks.named('clean', Delete).configure {
     it.delete.clear()
     it.delete(fileTree(layout.buildDirectory) { exclude { e -> def s = e.relativePath.segments; s.length >= 3 && s[0] == 'libs' } })
 }
+// Тестовый профиль Modrinth (хозяин 23.12: «прошлые не убирай, а выключай»). Путь — в ~/.gradle/gradle.properties: testModsDir=…/mods.
+// Новая сборка кладётся туда, прочие chakrajutsu*.jar выключаются (.jar.disabled), другие моды не трогаются. На CI и без testModsDir — пропуск.
+tasks.register('installTestJar') {
+    def dir = providers.gradleProperty('testModsDir').orNull
+    def jarFile = tasks.named('jar').flatMap { it.archiveFile }
+    onlyIf { dir != null && new File(dir).isDirectory() && System.getenv('CI') == null }
+    doLast {
+        def mods = new File(dir)
+        def built = jarFile.get().asFile
+        mods.listFiles().findAll { it.name.startsWith('chakrajutsu') && it.name.endsWith('.jar') && it.name != built.name }.each { old ->
+            def off = new File(mods, old.name + '.disabled')
+            if (off.exists() || !old.renameTo(off)) logger.warn("Не выключил ${old.name}: игра открыта или такой .disabled уже есть")
+        }
+        def on = new File(mods, built.name)
+        try { java.nio.file.Files.copy(built.toPath(), on.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING) }
+        catch (Exception e) { logger.warn("Не положил ${built.name} в профиль: ${e.message}") }
+    }
+}
+tasks.named('build') { finalizedBy 'installTestJar' }
