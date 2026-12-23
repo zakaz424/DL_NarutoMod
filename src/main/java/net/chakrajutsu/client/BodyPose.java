@@ -233,6 +233,9 @@ public final class BodyPose {
      * Смена опоры (пол ↔ стена ↔ потолок ↔ соседняя грань): тело поворачивается кратчайшим путём, взгляд относительно тела
      * не меняется — камера поворачивается ровно на угол между гранями, и «вперёд» остаётся «вперёд».
      */
+    /** Следующий переход стена → потолок — изнутри угла (ClientMovement, дошёл по стене до потолка). */
+    static boolean innerCeiling;
+
     private static void change(Player p, Blend b, int was, int to) {
         int from = b.side;
         Quaternionf now = b.frame(), turned = b.wall.path().mul(new Quaternionf(now).conjugate()).normalize();
@@ -257,6 +260,10 @@ public final class BodyPose {
             float pitch = camActive ? localPitch : p.getXRot();
             // Пол ↔ потолок: наклон зеркалится (WallFrame.pitchAfter), чтобы смотреть туда же, куда до кувырка, — тоже по ходу поворота.
             lift = from < 0 && to >= 0 && to != WallState.CEILING ? Math.max(0f, -pitch) : WallFrame.pitchAfter(from, to, pitch) - pitch;
+            // Долез по стене до потолка (внутренний угол): тело откидывается на 90°, взгляд в мире остаётся прежним —
+            // смотрел на потолок, на который лезешь, и стоя на нём смотришь на него же (хозяин 23.12).
+            if (innerCeiling && from >= 0 && from != WallState.CEILING && to == WallState.CEILING) lift = Math.min(90f, pitch + 90f) - pitch;
+            innerCeiling = false;
             lifted = 0f;
         }
         if (was == to || was >= 0 && to >= 0 && was != WallState.CEILING && to != WallState.CEILING) {

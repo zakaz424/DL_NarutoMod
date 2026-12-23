@@ -126,7 +126,9 @@ public final class HandStrike {
         float k = net.chakrajutsu.chakra.Limbs.controlPower(p.getData(ModAttachments.CHAKRA).controlNow());
         float bonus = chakra * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(p.level());
         event.setAmount(event.getAmount() + bonus);
-        StanceEffects.hit(StanceEffects.nature(p), p, target, event, bonus); // стихия чакры в руке или оружии
+        // Стихия: заряженного оружия — его (ПКМ на Обезьяне), иначе — точки руки (BodyNature).
+        net.chakrajutsu.chakra.Nature hn = isWeapon(p.getMainHandItem()) && st.weaponNature != net.chakrajutsu.chakra.Nature.NONE ? st.weaponNature : StanceEffects.handNature(p);
+        StanceEffects.hit(hn, p, target, event, bonus);
         double dx = p.getX() - target.getX(), dz = p.getZ() - target.getZ();
         target.knockback((KNOCKBACK_BASE + chakra * KNOCKBACK_PER_CHAKRA) * k, dx, dz);
         ServerLevel level = p.serverLevel();

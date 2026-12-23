@@ -36,6 +36,16 @@ public class CastState {
     public net.minecraft.world.item.ItemStack weaponStack = net.minecraft.world.item.ItemStack.EMPTY;
     /** Стихия, выбранная на Alt, когда оружие заряжали (ПКМ на Обезьяне): с ней оно и бьёт, и светится её цветом. */
     public net.chakrajutsu.chakra.Nature weaponNature = net.chakrajutsu.chakra.Nature.NONE;
+    /** Стихия в каждой из 12 точек (BodyNature): какую выбрали на Alt, когда в неё лили чакру. */
+    public final net.chakrajutsu.chakra.Nature[] pointNature = filledNone();
+    /** Что последним ушло о покровах (ShroudPayload). */
+    public int sentShroud;
+
+    private static net.chakrajutsu.chakra.Nature[] filledNone() {
+        net.chakrajutsu.chakra.Nature[] a = new net.chakrajutsu.chakra.Nature[Stance.MAX];
+        java.util.Arrays.fill(a, net.chakrajutsu.chakra.Nature.NONE);
+        return a;
+    }
     /** Перегруз (Overload): сколько чакры перелито сверх полной стойки; лили ли в этот тик; предупреждён ли. Не сохраняется. */
     public float overload;
     /** Баран (хозяин 23.12): сколько ещё вернётся в запас — вдвое больше влитого в его точку. Пробили точку или G — пропадает. Не сохраняется. */

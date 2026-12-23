@@ -82,19 +82,29 @@ public final class WallStep {
      * перешагивает, а где край ведёт на боковую грань — идёт на неё (ClientMovement.turnEdge).
      */
     public static Vec3 keepOn(Entity e, Vec3 move) {
-        if (move.lengthSqr() < 1.0E-6 || ceilingAt(e, move) || !ceilingAt(e, Vec3.ZERO)) return move;
+        return keepOn(e, WallState.CEILING, move);
+    }
+
+    /**
+     * То же для любой грани (стена или потолок, хозяин 23.12): со стены уходят только по пробелу. Шаг за край, где перейти некуда,
+     * укорачивается — упирается, как присед на краю блока, и скользит вдоль края.
+     */
+    public static Vec3 keepOn(Entity e, int side, Vec3 move) {
+        if (move.lengthSqr() < 1.0E-6 || holds(e, side, move) || !holds(e, side, Vec3.ZERO)) return move;
         double len = move.length();
         Vec3 dir = move.scale(1 / len);
-        for (double d = len; d <= len + GAP; d += 0.05) if (ceilingAt(e, dir.scale(d))) return move; // ямка — перешагнёт
-        if (edgeFrom(e, move)) return move;
-        Vec3 x = new Vec3(move.x, 0, 0), z = new Vec3(0, 0, move.z), along = null;
-        if (Math.abs(move.x) > 1.0E-3 && ceilingAt(e, x)) along = x;
-        if (Math.abs(move.z) > 1.0E-3 && ceilingAt(e, z) && (along == null || Math.abs(move.z) > Math.abs(move.x))) along = z;
+        for (double d = len; d <= len + GAP; d += 0.05) if (holds(e, side, dir.scale(d))) return move; // ямка — перешагнёт
+        if (edgeFrom(e, side, move)) return move;
+        Vec3 along = null;
+        for (Direction.Axis axis : Direction.Axis.values()) {
+            Vec3 part = Vec3.ZERO.with(axis, move.get(axis));
+            if (Math.abs(move.get(axis)) > 1.0E-3 && holds(e, side, part) && (along == null || part.lengthSqr() > along.lengthSqr())) along = part;
+        }
         if (along != null) return along;
         double lo = 0, hi = 1;
         for (int i = 0; i < 8; i++) {
             double mid = (lo + hi) / 2;
-            if (ceilingAt(e, move.scale(mid))) lo = mid;
+            if (holds(e, side, move.scale(mid))) lo = mid;
             else hi = mid;
         }
         return move.scale(lo);
@@ -102,10 +112,15 @@ public final class WallStep {
 
     /** Найдётся ли переход через край потолка, если шагнуть на by (сам шаг не делается). */
     public static boolean edgeFrom(Entity e, Vec3 by) {
+        return edgeFrom(e, WallState.CEILING, by);
+    }
+
+    /** Найдётся ли переход через край грани side, если шагнуть на by (сам шаг не делается). */
+    public static boolean edgeFrom(Entity e, int side, Vec3 by) {
         double x = e.getX(), y = e.getY(), z = e.getZ();
         e.setPos(x + by.x, y + by.y, z + by.z);
         try {
-            return edge(e, WallState.CEILING, by) != null;
+            return edge(e, side, by) != null;
         } finally {
             e.setPos(x, y, z);
         }

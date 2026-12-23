@@ -693,7 +693,7 @@ public final class ClientMovement {
             detach(p, p.getDeltaMovement().add(out.scale(0.15)));
             return;
         }
-        if (!net.chakrajutsu.chakra.Access.wallSteady(ClientState.control)
+        if (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && !net.chakrajutsu.chakra.Access.wallSteady(ClientState.control)
                 && ++wallTicks > net.chakrajutsu.chakra.Access.wallHold(ClientState.control, ClientState.concentration)) {
             slip(p, out);
             return;
@@ -740,8 +740,10 @@ public final class ClientMovement {
             if (!ceilingAt(p)) {
                 if (turnEdge(p, wallSide, way(p, move))) return;
                 if (!WallStep.gap(p, wallSide)) {
-                    detach(p, move.scale(0.6)); // потолок кончился — падение
-                    wallCooldown = 10;
+                    // Потолок кончился, а перейти некуда: стоит у края (уходят только по пробелу, хозяин 23.12).
+                    p.setDeltaMovement(new Vec3(0, 0.02, 0));
+                    p.resetFallDistance();
+                    wall = true;
                     return;
                 }
             }
@@ -767,16 +769,25 @@ public final class ClientMovement {
             // Дошёл по стене до потолка — переходит на него, вниз головой.
             Vec3 to = WallState.transition(p, p.position(), wallSide, WallState.CEILING);
             if (solidAbove(p, to) && p.level().noCollision(p, WallState.box(to, WallState.CEILING).deflate(0.01))) {
+                BodyPose.innerCeiling = true;
                 attach(p, WallState.CEILING);
                 p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
                 return;
             }
         }
+        if (!net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) move = WallStep.keepOn(p, wallSide, move); // у края — упирается, а не сходит
         if (turnInner(p, move)) return;
         if (!wallAt(p, side)) {
             if (turnEdge(p, wallSide, way(p, move))) return;
             if (!WallStep.gap(p, wallSide)) { // ямку в блок шириной перешагивает
-                // Дальше идти некуда (на новой грани не хватает места): наверху — запрыгнуть на край, иначе — падение.
+                // Дальше идти некуда (на новой грани не хватает места). Со Змеёй — стоит у края, уходят только по пробелу (хозяин 23.12);
+                // по старым ключам — наверху запрыгнуть на край, иначе падение.
+                if (!net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
+                    p.setDeltaMovement(out.scale(-0.02));
+                    p.resetFallDistance();
+                    wall = true;
+                    return;
+                }
                 detach(p, move.y > 0.01 ? out.scale(-0.25).add(0, 0.45, 0) : p.getDeltaMovement());
                 wallCooldown = 10;
                 return;
@@ -863,11 +874,24 @@ public final class ClientMovement {
     /** Идёт по верху блока после стены. true — перешёл через край на другую стену. */
     private static boolean tickCrest(LocalPlayer p, boolean jump, float legs) {
         if (!crest) return false;
-        if (jump || inShift || p.isSprinting() || held() || dashLeft > 0 || water || p.isInWater() || p.isInLava() || legs < Limbs.WALL_MIN) {
+        if (jump || inShift || held() || dashLeft > 0 || water || p.isInWater() || p.isInLava() || legs < Limbs.WALL_MIN
+                || p.isSprinting() && ServerConfig_legacy()) {
             crest = false;
             return false;
         }
-        if (p.onGround()) return false;
+        if (p.onGround()) {
+            // Сошёл со стены на уступ и упёрся в следующую стену, не отпуская движение: сразу на неё, и на бегу (хозяин 23.12).
+            Vec3 way = new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo);
+            if (p.horizontalCollision && (inForward != 0 || inStrafe != 0) && surfaceLegs() >= Limbs.WALL_MIN) {
+                Direction d = way.lengthSqr() > 1.0E-5 ? Direction.getNearest(way.x, 0, way.z) : p.getDirection();
+                if (tallWallAt(p, d) && roomOnWall(p, d)) {
+                    attach(p, d.get2DDataValue());
+                    p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
+                    return true;
+                }
+            }
+            return false;
+        }
         crest = false;
         return p.getDeltaMovement().y > -0.3 && turnEdge(p, -1, new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo));
     }
@@ -1781,6 +1805,10 @@ public final class ClientMovement {
             slipTicks = 0;
         }
         slipPress = press;
+    }
+
+    private static boolean ServerConfig_legacy() {
+        return net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys();
     }
 
     private static void detach(LocalPlayer p, Vec3 v) {

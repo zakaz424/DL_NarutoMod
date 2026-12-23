@@ -87,6 +87,18 @@ public final class ClientState {
 
     private static final java.util.Map<Integer, Integer> BODY = new java.util.HashMap<>();
 
+    private static final java.util.Map<Integer, Integer> SHROUD = new java.util.HashMap<>();
+
+    /** Покровы игрока по областям (BodyNature.packed). */
+    public static void setShroud(int entityId, int packed) {
+        if (packed == 0) SHROUD.remove(entityId);
+        else SHROUD.put(entityId, packed);
+    }
+
+    public static int shroud(int entityId) {
+        return SHROUD.getOrDefault(entityId, 0);
+    }
+
     public static void setBody(int entityId, int flags) {
         if (flags == 0) BODY.remove(entityId);
         else BODY.put(entityId, flags);

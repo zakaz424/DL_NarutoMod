@@ -1,4 +1,12 @@
 {
+  "config.chakrajutsu.fall_snake_share": "Fall taken by Snake alone (share)",
+  "config.chakrajutsu.fall_ox_share": "Fall taken by Snake with Ox (share)",
+  "config.chakrajutsu.fall_ox_cost": "Snake fall price with Ox (times)",
+  "config.chakrajutsu.fall_dog_cost": "Snake fall price with Dog (times)",
+  "config.chakrajutsu.nature_upkeep": "Nature in a point: chakra per second",
+  "config.chakrajutsu.nature_swim": "Water in the legs: extra swim speed",
+  "config.chakrajutsu.nature_jump": "Wind in the legs: extra jump",
+  "config.chakrajutsu.nature_speed": "Lightning in the legs: extra speed",
   "config.chakrajutsu.aim_short": "Aimed jump and dash reach without Bird (share)",
   "config.chakrajutsu.jump_aim_share": "Aimed Shift jump price, share of the dash",
   "config.chakrajutsu.kunai_mark_far": "Kunai mark range with full chakra in the eyes",

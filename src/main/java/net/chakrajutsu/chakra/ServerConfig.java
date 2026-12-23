@@ -70,7 +70,31 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.jump_aim_share").defineInRange("jumpAimShare", 0.5, 0.0, 2.0);
     private static final ModConfigSpec.DoubleValue AIM_SHORT = BUILDER.comment("Aimed Shift jump (Snake) and Ctrl dash (Tiger): share of the full reach without Bird; a full Bird gives the whole reach.")
             .translation("config.chakrajutsu.aim_short").defineInRange("aimShort", 0.4, 0.05, 1.0);
+    private static final ModConfigSpec.DoubleValue FALL_SNAKE = BUILDER.comment("Fall: share of the fall a charged Snake takes alone.")
+            .translation("config.chakrajutsu.fall_snake_share").defineInRange("fallSnakeShare", 0.5, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue FALL_OX = BUILDER.comment("Fall: share Snake together with Ox takes.")
+            .translation("config.chakrajutsu.fall_ox_share").defineInRange("fallOxShare", 0.95, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue FALL_OX_COST = BUILDER.comment("Fall: Snake price per block with Ox (times the plain price).")
+            .translation("config.chakrajutsu.fall_ox_cost").defineInRange("fallOxCost", 2.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue FALL_DOG_COST = BUILDER.comment("Fall: Snake price per block with Dog (times the plain price); the rest hits the Dog shield.")
+            .translation("config.chakrajutsu.fall_dog_cost").defineInRange("fallDogCost", 0.5, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue NATURE_UPKEEP = BUILDER.comment("Nature in body points: chakra per second the point spends while its effect works.")
+            .translation("config.chakrajutsu.nature_upkeep").defineInRange("natureUpkeep", 0.5, 0.0, 20.0);
+    private static final ModConfigSpec.DoubleValue NATURE_SWIM = BUILDER.comment("Water in the legs: extra swim speed (share).")
+            .translation("config.chakrajutsu.nature_swim").defineInRange("natureSwim", 0.6, 0.0, 5.0);
+    private static final ModConfigSpec.DoubleValue NATURE_JUMP = BUILDER.comment("Wind in the legs: extra jump strength.")
+            .translation("config.chakrajutsu.nature_jump").defineInRange("natureJump", 0.12, 0.0, 2.0);
+    private static final ModConfigSpec.DoubleValue NATURE_SPEED = BUILDER.comment("Lightning in the legs: extra movement speed (share).")
+            .translation("config.chakrajutsu.nature_speed").defineInRange("natureSpeed", 0.2, 0.0, 3.0);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static float natureUpkeep() { return num(NATURE_UPKEEP); }
+    public static float natureSwim() { return num(NATURE_SWIM); }
+    public static float natureJump() { return num(NATURE_JUMP); }
+    public static float natureSpeed() { return num(NATURE_SPEED); }
+    public static float fallSnakeShare() { return num(FALL_SNAKE); }
+    public static float fallOxShare() { return num(FALL_OX); }
+    public static float fallOxCost() { return num(FALL_OX_COST); }
+    public static float fallDogCost() { return num(FALL_DOG_COST); }
     public static float aimShort() { return num(AIM_SHORT); }
     public static float jumpAimShare() { return SPEC.isLoaded() ? num(JUMP_AIM_SHARE) : 0.5f; }
     public static float windBladeMin() { return num(WB_MIN); }

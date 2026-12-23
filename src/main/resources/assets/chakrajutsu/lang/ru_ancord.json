@@ -1,4 +1,12 @@
 {
+  "config.chakrajutsu.fall_snake_share": "Доля падения, которую гасит одна Змея",
+  "config.chakrajutsu.fall_ox_share": "Доля падения, которую гасят Змея и Бык",
+  "config.chakrajutsu.fall_ox_cost": "Цена гашения Змеи с Быком (во сколько раз)",
+  "config.chakrajutsu.fall_dog_cost": "Цена гашения Змеи с Собакой (во сколько раз)",
+  "config.chakrajutsu.nature_upkeep": "Стихия в точке: чакры в секунду",
+  "config.chakrajutsu.nature_swim": "Вода в ногах: прибавка к плаванию",
+  "config.chakrajutsu.nature_jump": "Ветер в ногах: прибавка к прыжку",
+  "config.chakrajutsu.nature_speed": "Молния в ногах: прибавка к скорости",
   "config.chakrajutsu.aim_short": "Даль прицельных прыжка и рывка без Птицы (доля)",
   "config.chakrajutsu.jump_aim_share": "Цена прыжка Shift к прицелу, доля от рывка",
   "config.chakrajutsu.kunai_mark_far": "Дальность метки куная при полных глазах",

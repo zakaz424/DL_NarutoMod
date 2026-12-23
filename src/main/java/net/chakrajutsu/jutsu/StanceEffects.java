@@ -94,6 +94,7 @@ public final class StanceEffects {
         Stance.springTick(st);
         List<HandSeal> stance = stance(p);
         ramReturn(chakra, st, stance);
+        BodyNature.tick(p, chakra, st, stance);
         // Что точки потратили с прошлого тика (рывки, удары, щит, уклонение, стены, глаза) — работа их печатей.
         for (HandSeal s : stance) {
             float drop = st.lastCharge[s.ordinal()] - Stance.charge(st, s);
@@ -307,6 +308,11 @@ public final class StanceEffects {
     /** Выбранная стихия игрока. */
     static Nature nature(ServerPlayer p) {
         return StanceServer.nature(p);
+    }
+
+    /** Стихия удара рукой: по точкам — та, что в Обезьяне (огонь в руке поджигает); по старым ключам — выбранная сейчас. */
+    static Nature handNature(ServerPlayer p) {
+        return ServerConfig.legacyChargeKeys() ? nature(p) : BodyNature.of(p.getData(ModAttachments.CAST), HandSeal.MONKEY);
     }
 
     /** Брошенный заряженный снаряд летит быстрее с ветром. */

@@ -210,6 +210,7 @@ public final class Mobility {
             float cost = net.chakrajutsu.chakra.Stance.cost(s);
             float got = chakra.drainChakra(Math.max(0f, Math.min(r * (s == HandSeal.MONKEY ? Taijutsu.armFill(st) : 1f), room)) * cost, net.chakrajutsu.chakra.YinYang.STANCE) / cost;
             if (weapon.isEmpty()) net.chakrajutsu.chakra.Stance.add(st, s, got);
+            if (got > 0f) BodyNature.poured(p, st, s); // точка берёт стихию, выбранную на Alt
             else st.weapon += got;
             if (s == HandSeal.MONKEY) chakra.addHandFocus(got);
             if (s == HandSeal.RAM) st.ramOwed += got * cost * StanceEffects.RAM_RETURN; // влил в Барана — вернётся вдвое
@@ -497,6 +498,7 @@ public final class Mobility {
             if (mode != 0) PacketDistributor.sendToPlayer(viewer, new HandPosePayload(target.getId(), mode, poseSeal(st)));
             int body = bodyFlags(target, st);
             if (body != 0) PacketDistributor.sendToPlayer(viewer, new BodyStatePayload(target.getId(), body));
+            if (st.sentShroud != 0) PacketDistributor.sendToPlayer(viewer, new net.chakrajutsu.network.ShroudPayload(target.getId(), st.sentShroud));
         }
     }
 
@@ -541,6 +543,10 @@ public final class Mobility {
      * Пустые ноги (меньше BOOST_MIN) не спасают: чакру надо успеть влить до приземления.
      */
     private static void absorbFall(ServerPlayer p, CastState st, LivingFallEvent event) {
+        if (!net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
+            snakeFall(p, st, event);
+            return;
+        }
         float safe = (float) p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
         float over = event.getDistance() - safe;
         if (over <= 0f || st.legs < Limbs.BOOST_MIN || st.faint || p.getAbilities().mayfly) return;
@@ -564,6 +570,44 @@ public final class Mobility {
                     n, 0.6, 0.05, 0.6, 0.1);
         }
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_LAND, SoundSource.PLAYERS, 0.5f + Math.min(0.6f, over / 30f), 0.8f);
+    }
+
+    /**
+     * Гашение падения стойкой (хозяин 23.12), вместо ног: Змея одна гасит часть удара (fallSnakeShare), тратя свой заряд за блок
+     * сверх безопасной высоты; со Змеёй Бык гасит почти всё (fallOxShare), но дорого, и приземление тяжёлое — пыль и ударная волна;
+     * со Змеёй Собака — дёшево (fallDogCost), а остаток принимает её щит (как любой урон телу). Бык и Собака без Змеи, Тигр и Лошадь
+     * падение не гасят. Перекат на Shift — бесплатный, как был.
+     */
+    static void snakeFall(ServerPlayer p, CastState st, LivingFallEvent event) {
+        float safe = (float) p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
+        float over = event.getDistance() - safe;
+        int sn = HandSeal.SNAKE.ordinal();
+        java.util.List<HandSeal> stance = StanceServer.stance(p);
+        if (over <= 0f || !stance.contains(HandSeal.SNAKE) || st.points[sn] < 0.5f || st.faint || p.getAbilities().mayfly) return;
+        ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        boolean ox = stance.contains(HandSeal.OX) && st.points[HandSeal.OX.ordinal()] > 0.5f, dog = !ox && stance.contains(HandSeal.DOG) && st.torso > 0.5f;
+        float share = ox ? net.chakrajutsu.chakra.ServerConfig.fallOxShare() : net.chakrajutsu.chakra.ServerConfig.fallSnakeShare();
+        float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
+        float perBlock = Math.max(0.05f, FALL_COST + (FALL_COST_MASTER - FALL_COST) * eff)
+                * (ox ? net.chakrajutsu.chakra.ServerConfig.fallOxCost() : dog ? net.chakrajutsu.chakra.ServerConfig.fallDogCost() : 1f);
+        float want = over * share, need = want * perBlock, got = Math.min(st.points[sn], need);
+        st.points[sn] -= got;
+        float saved = got / perBlock;
+        event.setDistance(safe + Math.max(0f, over - saved));
+        train(p, chakra, AGILITY_JUMP);
+        ServerLevel level = p.serverLevel();
+        int n = 8 + (int) Math.min(40f, saved * 2);
+        level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), n, 0.5, 0.05, 0.5, 0.05);
+        net.minecraft.world.level.block.state.BlockState ground = level.getBlockState(p.getOnPos());
+        if (ox && saved > 2f) { // тяжёлое приземление: пыль кольцом и ударная волна
+            for (int i = 0; i < 16; i++) {
+                double a = i * Math.PI / 8;
+                if (!ground.isAir()) level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground),
+                        p.getX() + Math.cos(a) * 0.8, p.getY() + 0.1, p.getZ() + Math.sin(a) * 0.8, 3, 0.1, 0.05, 0.1, 0.15);
+                level.sendParticles(ParticleTypes.CLOUD, p.getX() + Math.cos(a) * 1.2, p.getY() + 0.1, p.getZ() + Math.sin(a) * 1.2, 0, Math.cos(a), 0.02, Math.sin(a), 0.25);
+            }
+            level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 0.6f + Math.min(0.6f, over / 30f), 0.8f);
+        } else level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_LAND, SoundSource.PLAYERS, 0.5f, 0.9f);
     }
 
     /** Отпустил кнопку вливания без сложенной техники. Переборщил с чакрой на воде — отпрыгивает. */
@@ -739,7 +783,7 @@ public final class Mobility {
         float absorb = Math.min(event.getNewDamage() * GUARD_SHARE, st.torso / GUARD_COST);
         event.setNewDamage(event.getNewDamage() - absorb);
         st.torso = Math.max(0f, st.torso - absorb * GUARD_COST);
-        StanceEffects.thorns(p, src, absorb);
+        StanceEffects.thorns(p, src, absorb); BodyNature.fireShield(p, st, src, absorb);
         p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8 + (int) Math.min(20f, absorb * 2f), 0.4, 0.5, 0.4, 0.02);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.5f, 1.5f);
     }
@@ -883,6 +927,7 @@ public final class Mobility {
         st.legs = st.torso = st.hand = st.weapon = st.eyes = st.quickLegs = 0f;
         java.util.Arrays.fill(st.points, 0f);
         st.weaponNature = net.chakrajutsu.chakra.Nature.NONE;
+        BodyNature.clear(st);
         st.overload = 0f;
         st.ramOwed = 0f; // невозвращённое Бараном пропадает
         WindBlade.drop(p, st);

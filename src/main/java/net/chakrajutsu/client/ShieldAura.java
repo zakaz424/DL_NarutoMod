@@ -200,7 +200,9 @@ public final class ShieldAura {
     private static final Map<AbstractClientPlayer, float[]> SHOWN = new WeakHashMap<>();
 
     private static float strength(AbstractClientPlayer p) {
-        float want = p == Minecraft.getInstance().player ? (ClientState.torso < 1f ? 0f : Math.min(1f, ClientState.torso / full()))
+        // По точкам покров всего тела даёт Бык (хозяин 23.12), по старым ключам — чакра в туловище, как было.
+        float want = !ClientState.legacyKeys ? (ClientState.shroud(p.getId()) >> 15 & 7) / 7f
+                : p == Minecraft.getInstance().player ? (ClientState.torso < 1f ? 0f : Math.min(1f, ClientState.torso / full()))
                 : ((ClientState.body(p.getId()) >> BodyStatePayload.SHIELD_SHIFT) & BodyStatePayload.SHIELD_MAX) / (float) BodyStatePayload.SHIELD_MAX;
         float[] now = SHOWN.get(p);
         if (now == null) {
@@ -265,7 +267,8 @@ public final class ShieldAura {
             mist = whose != null && !drowned && MistClient.inMist(p);
             boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && has(whose, BodyStatePayload.LEGS);
             float seen = whose == null ? 0f : sensed(whose, Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.position())));
-            if (s <= 0f && !fist && !legs && seen <= 0f) return;
+            int shroud = whose == null || drowned || ClientState.legacyKeys ? 0 : ClientState.shroud(whose.getId()) & 0x7FFF;
+            if (s <= 0f && !fist && !legs && seen <= 0f && shroud == 0) return;
             M m = getParentModel();
             ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
             for (int i = 0; i < model.length; i++) {
@@ -299,9 +302,133 @@ public final class ShieldAura {
             if (drag.length() > 1f) drag.normalize();
             float t = seconds();
             VertexConsumer vc = buffers.getBuffer(TYPE);
-            for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, PICK, 0f);
+            // Покров Быка — по всему телу; его стихия — своей формой (огонь и без стихии — языки, как у щита раньше).
+            int oxNature = (shroud >> 12 & 7) - 1;
+            if (oxNature <= 0) for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, PICK, 0f);
+            else if (s > 0f) for (int part = 0; part < BOX.length; part++) shape(vc, p.getId(), part, oxNature, t, 0.5f + 0.5f * s);
+            // Покровы точек — на своём месте, контуром, как аура в сенсорике; стихия — формой, цвет один (чакра).
+            int[][] where = {{0}, {1}, {2, 3}, {4, 5}};
+            for (int r = 0; r < 4; r++) {
+                int v = shroud >> r * 3 & 7;
+                if (v == 0) continue;
+                for (int part : where[r]) {
+                    limb(vc, part, 0.35f, 0.32f * (0.85f + 0.15f * Mth.sin(t * 4f + part)));
+                    shape(vc, p.getId() * 13 + r, part, v - 1, t, 0.6f);
+                }
+            }
             if (fist) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 3, i, t, LIMB_POWER, FIST, LIMB_FROM);
             if (legs) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 5, i, t, LIMB_POWER, LEGS, LIMB_FROM);
+        }
+
+        /**
+         * Форма покрова стихии на части тела part (порядок Nature: 0 нет, 1 огонь, 2 ветер, 3 молния, 4 земля, 5 вода).
+         * Огонь — языки вверх; молния — рваные разряды по контуру; ветер — тонкие острые потоки; вода — плавные волны;
+         * земля — угловатые пластины. Без стихии — только контур.
+         */
+        private void shape(VertexConsumer vc, int id, int part, int nature, float t, float power) {
+            int[] one = {part};
+            switch (nature) {
+                case 1 -> { for (int i = 0; i < 5; i++) tongue(vc, id * 5 + part, i, t, 0.3f * power, one, 0f); }
+                case 2 -> wind(vc, id, part, t, power);
+                case 3 -> sparks(vc, id, part, t, power);
+                case 4 -> plates(vc, id, part, t, power);
+                case 5 -> waves(vc, part, t, power);
+                default -> {}
+            }
+        }
+
+        private final Vector3f a2 = new Vector3f(), b2 = new Vector3f();
+
+        /** Полоска a…b лицом к камере шириной wide; цвет от ca к cb. */
+        private void ribbon(VertexConsumer vc, Vector3f a, Vector3f b, float wide, int ca, int cb) {
+            base.set(a);
+            tip.set(b);
+            base.lerp(tip, 0.5f, mid);
+            if (!across(wide)) return;
+            vertex(vc, base, -1f, ca);
+            vertex(vc, base, 1f, ca);
+            vertex(vc, tip, 1f, cb);
+            vertex(vc, tip, -1f, cb);
+        }
+
+        /** Молния: ломаные разряды бегут по контуру и каждые несколько сотых секунды рождаются заново. */
+        private void sparks(VertexConsumer vc, int id, int part, float t, float power) {
+            int beat = (int) (t * 14f);
+            int[] one = {part};
+            for (int k = 0; k < 3; k++) {
+                surface(id * 17 + k, beat, 40 + part, one, 0f);
+                a2.set(at).fma(0.02f, normal);
+                for (int step = 0; step < 4; step++) {
+                    float rx = rnd(id + k, beat, step * 3) - 0.5f, ry = rnd(id + k, beat, step * 3 + 1) - 0.3f, rz = rnd(id + k, beat, step * 3 + 2) - 0.5f;
+                    b2.set(a2).add(rx * 0.16f, ry * 0.16f, rz * 0.16f).fma(0.015f, normal);
+                    int c = SpeedLines.argb(0.85f * power, CORE);
+                    ribbon(vc, a2, b2, 0.012f, c, c);
+                    ribbon(vc, a2, b2, 0.035f, SpeedLines.argb(0.3f * power, GLOW), SpeedLines.argb(0.3f * power, GLOW));
+                    a2.set(b2);
+                }
+            }
+        }
+
+        /** Ветер: тонкие острые потоки скользят вдоль тела и истончаются к концу. */
+        private void wind(VertexConsumer vc, int id, int part, float t, float power) {
+            int[] one = {part};
+            for (int k = 0; k < 5; k++) {
+                float clock = t * (1.6f + rnd(id, k, 3)) + rnd(id, k, 4) * 5f;
+                int life = (int) clock;
+                float phase = clock - life;
+                surface(id * 19 + k, life, 60 + part, one, 0f);
+                a2.set(at).fma(0.04f, normal).add(0, 0.25f * phase, 0).fma(0.3f, drag);
+                b2.set(a2).add(0, 0.28f, 0).fma(0.05f, normal).fma(0.4f, drag);
+                float alpha = Mth.sin(Mth.PI * phase) * 0.7f * power;
+                ribbon(vc, a2, b2, 0.008f, SpeedLines.argb(alpha, CORE), SpeedLines.argb(0f, GLOW));
+            }
+        }
+
+        /** Вода: плавные волны обегают часть тела кольцами, медленно поднимаясь. */
+        private void waves(VertexConsumer vc, int part, float t, float power) {
+            float[] box = BOX[part];
+            for (int ring = 0; ring < 2; ring++) {
+                float h = (t * 0.35f + ring * 0.5f) % 1f, y = Mth.lerp(h, box[4], box[1]);
+                float alpha = Mth.sin(Mth.PI * h) * 0.6f * power;
+                int c = SpeedLines.argb(alpha, CORE);
+                int corners = 16;
+                for (int i = 0; i < corners; i++) {
+                    ringPoint(box, y, i / (float) corners, t, a2);
+                    ringPoint(box, y, (i + 1) / (float) corners, t, b2);
+                    parts[part].transformPosition(a2);
+                    parts[part].transformPosition(b2);
+                    ribbon(vc, a2, b2, 0.014f, c, c);
+                }
+            }
+        }
+
+        /** Точка кольца вокруг ящика на высоте y (пиксели), u — доля обхода; чуть волнится наружу. */
+        private void ringPoint(float[] box, float y, float u, float t, Vector3f into) {
+            float cx = (box[0] + box[3]) / 2, cz = (box[2] + box[5]) / 2, rx = (box[3] - box[0]) / 2 + 0.6f, rz = (box[5] - box[2]) / 2 + 0.6f;
+            float ang = u * Mth.TWO_PI, wave = 1f + 0.12f * Mth.sin(ang * 3f + t * 3f);
+            into.set(cx + Mth.cos(ang) * rx * wave, y + 0.5f * Mth.sin(ang * 2f + t * 2f), cz + Mth.sin(ang) * rz * wave).div(16f);
+        }
+
+        /** Земля: грубые угловатые пластины на поверхности, меняются редко. */
+        private void plates(VertexConsumer vc, int id, int part, float t, float power) {
+            int slow = (int) (t * 0.7f);
+            int[] one = {part};
+            for (int k = 0; k < 5; k++) {
+                surface(id * 23 + k, slow, 80 + part, one, 0f);
+                float size = 0.05f + 0.06f * rnd(id, k, slow);
+                normal.cross(0, 1, 0, a2);
+                if (a2.lengthSquared() < 1.0E-4f) a2.set(1, 0, 0);
+                a2.normalize(size);
+                normal.cross(a2, b2).normalize(size * (0.7f + 0.6f * rnd(id, k, slow + 1)));
+                at.fma(0.035f, normal);
+                int c = SpeedLines.argb(0.5f * power, GLOW), edge = SpeedLines.argb(0.75f * power, CORE);
+                // Неровный четырёхугольник: углы сдвинуты, как у отколотого камня.
+                float j1 = 0.6f + 0.5f * rnd(id, k, 7), j2 = 0.6f + 0.5f * rnd(id, k, 8);
+                vc.addVertex(at.x - a2.x - b2.x * j1, at.y - a2.y - b2.y * j1, at.z - a2.z - b2.z * j1).setColor(c);
+                vc.addVertex(at.x + a2.x * j2 - b2.x, at.y + a2.y * j2 - b2.y, at.z + a2.z * j2 - b2.z).setColor(c);
+                vc.addVertex(at.x + a2.x + b2.x * j2, at.y + a2.y + b2.y * j2, at.z + a2.z + b2.z * j2).setColor(edge);
+                vc.addVertex(at.x - a2.x * j1 + b2.x, at.y - a2.y * j1 + b2.y, at.z - a2.z * j1 + b2.z).setColor(edge);
+            }
         }
 
         /** Часть тела, светящаяся чакрой: к концу (кулак, стопы) ярче. */
@@ -395,8 +522,10 @@ public final class ShieldAura {
     /** Слабый отсвет по бокам и снизу: середина экрана чистая. */
     static void renderEdges(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        boolean on = mc.player != null && !mc.player.isSpectator() && mc.options.getCameraType().isFirstPerson() && ClientState.torso >= 1f;
-        glow += ((on ? 0.4f + 0.6f * Math.min(1f, ClientState.torso / full()) : 0f) - glow) * Math.min(1f, delta.getRealtimeDeltaTicks() * 0.15f);
+        float level = mc.player == null ? 0f : !ClientState.legacyKeys ? (ClientState.shroud(mc.player.getId()) >> 15 & 7) / 7f
+                : ClientState.torso < 1f ? 0f : Math.min(1f, ClientState.torso / full());
+        boolean on = mc.player != null && !mc.player.isSpectator() && mc.options.getCameraType().isFirstPerson() && level > 0f;
+        glow += ((on ? 0.4f + 0.6f * level : 0f) - glow) * Math.min(1f, delta.getRealtimeDeltaTicks() * 0.15f);
         if (glow < 0.02f) return;
         float t = seconds(), flicker = 0.85f + 0.1f * Mth.sin(t * 3.1f) + 0.05f * Mth.sin(t * 8.3f);
         int w = g.guiWidth(), h = g.guiHeight(), band = (int) (Math.min(w, h) * 0.13f);
