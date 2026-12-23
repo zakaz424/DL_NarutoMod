@@ -377,7 +377,7 @@ public final class JutsuServer {
         float k = st.prepared.costFactor(player);
         float flow = Math.min(net.chakrajutsu.chakra.Limbs.fillRate(chakra.controlNow()) * st.prepared.fillMult(), room);
         float need = flow * k;
-        float got = chakra.drainSpirit(need);
+        float got = chakra.drainChakra(need, net.chakrajutsu.chakra.YinYang.jutsu(st.prepared)); // чакра — инь и ян (YinYang)
         if (got < need && need > 0) {
             got += overflow(player, chakra, st, need - got);
         }

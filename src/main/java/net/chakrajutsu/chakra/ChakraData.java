@@ -284,6 +284,31 @@ public class ChakraData {
     }
 
     /** Забирает до amount синей чакры (тратой), возвращает сколько реально забрано. Отмечает истощение. */
+    /**
+     * Собирает чакру из инь (синяя, spirit) и ян (красная, body) в доле yin : (1 − yin) (YinYang) и тратит её. Не хватает одной половины —
+     * уходит столько, на сколько хватает меньшей, и вторая не тратится зря. Возвращает собранную чакру.
+     */
+    /** Сколько чакры можно собрать сейчас из инь и ян в доле yin (не тратя). */
+    public float drainable(float yin) {
+        float yang = 1f - yin, yangFree = Math.max(0f, body - bodyCap() * YinYang.YANG_RESERVE), most = Float.MAX_VALUE;
+        if (yin > 0f) most = Math.min(most, spirit / yin);
+        if (yang > 0f) most = Math.min(most, yangFree / yang);
+        return most;
+    }
+
+    public float drainChakra(float amount, float yin) {
+        if (amount <= 0f) return 0f;
+        float yang = 1f - yin, k = 1f;
+        if (yin > 0f) k = Math.min(k, spirit / (amount * yin));
+        // Ян (телесная) не уходит в чакру ниже усталости: иначе вливание доводило бы до обморока. Ниже — чакру не собрать.
+        float yangFree = Math.max(0f, body - bodyCap() * YinYang.YANG_RESERVE);
+        if (yang > 0f) k = Math.min(k, yangFree / (amount * yang));
+        float got = amount * Math.max(0f, k);
+        drainSpirit(got * yin);
+        drainBody(got * yang);
+        return got;
+    }
+
     public float drainSpirit(float amount) {
         float taken = Math.max(0f, Math.min(amount, spirit));
         spirit -= taken;

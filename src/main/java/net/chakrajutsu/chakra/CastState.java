@@ -36,6 +36,9 @@ public class CastState {
     public net.minecraft.world.item.ItemStack weaponStack = net.minecraft.world.item.ItemStack.EMPTY;
     /** Стихия, выбранная на Alt, когда оружие заряжали (ПКМ на Обезьяне): с ней оно и бьёт, и светится её цветом. */
     public net.chakrajutsu.chakra.Nature weaponNature = net.chakrajutsu.chakra.Nature.NONE;
+    /** Перегруз (Overload): сколько чакры перелито сверх полной стойки; лили ли в этот тик; предупреждён ли. Не сохраняется. */
+    public float overload;
+    public boolean overloadPushed, overloadWarned;
     /** Чакра в глазах (левый Alt + клавиша чакры) и течёт ли она туда сейчас. */
     public float eyes;
     public boolean eyesCharging;

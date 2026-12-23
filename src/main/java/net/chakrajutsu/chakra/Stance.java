@@ -91,10 +91,15 @@ public final class Stance {
      * полтора, Тигр, Тигр, Лошадь — два и одно. Каждое место сверх первого даёт точке +SLOT_CAP вместимости и +SLOT_POWER силы.
      */
     public static final float SLOT_CAP = 0.25f, SLOT_POWER = 0.1f;
-    /** Порция (R + колесо мыши) — сила всех печатей стойки; расход растёт быстрее силы: сила^SPEND_POW. */
-    public static final float SPEND_POW = 1.5f;
-    /** За столько тиков точка при обычной порции тратит свою полную вместимость (держать стойку стоит чакры). */
-    public static final float UPKEEP_TICKS = 1200f;
+    /**
+     * Порция (R + колесо мыши, хозяин 23.12) — какую долю того, что сейчас лежит в точках стойки, влить прямо сейчас. Обычная — POUR_NORMAL;
+     * самая малая — POUR_LEAST (очень экономно и слабо); самая большая — до POUR_MOST: у новичка меньше, к Санину по контролю и телесной
+     * энергии — всё разом (была половина в точке — ушла половина, дальше снова наполнять на R). Сила — от влитого: обычная порция полной
+     * точки даёт силу 1, больше — сильнее, до POUR_POWER_MOST.
+     */
+    public static final float POUR_NORMAL = 0.25f, POUR_LEAST = 0.05f, POUR_NOVICE = 0.4f, POUR_POWER_MOST = 2.5f;
+    /** Постоянные печати (Крыса, Заяц, Баран, Дракон, Бык, Лошадь, Собака, Птица…) вливают выбранную долю заряда за столько тиков. */
+    public static final float POUR_TICKS = 100f;
     /** Пружина: пока вливаешь чакру в технику, стойка действует на 40%. */
     public static final float SPRING = 0.4f;
     /** За столько тиков пружина после техники возвращается к полной силе (1 секунда). */
@@ -115,14 +120,28 @@ public final class Stance {
         return 1f + SLOT_POWER * Math.max(0f, slots(stance, s, control) - 1f);
     }
 
-    /** Сила всех печатей от порции: самая малая порция — слабее, самая большая — сильнее (Access.portion). */
-    public static float portionPower(CastState st, ChakraData c) {
-        return Access.portion(st.portion, c.control());
+    /** Какая доля заряда точек вливается сейчас: от ползунка (CastState.portion, −1 … 1), предел — от контроля и телесной энергии. */
+    public static float pour(CastState st, ChakraData c) {
+        float along = st.portion;
+        if (along <= 0f) return POUR_NORMAL * (float) Math.pow(POUR_LEAST / POUR_NORMAL, -along);
+        return POUR_NORMAL + (pourMost(c) - POUR_NORMAL) * Math.min(1f, along);
     }
 
-    /** Расход стойки от порции: растёт быстрее силы, чтобы средние положения были выгодны. */
-    public static float portionSpend(CastState st, ChakraData c) {
-        return (float) Math.pow(portionPower(st, c), SPEND_POW);
+    /** Самая большая порция: новичок — POUR_NOVICE, у Санина с полной телесной энергией — всё разом. */
+    public static float pourMost(ChakraData c) {
+        // Контроль задаёт размах, телесная энергия (ян, красная) — сколько тело выдержит сейчас: уставший вливает меньше.
+        float fit = Math.max(0f, Math.min(1f, Rank.controlScale(c.control()) / Rank.SANNIN.ordinal())) * (0.5f + 0.5f * c.bodyShare());
+        return POUR_NOVICE + (1f - POUR_NOVICE) * fit;
+    }
+
+    /** Во сколько раз сильнее действует печать от порции (обычная — ×1). */
+    public static float pourPower(CastState st, ChakraData c) {
+        return Math.min(POUR_POWER_MOST, pour(st, c) / POUR_NORMAL);
+    }
+
+    /** Разовое действие печати (удар Кабана, шипы Собаки, бросок с Обезьяной): уходит доля заряда по порции. */
+    public static void spend(CastState st, ChakraData c, HandSeal s) {
+        add(st, s, -charge(st, s) * pour(st, c));
     }
 
     /** Пружина за тик (StanceEffects.tick): во время вливания — SPRING, потом плавно к 1 за SPRING_BACK тиков. */
@@ -204,7 +223,7 @@ public final class Stance {
     public static float power(CastState st, ChakraData c, List<HandSeal> stance, HandSeal s) {
         float cap = capacity(c, stance, s);
         if (cap <= 0f) return 0f;
-        float p = Math.min(1f, charge(st, s) / cap) * (1f - wound(st, s)) * slotPower(stance, s, c.control()) * portionPower(st, c);
+        float p = Math.min(1f, charge(st, s) / cap) * (1f - wound(st, s)) * slotPower(stance, s, c.control()) * pourPower(st, c);
         return Math.max(0f, p * (st.infusing ? SPRING : st.spring));
     }
 

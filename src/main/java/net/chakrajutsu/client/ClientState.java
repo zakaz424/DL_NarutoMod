@@ -9,6 +9,8 @@ import net.chakrajutsu.jutsu.Jutsu;
  */
 public final class ClientState {
     public static float spirit = 100f, spiritMax = 100f, body = 100f, bodyMax = 100f;
+    /** Перегруз прошёл прочность (Overload): схема 12 точек дрожит. */
+    public static boolean overload;
     public static Jutsu prepared;
     public static boolean infusing;
 

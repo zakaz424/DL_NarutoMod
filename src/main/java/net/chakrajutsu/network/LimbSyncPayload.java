@@ -16,7 +16,9 @@ public record LimbSyncPayload(float legs, float torso, float hand, float weapon,
     /** Биты condition. */
     public static final int WEAK = 1, FAINT = 2,
             /** Сервер выключил индикатор чакры (jutsuHud). */
-            NO_HUD = 4;
+            NO_HUD = 4,
+            /** Перегруз прошёл прочность: схема 12 точек дрожит. */
+            OVERLOAD = 8;
     public static final Type<LimbSyncPayload> TYPE = new Type<>(ChakraJutsuMod.id("limb_sync"));
     public static final StreamCodec<ByteBuf, LimbSyncPayload> STREAM_CODEC = StreamCodec.of(
             (buf, p) -> {

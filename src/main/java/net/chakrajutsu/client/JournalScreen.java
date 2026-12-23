@@ -44,6 +44,7 @@ public class JournalScreen extends Screen {
         List<Line> chakra = new ArrayList<>();
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.control"), Rank.forControl(ClientState.control)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.volume"), Rank.forVolume(ClientState.spiritMax)));
+        chakra.add(new Line(Component.translatable("journal.chakrajutsu.body"), Rank.forVolume(ClientState.bodyMax))); // ян — телесная, рядом с инь
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.meditation"), Rank.forMeditation(ClientState.meditation)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.hand_focus"), Rank.forHandFocus(ClientState.handFocus)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.agility"), Rank.forAgility(ClientState.agility)));

@@ -89,21 +89,23 @@ public final class Lotus {
         if (!active || mc.player == null || SealWheel.active() || mc.options.hideGui) return;
         float t = (Util.getMillis() - since) / 1000f - 1f;
         if (t <= 0) return;
-        int x = g.guiWidth() - EDGE, rows = ClientState.training != null ? 9 : 8;
+        int x = g.guiWidth() - EDGE, rows = ClientState.training != null ? 10 : 9;
         // Низкий экран: строки теснее, чтобы столбик с заголовком поместился.
         row = Math.min(ROW, (g.guiHeight() - 2 * TITLE) / rows);
         int y = Math.max(TITLE, (g.guiHeight() - rows * row) / 2);
         if (!ClientState.hudOff) text(g, mc, x, y - TITLE, t, 0, Component.translatable("screen.chakrajutsu.concentration"), 0x9FD8FF);
-        line(g, mc, x, y, t, 0, "journal.chakrajutsu.volume", Rank.forVolume(ClientState.spiritMax));
-        line(g, mc, x, y, t, 1, "journal.chakrajutsu.control", Rank.forControl(ClientState.control));
-        line(g, mc, x, y, t, 2, "journal.chakrajutsu.meditation", Rank.forMeditation(ClientState.meditation));
-        line(g, mc, x, y, t, 3, "journal.chakrajutsu.hand_focus", Rank.forHandFocus(ClientState.handFocus));
-        line(g, mc, x, y, t, 4, "journal.chakrajutsu.agility", Rank.forAgility(ClientState.agility));
-        line(g, mc, x, y, t, 5, "journal.chakrajutsu.speed", Rank.forSpeed(ClientState.speed));
-        line(g, mc, x, y, t, 6, "journal.chakrajutsu.strength", Rank.forStrength(ClientState.strength));
-        line(g, mc, x, y, t, 7, "journal.chakrajutsu.shuriken", Rank.forShuriken(ClientState.shuriken));
+        line(g, mc, x, y, t, 0, "journal.chakrajutsu.volume", Rank.forVolume(ClientState.spiritMax)); // инь — духовная (синяя)
+        line(g, mc, x, y, t, 1, "journal.chakrajutsu.body", Rank.forVolume(ClientState.bodyMax)); // ян — телесная (красная), рядом с инь
+        line(g, mc, x, y, t, 2, "journal.chakrajutsu.control", Rank.forControl(ClientState.control));
+        line(g, mc, x, y, t, 3, "journal.chakrajutsu.meditation", Rank.forMeditation(ClientState.meditation));
+        line(g, mc, x, y, t, 4, "journal.chakrajutsu.hand_focus", Rank.forHandFocus(ClientState.handFocus));
+        line(g, mc, x, y, t, 5, "journal.chakrajutsu.agility", Rank.forAgility(ClientState.agility));
+        line(g, mc, x, y, t, 6, "journal.chakrajutsu.speed", Rank.forSpeed(ClientState.speed));
+        line(g, mc, x, y, t, 7, "journal.chakrajutsu.strength", Rank.forStrength(ClientState.strength));
+        line(g, mc, x, y, t, 8, "journal.chakrajutsu.shuriken", Rank.forShuriken(ClientState.shuriken));
+        if (ClientConfig.Switch.SEAL_GUIDE.on()) guide(g, mc, t);
         if (ClientState.training != null) {
-            line(g, mc, x, y, t, 8, ClientState.training.displayName(),
+            line(g, mc, x, y, t, 9, ClientState.training.displayName(),
                     Rank.forJutsu(ClientState.count(ClientState.training), ClientState.training.requiredUses()));
         }
     }
@@ -129,7 +131,39 @@ public final class Lotus {
         text(g, mc, right, y + i * row + next, t, i, level, color);
     }
 
+    /**
+     * Справка для альфы и беты (флаг «Справка по печатям», ClientConfig.SEAL_GUIDE): у левого края — что каждая из 12 печатей даёт в стойке.
+     * Временная: уберётся, когда это будет видно в игре иначе.
+     */
+    static void guide(GuiGraphics g, Minecraft mc, float t) {
+        net.chakrajutsu.jutsu.HandSeal[] all = net.chakrajutsu.jutsu.HandSeal.values();
+        int rowH = Math.max(11, Math.min(18, (g.guiHeight() - 2 * TITLE) / all.length)), icon = rowH - 3;
+        int y0 = Math.max(TITLE, (g.guiHeight() - all.length * rowH) / 2), left = 6;
+        float scale = rowH < 14 ? 0.75f : 1f;
+        text(g, mc, left + mc.font.width(Component.translatable("guide.chakrajutsu.title")), y0 - TITLE, t, 0, Component.translatable("guide.chakrajutsu.title"), 0x9FD8FF);
+        for (net.chakrajutsu.jutsu.HandSeal s : all) {
+            int i = s.ordinal();
+            float a = seen(t, i * 0.3f);
+            if (a <= 0.05f) continue;
+            int y = y0 + i * rowH;
+            SealIcons.draw(g, i, left + icon / 2f, y + rowH / 2f, icon);
+            Component name = Component.translatable("seal.chakrajutsu." + s.name().toLowerCase(java.util.Locale.ROOT));
+            Component what = Component.translatable("guide.chakrajutsu." + s.name().toLowerCase(java.util.Locale.ROOT));
+            int alpha = Math.max(5, (int) (a * 230)) << 24;
+            g.pose().pushPose();
+            g.pose().translate(left + icon + 4, y + (rowH - 8 * scale) / 2f, 0);
+            g.pose().scale(scale, scale, 1f);
+            g.drawString(mc.font, name, 0, 0, alpha | 0xFFD27A);
+            g.drawString(mc.font, what, mc.font.width(name) + 5, 0, alpha | 0xD8E2EE);
+            g.pose().popPose();
+        }
+    }
+
     private static float seen(float t, int i) {
+        return seen(t, (float) i);
+    }
+
+    private static float seen(float t, float i) {
         return Math.max(0f, Math.min(1f, (t - i * 0.35f) / 0.8f));
     }
 

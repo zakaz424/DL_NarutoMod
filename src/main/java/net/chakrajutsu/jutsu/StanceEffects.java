@@ -76,11 +76,13 @@ public final class StanceEffects {
     static void tick(ServerPlayer p, ChakraData chakra, CastState st) {
         Stance.springTick(st);
         List<HandSeal> stance = stance(p);
-        float spend = Stance.portionSpend(st, chakra);
+        float pour = Stance.pour(st, chakra);
         for (HandSeal s : HandSeal.values()) {
             float cap = Stance.capacity(chakra, stance, s);
-            // Держать стойку стоит чакры: каждая её точка тратит заряд по порции (R + колесо). Ноги (Тигр, Лошадь) тратятся движением.
-            float upkeep = stance.contains(s) && s != HandSeal.TIGER && s != HandSeal.HORSE ? cap * spend / Stance.UPKEEP_TICKS : 0f;
+            // Порция вливает долю того, что лежит в точке: на максимуме — почти всё за POUR_TICKS, потом снова наполнять на R.
+            // Ноги (Тигр, Лошадь) вливаются движением (порция прыжка и рывка), Обезьяна — броском и ударом, Змея — уклонением.
+            boolean steady = s != HandSeal.TIGER && s != HandSeal.HORSE && s != HandSeal.MONKEY && s != HandSeal.SNAKE && s != HandSeal.BOAR;
+            float upkeep = stance.contains(s) && steady ? Stance.charge(st, s) * pour / Stance.POUR_TICKS : 0f;
             if (Stance.legacy(s)) {
                 if (upkeep > 0f) Stance.add(st, s, -Math.min(upkeep, Stance.charge(st, s)));
                 continue;
@@ -169,6 +171,7 @@ public final class StanceEffects {
         float dog = power(p, HandSeal.DOG);
         if (dog <= 0.01f) return;
         attacker.hurt(p.damageSources().thorns(p), absorbed * DOG_THORNS * dog);
+        Stance.spend(p.getData(ModAttachments.CAST), p.getData(ModAttachments.CHAKRA), HandSeal.DOG);
     }
 
     /** Змея: готовое уклонение — первый удар мимо, без урона и раны. От огня, падения, голода и прочего не спасает. */
@@ -218,7 +221,10 @@ public final class StanceEffects {
         event.setAmount(event.getAmount() * (1f + more));
         if (tiger > 0f) st.legs = Math.max(0f, st.legs - TIGER_HIT_COST);
         LivingEntity target = event.getEntity();
-        if (boar > 0.01f) target.knockback(BOAR_KNOCK * boar, p.getX() - target.getX(), p.getZ() - target.getZ());
+        if (boar > 0.01f) {
+            target.knockback(BOAR_KNOCK * boar, p.getX() - target.getX(), p.getZ() - target.getZ());
+            Stance.spend(st, chakra, HandSeal.BOAR); // удар вливает порцию из плеч
+        }
     }
 
     private static boolean hasNewPoints(CastState st) {

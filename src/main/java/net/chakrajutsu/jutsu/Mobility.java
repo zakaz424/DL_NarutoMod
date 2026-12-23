@@ -96,6 +96,7 @@ public final class Mobility {
 
         chakra.setWeighted(net.chakrajutsu.item.LegWeights.worn(p));
         StanceEffects.tick(p, chakra, st);
+        Overload.tick(st); // отпустил R при полной стойке — перегруз спадает
         if (st.slideUntil != 0 && p.level().getGameTime() > st.slideUntil) slide(p, st, false);
         if (p.level().getGameTime() % 10 == 0) BodyStrength.apply(p);
         tickQuickCharge(p, chakra, st);
@@ -116,7 +117,7 @@ public final class Mobility {
             float room = torso ? cap - st.torso : legCap - st.legs, rate = torso ? Limbs.fillRate(chakra.controlNow()) * (1f - net.chakrajutsu.chakra.Stance.wound(st, HandSeal.DOG)) : legFill(p, chakra, st);
             // Ноги стоят дешевле: движение не должно съедать запас за несколько прыжков.
             float cost = torso ? 1f : Limbs.LEG_COST;
-            float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, room)) * cost) / cost;
+            float got = chakra.drainChakra(Math.max(0f, Math.min(rate, room)) * cost, net.chakrajutsu.chakra.YinYang.MOVEMENT) / cost;
             if (torso) st.torso += got; else st.legs += got;
             if (got > 0 && p.level().getGameTime() % 4 == 0) {
                 double y = torso ? p.getY() + 1.1 : p.getY() + 0.15;
@@ -185,6 +186,8 @@ public final class Mobility {
         boolean stands = p.onGround() || st.waterWalking || st.wallWalking || st.grabSide > 0 || p.isInWater() || p.onClimbable() || p.isPassenger();
         int total = 0;
         for (HandSeal s : HandSeal.values()) if (fills(p, chakra, st, stance, s, stands)) total += net.chakrajutsu.chakra.Stance.weight(stance, s);
+        // Все точки (почти) полны, а R держат — перегруз (Overload). Пока есть незаполненная, поток идёт в неё, полные не тратят.
+        if (Overload.full(chakra, st, stance)) Overload.push(p, chakra, st, stance);
         if (total == 0) return;
         float rate = Limbs.fillRate(chakra.controlNow());
         boolean any = false;
@@ -196,7 +199,7 @@ public final class Mobility {
             net.minecraft.world.item.ItemStack weapon = net.minecraft.world.item.ItemStack.EMPTY;
             float room = net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - (weapon.isEmpty() ? net.chakrajutsu.chakra.Stance.charge(st, s) : st.weapon);
             float cost = net.chakrajutsu.chakra.Stance.cost(s);
-            float got = chakra.drainSpirit(Math.max(0f, Math.min(r * (s == HandSeal.MONKEY ? Taijutsu.armFill(st) : 1f), room)) * cost) / cost;
+            float got = chakra.drainChakra(Math.max(0f, Math.min(r * (s == HandSeal.MONKEY ? Taijutsu.armFill(st) : 1f), room)) * cost, net.chakrajutsu.chakra.YinYang.STANCE) / cost;
             if (weapon.isEmpty()) net.chakrajutsu.chakra.Stance.add(st, s, got);
             else st.weapon += got;
             if (s == HandSeal.MONKEY) chakra.addHandFocus(got);
@@ -219,7 +222,7 @@ public final class Mobility {
     static void quickCharge(ServerPlayer p, CastState st, float flicker) {
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
         float to = net.chakrajutsu.chakra.Access.quickLegs(flicker, chakra.control());
-        if (st.legs >= to || chakra.spirit() <= 0f) return;
+        if (st.legs >= to || chakra.drainable(net.chakrajutsu.chakra.YinYang.MOVEMENT) <= 0f) return;
         st.quickLegs = to;
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_INHALE, SoundSource.PLAYERS, 0.3f, 1.6f);
     }
@@ -232,7 +235,7 @@ public final class Mobility {
             return;
         }
         float want = Math.max(0f, Math.min(legFill(p, chakra, st), st.quickLegs - st.legs));
-        float got = chakra.drainSpirit(want * Limbs.LEG_COST) / Limbs.LEG_COST;
+        float got = chakra.drainChakra(want * Limbs.LEG_COST, net.chakrajutsu.chakra.YinYang.MOVEMENT) / Limbs.LEG_COST;
         st.legs += got;
         if (got > 0f) CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.15, p.getZ(), 4, 0.25, 0.1, 0.25, 0.01);
         if (st.legs >= st.quickLegs - 0.01f || got < want - 0.01f) st.quickLegs = 0f;
@@ -296,7 +299,7 @@ public final class Mobility {
         if (pours) {
             float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Rank.along(net.chakrajutsu.chakra.Rank.meditationScale(chakra.handFocus()), HAND_RATE)
                     * Taijutsu.armFill(st);
-            float got = chakra.drainSpirit(Math.max(0f, Math.min(rate, cap - (arms ? st.weapon : st.hand))));
+            float got = chakra.drainChakra(Math.max(0f, Math.min(rate, cap - (arms ? st.weapon : st.hand))), net.chakrajutsu.chakra.YinYang.HAND);
             if (arms) st.weapon += got;
             else st.hand += got;
             chakra.addHandFocus(got);
@@ -352,7 +355,7 @@ public final class Mobility {
     /** Чакра в глазах (левый Alt + клавиша чакры): пока держишь, течёт; отпустил — понемногу рассеивается. Нужна чутью (sense). */
     private static void tickEyes(ChakraData chakra, CastState st, float cap) {
         if (st.eyesCharging && !st.faint && !st.lotus && !st.infusing && net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) { // иначе глаза — Птица
-            float got = chakra.drainSpirit(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - st.eyes)));
+            float got = chakra.drainChakra(Math.max(0f, Math.min(Limbs.fillRate(chakra.controlNow()), cap - st.eyes)), net.chakrajutsu.chakra.YinYang.EYES);
             st.eyes += got;
             chakra.trainArt(net.chakrajutsu.chakra.Art.SENSING, got * SENSING_FILL);
         } else {
@@ -531,7 +534,7 @@ public final class Mobility {
         float need = over * perBlock;
         float got = Math.min(st.legs, need);
         st.legs -= got;
-        if (got < need) got += chakra.drainSpirit((need - got) * Limbs.LEG_COST) / Limbs.LEG_COST;
+        if (got < need) got += chakra.drainChakra((need - got) * Limbs.LEG_COST, net.chakrajutsu.chakra.YinYang.MOVEMENT) / Limbs.LEG_COST;
         event.setDistance(safe + Math.max(0f, over - got / perBlock));
         if (got >= need - 0.01f) event.setDistance(0f);
         train(p, chakra, AGILITY_JUMP);
