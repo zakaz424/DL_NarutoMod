@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.0.7-alpha
+
+**EN**
+- Hanging on one hand redone by the approved scheme: the hand holds one point G and the arm is straight up to it; the holding shoulder is under G and the body turns around it (right under the grip at 90°, back to the wall at 180°). Past 180° the other hand takes over without a jump. On a 1×1 trunk the grip stays on the face.
+- Monkey: hanging on a wall or ceiling costs 5 times less palm chakra (server config monkeyHangCost, 0.2). On a full palm a novice hangs about 25 s instead of 5, the best agility and strength about 75 s instead of 15.
+- Charging a kunai (RMB on Monkey) draws chakra from the palm first: the palm empties by as much as the kunai gets. Throwing a charged kunai does not spend the palm again. While the kunai is charged, the chakra glove is not drawn over it, so no three layers on the hand.
+- The old flat blue squares around the body while pouring chakra are gone.
+- Running along a side wall with Ctrl no longer climbs onto the ceiling by itself: wall → ceiling only when you move clearly upward (wallTurnAngle, like the turn to a side wall).
+- A dash to a kunai never deals fall damage — from the ground, from a wall, or when the kunai is far below. Fall distance is also not counted while on a wall, ceiling or in a grab.
+- Horse alone with R held: jumps on the run with Ctrl or Shift keep accelerating on heart chakra past tempo up to the Tiger limit, as in 0.9.0.2. Without R the tempo hop stays free and keeps 95% of the speed.
+- Jump out of a slide (during it and 0.3 s after): +25% height and +35% forward speed, never faster than the fastest slide (server config slideJumpHigher, slideJumpFarther, slideJumpTicks).
+- Chakra shroud at high speed: a drop that sharpens into a bullet, pixel streaks, and one shock wave at the limit.
+
+**RU**
+- Вис на одной руке переделан по одобренной схеме: кисть держит одну точку G, рука прямая до неё; держащее плечо под G, тело поворачивается вокруг него (на 90° прямо под хватом, на 180° спиной к стене). За 180° хват без скачка берёт другая рука. На стволе 1×1 хват остаётся на грани.
+- Обезьяна: вис на стене и потолке тратит чакру ладони в 5 раз меньше (серверный конфиг monkeyHangCost, 0,2). На полной ладони новичок висит около 25 с вместо 5, лучшая ловкость и сила — около 75 с вместо 15.
+- Зарядка куная (ПКМ на Обезьяне) сначала забирает чакру из ладони: ладонь пустеет на столько же, на сколько заряжается кунай. Бросок заряженного куная ладонь второй раз не тратит. Пока кунай заряжен, перчатка чакры поверх него не рисуется — трёх слоёв на руке больше нет.
+- Убраны старые плоские голубые квадраты вокруг тела при вливании чакры.
+- Бег вдоль боковой стены с Ctrl больше не затягивает на потолок: со стены на потолок — только если явно идёшь вверх (wallTurnAngle, как переход на боковую стену).
+- Рывок к кунаю никогда не даёт урона от падения — с земли, со стены и к кунаю далеко внизу. На стене, потолке и в зацепе падение тоже не копится.
+- Одна Лошадь с зажатой R: прыжки на бегу с Ctrl или Shift разгоняют на чакре сердца дальше темпа, до предела Тигра, как в 0.9.0.2. Без R отскок темпа по-прежнему бесплатный и держит 95% скорости.
+- Прыжок из подката (во время него и 0,3 с после): +25% высоты и +35% скорости вперёд, но не быстрее самого быстрого подката (серверный конфиг slideJumpHigher, slideJumpFarther, slideJumpTicks).
+- Покров чакры на большой скорости: капля, которая заостряется в пулю, пиксельные полосы и одна ударная волна на пределе.
 ## 0.9.0.6-alpha
 
 **EN**
