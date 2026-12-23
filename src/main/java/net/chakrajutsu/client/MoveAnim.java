@@ -409,6 +409,12 @@ public final class MoveAnim {
         return s == null || Util.getMillis() - s.last > 250 ? 0f : s.weight; // модель давно не рисовали — позы нет
     }
 
+    /** Тело сейчас крутится (сальто, винт, вращение пятого рывка, кувырок): 1 — да, 0 — нет. От первого лица его тогда отодвигают от камеры. */
+    static float spinning(Player p) {
+        State s = STATES.get(p.getId());
+        return s == null || Util.getMillis() - s.last > 250 || s.spin == 0f && s.roll == 0f ? 0f : 1f;
+    }
+
     /** Чья модель сейчас рисуется целиком: руку от первого лица позы не трогают. */
     private static Player drawn;
 

@@ -28,7 +28,9 @@ import org.joml.Vector3f;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class FirstPersonBody {
     /** На сколько тело отодвинуто назад от камеры, в блоках. */
-    private static final float BACK = 0.3f, RUN_BACK = 0.25f, CROUCH_BACK = 0.3f;
+    private static final float BACK = 0.3f, RUN_BACK = 0.25f, CROUCH_BACK = 0.3f, SPIN_BACK = 0.35f;
+    /** Тело крутится (плавно 0…1): в сальто и вращении рывков плечи и ноги проходят через камеру (хозяин 23.12, 0.9.0.8) — отодвигаем дальше. */
+    private static float spin;
     /** Присед (плавно 0…1): модель наклоняется вперёд, и плечи лезли в кадр (хозяин 23.12, 0.9.0.3) — отодвигаем тело дальше назад. */
     private static float crouch;
     /** Идёт отрисовка своего тела от первого лица: ShieldAura не рисует покров у головы (он был бы прямо в камере). */
@@ -79,7 +81,8 @@ public final class FirstPersonBody {
         if (want.lengthSquared() > 0.04f) facing.set(want.normalize()); // взгляд почти вдоль «верха» — оставляем прежнее направление
         Vector3f back = new Vector3f(facing).fma(-facing.dot(up), up);
         crouch += ((p.isCrouching() || p.input != null && p.input.shiftKeyDown ? 1f : 0f) - crouch) * 0.3f;
-        if (back.lengthSquared() > 1.0E-4f) back.normalize(-(BACK + RUN_BACK * BodyPose.run(p) + CROUCH_BACK * crouch));
+        spin += (MoveAnim.spinning(p) - spin) * 0.35f;
+        if (back.lengthSquared() > 1.0E-4f) back.normalize(-(BACK + RUN_BACK * BodyPose.run(p) + CROUCH_BACK * crouch + SPIN_BACK * spin));
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.translate(at.x - cam.x + back.x, at.y - cam.y + back.y, at.z - cam.z + back.z);
