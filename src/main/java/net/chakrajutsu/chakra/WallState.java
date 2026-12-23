@@ -61,7 +61,9 @@ public final class WallState {
         if (p.level().isClientSide()) return clientOnSnow && p.isLocalPlayer();
         if (!p.hasData(ModAttachments.CAST) || !p.hasData(ModAttachments.CHAKRA)) return false;
         CastState st = p.getData(ModAttachments.CAST);
-        return st.legs >= Limbs.WATER_MIN && Access.walksSurfaces(p.getData(ModAttachments.CHAKRA).control(), st.concentration);
+        // Держит только заряженная Змея (хозяин 23.12), она и платит (StanceEffects.surface). Старые клавиши — ноги, как было.
+        boolean held = ServerConfig.legacyChargeKeys() ? st.legs >= Limbs.WATER_MIN : st.points[net.chakrajutsu.jutsu.HandSeal.SNAKE.ordinal()] > 0.5f;
+        return held && Access.walksSurfaces(p.getData(ModAttachments.CHAKRA).control(), st.concentration);
     }
 
     /** Стоит на воде или лаве на чакре: на клиенте — свой игрок, на сервере — по его сообщению. */

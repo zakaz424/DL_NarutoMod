@@ -146,7 +146,44 @@ public enum Rank {
     }
 
     public static float volumeAt(float scale) {
-        return value(scale, ChakraData.DEFAULT_MAX, VOLUME);
+        return value(scale, ChakraData.DEFAULT_MAX, volumeMarks());
+    }
+
+    /**
+     * Множитель роста чакры (ServerConfig.chakraCurve) на шкале ранга (0 — новичок, 1 — Генин … 5 — Бог): ×1 у новичка, между метками —
+     * геометрически, без скачков (ранги — только метки).
+     */
+    public static float boostAt(float scale) {
+        float[] c = ServerConfig.chakraCurve();
+        float s = Math.max(0f, Math.min(c.length, scale));
+        int i = (int) Math.floor(s);
+        if (i >= c.length) return c[c.length - 1];
+        float from = i == 0 ? 1f : c[i - 1], to = c[i];
+        return (float) (from * Math.pow(to / from, s - i));
+    }
+
+    /** Метки объёма с ростом: прежние (VOLUME) × множитель на этой метке. Бог шиноби — прежние 800 × 10. */
+    public static float[] volumeMarks() {
+        float[] c = ServerConfig.chakraCurve(), m = new float[VOLUME.length];
+        for (int i = 0; i < m.length; i++) m[i] = VOLUME[i] * c[i];
+        return m;
+    }
+
+    /** Во сколько раз запас (инь, а с ним ян и восстановление) больше прежнего на той же ступени: по объёму spiritMax. */
+    public static float volumeBoost(float spiritMax) {
+        float scale = scaleOf(spiritMax, ChakraData.DEFAULT_MAX, volumeMarks());
+        return boostAt(scale);
+    }
+
+    /** Обратное к value: на какой ступени шкалы стоит v (0 … 5). */
+    private static float scaleOf(float v, float zero, float[] marks) {
+        if (v <= zero) return 0f;
+        float lo = zero;
+        for (int i = 0; i < marks.length; i++) {
+            if (v <= marks[i]) return i + (v - lo) / Math.max(1e-6f, marks[i] - lo);
+            lo = marks[i];
+        }
+        return marks.length;
     }
 
     public static float meditationAt(float scale) {
@@ -170,7 +207,16 @@ public enum Rank {
         return scale(spiritMax, VOLUME);
     }
 
+    /** Ян: те же метки, что у инь, в масштабе 100 к 800. */
+    public static Rank forYang(float bodyMax) {
+        return forVolume(bodyMax * ChakraData.SPIRIT_CAP / ChakraData.DEFAULT_MAX);
+    }
+
+    public static float yangAt(float scale) {
+        return volumeAt(scale) * ChakraData.DEFAULT_MAX / ChakraData.SPIRIT_CAP;
+    }
+
     public static Rank forVolume(float spiritMax) {
-        return at(spiritMax, VOLUME);
+        return at(spiritMax, volumeMarks());
     }
 }

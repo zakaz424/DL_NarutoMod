@@ -248,6 +248,12 @@ public final class ClientMovement {
     private static float lastSyncedLegs = -1f;
     private static long lastHintTick;
 
+    /** Стены, потолок, вода, рыхлый снег: держит ТОЛЬКО заряженная Змея (хозяин 23.12), не Тигр и не Лошадь; платит она. Старые клавиши — ноги. */
+    static float surfaceLegs() {
+        if (ClientState.legacyKeys) return legs();
+        return StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.SNAKE) ? Limbs.WALL_MIN + 0.01f : 0f;
+    }
+
     static float legs() {
         if (ClientState.legs != lastSyncedLegs) {
             lastSyncedLegs = ClientState.legs;
@@ -504,7 +510,7 @@ public final class ClientMovement {
 
     /** Рыхлый снег держит ступни на тех же условиях, что и вода (PowderSnowMixin); шифт — провалиться. */
     private static void tickSnow(LocalPlayer p) {
-        boolean enough = legs() >= Limbs.WATER_MIN;
+        boolean enough = surfaceLegs() >= Limbs.WATER_MIN;
         WallState.clientOnSnow = enough && canSurf();
         if (!enough) return;
         BlockPos under = BlockPos.containing(p.getX(), p.getY() - 0.05, p.getZ());
@@ -523,7 +529,7 @@ public final class ClientMovement {
             water = false; // держится за стену: ступни не на воде
             return;
         }
-        float legs = legs();
+        float legs = surfaceLegs();
         boolean enough = legs >= Limbs.WATER_MIN;
         // Шифт — нырнуть, но не в первые тики: шифт+прыжок — усиленный прыжок с воды.
         boolean dive = shiftTicks > 6 && !p.input.jumping;
@@ -657,7 +663,7 @@ public final class ClientMovement {
             boolean into = grabSide < 0 && p.horizontalCollision && p.input.forwardImpulse > 0 && !p.isInWater() && wallCooldown == 0 && !p.isSprinting()
                     && !Minecraft.getInstance().options.keySprint.isDown();
             pushTicks = into ? pushTicks + 1 : 0;
-            if (into && pushTicks >= 4 && legs >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
+            if (into && pushTicks >= 4 && surfaceLegs() >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
                 // На стену встают и на Академии, даже без печати концентрации: ступни там скоро соскользнут (slip).
                 attach(p, p.getDirection().get2DDataValue());
                 p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
@@ -683,7 +689,7 @@ public final class ClientMovement {
         boolean ceiling = wallSide == WallState.CEILING;
         Direction side = WallState.into(wallSide);
         Vec3 out = WallState.out(wallSide);
-        if (legs < Limbs.WALL_MIN || water) {
+        if (surfaceLegs() < Limbs.WALL_MIN || water) {
             detach(p, p.getDeltaMovement().add(out.scale(0.15)));
             return;
         }
@@ -2319,7 +2325,7 @@ public final class ClientMovement {
 
     /** Ctrl на зацепе: с чакрой в ногах встаёт на стену или потолок и идёт по ним. */
     private static boolean walkFromGrab(LocalPlayer p, Direction d) {
-        if (legs() < Limbs.WALL_MIN) return false;
+        if (surfaceLegs() < Limbs.WALL_MIN) return false;
         int side = grabSide;
         if (side == WallState.CEILING) {
             Vec3 to = WallState.transition(p, p.position(), -1, side);

@@ -45,6 +45,7 @@ public final class LevelCommand {
 
     private static final List<Skill> MAIN = List.of(
             data("volume", "объём", "journal.chakrajutsu.volume", (c, v) -> c.setSpiritMax(Rank.volumeAt(v)), ChakraData::spiritMax, Rank::forVolume),
+        data("yang", "ян", "journal.chakrajutsu.body", (c, v) -> c.setBodyMax(Rank.yangAt(v)), ChakraData::bodyMax, Rank::forYang),
             data("control", "контроль", "journal.chakrajutsu.control", (c, v) -> c.setControl(Rank.controlAt(v)), ChakraData::control, Rank::forControl),
             data("concentration", "концентрация", "journal.chakrajutsu.meditation", (c, v) -> c.setMeditation(Rank.meditationAt(v)), ChakraData::meditation, Rank::forMeditation),
             data("hand", "рука", "journal.chakrajutsu.hand_focus", (c, v) -> c.setHandFocus(Rank.meditationAt(v)), ChakraData::handFocus, Rank::forHandFocus),

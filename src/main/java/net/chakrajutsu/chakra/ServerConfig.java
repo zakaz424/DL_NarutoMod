@@ -40,7 +40,38 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.overload_self").defineInRange("overloadSelf", 1.0, 0.0, 10.0);
     private static final ModConfigSpec.BooleanValue OVERLOAD_BREAKS = BUILDER.comment("Overload blast breaks blocks (off by default against griefing).")
             .translation("config.chakrajutsu.overload_breaks_blocks").define("overloadBreaksBlocks", false);
+    // Рост чакры по рангам (хозяин 23.12): у новичка как было (×1), почти весь прирост — между Санином и Богом шиноби.
+    private static final ModConfigSpec.ConfigValue<java.util.List<? extends Double>> CHAKRA_CURVE = BUILDER
+            .comment("Chakra growth by rank: multiplier at the Genin, Chunin, Jonin, Sannin and God of shinobi marks (a novice is x1). Between marks it grows smoothly (geometric). Applies to yin/yang reserve (volume), point capacity and pour speed (control), and recovery. Action costs do not change.")
+            .translation("config.chakrajutsu.chakra_curve").defineList("chakraCurve", java.util.List.of(1.1, 1.25, 1.5, 2.0, 10.0), () -> 1.0, o -> o instanceof Double d && d >= 0.1 && d <= 1000.0);
+    private static final ModConfigSpec.DoubleValue RAM_RETURN_SECONDS = BUILDER.comment("Ram: seconds to return the double of a full Ram charge back to the reserve.")
+            .translation("config.chakrajutsu.ram_return_seconds").defineInRange("ramReturnSeconds", 30.0, 1.0, 3600.0);
+    private static final ModConfigSpec.DoubleValue IDLE_LEAK = BUILDER.comment("Stance points at rest leak this share of their capacity per second at zero control; it falls with control and is zero for the God of shinobi.")
+            .translation("config.chakrajutsu.idle_leak").defineInRange("idleLeak", 0.003, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue YANG_RUN = BUILDER.comment("Yang (bodily) volume growth per second of running.")
+            .translation("config.chakrajutsu.yang_run").defineInRange("yangRun", 0.01, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue YANG_HIT = BUILDER.comment("Yang (bodily) volume growth per melee hit landed.")
+            .translation("config.chakrajutsu.yang_hit").defineInRange("yangHit", 0.05, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue YANG_HURT = BUILDER.comment("Yang (bodily) volume growth per point of damage taken.")
+            .translation("config.chakrajutsu.yang_hurt").defineInRange("yangHurt", 0.02, 0.0, 100.0);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static float yangRun() { return num(YANG_RUN); }
+    public static float yangHit() { return num(YANG_HIT); }
+    public static float yangHurt() { return num(YANG_HURT); }
+    public static float idleLeak() { return num(IDLE_LEAK); }
+    public static float ramReturnSeconds() { return num(RAM_RETURN_SECONDS); }
+
+    private static final float[] CURVE_DEFAULT = {1.1f, 1.25f, 1.5f, 2.0f, 10.0f};
+
+    /** Множители на метках Генин … Бог (5 чисел). */
+    public static float[] chakraCurve() {
+        if (!SPEC.isLoaded()) return CURVE_DEFAULT;
+        java.util.List<? extends Double> l = CHAKRA_CURVE.get();
+        if (l.size() != 5) return CURVE_DEFAULT;
+        float[] out = new float[5];
+        for (int i = 0; i < 5; i++) out[i] = (float) (double) l.get(i);
+        return out;
+    }
 
     private static float num(ModConfigSpec.DoubleValue v) {
         return (float) (double) (SPEC.isLoaded() ? v.get() : v.getDefault());

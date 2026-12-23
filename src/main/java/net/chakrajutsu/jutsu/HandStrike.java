@@ -179,8 +179,7 @@ public final class HandStrike {
         if (!(event.getEntity() instanceof AbstractArrow shot) || !(shot.level() instanceof ServerLevel level)
                 || !shot.getPersistentData().contains(CHARGE) || shot.getDeltaMovement().lengthSqr() < 0.01) return;
         net.chakrajutsu.chakra.Nature n = net.chakrajutsu.chakra.Nature.byId(shot.getPersistentData().getInt(NATURE));
-        if (n != net.chakrajutsu.chakra.Nature.NONE) level.sendParticles(Mobility.natureDust(n), shot.getX(), shot.getY(), shot.getZ(), 5, 0.08, 0.08, 0.08, 0.01);
-        else level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), shot.getX(), shot.getY(), shot.getZ(), 4, 0.08, 0.08, 0.08, 0.01);
+        NatureAura.flight(level, n, shot.position(), shot.getDeltaMovement(), Math.min(1f, shot.getPersistentData().getFloat(CHARGE) / 6f));
     }
 
     @SubscribeEvent

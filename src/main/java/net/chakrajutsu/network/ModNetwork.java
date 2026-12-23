@@ -158,6 +158,7 @@ public final class ModNetwork {
                 ClientState.hudOff = (payload.condition() & LimbSyncPayload.NO_HUD) != 0;
                 ClientState.faint = (payload.condition() & LimbSyncPayload.FAINT) != 0;
             ClientState.overload = (payload.condition() & LimbSyncPayload.OVERLOAD) != 0;
+            ClientState.ramPumping = (payload.condition() & LimbSyncPayload.RAM) != 0;
             });
         });
         registrar.playToClient(ChakraSyncPayload.TYPE, ChakraSyncPayload.STREAM_CODEC, (payload, ctx) -> {

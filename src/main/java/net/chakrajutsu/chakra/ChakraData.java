@@ -245,6 +245,31 @@ public class ChakraData {
     }
 
     /** Забирает до amount красной (телесной) энергии, возвращает сколько реально забрано. */
+    /** Предел объёма — метка Бога шиноби по кривой (прежние 800 × 10). */
+    public static float spiritCap() {
+        float[] m = Rank.volumeMarks();
+        return m[m.length - 1];
+    }
+
+    /** Предел ян (телесной): прежние 100 × рост к Богу шиноби. */
+    public static float yangCap() {
+        return spiritCap() * DEFAULT_MAX / SPIRIT_CAP;
+    }
+
+    /** Ян качается отдельно от инь (хозяин 23.12): бег, удары, полученный урон (ServerConfig). Шаг растёт с самим объёмом. */
+    public void growBodyMax(float amount) {
+        if (amount <= 0f) return;
+        bodyMax = Math.min(yangCap(), bodyMax + amount * Math.max(1f, bodyMax / DEFAULT_MAX));
+    }
+
+    /** Во сколько раз ян больше начальной. */
+    public float yangBoost() { return Math.max(1f, bodyMax / DEFAULT_MAX); }
+
+    public void setBodyMax(float v) {
+        bodyMax = Math.max(1f, v);
+        body = clamp(body, bodyCap());
+    }
+
     public float drainBody(float amount) {
         float taken = Math.max(0f, Math.min(amount, body));
         body -= taken;
@@ -253,7 +278,7 @@ public class ChakraData {
 
     /** Условная «мощь» для распознавания силы: объём × (1 + контроль). */
     public float might() {
-        return spiritMax / DEFAULT_MAX * (1f + control);
+        return spiritMax / DEFAULT_MAX / Rank.volumeBoost(spiritMax) * (1f + control);
     }
 
     private static float clamp(float v, float max) { return Math.max(0f, Math.min(max, v)); }
@@ -280,7 +305,8 @@ public class ChakraData {
     /** Рост духовного объёма (тренировка техник). */
     public void growSpiritMax(float amount) {
         amount *= genome.rate(Genome.VOLUME_CH);
-        spiritMax = Math.min(SPIRIT_CAP, spiritMax + amount);
+        amount *= Rank.volumeBoost(spiritMax); // ветка ×10: шаг роста растёт вместе с запасом
+        spiritMax = Math.min(spiritCap(), spiritMax + amount);
     }
 
     /** Забирает до amount синей чакры (тратой), возвращает сколько реально забрано. Отмечает истощение. */
@@ -318,7 +344,7 @@ public class ChakraData {
 
     /** Множитель замедления роста у предела: 1 − max/800, но не меньше 1/16 — иначе до самого предела, метки Бога шиноби, объём не дошёл бы никогда. */
     public float growthFactor() {
-        return Math.max(1f / 16f, 1f - spiritMax / SPIRIT_CAP);
+        return Math.max(1f / 16f, 1f - spiritMax / spiritCap());
     }
 
     /**

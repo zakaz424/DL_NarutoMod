@@ -77,6 +77,11 @@ public class JutsuSkill {
         return counts.getOrDefault(j.key(), 0);
     }
 
+    /** Работа точки печати в стойке тоже качает её уровень (хозяин 23.12). */
+    public void addSealUses(HandSeal s, int n) {
+        if (n > 0) sealUses.merge(sealKey(s), n, Integer::sum);
+    }
+
     public int sealUses(HandSeal s) {
         return sealUses.getOrDefault(sealKey(s), 0);
     }

@@ -30,7 +30,8 @@ public final class Overload {
 
     /** Сколько можно перелить без последствий: прочность растёт с контролем (0 … 1). */
     public static float toughness(float control) {
-        return ServerConfig.overloadToughness() * (1f + ServerConfig.overloadControlToughness() * Math.max(0f, Math.min(1f, control)));
+        // Растёт и с ростом вместимости (Limbs.boost): у Бога шиноби точки вдесятеро больше — и перелить можно больше, но не бесконечно.
+        return ServerConfig.overloadToughness() * (1f + ServerConfig.overloadControlToughness() * Math.max(0f, Math.min(1f, control))) * Limbs.boost(control);
     }
 
     /** Полной считаем точку от этой доли: постоянные печати чуть вливают каждый тик, и до самой крышки их не долить. */
@@ -52,7 +53,7 @@ public final class Overload {
         if (got <= 0f) return false;
         st.overload += got;
         st.overloadPushed = true;
-        float tough = toughness(chakra.controlNow()), span = ServerConfig.overloadSpan(), over = st.overload - tough;
+        float tough = toughness(chakra.controlNow()), span = ServerConfig.overloadSpan() * Limbs.boost(chakra.controlNow()), over = st.overload - tough;
         if (over <= 0f) return false;
         Level level = p.level();
         long now = level.getGameTime();
@@ -86,7 +87,7 @@ public final class Overload {
     /** Насколько близко к взрыву (0 — в прочности, 1 — взрыв): для дрожи схемы на экране. */
     public static float danger(ChakraData chakra, CastState st) {
         float over = st.overload - toughness(chakra.controlNow());
-        return over <= 0f ? 0f : Math.min(1f, over / ServerConfig.overloadSpan());
+        return over <= 0f ? 0f : Math.min(1f, over / (ServerConfig.overloadSpan() * Limbs.boost(chakra.controlNow())));
     }
 
     static void blast(ServerPlayer p, CastState st) {

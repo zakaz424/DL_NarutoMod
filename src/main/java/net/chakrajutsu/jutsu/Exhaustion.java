@@ -103,7 +103,8 @@ public final class Exhaustion {
     static int flags(ServerPlayer p, CastState st) {
         return (st.weak ? LimbSyncPayload.WEAK : 0) | (st.faint ? LimbSyncPayload.FAINT : 0)
                 | (net.chakrajutsu.ModGameRules.hud(p.level()) ? 0 : LimbSyncPayload.NO_HUD)
-                | (st.overload > 0f && Overload.danger(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA), st) > 0f ? LimbSyncPayload.OVERLOAD : 0);
+                | (st.overload > 0f && Overload.danger(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA), st) > 0f ? LimbSyncPayload.OVERLOAD : 0)
+                | (st.ramOwed > 0f ? LimbSyncPayload.RAM : 0);
     }
 
     static boolean fainted(ServerPlayer p) {

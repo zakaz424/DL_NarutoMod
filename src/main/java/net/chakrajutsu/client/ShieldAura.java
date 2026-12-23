@@ -48,7 +48,7 @@ import org.joml.Vector3f;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class ShieldAura {
     /** Чакры в туловище, при которой аура в полную силу: вместимость при полном контроле. */
-    private static final float FULL = Limbs.capacity(1f);
+    private static float full() { return Limbs.hold(ClientState.control); }
     /** Языков у самого слабого щита и сколько ещё прибавляет полный; дальше FAR блоков — вдвое меньше, дальше GONE — ни одного. */
     private static final int TONGUES = 12, MORE = 32;
     private static final float FAR = 24f, GONE = 72f;
@@ -200,7 +200,7 @@ public final class ShieldAura {
     private static final Map<AbstractClientPlayer, float[]> SHOWN = new WeakHashMap<>();
 
     private static float strength(AbstractClientPlayer p) {
-        float want = p == Minecraft.getInstance().player ? (ClientState.torso < 1f ? 0f : Math.min(1f, ClientState.torso / FULL))
+        float want = p == Minecraft.getInstance().player ? (ClientState.torso < 1f ? 0f : Math.min(1f, ClientState.torso / full()))
                 : ((ClientState.body(p.getId()) >> BodyStatePayload.SHIELD_SHIFT) & BodyStatePayload.SHIELD_MAX) / (float) BodyStatePayload.SHIELD_MAX;
         float[] now = SHOWN.get(p);
         if (now == null) {
@@ -396,7 +396,7 @@ public final class ShieldAura {
     static void renderEdges(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         boolean on = mc.player != null && !mc.player.isSpectator() && mc.options.getCameraType().isFirstPerson() && ClientState.torso >= 1f;
-        glow += ((on ? 0.4f + 0.6f * Math.min(1f, ClientState.torso / FULL) : 0f) - glow) * Math.min(1f, delta.getRealtimeDeltaTicks() * 0.15f);
+        glow += ((on ? 0.4f + 0.6f * Math.min(1f, ClientState.torso / full()) : 0f) - glow) * Math.min(1f, delta.getRealtimeDeltaTicks() * 0.15f);
         if (glow < 0.02f) return;
         float t = seconds(), flicker = 0.85f + 0.1f * Mth.sin(t * 3.1f) + 0.05f * Mth.sin(t * 8.3f);
         int w = g.guiWidth(), h = g.guiHeight(), band = (int) (Math.min(w, h) * 0.13f);

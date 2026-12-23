@@ -336,7 +336,8 @@ public final class JutsuServer {
                 player.displayClientMessage(Component.translatable("msg.chakrajutsu.seals_faded"), true);
             }
             if (!st.charging && st.duelWith < 0) { // в тайдзюцу чакра не восполняется
-                float regen = spiritRegen(player, st) * StanceEffects.regen(player); // Баран
+                // Восстановление растёт вместе с запасом (Rank.volumeBoost), иначе большой запас копился бы вдесятеро дольше.
+                float regen = spiritRegen(player, st) * StanceEffects.regen(player) * Rank.volumeBoost(chakra.spiritMax()); // Баран
                 if (st.concentration) {
                     float skill = Rank.meditationScale(chakra.meditation());
                     regen *= Rank.along(skill, CONCENTRATION_REGEN_MULT);
@@ -345,7 +346,7 @@ public final class JutsuServer {
                     float place = place(player);
                     regen *= place;
                     // Опыт концентрации — только реально восстановленная чакра (полный запас ничего не даёт).
-                    chakra.addMeditation(chakra.regenSpirit(regen));
+                    chakra.addMeditation(chakra.regenSpirit(regen) / Rank.volumeBoost(chakra.spiritMax()));
                     concentrationAura(player, level, skill, now);
                     if (now % HEAL_PERIOD == 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
                         player.heal(Rank.along(skill, CONCENTRATION_HEAL) * (st.lotus ? LOTUS_HEAL_MULT : 1f) * place);
@@ -440,7 +441,7 @@ public final class JutsuServer {
      * гул переполнения и синяя аура вокруг (видно и слышно рядом), у себя — чакра «вытекает» из индикатора.
      */
     private static void markMax(ServerPlayer player, ChakraData chakra, CastState st, ServerLevel level, long now) {
-        float cap = net.chakrajutsu.chakra.Limbs.capacity(chakra.control()), legCap = net.chakrajutsu.chakra.Limbs.legCapacity(chakra.control());
+        float cap = net.chakrajutsu.chakra.Limbs.hold(chakra.control()), legCap = net.chakrajutsu.chakra.Limbs.legCapacity(chakra.control());
         boolean full = false;
         if (st.infusing && st.prepared != null) {
             full = st.infused >= st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - 0.01f;
@@ -494,7 +495,7 @@ public final class JutsuServer {
     /** Красная (телесная) энергия копится от сытости. Тратится на излишек при технике. */
     private static void tickBody(ServerPlayer player, ChakraData chakra, CastState st) {
         int food = player.getFoodData().getFoodLevel();
-        float mult = meditating(player, st) ? MEDITATION_BODY_MULT : 1f;
+        float mult = (meditating(player, st) ? MEDITATION_BODY_MULT : 1f) * chakra.yangBoost(); // ян восстанавливается по своему объёму
         if (food >= 18) chakra.regenBody(BODY_REGEN_FULL * mult);
         else if (food >= 7) chakra.regenBody(BODY_REGEN_FED * mult);
         // Просто сидит в медитации (без печати концентрации — та лечит сама): понемногу возвращается и здоровье, если сыт.

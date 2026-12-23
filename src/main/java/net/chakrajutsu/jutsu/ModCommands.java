@@ -155,7 +155,7 @@ public final class ModCommands {
     private static int devMax(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         ChakraData c = p.getData(ModAttachments.CHAKRA);
-        c.setSpiritMax(ChakraData.SPIRIT_CAP);
+        c.setSpiritMax(ChakraData.spiritCap());
         c.setSpirit(c.spiritMax());
         c.setBody(c.bodyMax());
         c.setControl(1f);

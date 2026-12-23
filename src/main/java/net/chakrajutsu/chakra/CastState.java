@@ -38,6 +38,10 @@ public class CastState {
     public net.chakrajutsu.chakra.Nature weaponNature = net.chakrajutsu.chakra.Nature.NONE;
     /** Перегруз (Overload): сколько чакры перелито сверх полной стойки; лили ли в этот тик; предупреждён ли. Не сохраняется. */
     public float overload;
+    /** Баран (хозяин 23.12): сколько ещё вернётся в запас — вдвое больше влитого в его точку. Пробили точку или G — пропадает. Не сохраняется. */
+    public float ramOwed;
+    /** Заряд точек в конце прошлого тика стойки и накопленная работа точки (для уровня печати). Не сохраняется. */
+    public final float[] lastCharge = new float[12], sealWork = new float[12];
     public boolean overloadPushed, overloadWarned;
     /** Чакра в глазах (левый Alt + клавиша чакры) и течёт ли она туда сейчас. */
     public float eyes;

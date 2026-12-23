@@ -92,7 +92,7 @@ public final class Mobility {
 
     public static void tick(ServerPlayer p, ChakraData chakra, CastState st, boolean moving) {
         float eff = Limbs.effectiveControl(chakra.controlNow(), st.concentration);
-        float cap = Limbs.capacity(chakra.control()), legCap = Limbs.legCapacity(chakra.control());
+        float cap = Limbs.hold(chakra.control()), legCap = Limbs.legCapacity(chakra.control());
 
         chakra.setWeighted(net.chakrajutsu.item.LegWeights.worn(p));
         StanceEffects.tick(p, chakra, st);
@@ -108,7 +108,8 @@ public final class Mobility {
         if (st.lavaWalking && !p.fireImmune()) p.igniteForSeconds(LAVA_BURN);
         if (surface > 0f) {
             float more = net.chakrajutsu.chakra.Access.surfaceDrain(chakra.controlNow(), st.concentration) - (st.charging ? 1f : 0f);
-            st.legs -= StanceEffects.surface(st, surface * (1.2f - Limbs.effectiveControl(chakra.controlNow(), true)) * more); // Змея платит первой
+            float rest = StanceEffects.surface(st, surface * (1.2f - Limbs.effectiveControl(chakra.controlNow(), true)) * more); // платит Змея
+            if (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) st.legs = Math.max(0f, st.legs - rest); // старые клавиши: остаток — из ног
         }
         if (st.charging && !fillsTorso(p, st) && !defaultStance(p)) {
             fillStance(p, chakra, st);
@@ -133,13 +134,15 @@ public final class Mobility {
                 if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
             // При низком контроле движения сбивают накопленную чакру (печать концентрации не даёт её терять).
+            boolean legacy = net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys();
             if (moving && !st.concentration) {
                 float leak = (1f - eff) * 0.04f;
                 if (surface <= 0f) st.legs -= leak; // на воде и стене утечка уже в их расходе
-                st.torso -= leak;
+                if (legacy) st.torso -= leak;
             }
-            if (!st.lotus || !st.waterWalking) st.legs -= 0.01f;
-            st.torso -= 0.01f;
+            if (legacy && (!st.lotus || !st.waterWalking)) st.legs -= 0.01f; // новые точки: слабая утечка в StanceEffects.tick
+            // Щит Собаки ждёт удара и без него не тает (хозяин 23.12); старые клавиши — как было.
+            if (legacy) st.torso -= 0.01f;
         }
 
         tickHand(p, chakra, st, cap);
@@ -154,7 +157,10 @@ public final class Mobility {
             if ((p.isSprinting() || st.wallRun) && st.legs > 1f && !Exhaustion.tooTired(chakra)) {
                 float share = net.chakrajutsu.chakra.Access.runShare(st.portion, chakra.control());
                 double amount = Limbs.runBoost(st.legs, Limbs.swift(chakra.speed()), share);
-                if (moving) chakra.trainSpeed(SPEED_RUN);
+                if (moving) {
+                    chakra.trainSpeed(SPEED_RUN);
+                    chakra.growBodyMax(net.chakrajutsu.chakra.ServerConfig.yangRun() / 20f); // ян растёт от бега
+                }
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 if (p.level().getGameTime() > st.hopUntil) {
                     st.legs -= StanceEffects.run(p, st, 0.25f * share); // Лошадь платит первой
@@ -203,6 +209,7 @@ public final class Mobility {
             if (weapon.isEmpty()) net.chakrajutsu.chakra.Stance.add(st, s, got);
             else st.weapon += got;
             if (s == HandSeal.MONKEY) chakra.addHandFocus(got);
+            if (s == HandSeal.RAM) st.ramOwed += got * cost * StanceEffects.RAM_RETURN; // влил в Барана — вернётся вдвое
             if (s == HandSeal.BIRD) chakra.trainArt(net.chakrajutsu.chakra.Art.SENSING, got * SENSING_FILL);
             any |= got > 0f;
         }
@@ -317,8 +324,8 @@ public final class Mobility {
             int n = 1 + (int) (held / 15f);
             // Заряжено оружие — светится оно, а не только ладонь.
             double along = st.weapon < st.hand ? 0.06 : 0.16;
-            if (st.weapon >= st.hand && st.weaponNature != net.chakrajutsu.chakra.Nature.NONE) // оружие со стихией светится её цветом
-                CloneEcho.particles(p, natureDust(st.weaponNature), at.x, at.y, at.z, n + 1, along, along, along, 0.004);
+            if (st.weapon >= st.hand && st.weapon > 0.5f) // заряженное оружие: у каждой стихии своя форма и цвет
+                NatureAura.hand(p, st.weaponNature, at, st.weapon / Math.max(1f, cap));
             else CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, n, along, along, along, 0.004);
         }
     }
@@ -410,7 +417,7 @@ public final class Mobility {
 
     /** Щит виден и другим: сколько чакры в туловище, грубыми ступенями, чтобы не слать пакет на каждую каплю. */
     private static int shield(CastState st) {
-        return st.torso < 1f ? 0 : Math.max(1, Math.min(BodyStatePayload.SHIELD_MAX, Math.round(st.torso / Limbs.capacity(1f) * BodyStatePayload.SHIELD_MAX)));
+        return st.torso < 1f ? 0 : Math.max(1, Math.min(BodyStatePayload.SHIELD_MAX, Math.round(st.torso / Limbs.capacity(1f) / 2f * BodyStatePayload.SHIELD_MAX)));
     }
 
     /** Стена и бег ниндзя — наблюдателям. */
@@ -734,7 +741,7 @@ public final class Mobility {
 
     /** Чем больше чакры в глазах, тем ярче видна чужая: глаза, полные без сенсорики, — 1, с ней — до 1,6. */
     public static float eyesBright(float eyes, float control) {
-        return 0.6f + 0.4f * eyes / Limbs.capacity(control);
+        return 0.6f + 0.4f * Math.min(4f, eyes / Limbs.hold(control));
     }
 
     /**
@@ -743,7 +750,7 @@ public final class Mobility {
      */
     public static double senseRadius(float eyes, float control, boolean legs, boolean torso, boolean hand) {
         int limbs = (legs ? 1 : 0) + (torso ? 1 : 0) + (hand ? 1 : 0);
-        return SENSE_RADIUS * (1 + EYES_RADIUS * eyes / Limbs.capacity(control)) * (1 + LIMB_RADIUS * limbs);
+        return SENSE_RADIUS * (1 + EYES_RADIUS * Math.min(4f, eyes / Limbs.hold(control))) * (1 + LIMB_RADIUS * limbs);
     }
 
     /**
@@ -838,8 +845,12 @@ public final class Mobility {
         FireBreath.stop(p);
         CastState st = p.getData(ModAttachments.CAST);
         // Чакра в теле (ноги, туловище, ладонь) и уже влитая в технику рассеивается и в запас не возвращается.
-        boolean hadLimbs = st.legs > 0.5f || st.torso > 0.5f || st.hand > 0.5f || st.weapon > 0.5f || st.eyes > 0.5f;
-        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.torso + st.hand + st.weapon + st.eyes + st.infused);
+        // Остальные точки стойки (Крыса, Бык, Заяц, Дракон, Баран, Кабан…) — тоже: раньше G их не трогала (баг 0.9).
+        float points = 0f;
+        for (HandSeal s : HandSeal.values()) if (s.ordinal() < st.points.length) points += st.points[s.ordinal()];
+        boolean hadLimbs = st.legs > 0.5f || st.torso > 0.5f || st.hand > 0.5f || st.weapon > 0.5f || st.eyes > 0.5f || points > 0.5f;
+        trainFromDispel(p, st, st.legs * Limbs.LEG_COST + st.torso + st.hand + st.weapon + st.eyes + st.infused + points);
+        if (points > 0.5f) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 1.0, p.getZ(), 10 + (int) points / 2, 0.4);
         boolean hadInfused = st.infused > 0.5f;
         // Видно, как рассеянная чакра улетает: из ног — снизу, из туловища и техники — от груди.
         if (st.legs > 0.5f) net.chakrajutsu.effect.ModParticles.scatter(level, p.getX(), p.getY() + 0.25, p.getZ(), 10 + (int) (st.legs / Limbs.LEG_MOVES / 2), 0.25);
@@ -849,6 +860,11 @@ public final class Mobility {
             net.chakrajutsu.effect.ModParticles.scatter(level, at.x, at.y, at.z, 8 + (int) (st.hand + st.weapon) / 2, 0.1);
         }
         st.legs = st.torso = st.hand = st.weapon = st.eyes = st.quickLegs = 0f;
+        java.util.Arrays.fill(st.points, 0f);
+        st.weaponNature = net.chakrajutsu.chakra.Nature.NONE;
+        st.overload = 0f;
+        st.ramOwed = 0f; // невозвращённое Бараном пропадает
+        java.util.Arrays.fill(st.lastCharge, 0f); // рассеянное — не работа печатей
         st.charging = false;
         if (st.prepared != null) {
             st.reset();

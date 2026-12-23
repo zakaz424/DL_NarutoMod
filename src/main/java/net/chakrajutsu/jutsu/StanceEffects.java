@@ -24,6 +24,7 @@ import net.chakrajutsu.chakra.ModAttachments;
 import net.chakrajutsu.chakra.Nature;
 import net.chakrajutsu.chakra.Rank;
 import net.chakrajutsu.chakra.Stance;
+import net.chakrajutsu.chakra.ServerConfig;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -73,23 +74,51 @@ public final class StanceEffects {
     }
 
     /** Каждый тик сервера, из Mobility.tick: утечка новых точек, Дракон, Бык, Змея. */
+    /** Баран как сборщик: влитое в его точку возвращается в запас вдвое (инь и ян пополам) за RAM_RETURN_TICKS на полный заряд. */
+    public static final float RAM_RETURN = 2f;
+    static void ramReturn(ChakraData chakra, CastState st, List<HandSeal> stance) {
+        if (st.ramOwed <= 0f) return;
+        if (!stance.contains(HandSeal.RAM) || Stance.wound(st, HandSeal.RAM) >= 0.99f) { // точку пробили или Барана убрали — невозвращённое пропало
+            st.ramOwed = 0f;
+            return;
+        }
+        float full = Stance.capacity(chakra, stance, HandSeal.RAM) * Stance.cost(HandSeal.RAM) * RAM_RETURN;
+        float give = Math.min(st.ramOwed, Math.max(0.01f, full / (ServerConfig.ramReturnSeconds() * 20f)));
+        st.ramOwed -= give;
+        st.sealWork[HandSeal.RAM.ordinal()] += give / (RAM_RETURN * Math.max(1e-3f, Stance.cost(HandSeal.RAM))); // Баран качается возвратом
+        chakra.regenSpirit(give * net.chakrajutsu.chakra.YinYang.STANCE); // сверх максимума — теряется
+        chakra.regenBody(give * (1f - net.chakrajutsu.chakra.YinYang.STANCE));
+    }
+
     static void tick(ServerPlayer p, ChakraData chakra, CastState st) {
         Stance.springTick(st);
         List<HandSeal> stance = stance(p);
+        ramReturn(chakra, st, stance);
+        // Что точки потратили с прошлого тика (рывки, удары, щит, уклонение, стены, глаза) — работа их печатей.
+        for (HandSeal s : stance) {
+            float drop = st.lastCharge[s.ordinal()] - Stance.charge(st, s);
+            if (drop > 0f) st.sealWork[s.ordinal()] += drop;
+        }
         float pour = Stance.pour(st, chakra);
         for (HandSeal s : HandSeal.values()) {
             float cap = Stance.capacity(chakra, stance, s);
             // Порция вливает долю того, что лежит в точке: на максимуме — почти всё за POUR_TICKS, потом снова наполнять на R.
             // Ноги (Тигр, Лошадь) вливаются движением (порция прыжка и рывка), Обезьяна — броском и ударом, Змея — уклонением.
-            boolean steady = s != HandSeal.TIGER && s != HandSeal.HORSE && s != HandSeal.MONKEY && s != HandSeal.SNAKE && s != HandSeal.BOAR;
+            // Защитные (Бык, Собака, Змея) ждут удара и без него не тратят (хозяин 23.12): тратятся, только когда по тебе попали.
+            boolean steady = s != HandSeal.TIGER && s != HandSeal.HORSE && s != HandSeal.MONKEY && s != HandSeal.SNAKE && s != HandSeal.BOAR && !guards(s);
             float upkeep = stance.contains(s) && steady ? Stance.charge(st, s) * pour / Stance.POUR_TICKS : 0f;
+            st.sealWork[s.ordinal()] += upkeep; // постоянный эффект работает — печать качается
             if (Stance.legacy(s)) {
+                // В покое — слабая утечка (у Бога шиноби нет). Ноги общие у Тигра и Лошади — течёт один раз.
+                boolean once = s != HandSeal.HORSE || !stance.contains(HandSeal.TIGER);
+                if (s != HandSeal.MONKEY && s != HandSeal.BIRD && once && stance.contains(s) && !st.charging && !ServerConfig.legacyChargeKeys())
+                    upkeep += Stance.idleLeak(cap, chakra.control());
                 if (upkeep > 0f) Stance.add(st, s, -Math.min(upkeep, Stance.charge(st, s)));
                 continue;
             }
             float v = st.points[s.ordinal()] - upkeep;
             if (!stance.contains(s)) v -= cap / LOST_TICKS;
-            else if (!st.charging) v -= POINT_FADE;
+            else if (!st.charging) v -= Stance.idleLeak(cap, chakra.control()); // в покое — только слабая утечка
             st.points[s.ordinal()] = Math.max(0f, Math.min(cap, v));
         }
         chakra.controlBonus(DRAGON_CONTROL * Stance.power(st, chakra, stance, HandSeal.DRAGON));
@@ -102,22 +131,47 @@ public final class StanceEffects {
             else if (knock.hasModifier(OX_KNOCK)) knock.removeModifier(OX_KNOCK);
         }
         if (p.level().getGameTime() % 20 == 0) {
-            float want = OX_HEARTS * ox, have = Math.min(st.oxHearts, p.getAbsorptionAmount());
+            // Сердца Быка ничего не стоят, пока целы: заряд уходит только за сбитые ударом (хозяин 23.12).
+            float have = Math.min(st.oxHearts, p.getAbsorptionAmount()), lost = st.oxHearts - have;
+            if (lost > 0.01f) st.points[HandSeal.OX.ordinal()] = Math.max(0f, st.points[HandSeal.OX.ordinal()] - lost * OX_COST);
+            float want = OX_HEARTS * Stance.power(st, chakra, stance, HandSeal.OX);
             if (have < want) {
-                float add = Math.min(want - have, st.points[HandSeal.OX.ordinal()] / OX_COST);
-                if (add > 0.01f) {
-                    st.points[HandSeal.OX.ordinal()] -= add * OX_COST;
-                    p.setAbsorptionAmount(p.getAbsorptionAmount() + add);
-                    have += add;
-                }
+                p.setAbsorptionAmount(p.getAbsorptionAmount() + (want - have));
+                have = want;
             }
             st.oxHearts = have;
         }
+
+        sealLevels(p, chakra, st, stance);
 
         // Змея: копит одно уклонение.
         if (Stance.power(st, chakra, stance, HandSeal.SNAKE) >= SNAKE_HALF) {
             if (++st.snakeTicks >= SNAKE_READY_TICKS) st.dodgeReady = true;
         } else if (!st.dodgeReady) st.snakeTicks = 0;
+    }
+
+    /** Сколько складываний печати стоит её точка, потраченная целиком: работа точки качает больше, чем пустое складывание. */
+    public static final float SEAL_USES_PER_CAP = 4f;
+
+    static void sealLevels(ServerPlayer p, ChakraData chakra, CastState st, List<HandSeal> stance) {
+        net.chakrajutsu.chakra.JutsuSkill skill = null;
+        for (HandSeal s : HandSeal.values()) {
+            int i = s.ordinal();
+            float unit = Stance.capacity(chakra, stance, s) / SEAL_USES_PER_CAP;
+            if (unit > 0f && st.sealWork[i] >= unit) {
+                int n = (int) (st.sealWork[i] / unit);
+                st.sealWork[i] -= n * unit;
+                if (skill == null) skill = p.getData(ModAttachments.SKILL);
+                skill.addSealUses(s, n);
+                st.skillDirty = true;
+            }
+            st.lastCharge[i] = Stance.charge(st, s);
+        }
+    }
+
+    /** Защитные печати: ждут удара и до него не тратят. */
+    static boolean guards(HandSeal s) {
+        return s == HandSeal.OX || s == HandSeal.DOG || s == HandSeal.SNAKE;
     }
 
     /** Множитель восстановления синей чакры (Баран). */
@@ -165,7 +219,8 @@ public final class StanceEffects {
 
     /** Шипы Собаки: с ранга контроля Санин часть поглощённого щитом урона уходит ударившему вблизи. */
     static void thorns(ServerPlayer p, DamageSource src, float absorbed) {
-        if (absorbed <= 0f || Rank.forControl(p.getData(ModAttachments.CHAKRA).control()).ordinal() < Rank.SANNIN.ordinal()) return;
+        // Шипы открывает уровень самой Собаки (владение печатью), а не общий контроль (хозяин 23.12).
+        if (absorbed <= 0f || Rank.forSeal(p.getData(ModAttachments.SKILL).sealUses(HandSeal.DOG)).ordinal() < Rank.SANNIN.ordinal()) return;
         if (!(src.getEntity() instanceof LivingEntity attacker) || attacker == p || src.getDirectEntity() != attacker
                 || attacker.distanceToSqr(p) > THORNS_REACH * THORNS_REACH) return;
         float dog = power(p, HandSeal.DOG);
@@ -201,6 +256,17 @@ public final class StanceEffects {
         st.points[HandSeal.SNAKE.ordinal()] = Math.max(0f, st.points[HandSeal.SNAKE.ordinal()] - DODGE_COST);
         p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.9, p.getZ(), 10, 0.3, 0.5, 0.3, 0.05);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.6f, 1.6f);
+    }
+
+    /** Ян качается от ударов и от полученного урона (хозяин 23.12). */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void yang(LivingIncomingDamageEvent event) {
+        if (event.isCanceled()) return;
+        DamageSource src = event.getSource();
+        if (event.getEntity() instanceof ServerPlayer hurt && event.getAmount() > 0f && src.getEntity() != hurt)
+            hurt.getData(ModAttachments.CHAKRA).growBodyMax(ServerConfig.yangHurt() * Math.min(event.getAmount(), hurt.getMaxHealth()));
+        if (src.getDirectEntity() instanceof ServerPlayer p && src.getEntity() == p && src.is(DamageTypes.PLAYER_ATTACK) && event.getEntity() != p)
+            p.getData(ModAttachments.CHAKRA).growBodyMax(ServerConfig.yangHit());
     }
 
     /** Удар вблизи: Тигр и Кабан прибавляют урон, Кабан — ещё и отбрасывание. */

@@ -139,6 +139,11 @@ public final class Stance {
         return Math.min(POUR_POWER_MOST, pour(st, c) / POUR_NORMAL);
     }
 
+    /** Утечка точки в покое за тик: слабая, падает с контролем, у Бога шиноби (контроль 1) — нет (хозяин 23.12). */
+    public static float idleLeak(float cap, float control) {
+        return cap * ServerConfig.idleLeak() / 20f * Math.max(0f, 1f - Math.min(1f, control));
+    }
+
     /** Разовое действие печати (удар Кабана, шипы Собаки, бросок с Обезьяной): уходит доля заряда по порции. */
     public static void spend(CastState st, ChakraData c, HandSeal s) {
         add(st, s, -charge(st, s) * pour(st, c));
@@ -209,7 +214,7 @@ public final class Stance {
             case BIRD -> Limbs.eyeCapacity(c.control(), c.art(Art.SENSING));
             case TIGER, HORSE -> Limbs.legCapacity(c.control());
             case SNAKE -> Limbs.legCapacity(c.control()) / 2f;
-            default -> Limbs.capacity(c.control());
+            default -> Limbs.hold(c.control());
         };
         return stance.contains(s) ? base * slotCap(stance, s, c.control()) : base;
     }

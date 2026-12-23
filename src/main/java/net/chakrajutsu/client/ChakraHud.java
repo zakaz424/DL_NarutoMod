@@ -75,11 +75,11 @@ public final class ChakraHud {
         shownSpirit += (spirit - shownSpirit) * 0.15f;
         shownBody += (body - shownBody) * 0.15f;
         shownLegs += (ClientState.legs / Limbs.legCapacity(ClientState.control) - shownLegs) * 0.2f;
-        shownTorso += (ClientState.torso / Limbs.capacity(ClientState.control) - shownTorso) * 0.2f;
+        shownTorso += (ClientState.torso / Limbs.hold(ClientState.control) - shownTorso) * 0.2f;
         // Руки на схеме светятся от чакры в ладони (печать концентрации чакры в руке).
-        shownArms += (ClientState.hand / Limbs.capacity(ClientState.control) - shownArms) * 0.2f;
+        shownArms += (ClientState.hand / Limbs.hold(ClientState.control) - shownArms) * 0.2f;
 
-        shownWeapon += (ClientState.weapon / Limbs.capacity(ClientState.control) - shownWeapon) * 0.2f;
+        shownWeapon += (ClientState.weapon / Limbs.hold(ClientState.control) - shownWeapon) * 0.2f;
         shownEyes += (ClientState.eyes / Limbs.eyeCapacity(ClientState.control, ClientState.art(net.chakrajutsu.chakra.Art.SENSING)) - shownEyes) * 0.2f;
 
         int hotbarLeft = w / 2 - 91;
@@ -127,16 +127,23 @@ public final class ChakraHud {
                 float d = ClientState.pointFill[i] - lastFill[i];
                 lastFill[i] = ClientState.pointFill[i];
                 flow[i] = d > 0.0005f ? 1f : flow[i] * 0.9f; // точка наполняется — по линии к ней бежит чакра
+                // Точка тратит: разом (рывок, шуншин, удар) — вспышка, понемногу (бег, стены, вода, щит) — ровный пульс.
+                spend[i] = d < -0.03f ? 1f : d < -0.0005f ? Math.max(spend[i] * 0.9f, 0.55f) : spend[i] * 0.88f;
                 rising |= d > 0.0005f;
                 shownPoints[i] += (ClientState.pointFill[i] - shownPoints[i]) * 0.2f;
             }
             mixing = rising || ClientState.infusing;
-            if (ClientConfig.Switch.CHAKRA_LINES.on()) drawFlow(g, ocx, ocy, SIZE / 2f, x + SIZE + GAP + 1, y + SIZE - SCH_H - 1, flow, now);
+            if (ClientState.ramPumping) back[net.chakrajutsu.jutsu.HandSeal.RAM.ordinal()] = 1f;
+            for (int i = 0; i < 12; i++) if (i != net.chakrajutsu.jutsu.HandSeal.RAM.ordinal() || !ClientState.ramPumping) back[i] *= 0.9f;
+            if (ClientConfig.Switch.CHAKRA_LINES.on()) {
+                drawFlow(g, ocx, ocy, SIZE / 2f, x + SIZE + GAP + 1, y + SIZE - SCH_H - 1, flow, now, false);
+                drawFlow(g, ocx, ocy, SIZE / 2f, x + SIZE + GAP + 1, y + SIZE - SCH_H - 1, back, now, true); // Баран качает обратно в шар
+            }
             if (ClientState.overload) { // перегруз: схема дрожит
                 g.pose().pushPose();
                 g.pose().translate((float) Math.sin(now / 23.0) * 1.2f, (float) Math.cos(now / 31.0) * 1.2f, 0f);
             }
-            drawPoints(g, x + SIZE + GAP + 1, y + SIZE - SCH_H - 1, shownPoints, ClientState.pointWounds, stanceMask(), ClientState.dodgeReady, QuickFlicker.warning(now));
+            drawPoints(g, x + SIZE + GAP + 1, y + SIZE - SCH_H - 1, shownPoints, ClientState.pointWounds, stanceMask(), ClientState.dodgeReady, QuickFlicker.warning(now), spend, now);
             if (ClientState.overload) g.pose().popPose();
             drawWeapon(g, net.chakrajutsu.jutsu.HandStrike.weapon(mc.player), x + SIZE + GAP + SCH_W + 4, y + SIZE - SCH_H + 6);
         }
@@ -220,12 +227,16 @@ public final class ChakraHud {
         }
     }
 
-    private static final float[] shownPoints = new float[12], lastFill = new float[12], flow = new float[12];
+    private static final float[] shownPoints = new float[12], lastFill = new float[12], flow = new float[12], spend = new float[12], back = new float[12];
     private static float shownMix;
     private static boolean mixing;
 
     /** Линии чакры от шара к точкам стойки, пока точки наполняются: бледная нить и бегущие по ней от шара искры (у парных — к обеим сторонам). */
     static void drawFlow(GuiGraphics g, float ocx, float ocy, float r, int ox, int oy, float[] flow, long now) {
+        drawFlow(g, ocx, ocy, r, ox, oy, flow, now, false);
+    }
+
+    static void drawFlow(GuiGraphics g, float ocx, float ocy, float r, int ox, int oy, float[] flow, long now, boolean toOrb) {
         for (net.chakrajutsu.jutsu.HandSeal s : net.chakrajutsu.jutsu.HandSeal.values()) {
             int i = s.ordinal();
             float a = flow[i];
@@ -244,6 +255,7 @@ public final class ChakraHud {
                 for (int n = 0; n < 3; n++) { // искры от шара к точке
                     float q = ((now + i * 97L) % 600L) / 600f + n / 3f;
                     q -= (float) Math.floor(q);
+                    if (toOrb) q = 1f - q; // обратно: от точки к шару
                     int px = Math.round(sx + ux * run * q), py = Math.round(sy + uy * run * q);
                     g.fill(px, py, px + 1, py + 1, SpeedLines.argb(0.85f * a, HudStyle.CHAKRA_LIGHT));
                 }
@@ -267,6 +279,23 @@ public final class ChakraHud {
      * он сзади: кольцо вокруг Барана. Уклонение Змеи готово — под стопами светлая черта. refused — Тигру (ногам) не хватает на мерцание: мигает красным.
      */
     static void drawPoints(GuiGraphics g, int ox, int oy, float[] fill, float[] wounds, int stance, boolean dodge, float refused) {
+        drawPoints(g, ox, oy, fill, wounds, stance, dodge, refused, null, 0L);
+    }
+
+    /** Квадрат чакры со стороной side×SQUARE с серединой в (cx, cy): рисуется в дробных точках, чтобы рос плавно. */
+    private static void square(GuiGraphics g, float cx, float cy, float side, int argb) {
+        if (side <= 0.05f) return;
+        g.pose().pushPose();
+        g.pose().translate(cx, cy, 0f);
+        g.pose().scale(side / 2f, side / 2f, 1f);
+        g.fill(-1, -1, 1, 1, argb);
+        g.pose().popPose();
+    }
+
+    /** Сторона чёрного квадрата точки; чакра в нём растёт от середины к краям. */
+    private static final int SQUARE = 3;
+
+    static void drawPoints(GuiGraphics g, int ox, int oy, float[] fill, float[] wounds, int stance, boolean dodge, float refused, float[] spend, long now) {
         // Силуэт: тихий, без украшений — голова, туловище, руки, ноги.
         int[][] parts = {{5, 0, 10, 10}, {5, 10, 10, 15}, {0, 10, 5, 15}, {15, 10, 5, 15}, {5, 25, 5, 15}, {10, 25, 5, 15}};
         for (int[] p : parts) g.fill(ox + p[0] - 1, oy + p[1] - 1, ox + p[0] + p[2] + 1, oy + p[1] + p[3] + 1, 0x70000000);
@@ -288,19 +317,33 @@ public final class ChakraHud {
                     g.fill(cx + 2, cy - 2, cx + 3, cy + 2, c);
                     continue;
                 }
-                int x0 = cx - 1, y0 = cy - 1;
+                int h = SQUARE / 2, x0 = cx - h, y0 = cy - h;
+                float mx = cx + 0.5f, my = cy + 0.5f;
                 if (!lit) {
-                    g.fill(x0 + 1, y0 + 1, x0 + 2, y0 + 2, SpeedLines.argb(w > 0.02f ? 0.6f : 0.3f, w > 0.02f ? HudStyle.RED : 0x9AA4B4));
+                    g.fill(cx, cy, cx + 1, cy + 1, SpeedLines.argb(w > 0.02f ? 0.6f : 0.3f, w > 0.02f ? HudStyle.RED : 0x9AA4B4));
                     continue;
                 }
-                g.fill(x0, y0, x0 + 3, y0 + 3, 0xE0101014);
-                if (f > 0.02f) {
-                    if (f >= 0.99f) g.fill(x0 - 1, y0 - 1, x0 + 4, y0 + 4, SpeedLines.argb(0.35f, HudStyle.CHAKRA)); // полна — ореол
-                    g.fill(x0, y0, x0 + 3, y0 + 3, SpeedLines.argb(0.3f + 0.7f * f, HudStyle.CHAKRA_LIGHT));
+                g.fill(x0, y0, x0 + SQUARE, y0 + SQUARE, 0xE80C0C10);
+                // Сколько чакры — по размеру: квадрат растёт от середины к краям (не по прозрачности).
+                if (f > 0.02f) square(g, mx, my, SQUARE * (float) Math.sqrt(f), SpeedLines.argb(0.95f, f >= 0.99f ? HudStyle.CHAKRA_LIGHT : HudStyle.CHAKRA));
+                if (w > 0.02f) square(g, mx, my, SQUARE * (float) Math.sqrt(w), SpeedLines.argb(0.85f, HudStyle.RED)); // рана — красный квадрат поверх
+                float sp = spend == null ? 0f : spend[i];
+                if (sp > 0.03f) {
+                    // Тратит: край пульсирует, наружу отлетают пиксели (обратное наполнению, где линии втекают).
+                    float pulse = sp * (0.55f + 0.45f * (float) Math.sin(now / 70.0 + i));
+                    int edge = SpeedLines.argb(Math.min(1f, pulse), HudStyle.CHAKRA_LIGHT);
+                    g.fill(x0 - 1, y0 - 1, x0 + SQUARE + 1, y0, edge);
+                    g.fill(x0 - 1, y0 + SQUARE, x0 + SQUARE + 1, y0 + SQUARE + 1, edge);
+                    g.fill(x0 - 1, y0, x0, y0 + SQUARE, edge);
+                    g.fill(x0 + SQUARE, y0, x0 + SQUARE + 1, y0 + SQUARE, edge);
+                    float run = ((now + i * 53L) % 360L) / 360f;
+                    int out = Math.round(h + 1 + run * 3);
+                    int dot = SpeedLines.argb(sp * (1f - run), HudStyle.CHAKRA_LIGHT);
+                    int[][] dirs = {{1, -1}, {-1, -1}, {1, 1}, {-1, 1}};
+                    for (int[] dxy : dirs) g.fill(cx + dxy[0] * out, cy + dxy[1] * out, cx + dxy[0] * out + 1, cy + dxy[1] * out + 1, dot);
                 }
-                if (w > 0.02f) g.fill(x0, y0, x0 + 3, y0 + 3, SpeedLines.argb(0.3f + 0.7f * w, HudStyle.RED));
-                if (refused > 0.02f && s == net.chakrajutsu.jutsu.HandSeal.TIGER) g.fill(x0, y0, x0 + 3, y0 + 3, SpeedLines.argb(Math.min(1f, refused), HudStyle.RED));
-                if (dodge && s == net.chakrajutsu.jutsu.HandSeal.SNAKE) g.fill(x0, y0 + 4, x0 + 3, y0 + 5, SpeedLines.argb(0.85f, HudStyle.CHAKRA_LIGHT));
+                if (refused > 0.02f && s == net.chakrajutsu.jutsu.HandSeal.TIGER) g.fill(x0, y0, x0 + SQUARE, y0 + SQUARE, SpeedLines.argb(Math.min(1f, refused), HudStyle.RED));
+                if (dodge && s == net.chakrajutsu.jutsu.HandSeal.SNAKE) g.fill(x0, y0 + SQUARE + 1, x0 + SQUARE, y0 + SQUARE + 2, SpeedLines.argb(0.85f, HudStyle.CHAKRA_LIGHT));
             }
         }
     }

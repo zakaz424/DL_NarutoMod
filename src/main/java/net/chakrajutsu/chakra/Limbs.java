@@ -38,12 +38,22 @@ public final class Limbs {
     /** Сколько чакры помещается в глаза: как в любую часть тела, а сенсорика прибавляет ещё — до EYES_SENSING такой же меры. */
     public static final float EYES_SENSING = 1.5f;
 
+    /** Множитель роста по контролю: ×1 у новичка … ×10 у Бога шиноби (Rank.boostAt по меткам контроля). */
+    public static float boost(float control) {
+        return Rank.boostAt(Rank.controlScale(Math.max(0f, Math.min(1f, control))));
+    }
+
+    /** Сколько помещается в точку, руку, туловище: прежняя вместимость × рост по контролю. Порция одного движения — capacity, она не растёт. */
+    public static float hold(float control) {
+        return capacity(control) * boost(control);
+    }
+
     public static float eyeCapacity(float control, float sensing) {
-        return capacity(control) * (1f + EYES_SENSING * Math.max(0f, Math.min(1f, sensing)));
+        return hold(control) * (1f + EYES_SENSING * Math.max(0f, Math.min(1f, sensing)));
     }
 
     public static float legCapacity(float control) {
-        return capacity(control) * LEG_MOVES;
+        return hold(control) * LEG_MOVES;
     }
 
     /** Мерцание двойным нажатием: в ногах должно быть не меньше этой доли их вместимости. */
@@ -82,7 +92,7 @@ public final class Limbs {
     public static final float FILL_RATE = 1.0f;
 
     public static float fillRate(float control) {
-        return FILL_RATE * (1f + 2f * Math.max(0f, Math.min(1f, control)));
+        return FILL_RATE * (1f + 2f * Math.max(0f, Math.min(1f, control))) * boost(control);
     }
 
     /** Доля запаса техники над минимумом, которую можно влить: у новичка и на каждой метке владения, между ними плавно. */

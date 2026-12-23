@@ -11,6 +11,8 @@ public final class ClientState {
     public static float spirit = 100f, spiritMax = 100f, body = 100f, bodyMax = 100f;
     /** Перегруз прошёл прочность (Overload): схема 12 точек дрожит. */
     public static boolean overload;
+    /** Баран возвращает влитое в запас: от его точки к шару бегут искры. */
+    public static boolean ramPumping;
     public static Jutsu prepared;
     public static boolean infusing;
 

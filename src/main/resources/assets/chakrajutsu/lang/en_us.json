@@ -1,4 +1,9 @@
 {
+  "config.chakrajutsu.ram_return_seconds": "Ram: seconds to return a full charge twice over",
+  "config.chakrajutsu.idle_leak": "Stance points leak at rest (share per second, none for a God)",
+  "config.chakrajutsu.yang_run": "Yang growth per second of running",
+  "config.chakrajutsu.yang_hit": "Yang growth per blow landed",
+  "config.chakrajutsu.yang_hurt": "Yang growth per point of damage taken",
   "death.attack.chakrajutsu.chakra_overload": "%1$s poured chakra past their limit and detonated",
   "death.attack.chakrajutsu.chakra_overload.player": "%1$s was caught in %2$s's chakra overload",
   "msg.chakrajutsu.overload": "Overload: the points are full, the chakra has nowhere to go - let go of R",

@@ -1,4 +1,9 @@
 {
+  "config.chakrajutsu.ram_return_seconds": "Баран: за сколько секунд полный заряд возвращается вдвое",
+  "config.chakrajutsu.idle_leak": "Утечка точек стойки в покое (доля в секунду, у Бога нет)",
+  "config.chakrajutsu.yang_run": "Рост ян за секунду бега",
+  "config.chakrajutsu.yang_hit": "Рост ян за удар",
+  "config.chakrajutsu.yang_hurt": "Рост ян за единицу полученного урона",
   "death.attack.chakrajutsu.chakra_overload": "%1$s перелил(а) чакру сверх предела и сдетонировал(а)",
   "death.attack.chakrajutsu.chakra_overload.player": "%1$s попал(а) под перерасход чакры %2$s",
   "msg.chakrajutsu.overload": "Перегруз: точки полны, чакре некуда идти — отпусти R",
