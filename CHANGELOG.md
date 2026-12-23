@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0.6-alpha
+
+**EN**
+- Chakra shroud redrawn: blue chakra made of solid pixels with a bright rim and a stepped glow. The element is told by the shape, and only the accent is coloured: fire tongues, a water swirl, wind rings, thin lightning arcs, a stone shell that cracks with amber light. The shroud is carried by your real movement: it drifts sideways with a trail and torn-off pieces when you strafe and stretches like a candle flame when you run, jump or fall.
+- Charged kunai: a thin rim of chakra along the blade; from 80% charge it swells into a full sheath. Wind grows a blade from the tip, and a thrown kunai leaves a light trail.
+- Charged hand (Monkey): a chakra glove around the hand instead of a shroud on the whole body, in first and third person. The element is now visible on the hand.
+
+**RU**
+- Покров чакры нарисован заново: синяя чакра из сплошных пикселей со светлой кромкой и ступенчатым сиянием. Стихия видна по форме, цветной только акцент: язычки огня, завиток воды, кольца ветра, тонкие дуги молнии, каменная оболочка, которая лопается с янтарным светом. Покров сносит настоящим движением: при ходьбе вбок тянется след и отрываются куски, на бегу, в прыжке и падении чакра вытягивается, как пламя свечи.
+- Заряженный кунай: тонкая кромка чакры по лезвию, с 80% заряда она раздувается в полный чехол. У ветра из острия растёт клинок, за брошенным кунаем тянется светлый след.
+- Заряженная рука (Обезьяна): перчатка чакры вокруг кисти вместо покрова на всём теле, от первого и третьего лица. Теперь на руке видно стихию.
+
 ## 0.9.0.5-alpha
 
 **EN**

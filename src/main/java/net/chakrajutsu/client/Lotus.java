@@ -34,6 +34,7 @@ public final class Lotus {
     /** Раз в тик, до разбора остальных клавиш. */
     static void tick(Minecraft mc) {
         LocalPlayer p = mc.player;
+        cursor(mc);
         boolean shift = mc.screen == null && mc.options.keyShift.isDown();
         boolean use = mc.screen == null && ClientSetup.isHeld(mc.options.keyUse);
         boolean attack = mc.screen == null && ClientSetup.isHeld(mc.options.keyAttack);
@@ -140,25 +141,111 @@ public final class Lotus {
         int rowH = Math.max(11, Math.min(18, (g.guiHeight() - 2 * TITLE) / all.length)), icon = rowH - 3;
         int y0 = Math.max(TITLE, (g.guiHeight() - all.length * rowH) / 2), left = 6;
         float scale = rowH < 14 ? 0.75f : 1f;
+        // Схема справа от строк, но левее столбика рангов (RANKS_W): не помещается — строки мельче.
+        int widest = 0;
+        for (net.chakrajutsu.jutsu.HandSeal s : all) widest = Math.max(widest, rowWidth(mc, s, icon));
+        int room = g.guiWidth() - RANKS_W - SCHEME * 20 - 12 - left;
+        if (widest * scale > room) scale = Math.max(0.5f, room / (float) widest);
+        // Курсор (хозяин 23.12, 0.9.0.6): навёл на точку схемы — подсвечены она и её строка; навёл на строку — её точка.
+        double mx = mc.mouseHandler.xpos() * g.guiWidth() / Math.max(1, mc.getWindow().getScreenWidth());
+        double my = mc.mouseHandler.ypos() * g.guiHeight() / Math.max(1, mc.getWindow().getScreenHeight());
+        boolean free = !mc.mouseHandler.isMouseGrabbed();
+        int sx = left + Math.round(widest * scale) + 12, sy = (g.guiHeight() - SCHEME * 40) / 2;
+        int hover = -1;
+        if (free) {
+            double best = 6;
+            for (net.chakrajutsu.jutsu.HandSeal s : all) for (float[] p : pointsAt(s.ordinal(), sx, sy)) {
+                double d = Math.hypot(mx - p[0], my - p[1]);
+                if (d < best) { best = d; hover = s.ordinal(); }
+            }
+            if (hover < 0 && mx >= left && mx < sx - 6 && my >= y0 && my < y0 + all.length * rowH) hover = (int) ((my - y0) / rowH);
+        }
         text(g, mc, left + mc.font.width(Component.translatable("guide.chakrajutsu.title")), y0 - TITLE, t, 0, Component.translatable("guide.chakrajutsu.title"), 0x9FD8FF);
         for (net.chakrajutsu.jutsu.HandSeal s : all) {
             int i = s.ordinal();
             float a = seen(t, i * 0.3f);
             if (a <= 0.05f) continue;
             int y = y0 + i * rowH;
+            String id = s.name().toLowerCase(java.util.Locale.ROOT);
+            Component name = Component.translatable("seal.chakrajutsu." + id);
+            Component where = Component.translatable("guide.chakrajutsu." + id + ".point");
+            Component what = Component.translatable("guide.chakrajutsu." + id);
+            boolean lit = hover == i;
+            if (lit) {
+                int w = Math.round(rowWidth(mc, s, icon) * scale) + 6;
+                HudStyle.panel(g, left - 3, y - 1, w, rowH, HudStyle.CHAKRA, a);
+            }
+            float dim = hover < 0 || lit ? 1f : 0.55f;
             SealIcons.draw(g, i, left + icon / 2f, y + rowH / 2f, icon);
-            Component name = Component.translatable("seal.chakrajutsu." + s.name().toLowerCase(java.util.Locale.ROOT));
-            Component what = Component.translatable("guide.chakrajutsu." + s.name().toLowerCase(java.util.Locale.ROOT));
-            int alpha = Math.max(5, (int) (a * 230)) << 24;
+            int alpha = Math.max(5, (int) (a * 230 * dim)) << 24;
             g.pose().pushPose();
             g.pose().translate(left + icon + 4, y + (rowH - 8 * scale) / 2f, 0);
             g.pose().scale(scale, scale, 1f);
-            g.drawString(mc.font, name, 0, 0, alpha | 0xFFD27A);
-            g.drawString(mc.font, what, mc.font.width(name) + 5, 0, alpha | 0xD8E2EE);
+            int x = 0;
+            g.drawString(mc.font, name, x, 0, alpha | 0xFFD27A);
+            x += mc.font.width(name) + 5;
+            g.drawString(mc.font, where, x, 0, alpha | (lit ? HudStyle.CHAKRA_LIGHT & 0xFFFFFF : 0x9FD8FF));
+            x += mc.font.width(where) + 8;
+            g.drawString(mc.font, what, x, 0, alpha | 0xD8E2EE);
             g.pose().popPose();
+        }
+        // Схема тела с 12 точками, крупно, посередине: та же, что у шара, без заряда — только места.
+        float a = seen(t, 1f);
+        if (a <= 0.05f) return;
+        float[] none = new float[12];
+        g.pose().pushPose();
+        g.pose().translate(sx, sy, 0);
+        g.pose().scale(SCHEME, SCHEME, 1f);
+        ChakraHud.drawPoints(g, 0, 0, none, none, (1 << 12) - 1, false, 0f);
+        g.pose().popPose();
+        if (hover >= 0) {
+            int c = SpeedLines.argb(0.95f * a, HudStyle.CHAKRA_LIGHT);
+            for (float[] p : pointsAt(hover, sx, sy)) {
+                int px = Math.round(p[0]), py = Math.round(p[1]), r = 2 * SCHEME + 1;
+                g.fill(px - r, py - r, px + r, py - r + 1, c);
+                g.fill(px - r, py + r - 1, px + r, py + r, c);
+                g.fill(px - r, py - r, px - r + 1, py + r, c);
+                g.fill(px + r - 1, py - r, px + r, py + r, c);
+            }
         }
     }
 
+    /** Ширина строки справки (до масштаба): значок, имя, место, что даёт. */
+    private static int rowWidth(Minecraft mc, net.chakrajutsu.jutsu.HandSeal s, int icon) {
+        String id = s.name().toLowerCase(java.util.Locale.ROOT);
+        return icon + 4 + mc.font.width(Component.translatable("seal.chakrajutsu." + id)) + 5
+                + mc.font.width(Component.translatable("guide.chakrajutsu." + id + ".point")) + 8 + mc.font.width(Component.translatable("guide.chakrajutsu." + id));
+    }
+
+    /** Место под столбик рангов у правого края. */
+    private static final int RANKS_W = 130;
+
+    /** Во сколько раз крупнее схема в справке, чем у шара. */
+    private static final int SCHEME = 3;
+
+    /** Где на экране точки печати (парные — две) на крупной схеме с левым верхним углом (sx, sy). Как ChakraHud.drawPoints. */
+    private static float[][] pointsAt(int i, int sx, int sy) {
+        float[] at = net.chakrajutsu.chakra.StancePoints.AT[i];
+        float cy = Math.round((2f - at[1]) * 20) + 0.5f;
+        int dx = Math.round(at[0] * 20);
+        if (dx == 0) return new float[][]{{sx + (10 + 0.5f) * SCHEME, sy + cy * SCHEME}};
+        return new float[][]{{sx + (10 - dx - 1 + 0.5f) * SCHEME, sy + cy * SCHEME}, {sx + (10 + dx + 0.5f) * SCHEME, sy + cy * SCHEME}};
+    }
+
+    /** Курсор, пока открыта справка в медитации: можно навестись на точку. Медитацию это не прерывает. */
+    static void cursor(Minecraft mc) {
+        boolean want = active && ClientConfig.Switch.SEAL_GUIDE.on() && mc.screen == null && !SealWheel.active() && !mc.options.hideGui
+                && (Util.getMillis() - since) > 1500;
+        if (want && mc.mouseHandler.isMouseGrabbed()) {
+            mc.mouseHandler.releaseMouse();
+            released = true;
+        } else if (!want && released) {
+            released = false;
+            if (mc.screen == null && !mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.grabMouse();
+        }
+    }
+
+    private static boolean released;
     private static float seen(float t, int i) {
         return seen(t, (float) i);
     }
