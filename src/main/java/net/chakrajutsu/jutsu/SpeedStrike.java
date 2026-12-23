@@ -49,8 +49,10 @@ public final class SpeedStrike {
         // Только что сам бросил (захват): знает, куда кинул, — догоняет без чакры в глазах и сквозь туман.
         boolean known = st.chaseId == e.getId() && now <= st.chaseUntil;
         if (e.getBoundingBox().distanceToSqr(p.getEyePosition()) > REACH * REACH || !Targeting.sees(p, e) || !known && WorldEffects.hinders(p, e)) return;
+        // Удар насквозь с Кабаном (0.9.0.8): чакра глаз не нужна, платит Кабан (StanceEffects.onMelee).
+        boolean pierce = StanceEffects.piercing(st, now) && StanceEffects.boarPower(p) > 0.01f;
         if (known) st.chaseUntil = 0;
-        else if (!Mobility.spendEyes(st)) return;
+        else if (!pierce && !Mobility.spendEyes(st)) return;
         float speed = Float.isFinite(claimed) ? Math.min(claimed, st.recentSpeed * SPEED_SLACK) : 0f;
         st.struckAt = now;
         st.strikeMult = Mth.clamp(speed / SPEED_UNIT, 1f, MULT_MAX);

@@ -57,7 +57,12 @@ final class AirDash {
         boolean want = all > 0 && ClientConfig.Switch.AIR_DASHES.on() && !SealWheel.active() && !p.onGround() && !ClientMovement.onWater() && !ClientMovement.held() && (ClientEvents.charging() || ClientMovement.chakraFlight(p));
         shown += ((want ? 1f : 0f) - shown) * 0.2f;
         if (shown < 0.03f || all <= 0) return;
-        draw(g, g.guiWidth() / 2, g.guiHeight() / 2 + BELOW, left(), all, shown);
+        draw(g, g.guiWidth() / 2, g.guiHeight() / 2 + BELOW, shownLeft(left(), ClientState.legacyKeys || StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.TIGER)), all, shown);
+    }
+
+    /** Сколько точек рывков рисовать полными: без заряженного Тигра рывков в воздухе нет — все пустые (хозяин 23.12, 0.9.0.8). */
+    static int shownLeft(int left, boolean tiger) {
+        return tiger ? left : 0;
     }
 
     static void draw(GuiGraphics g, int cx, int y, int left, int all, float alpha) {

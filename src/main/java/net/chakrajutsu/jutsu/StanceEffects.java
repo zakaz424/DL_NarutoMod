@@ -313,7 +313,8 @@ public final class StanceEffects {
         if (stance.size() == 1 && stance.get(0) == HandSeal.TIGER && !hasNewPoints(st)) return; // стойка по умолчанию: как раньше
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
         float tiger = stance.contains(HandSeal.TIGER) ? Stance.power(st, chakra, stance, HandSeal.TIGER) : 0f;
-        float boar = Stance.power(st, chakra, stance, HandSeal.BOAR);
+        // Кабан — только в ударе насквозь (0.9.0.8): прежний «таран» на каждый удар вблизи заменён им.
+        float boar = piercing(st, p.level().getGameTime()) ? Stance.power(st, chakra, stance, HandSeal.BOAR) : 0f;
         double speed = p.getKnownMovement().horizontalDistance();
         float more = TIGER_HIT * tiger + BOAR_HIT * boar + BOAR_SPEED_HIT * boar * (float) Math.min(1.0, speed / BOAR_FULL_SPEED);
         if (more <= 0.001f) return;
@@ -324,6 +325,16 @@ public final class StanceEffects {
             target.knockback(BOAR_KNOCK * boar, p.getX() - target.getX(), p.getZ() - target.getZ());
             Stance.spend(st, chakra, HandSeal.BOAR); // удар вливает порцию из плеч
         }
+    }
+
+    /** Идёт ли сейчас удар насквозь с Кабаном (заявка пришла только что). */
+    public static boolean piercing(CastState st, long now) {
+        return now - st.pierceAt <= 2;
+    }
+
+    /** Сила Кабана в стойке (0 — его нет или он пуст). */
+    public static float boarPower(ServerPlayer p) {
+        return Stance.power(p.getData(ModAttachments.CAST), p.getData(ModAttachments.CHAKRA), stance(p), HandSeal.BOAR);
     }
 
     private static boolean hasNewPoints(CastState st) {

@@ -57,6 +57,8 @@ final class TargetDash {
     private static LivingEntity target;
     /** Летит бить; после удара отскакивает, как от стены (удар в темпе), или остаётся рядом (рывок на чакре). */
     private static boolean strike, bounce;
+    /** Удар насквозь с Кабаном: после удара пролетает сквозь цель (Pierce). */
+    private static boolean pierce;
     private static Vec3 offset = Vec3.ZERO, via;
     private static double speed, left;
     private static int ticks;
@@ -223,7 +225,7 @@ final class TargetDash {
 
     /** Кого сейчас ударит ЛКМ: в темпе или на большой скорости — вблизи без чакры, иначе — на чакре ног. null — некого. */
     static LivingEntity prey(LocalPlayer p) {
-        if (eyes()) return reachable(p);
+        if (eyes() || boar()) return reachable(p);
         LivingEntity e = knownId < 0 ? null : inReach(p, false);
         return knows(e) ? e : null;
     }
@@ -244,7 +246,12 @@ final class TargetDash {
 
     /** В стойке с кунаем (ПКМ или зарядка): кого достанет рывок вслед за броском. Сама стойка рывок не запрещает. */
     static LivingEntity preyInStance(LocalPlayer p) {
-        return eyes() ? reachable(p, true) : null;
+        return eyes() || boar() ? reachable(p, true) : null;
+    }
+
+    /** Кабан заряжен (с Тигром): ЛКМ по цели — удар насквозь, без чакры в глазах (хозяин 23.12, 0.9.0.8). */
+    static boolean boar() {
+        return !ClientState.legacyKeys && StanceMove.tiger() && StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.BOAR); // Тигр обязателен (хозяин 23.12)
     }
 
     private static LivingEntity reachable(LocalPlayer p) {
@@ -275,6 +282,7 @@ final class TargetDash {
         var hit = Minecraft.getInstance().hitResult;
         if (!Rhythm.tempo() && hit != null && hit.getType() == HitResult.Type.BLOCK) return null;
         double reach = ClientMovement.dashReach(p, legs);
+        if (boar()) reach = net.chakrajutsu.chakra.Pierce.reach(reach, AimJump.sight()); // насквозь: без Птицы короче, с ней — дальше
         LivingEntity e = Targeting.aimed(p, reach * (1 + Math.max(0, -p.getLookAngle().y)) + Targeting.GAP);
         if (e == null || e.getBoundingBox().distanceToSqr(p.getEyePosition()) <= p.entityInteractionRange() * p.entityInteractionRange()) return null;
         Vec3 from = p.position(), to = contact(p, e), lift = new Vec3(0, 0.1, 0);
@@ -304,6 +312,7 @@ final class TargetDash {
     static void duelDash(LocalPlayer p, LivingEntity e) {
         strike(p, e);
         quiet = true;
+        pierce = false;
     }
 
     /** Догон подброшенного летит не медленнее этого (блоков в тик), какой бы ни была «Скорость»: иначе новичок не успеет. */
@@ -312,6 +321,7 @@ final class TargetDash {
     /** Тайдзюцу: рывок вверх за подброшенным. Наводиться не нужно — летит к нему сам, чакра ног уходит как обычно. */
     static void chase(LocalPlayer p, LivingEntity e) {
         quiet = true;
+        pierce = false;
         bounce = false;
         speed = Math.max(CHASE_SPEED, Math.min(MAX_SPEED * ClientMovement.swift(), ClientMovement.strikeDash(p, p.distanceTo(e))));
         brought = speed;
@@ -327,6 +337,7 @@ final class TargetDash {
 
     static void strike(LocalPlayer p, LivingEntity e) {
         quiet = false;
+        pierce = boar();
         bounce = Rhythm.tempo() || !paid;
         double own = Math.max(p.getDeltaMovement().length(), Rhythm.speed());
         if (paid) own = Math.max(own, ClientMovement.strikeDash(p, preyLength));
@@ -393,6 +404,9 @@ final class TargetDash {
         stop();
         latch = Minecraft.getInstance().options.keyJump.isDown();
         if (strike && !quiet) {
+            boolean through = pierce;
+            pierce = false;
+            if (through) PacketDistributor.sendToServer(new net.chakrajutsu.network.MoveBoostPayload(net.chakrajutsu.network.MoveBoostPayload.BOAR_PIERCE, 0f));
             PacketDistributor.sendToServer(new StrikePayload(e.getId(), (float) speed));
             p.swing(InteractionHand.MAIN_HAND);
             p.resetAttackStrengthTicker();
@@ -400,6 +414,15 @@ final class TargetDash {
             MoveAnim.play(MoveAnim.HIT);
             Vec3 out = new Vec3(p.getX() - e.getX(), 0, p.getZ() - e.getZ());
             out = out.lengthSqr() < 1.0E-3 ? p.getLookAngle().multiply(-1, 0, -1).normalize() : out.normalize();
+            if (through) { // насквозь: выходит за целью и летит дальше с той же скоростью; блок за ней — встаёт перед ней
+                Vec3 exit = net.chakrajutsu.chakra.Pierce.exit(p.level(), p, p.position(), e.position(), e.getBbWidth(), way);
+                if (exit != null) {
+                    p.setPos(exit);
+                    p.setDeltaMovement(way.scale(Math.max(brought, speed)));
+                    p.playSound(SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 0.5f, 1.4f);
+                    return;
+                }
+            }
             if (!bounce || !Rhythm.struck(p, e, out, way.scale(brought))) stand(p, e); // темпа нет или он иссяк
             return;
         }

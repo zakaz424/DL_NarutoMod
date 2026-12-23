@@ -736,6 +736,10 @@ public final class Mobility {
     public static void onBoost(ServerPlayer p, int kind, float used) {
         CastState st = p.getData(ModAttachments.CAST);
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.BOAR_PIERCE) {
+            st.pierceAt = p.level().getGameTime();
+            return;
+        }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.KUNAI_FLIGHT) {
             // Рывок к кунаю (хозяин 23.12, 0.9.0.7): урона от падения не бывает — ни с земли, ни со стены, ни при прилёте ниже.
             p.resetFallDistance();
