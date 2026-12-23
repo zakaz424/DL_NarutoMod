@@ -56,26 +56,67 @@ public final class Access {
         return true;
     }
 
+    /**
+     * Самая большая порция (во сколько раз больше обычной). Ранги — только метки (хозяин): растёт плавно с контролем, от ×1 у новичка через
+     * Чунина ×1,25, Джонина ×1,6 к Санину ×2. Тигр в стойке открывает хотя бы TIGER_MORE (0.9.0.3) — и новичку.
+     */
+    public static final float TIGER_MORE = 1.25f;
+
+    /** Предел самой большой порции: ×2 у Санина и выше. */
+    public static float mostEver() {
+        return MORE_FULL;
+    }
+    private static final float MORE_JONIN = 1.6f;
+
+    public static float most(float control, boolean tiger) {
+        float s = Rank.controlScale(control), edge;
+        if (s <= PORTION_FROM) edge = 1f + (MORE_FROM - 1f) * clamp(s / PORTION_FROM);
+        else if (s <= PORTION_FROM + 1f) edge = MORE_FROM + (MORE_JONIN - MORE_FROM) * (s - PORTION_FROM);
+        else edge = MORE_JONIN + (MORE_FULL - MORE_JONIN) * clamp(s - PORTION_FROM - 1f);
+        return tiger ? Math.max(edge, TIGER_MORE) : edge;
+    }
+
     /** Можно ли порцию увеличить. */
     public static boolean bigger(float control) {
-        return Rank.controlScale(control) >= PORTION_FROM;
+        return bigger(control, false);
     }
 
-    /** Ползунок до упора вверх с ранга PORTION_FULL (Санин) — движение тратит всю чакру точки разом (хозяин 23.12). */
+    public static boolean bigger(float control, boolean tiger) {
+        return most(control, tiger) > 1.001f;
+    }
+
+    /**
+     * От Санина к Богу верх ползунка плавно растёт от ×2 обычной порции до всего заряда точки (хозяин 23.12, 0.9.0.3): 0 у Санина, 1 у Бога.
+     * Верхний щелчок выплёскивает часть остатка заряда сверх ×2 — эту долю.
+     */
+    public static float allShare(float control) {
+        return clamp(Rank.controlScale(control) - PORTION_FULL);
+    }
+
+    /** Ползунок до упора вверх, и предел уже дорос до всего заряда (Бог): движение тратит всю чакру точки разом, ползунок красный. */
     public static boolean allAtOnce(int clicks, float control) {
-        return clicks >= PORTION_UP && Rank.controlScale(control) >= PORTION_FULL;
+        return clicks >= PORTION_UP && allShare(control) >= 0.999f;
     }
 
-    /** Во сколько раз порция больше обычной при настройке set (−1 — самая малая, 0 — обычная, 1 — самая большая). Больше обычной — с метки Чунина. */
+    /** Сколько чакры возьмёт движение из точки, где лежит have: обычная порция × ползунок, а сверх ×2 — доля остатка до всего заряда. */
+    public static float take(float have, float control, int clicks, float share) {
+        float base = Limbs.legPart(have, control, share);
+        if (clicks <= 0) return base;
+        return base + (have - base) * allShare(control) * clamp(portionAlong(clicks));
+    }
+
+    /** Во сколько раз порция больше обычной при настройке set (−1 — самая малая, 0 — обычная, 1 — самая большая). Больше обычной — плавно с контролем (most). */
     public static float portion(float set, float control) {
-        if (set > 0 && !bigger(control)) return 1f;
+        return portion(set, control, false);
+    }
+
+    public static float portion(float set, float control, boolean tiger) {
+        if (set > 0 && !bigger(control, tiger)) return 1f;
         if (set < 0) { // до минимума, общего для всех: каждый шаг уменьшает порцию в одно и то же число раз
             float least = Math.min(1f, Limbs.PORTION_MIN / Limbs.capacity(control));
             return (float) Math.pow(least, clamp(-set));
         }
-        float s = Rank.controlScale(control);
-        float edge = MORE_FROM + (MORE_FULL - MORE_FROM) * clamp((s - PORTION_FROM) / (PORTION_FULL - PORTION_FROM));
-        return 1f + (edge - 1f) * clamp(Math.abs(set));
+        return 1f + (most(control, tiger) - 1f) * clamp(Math.abs(set));
     }
 
     /** Щелчков колеса от обычной порции до самой большой и до самой малой (вниз больше, чтобы малую было удобно поставить точно). */
@@ -91,8 +132,12 @@ public final class Access {
 
     /** Во сколько раз порция меняет прибавку к скорости бега (и её цену): плавно от RUN_LEAST через 1 до RUN_MOST. */
     public static float runShare(float set, float control) {
+        return runShare(set, control, false);
+    }
+
+    public static float runShare(float set, float control, boolean tiger) {
         if (set <= 0) return RUN_LEAST + (1f - RUN_LEAST) * (1f - clamp(-set));
-        return 1f + (RUN_MOST - 1f) * (portion(set, control) - 1f) / (MORE_FULL - 1f);
+        return 1f + (RUN_MOST - 1f) * (portion(set, control, tiger) - 1f) / (MORE_FULL - 1f);
     }
 
     // ---- Прыжок на цель: от худшего из ловкости и контроля.

@@ -51,7 +51,14 @@ public final class WallFrame {
     public static Quaternionf turn(Vector3f from, Vector3f to, Vector3f flip) {
         float angle = (float) Math.acos(Math.max(-1f, Math.min(1f, from.dot(to))));
         if (angle < 1.0E-3f) return new Quaternionf();
-        return new Quaternionf().rotationAxis(angle, angle > (float) Math.PI - 0.05f ? flip : from.cross(to, new Vector3f()).normalize());
+        Vector3f axis = angle > (float) Math.PI - 0.05f ? new Vector3f(flip) : from.cross(to, new Vector3f());
+        // Ровно назад (стена ↔ противоположная стена в узком тоннеле, пол ↔ потолок): ось — flip без составляющей вдоль from;
+        // если flip смотрит вдоль from или он NaN, берём любую перпендикулярную ось. Иначе поворот выходил NaN и вешал камеру.
+        axis.sub(new Vector3f(from).mul(axis.dot(from)));
+        if (!(axis.lengthSquared() > 1.0E-6f)) {
+            axis = Math.abs(from.y) < 0.9f ? new Vector3f(0, 1, 0).cross(from) : new Vector3f(1, 0, 0).cross(from);
+        }
+        return new Quaternionf().rotationAxis(angle, axis.normalize());
     }
 
     /** Направление взгляда Minecraft по углам (градусы). */

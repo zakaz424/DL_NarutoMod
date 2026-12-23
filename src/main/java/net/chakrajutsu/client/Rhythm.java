@@ -122,7 +122,7 @@ public final class Rhythm {
 
     /** Ещё один прыжок или рывок на чакре подряд. Возвращает, во сколько раз он быстрее обычного. */
     static double chain() {
-        if (StanceMove.horseOnly()) horsePace = net.chakrajutsu.chakra.HorsePace.next(combo == 0 ? 0 : horsePace, along());
+        if (StanceMove.horseOnly()) horsePace = net.chakrajutsu.chakra.HorsePace.next(combo == 0 ? 0 : horsePace, along(), Portion.share());
         combo++;
         grown = 1;
         grows = true;
@@ -185,7 +185,7 @@ public final class Rhythm {
 
     /** Во сколько раз следующий прыжок или рывок быстрее обычного, если сделать его сейчас; ничего не меняет (JumpGhost). */
     static double nextPace() {
-        if (StanceMove.horseOnly()) return net.chakrajutsu.chakra.HorsePace.next(combo == 0 ? 0 : horsePace, along());
+        if (StanceMove.horseOnly()) return net.chakrajutsu.chakra.HorsePace.next(combo == 0 ? 0 : horsePace, along(), Portion.share());
         return stage(combo + 1);
     }
 

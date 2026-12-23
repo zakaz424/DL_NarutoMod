@@ -264,8 +264,8 @@ public final class ClientMovement {
 
     /** Сколько чакры ног возьмёт следующее движение: порция, а не всё, что есть (Limbs.legPart). */
     static float part() {
-        if (net.chakrajutsu.chakra.Access.allAtOnce(Portion.set(), ClientState.control)) return legs(); // ползунок до упора — всё разом
-        return Limbs.legPart(legs(), ClientState.control, Portion.share());
+        // От Санина к Богу верх ползунка растёт до всего заряда; у Бога верхний щелчок — всё разом.
+        return net.chakrajutsu.chakra.Access.take(legs(), ClientState.control, Portion.set(), Portion.share());
     }
 
     /** Ступни держат на воде и стене: с печатью концентрации или от метки Генина в контроле. */
@@ -282,6 +282,12 @@ public final class ClientMovement {
     @SubscribeEvent
     public static void onTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof LocalPlayer p) || p != Minecraft.getInstance().player) return;
+        // NaN в скорости или месте (ход по стене в тесных углах) вешал игру: кадр не строится. Откатываемся на прошлый тик.
+        if (!Double.isFinite(p.getX() + p.getY() + p.getZ()) || !Double.isFinite(p.getDeltaMovement().lengthSqr())) {
+            org.slf4j.LoggerFactory.getLogger(net.chakrajutsu.ChakraJutsuMod.MODID).warn("Player motion got NaN (wall side {}): reset", wallSide);
+            p.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            if (Double.isFinite(p.xo + p.yo + p.zo)) p.setPos(p.xo, p.yo, p.zo);
+        }
         if (p.isSpectator() || p.getAbilities().flying || p.isPassenger()) {
             AirDash.restore();
             water = wall = false;
@@ -732,15 +738,16 @@ public final class ClientMovement {
         }
 
         float f = inForward, s = inStrafe;
-        if (p.input.shiftKeyDown) f = s = 0f; // висеть
+        // Shift на стене (хозяин 23.12, 0.9.0.3): ходить можно, но на другую грань не переходит — как ванильный Shift у края.
+        boolean keep = p.input.shiftKeyDown;
         Vec3 move = BodyPose.wallMove(p, wallSide, f, s);
         move = WallStep.upToEdge(p, wallSide, move.scale(WallState.pace(p, Minecraft.getInstance().options.keySprint.isDown())));
 
         if (ceiling) {
             move = WallStep.keepOn(p, move); // у края кроны или карниза — упирается, а не сходит в пустоту
             if (!ceilingAt(p)) {
-                if (turnEdge(p, wallSide, way(p, move))) return;
-                if (!WallStep.gap(p, wallSide)) {
+                if (!keep && turnEdge(p, wallSide, way(p, move))) return;
+                if (keep || !WallStep.gap(p, wallSide)) {
                     // Потолок кончился, а перейти некуда: стоит у края (уходят только по пробелу, хозяин 23.12).
                     p.setDeltaMovement(new Vec3(0, 0.02, 0));
                     p.resetFallDistance();
@@ -748,7 +755,7 @@ public final class ClientMovement {
                     return;
                 }
             }
-            if (p.horizontalCollision && move.lengthSqr() > 1.0E-4) {
+            if (!keep && p.horizontalCollision && move.lengthSqr() > 1.0E-4) {
                 // Упёрся в стену, идя по потолку, — переходит на неё и спускается.
                 Direction d = Direction.getNearest(move.x, 0, move.z);
                 int next = d.get2DDataValue();
@@ -766,7 +773,7 @@ public final class ClientMovement {
             wallFeedback(p, side, move.length() > 0.01);
             return;
         }
-        if (move.y > 0.01 && p.verticalCollision && !p.verticalCollisionBelow) {
+        if (!keep && move.y > 0.01 && p.verticalCollision && !p.verticalCollisionBelow) {
             // Дошёл по стене до потолка — переходит на него, вниз головой.
             Vec3 to = WallState.transition(p, p.position(), wallSide, WallState.CEILING);
             if (solidAbove(p, to) && p.level().noCollision(p, WallState.box(to, WallState.CEILING).deflate(0.01))) {
@@ -777,13 +784,14 @@ public final class ClientMovement {
             }
         }
         if (!net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) move = WallStep.keepOn(p, wallSide, move); // у края — упирается, а не сходит
-        if (turnInner(p, move)) return;
+        if (keep) move = WallStep.keepOn(p, wallSide, move); // с Shift у края упирается и по старым ключам
+        if (!keep && turnInner(p, move)) return;
         if (!wallAt(p, side)) {
-            if (turnEdge(p, wallSide, way(p, move))) return;
-            if (!WallStep.gap(p, wallSide)) { // ямку в блок шириной перешагивает
+            if (!keep && turnEdge(p, wallSide, way(p, move))) return;
+            if (keep || !WallStep.gap(p, wallSide)) { // ямку в блок шириной перешагивает
                 // Дальше идти некуда (на новой грани не хватает места). Со Змеёй — стоит у края, уходят только по пробелу (хозяин 23.12);
                 // по старым ключам — наверху запрыгнуть на край, иначе падение.
-                if (!net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
+                if (keep || !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
                     p.setDeltaMovement(out.scale(-0.02));
                     p.resetFallDistance();
                     wall = true;
@@ -795,7 +803,7 @@ public final class ClientMovement {
             }
         }
         // Встаёт на землю только спускаясь (хозяин 23.12): ветки и листва сбоку от ствола, пока лезешь вверх или вбок, не снимают со стены.
-        if (move.y < -0.01 && (p.onGround() || waterUnder(p, out) || !p.level().noCollision(p, WallState.below(p.position(), wallSide)))) {
+        if (!keep && move.y < -0.01 && (p.onGround() || waterUnder(p, out) || !p.level().noCollision(p, WallState.below(p.position(), wallSide)))) {
             // Спустился низко (до земли меньше 1,4 от линии тела): встаёт на землю вертикально, камера плавно возвращается.
             detach(p, new Vec3(0, -0.1, 0));
             wallCooldown = 10;
@@ -2783,7 +2791,7 @@ public final class ClientMovement {
             Rhythm.start(d, Math.max(3, (int) Math.ceil(d / speed)));
         }
         water = false;
-        boost(p, MoveBoostPayload.HORSE_JUMP, net.chakrajutsu.chakra.HorsePace.cost(first, along));
+        boost(p, MoveBoostPayload.HORSE_JUMP, net.chakrajutsu.chakra.HorsePace.cost(first, along, Portion.share()));
     }
 
     /**

@@ -28,9 +28,18 @@ import org.joml.Vector3f;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class FirstPersonBody {
     /** На сколько тело отодвинуто назад от камеры, в блоках. */
-    private static final float BACK = 0.3f, RUN_BACK = 0.25f;
+    private static final float BACK = 0.3f, RUN_BACK = 0.25f, CROUCH_BACK = 0.3f;
+    /** Присед (плавно 0…1): модель наклоняется вперёд, и плечи лезли в кадр (хозяин 23.12, 0.9.0.3) — отодвигаем тело дальше назад. */
+    private static float crouch;
     /** Идёт отрисовка своего тела от первого лица: ShieldAura не рисует покров у головы (он был бы прямо в камере). */
     static boolean drawing;
+    /** Когда тело от первого лица рисовалось в последний раз: тогда руки в печатях и на зацепе — его, а не отдельные (HandAnimation). */
+    private static long drawnAt;
+
+    /** Своё тело от первого лица сейчас рисуется. */
+    static boolean active() {
+        return net.minecraft.Util.getMillis() - drawnAt < 150;
+    }
     /** Во второй руке что-то есть (на время отрисовки предметы сняты): эту руку тоже рисует ваниль. */
     private static boolean offHeld;
     private static Boolean otherMod;
@@ -69,7 +78,8 @@ public final class FirstPersonBody {
         Vector3f want = new Vector3f(look).fma(-look.dot(up), up);
         if (want.lengthSquared() > 0.04f) facing.set(want.normalize()); // взгляд почти вдоль «верха» — оставляем прежнее направление
         Vector3f back = new Vector3f(facing).fma(-facing.dot(up), up);
-        if (back.lengthSquared() > 1.0E-4f) back.normalize(-(BACK + RUN_BACK * BodyPose.run(p)));
+        crouch += ((p.isCrouching() || p.input != null && p.input.shiftKeyDown ? 1f : 0f) - crouch) * 0.3f;
+        if (back.lengthSquared() > 1.0E-4f) back.normalize(-(BACK + RUN_BACK * BodyPose.run(p) + CROUCH_BACK * crouch));
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.translate(at.x - cam.x + back.x, at.y - cam.y + back.y, at.z - cam.z + back.z);
@@ -88,6 +98,7 @@ public final class FirstPersonBody {
             int light = LevelRenderer.getLightColor(mc.level, BlockPos.containing(p.getEyePosition(partial)));
             renderer.render(p, p.getViewYRot(partial), partial, ps, buffers, light);
             buffers.endBatch();
+            drawnAt = net.minecraft.Util.getMillis();
         } finally {
             drawing = false;
 
@@ -104,6 +115,8 @@ public final class FirstPersonBody {
         if (!drawing || event.getEntity() != Minecraft.getInstance().player) return;
         var model = event.getRenderer().getModel();
         model.head.visible = model.hat.visible = false;
+        // Складывает печати или висит на зацепе — обе руки модели (хозяин 23.12, 0.9.0.3); ванильную в это время прячет HandAnimation.
+        if (HandAnimation.localPose()[0] != 0) return;
         // Ведущая рука от первого лица — только ванильная (хозяин, 0.9.0.1: «дублируется правая рука … ведущая без дубля: правая, если основная правая,
         // и левая, если левая»). Вторую руку модели оставляем: её ваниль без предмета не рисует.
         boolean right = event.getEntity().getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;

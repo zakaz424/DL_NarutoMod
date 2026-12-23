@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.9.0.3-alpha
+
+**EN**
+- Portion slider: the biggest portion grows smoothly with control instead of opening at a rank — ×1 for a beginner, about ×1.13 at the Genin mark, ×1.25 at Chunin, ×1.6 at Jonin, ×2 at Sannin. From Sannin towards God of Shinobi the top of the slider keeps growing from ×2 up to the whole charge of the point; at God the top click pours out everything at once, and the slider turns red.
+- Tiger in the stance lets anyone, a beginner too, raise the portion up to ×1.25.
+- Horse alone: the speed-up per jump follows the size of the portion, not the wheel clicks, so higher control speeds up faster (Chunin +8.75%, Jonin +14%, Sannin and God +20% per jump). Even at the very top it takes at least two jumps after the first one to reach the Tiger's speed.
+
+- Fixed a freeze while walking on walls in tight caves: in some turns between planes the camera got an invalid (NaN) rotation, and the game hung while building the frame. Plane turns are now always valid (also between opposite walls of a narrow tunnel), and if the camera or motion still goes bad, it is reset with a line in the log instead of a freeze.
+- First person: while folding seals and hanging on a grab both arms of the body are seen; the vanilla hand is hidden at that time. The rest of the time only the vanilla leading hand, as before.
+- Changing the plane on a wall: the body turns at once, without waiting for the mouse to move.
+- Shift on a wall: you can walk, but you never step onto another plane (like vanilla Shift at an edge). Before, Shift stopped you altogether.
+- Crouching in first person: the body sits further back, so the shoulders no longer cover the view.
+
+**RU**- Ползунок порции: самая большая порция растёт с контролем плавно, а не открывается на ранге — у новичка ×1, у метки Генина около ×1,13, Чунин ×1,25, Джонин ×1,6, Санин ×2. От Санина к Богу шиноби верх ползунка дальше растёт от ×2 до всего заряда точки; у Бога верхний щелчок выплёскивает всё разом, и ползунок становится красным.
+- Тигр в стойке даёт поднять порцию до ×1,25 любому, и новичку тоже.
+- Одна Лошадь: прибавка за прыжок идёт от размера порции, а не от щелчков колеса, поэтому с ростом контроля разгон быстрее (Чунин +8,75%, Джонин +14%, Санин и Бог +20% за прыжок). Даже на самом верху до скорости Тигра не меньше двух прыжков после первого.
+
+- Исправлено зависание при ходьбе по стенам в тесной пещере: на некоторых переходах между плоскостями камера получала неверный (NaN) поворот, и игра зависала на построении кадра. Повороты между плоскостями теперь всегда верные (и между противоположными стенами узкого тоннеля), а если камера или движение всё же испортятся, они сбрасываются с записью в лог, без зависания.
+- Первое лицо: пока складываешь печати и висишь на зацепе, видны обе руки тела; ванильная рука в это время скрыта. В остальное время — только ванильная ведущая, как было.
+- Смена плоскости на стене: тело поворачивается сразу, не дожидаясь движения мыши.
+- Shift на стене: ходить можно, но на другую плоскость не переходишь (как ванильный Shift у края). Раньше Shift останавливал совсем.
+- Присед от первого лица: тело отодвинуто дальше назад, плечи больше не закрывают обзор.
+
 ## 0.9.0.2-alpha
 
 **EN**

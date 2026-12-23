@@ -205,6 +205,7 @@ public final class HandAnimation {
         }
         event.setCanceled(true);
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
+        if (FirstPersonBody.active()) return; // руки в печати и на зацепе показывает само тело от первого лица — без двойника
 
         float[] p = shown.clone();
         boolean infusing = pose[0] == HandPosePayload.INFUSING;

@@ -169,7 +169,7 @@ public final class Mobility {
             boolean horse = !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && held.contains(HandSeal.HORSE);
             float fuel = horse ? st.points[HandSeal.HORSE.ordinal()] : st.legs;
             if ((p.isSprinting() || st.wallRun) && fuel > 1f && !Exhaustion.tooTired(chakra)) {
-                float share = net.chakrajutsu.chakra.Access.runShare(st.portion, chakra.control());
+                float share = net.chakrajutsu.chakra.Access.runShare(st.portion, chakra.control(), held.contains(HandSeal.TIGER));
                 double amount = Limbs.runBoost(fuel, Limbs.swift(chakra.speed()), share);
                 if (moving) {
                     chakra.trainSpeed(SPEED_RUN);

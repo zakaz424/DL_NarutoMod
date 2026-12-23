@@ -23,21 +23,25 @@ public final class HorsePace {
         return STACK[Math.min(n, STACK.length) - 1];
     }
 
-    /** Прибавка одной Лошади за прыжок при положении ползунка along (−1 самая малая порция, 0 обычная, 1 самая большая). */
-    public static double step(float along) {
+    /**
+     * Прибавка одной Лошади за прыжок: along — положение ползунка (−1 самая малая порция, 0 обычная), portion — во сколько раз порция больше
+     * обычной (Access.portion). Вверх считается от размера порции, а не от щелчков (0.9.0.3): Бог с ×2 разгоняется быстрее Чунина с ×1,25.
+     */
+    public static double step(float along, float portion) {
         double least = ServerConfig.horseStepLeast(), normal = ServerConfig.horseStep(), most = ServerConfig.horseStepMost();
-        double s = along < 0 ? normal + (normal - least) * Math.max(-1f, along) : normal + (most - normal) * Math.min(1f, along);
+        double up = Math.max(0, Math.min(1, (portion - 1.0) / (Access.mostEver() - 1.0)));
+        double s = along < 0 ? normal + (normal - least) * Math.max(-1f, along) : normal + (most - normal) * up;
         return Math.min(s, (max() - 1.0) / Math.max(1, ServerConfig.horseMinJumps()));
     }
 
     /** Следующий прыжок одной Лошади: pace — скорость прошлого (0 — первый прыжок, он обычный). */
-    public static double next(double pace, float along) {
-        return pace <= 0 ? 1.0 : Math.min(max(), pace + step(along));
+    public static double next(double pace, float along, float portion) {
+        return pace <= 0 ? 1.0 : Math.min(max(), pace + step(along, portion));
     }
 
     /** Чакра Лошади на прыжок: horseHopCost при обычной прибавке, пропорционально больше или меньше. Первый (обычный) — самая малая цена. */
-    public static float cost(boolean first, float along) {
-        double k = first ? ServerConfig.horseStepLeast() : step(along);
+    public static float cost(boolean first, float along, float portion) {
+        double k = first ? ServerConfig.horseStepLeast() : step(along, portion);
         return (float) (ServerConfig.horseHopCost() * k / ServerConfig.horseStep());
     }
 

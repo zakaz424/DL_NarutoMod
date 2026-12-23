@@ -324,6 +324,7 @@ public final class BodyPose {
     }
 
     private static void face(LocalPlayer p, float yaw, float pitch) {
+        if (!Float.isFinite(yaw) || !Float.isFinite(pitch)) return; // NaN во взгляде вешал игру (кадр не строится, Frustum крутится вечно)
         p.setYRot(yaw);
         p.setXRot(pitch);
         p.yRotO = yaw;
@@ -440,12 +441,30 @@ public final class BodyPose {
 
     // ------------------------------------------------------------------ камера
 
+    /** Поворот тела и взгляд без NaN: иначе камера получает NaN, и ванильный Frustum.offsetToFullyIncludeCameraCube крутится вечно. */
+    private static boolean sane(Blend b) {
+        Quaternionf f = b.frame();
+        return Float.isFinite(f.x) && Float.isFinite(f.y) && Float.isFinite(f.z) && Float.isFinite(f.w) && Float.isFinite(b.t)
+                && Float.isFinite(localYaw) && Float.isFinite(localPitch) && (hold == null || Float.isFinite(hold.x + hold.y + hold.z)) && Float.isFinite(lift);
+    }
+
     @SubscribeEvent
     public static void onCamera(ViewportEvent.ComputeCameraAngles event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null) return;
         Blend b = update(p);
+        if (!sane(b)) {
+            org.slf4j.LoggerFactory.getLogger(net.chakrajutsu.ChakraJutsuMod.MODID).warn("Wall camera got NaN (side {}, t {}, total {}, axis {}, local {} {}): reset", b.side, b.t, b.total, b.axis, localYaw, localPitch);
+            b.base = new Quaternionf();
+            b.axis = new Vector3f(1, 0, 0);
+            b.total = 0f;
+            b.t = 1f;
+            hold = null;
+            lift = 0f;
+            if (!Float.isFinite(localYaw)) localYaw = Float.isFinite(p.getYRot()) ? p.getYRot() : 0f;
+            if (!Float.isFinite(localPitch)) localPitch = Float.isFinite(p.getXRot()) ? p.getXRot() : 0f;
+        }
         if (b.upright()) {
             // Последний кадр перехода на пол: недовёрнутый остаток наклона — сразу, и взгляд остаётся тем, что был в камере.
             if (camActive && lift != 0f && lifted < 1f) {
@@ -482,12 +501,16 @@ public final class BodyPose {
         float yaw = yawOf(look), pitch = pitchOf(look);
         if (b.side < 0) face(p, localYaw, localPitch);
         else face(p, yaw, pitch);
+        // Пока тело поворачивается на новую грань, туловище сразу смотрит туда же, куда взгляд: иначе ваниль доворачивает его, только
+        // когда водишь мышью, и до того тело стоит криво (хозяин 23.12, 0.9.0.3).
+        if (b.t < 1f && Float.isFinite(yaw)) p.yBodyRot = p.yBodyRotO = b.side < 0 ? localYaw : yaw;
         if (mc.options.getCameraType() == CameraType.THIRD_PERSON_FRONT) { // вид спереди — без крена
             event.setYaw(yaw);
             event.setPitch(pitch);
             return;
         }
         float[] a = cameraAngles(f, localYaw, localPitch);
+        if (!Float.isFinite(a[0]) || !Float.isFinite(a[1]) || !Float.isFinite(a[2])) return; // лучше кадр без крена, чем зависшая игра
         event.setYaw(a[0]);
         event.setPitch(a[1]);
         event.setRoll(event.getRoll() + a[2]);
