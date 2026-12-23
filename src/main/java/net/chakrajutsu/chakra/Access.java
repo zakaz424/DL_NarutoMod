@@ -61,6 +61,11 @@ public final class Access {
         return Rank.controlScale(control) >= PORTION_FROM;
     }
 
+    /** Ползунок до упора вверх с ранга PORTION_FULL (Санин) — движение тратит всю чакру точки разом (хозяин 23.12). */
+    public static boolean allAtOnce(int clicks, float control) {
+        return clicks >= PORTION_UP && Rank.controlScale(control) >= PORTION_FULL;
+    }
+
     /** Во сколько раз порция больше обычной при настройке set (−1 — самая малая, 0 — обычная, 1 — самая большая). Больше обычной — с метки Чунина. */
     public static float portion(float set, float control) {
         if (set > 0 && !bigger(control)) return 1f;

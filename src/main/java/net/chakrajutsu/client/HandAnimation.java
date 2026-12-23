@@ -170,14 +170,14 @@ public final class HandAnimation {
             // Бьёт или пользуется предметом — он в руке сразу.
             if (!carried && (player.swinging || player.isUsingItem() || MoveAnim.hitting())) teeth = 0f;
         }
-        if (event.getHand() == InteractionHand.MAIN_HAND && charges(player) && player.getRandom().nextFloat() < 0.6f) {
+        if (false && event.getHand() == InteractionHand.MAIN_HAND && charges(player)) { // 0.9.0: заряд виден на самом оружии (KunaiGlow), голубые искры не нужны
             // Чакра течёт в оружие: синие искры вдоль него.
             Vec3 look = player.getViewVector(event.getPartialTick()), right = look.cross(overhead(player)).normalize();
             boolean main = !player.getMainHandItem().isEmpty() == (player.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT);
             double up = player.getRandom().nextDouble();
             Vec3 at = player.getEyePosition(event.getPartialTick()).add(look.scale(0.8)).add(right.scale((main ? 1 : -1) * (0.5 - 0.1 * up)))
                     .add(right.cross(look).scale(-0.35 + 0.4 * up));
-            player.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, 0, 0.01, 0);
+            net.chakrajutsu.effect.Fx.add(player.level(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x, at.y, at.z, 0, 0.01, 0);
         }
         // Свой предмет в зубах виден у нижнего края кадра всегда, чем бы ни были заняты руки.
         boolean bites = !TeethItem.slot(player).isEmpty();
@@ -213,7 +213,7 @@ public final class HandAnimation {
                 Vec3 eye = player.getEyePosition(event.getPartialTick());
                 Vec3 look = player.getViewVector(event.getPartialTick());
                 Vec3 at = eye.add(look.scale(0.6)).add(overhead(player).scale(-0.3));
-                player.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x + (player.getRandom().nextDouble() - 0.5) * 0.2,
+                net.chakrajutsu.effect.Fx.add(player.level(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x + (player.getRandom().nextDouble() - 0.5) * 0.2,
                         at.y, at.z + (player.getRandom().nextDouble() - 0.5) * 0.2, 0, 0.01, 0);
             }
         }
@@ -228,7 +228,7 @@ public final class HandAnimation {
                 Vec3 look = player.getViewVector(event.getPartialTick());
                 Vec3 right = look.cross(overhead(player)).normalize();
                 Vec3 at = eye.add(look.scale(0.55)).add(right.scale(0.08 * only)).add(overhead(player).scale(-0.18));
-                player.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x + (player.getRandom().nextDouble() - 0.5) * 0.1,
+                net.chakrajutsu.effect.Fx.add(player.level(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), at.x + (player.getRandom().nextDouble() - 0.5) * 0.1,
                         at.y + (player.getRandom().nextDouble() - 0.5) * 0.1, at.z + (player.getRandom().nextDouble() - 0.5) * 0.1, 0, 0.015, 0);
             }
         }

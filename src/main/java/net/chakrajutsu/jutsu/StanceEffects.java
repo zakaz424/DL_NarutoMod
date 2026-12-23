@@ -94,6 +94,7 @@ public final class StanceEffects {
         Stance.springTick(st);
         List<HandSeal> stance = stance(p);
         ramReturn(chakra, st, stance);
+        yangRegen(p, chakra, st, stance);
         BodyNature.tick(p, chakra, st, stance);
         // Что точки потратили с прошлого тика (рывки, удары, щит, уклонение, стены, глаза) — работа их печатей.
         for (HandSeal s : stance) {
@@ -202,7 +203,23 @@ public final class StanceEffects {
         return Stance.tigerAlone(stance(p)) ? TIGER_COST : 1f;
     }
 
-    /** Бег: Лошадь теперь льёт в те же ноги (Stance.charge), отдельного запаса у неё нет — всё платят ноги. */
+    /** Какая печать ускоряет восстановление ян (телесной чакры). Сменить печать — поменять здесь (хозяин 23.12: пока Лошадь, сердце). */
+    public static final HandSeal YANG_SEAL = HandSeal.HORSE;
+    /** На бегу ян восстанавливается быстрее слабее: такая доля от покоя и ходьбы. */
+    static final float YANG_RUNNING = 0.4f;
+
+    /** Ускоренное восстановление ян, пока точка YANG_SEAL заряжена; тратит её понемногу. Возвращает, сколько ян добавлено. */
+    static float yangRegen(ServerPlayer p, ChakraData chakra, CastState st, List<HandSeal> stance) {
+        if (!stance.contains(YANG_SEAL) || Stance.charge(st, YANG_SEAL) < 0.5f || chakra.body() >= chakra.bodyCap()) return 0f;
+        float cost = ServerConfig.yangRegenSealCost();
+        Stance.add(st, YANG_SEAL, -Math.min(cost, Stance.charge(st, YANG_SEAL)));
+        float k = p.isSprinting() ? YANG_RUNNING : 1f;
+        float give = ServerConfig.yangRegenSeal() * chakra.yangBoost() * k;
+        chakra.regenBody(give);
+        return give;
+    }
+
+    /** Бег: сколько стоит тик разгона (платит Лошадь, без неё — ноги; Mobility). */
     static float run(ServerPlayer p, CastState st, float cost) {
         return cost;
     }
@@ -255,7 +272,7 @@ public final class StanceEffects {
         st.dodgeReady = false;
         st.snakeTicks = 0;
         st.points[HandSeal.SNAKE.ordinal()] = Math.max(0f, st.points[HandSeal.SNAKE.ordinal()] - DODGE_COST);
-        p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.9, p.getZ(), 10, 0.3, 0.5, 0.3, 0.05);
+        net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.9, p.getZ(), 10, 0.3, 0.5, 0.3, 0.05);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.6f, 1.6f);
     }
 
@@ -341,7 +358,7 @@ public final class StanceEffects {
                 event.setAmount(event.getAmount() + bonus * LIGHTNING_PIERCE * Math.min(1f, target.getArmorValue() / 20f) + bonus * LIGHTNING_PIERCE * 0.5f);
                 target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, LIGHTNING_STUN_TICKS, 4), attacker);
                 if (target.level() instanceof net.minecraft.server.level.ServerLevel level)
-                    level.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 10, 0.3, 0.3, 0.3, 0.1);
+                    net.chakrajutsu.effect.Fx.send(level, ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + target.getBbHeight() * 0.6, target.getZ(), 10, 0.3, 0.3, 0.3, 0.1);
             }
             case WIND -> event.setAmount(event.getAmount() * (1f + WIND_CUT));
             default -> {}

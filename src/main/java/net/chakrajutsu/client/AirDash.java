@@ -46,7 +46,7 @@ final class AirDash {
         Vec3 at = p.position().add(0, 0.35, 0).subtract(dir.scale(0.6));
         for (int i = 0; i < 14; i++) {
             Vec3 v = dir.scale(-0.08).add((p.getRandom().nextDouble() - 0.5) * 0.14, (p.getRandom().nextDouble() - 0.5) * 0.14, (p.getRandom().nextDouble() - 0.5) * 0.14);
-            p.level().addParticle(i % 3 == 0 ? ParticleTypes.CLOUD : ParticleTypes.POOF, at.x + v.x * 2, at.y + v.y * 2, at.z + v.z * 2, v.x, v.y, v.z);
+            net.chakrajutsu.effect.Fx.add(p.level(), i % 3 == 0 ? ParticleTypes.CLOUD : ParticleTypes.POOF, at.x + v.x * 2, at.y + v.y * 2, at.z + v.z * 2, v.x, v.y, v.z);
         }
     }
 

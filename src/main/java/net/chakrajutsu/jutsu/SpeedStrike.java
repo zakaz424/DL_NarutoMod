@@ -75,8 +75,8 @@ public final class SpeedStrike {
         e.hurtMarked = true;
         p.getData(ModAttachments.CHAKRA).trainAgility(AGILITY);
         double y = e.getY() + e.getBbHeight() * 0.6;
-        level.sendParticles(ParticleTypes.CRIT, e.getX(), y, e.getZ(), 8 + (int) (speed * 5), 0.3, 0.3, 0.3, 0.5);
-        level.sendParticles(ParticleTypes.EXPLOSION, e.getX(), y, e.getZ(), 1, 0, 0, 0, 0);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CRIT, e.getX(), y, e.getZ(), 8 + (int) (speed * 5), 0.3, 0.3, 0.3, 0.5);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.EXPLOSION, e.getX(), y, e.getZ(), 1, 0, 0, 0, 0);
         level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1.0f, 0.7f);
         level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.8f, 0.8f);
     }

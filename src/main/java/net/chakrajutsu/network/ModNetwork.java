@@ -112,6 +112,7 @@ public final class ModNetwork {
         registrar.playToClient(KunaiSensePayload.TYPE, KunaiSensePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.TensionVignette.kunai(payload));
         });
+        registrar.playToClient(FxPayload.TYPE, FxPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.PixelFx.spawn(payload)));
         registrar.playToClient(WeaponGlowPayload.TYPE, WeaponGlowPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.setWeaponGlow(payload.entityId(), payload.packed()));
         });

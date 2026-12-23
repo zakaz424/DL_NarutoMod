@@ -51,8 +51,8 @@ final class SpeedDust {
             double side = rnd.nextDouble() * 2 - 1, up = 0.08 + rnd.nextDouble() * 0.12 * Math.min(2, speed);
             double vx = -dir.x * 0.12 - dir.z * side * 0.16, vz = -dir.z * 0.12 + dir.x * side * 0.16;
             double x = at.x - dir.z * side * 0.3, z = at.z + dir.x * side * 0.3;
-            if (water) p.level().addParticle(i % 4 == 0 ? ParticleTypes.CLOUD : ParticleTypes.SPLASH, x, at.y + 0.05, z, i % 4 == 0 ? vx * 0.4 : vx * 2, up, i % 4 == 0 ? vz * 0.4 : vz * 2);
-            else p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), x, at.y + 0.08, z, vx, up, vz);
+            if (water) net.chakrajutsu.effect.Fx.add(p.level(), i % 4 == 0 ? ParticleTypes.CLOUD : ParticleTypes.SPLASH, x, at.y + 0.05, z, i % 4 == 0 ? vx * 0.4 : vx * 2, up, i % 4 == 0 ? vz * 0.4 : vz * 2);
+            else net.chakrajutsu.effect.Fx.add(p.level(), new BlockParticleOption(ParticleTypes.BLOCK, ground), x, at.y + 0.08, z, vx, up, vz);
         }
         if (own && p.tickCount % 5 == 0) p.playSound(water ? SoundEvents.GENERIC_SPLASH : ground.getSoundType(p.level(), under, p).getStepSound(), water ? 0.12f : 0.25f, water ? 1.7f : 0.8f);
     }
@@ -111,19 +111,19 @@ final class SpeedDust {
             double up = 0.15 + rnd.nextDouble() * 0.25 * k;
             if (water) {
                 switch (i % 4) {
-                    case 0 -> level.addParticle(ParticleTypes.CLOUD, x, y + 0.1, z, vx * 0.3, up * 0.35, vz * 0.3); // белая пена
-                    case 1 -> level.addParticle(ParticleTypes.BUBBLE_POP, x, y, z, vx * 0.2, up * 0.2, vz * 0.2);
-                    default -> level.addParticle(ParticleTypes.SPLASH, x, y, z, vx * 1.6, up * 1.4, vz * 1.6); // брызги вверх и в стороны
+                    case 0 -> net.chakrajutsu.effect.Fx.add(level, ParticleTypes.CLOUD, x, y + 0.1, z, vx * 0.3, up * 0.35, vz * 0.3); // белая пена
+                    case 1 -> net.chakrajutsu.effect.Fx.add(level, ParticleTypes.BUBBLE_POP, x, y, z, vx * 0.2, up * 0.2, vz * 0.2);
+                    default -> net.chakrajutsu.effect.Fx.add(level, ParticleTypes.SPLASH, x, y, z, vx * 1.6, up * 1.4, vz * 1.6); // брызги вверх и в стороны
                 }
-                if (i % 3 == 0) level.addParticle(ParticleTypes.FISHING, x, y, z, vx * 0.2, 0.02, vz * 0.2); // полоса по воде
+                if (i % 3 == 0) net.chakrajutsu.effect.Fx.add(level, ParticleTypes.FISHING, x, y, z, vx * 0.2, 0.02, vz * 0.2); // полоса по воде
             } else {
-                level.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), x, y + 0.05, z, vx, up, vz); // крошка блока
-                if (i % 3 == 0) level.addParticle(ParticleTypes.POOF, x, y + 0.1, z, vx * 0.15, 0.03 + up * 0.15, vz * 0.15); // пыль
+                net.chakrajutsu.effect.Fx.add(level, new BlockParticleOption(ParticleTypes.BLOCK, ground), x, y + 0.05, z, vx, up, vz); // крошка блока
+                if (i % 3 == 0) net.chakrajutsu.effect.Fx.add(level, ParticleTypes.POOF, x, y + 0.1, z, vx * 0.15, 0.03 + up * 0.15, vz * 0.15); // пыль
             }
         }
         // Большой всплеск — не каждый тик.
         if (water && rnd.nextFloat() < 0.35f * k) {
-            for (int i = 0; i < 6; i++) level.addParticle(ParticleTypes.SPLASH, p.getX(), top + 0.1, p.getZ(),
+            for (int i = 0; i < 6; i++) net.chakrajutsu.effect.Fx.add(level, ParticleTypes.SPLASH, p.getX(), top + 0.1, p.getZ(),
                     (rnd.nextDouble() - 0.5) * 0.6, 0.5 + rnd.nextDouble() * 0.4, (rnd.nextDouble() - 0.5) * 0.6);
         }
         if (p == Minecraft.getInstance().player && p.tickCount % 4 == 0) {

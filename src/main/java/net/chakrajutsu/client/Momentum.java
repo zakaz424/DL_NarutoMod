@@ -120,7 +120,7 @@ final class Momentum {
         BlockState ground = p.level().getBlockState(BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ()));
         if (ground.isAir() || !ground.getFluidState().isEmpty()) return;
         for (int i = 0; i < 6; i++) {
-            p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.5,
+            net.chakrajutsu.effect.Fx.add(p.level(), new BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.5,
                     p.getY() + 0.1, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.5, -dir.x * 0.1, 0.08, -dir.z * 0.1);
         }
         if (p.tickCount % 4 == 0) p.playSound(ground.getSoundType().getStepSound(), 0.5f, 0.8f);

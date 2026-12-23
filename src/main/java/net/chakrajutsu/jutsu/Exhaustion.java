@@ -58,7 +58,7 @@ public final class Exhaustion {
         if (!st.faint && chakra.bodyLeft() <= FAINT_AT) {
             fall(p, st);
         } else if (st.faint) {
-            chakra.regenBody(FAINT_REGEN);
+            chakra.regenBody(FAINT_REGEN * chakra.yangBoost());
             if (chakra.bodyLeft() >= FAINT_UNTIL) wake(p, st);
         }
     }

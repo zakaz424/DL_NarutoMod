@@ -23,7 +23,7 @@ import net.neoforged.neoforge.common.util.TriState;
 import org.joml.Matrix4f;
 
 /**
- * Рисует стену воды после слайда (jutsu.WaterWall): кольцо воды поднимается, стоит и опадает. Рисуется до сущностей и пишет глубину, поэтому
+ * Рисует стену воды после слайда (jutsu.WaterWall): кольцо блоков воды поднимается, стоит и опадает. Рисуется до сущностей и пишет глубину, поэтому
  * игрок за ней не виден (а аура в сенсорике видна: она рисуется и там, где заслонено). Ник того, кто за стеной, тоже не виден.
  * Не частицы: от настройки частиц не зависит.
  */
@@ -62,6 +62,13 @@ public final class WaterWallClient {
         return w.height() * ease * down;
     }
 
+    /** Вода из блоков: тот же анимированный рисунок, что у воды в мире, почти непрозрачная, пишет глубину. */
+    private static final RenderType BLOCKS = RenderType.entityTranslucent(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS);
+
+    /**
+     * Стена — кольцо столбов воды по сетке блоков (хозяин 23.12: «не майнкрафтовская»): каждый столб — блок воды шириной в блок, высота
+     * растёт по 1/8 блока (пиксельными ступенями), верх у соседних столбов чуть разный. Рисунок — сама вода Minecraft, цвет — вода биома.
+     */
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || WALLS.isEmpty()) return;
@@ -73,39 +80,69 @@ public final class WaterWallClient {
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
         ps.translate(-cam.x, -cam.y, -cam.z);
-        Matrix4f m = ps.last().pose();
+        PoseStack.Pose pose = ps.last();
         var buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer vc = buffers.getBuffer(TYPE);
+        VertexConsumer vc = buffers.getBuffer(BLOCKS);
+        var sprite = mc.getModelManager().getAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS)
+                .getSprite(net.minecraft.resources.ResourceLocation.withDefaultNamespace("block/water_still"));
         for (Wall w : WALLS) {
             float h = now(w, time);
-            if (h < 0.05f) continue;
-            float r = WaterWall.RADIUS;
-            for (int i = 0; i < SEGMENTS; i++) {
-                float a0 = i * Mth.TWO_PI / SEGMENTS, a1 = (i + 1) * Mth.TWO_PI / SEGMENTS;
-                // Неровный гребень: высота чуть гуляет по кругу и во времени.
-                float t0 = h * (0.88f + 0.12f * Mth.sin(a0 * 3 + time * 0.35f)), t1 = h * (0.88f + 0.12f * Mth.sin(a1 * 3 + time * 0.35f));
-                float x0 = (float) w.at().x + Mth.cos(a0) * r, z0 = (float) w.at().z + Mth.sin(a0) * r;
-                float x1 = (float) w.at().x + Mth.cos(a1) * r, z1 = (float) w.at().z + Mth.sin(a1) * r;
-                float y = (float) w.at().y - 0.05f;
-                int bottom = SpeedLines.argb(0.93f, DEEP), mid = SpeedLines.argb(0.9f, LIGHT), top = SpeedLines.argb(0.75f, FOAM);
-                // Два пояса: тёмная вода внизу, светлее к гребню, пенный край сверху (чуть шире — гребень наклонён наружу).
-                float m0 = t0 * 0.7f, m1 = t1 * 0.7f, out = 1.08f;
-                vc.addVertex(m, x0, y, z0).setColor(bottom);
-                vc.addVertex(m, x1, y, z1).setColor(bottom);
-                vc.addVertex(m, x1, y + m1, z1).setColor(mid);
-                vc.addVertex(m, x0, y + m0, z0).setColor(mid);
-                float ox0 = (float) w.at().x + Mth.cos(a0) * r * out, oz0 = (float) w.at().z + Mth.sin(a0) * r * out;
-                float ox1 = (float) w.at().x + Mth.cos(a1) * r * out, oz1 = (float) w.at().z + Mth.sin(a1) * r * out;
-                vc.addVertex(m, x0, y + m0, z0).setColor(mid);
-                vc.addVertex(m, x1, y + m1, z1).setColor(mid);
-                vc.addVertex(m, ox1, y + t1, oz1).setColor(top);
-                vc.addVertex(m, ox0, y + t0, oz0).setColor(top);
+            if (h < 0.1f) continue;
+            int bx = Mth.floor(w.at().x), bz = Mth.floor(w.at().z), reach = (int) Math.ceil(WaterWall.RADIUS) + 1;
+            float y0 = (float) w.at().y - 0.1f;
+            var at = net.minecraft.core.BlockPos.containing(w.at());
+            int tint = net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(mc.level, at);
+            int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, at.above());
+            for (int dx = -reach; dx <= reach; dx++) {
+                for (int dz = -reach; dz <= reach; dz++) {
+                    if (!ring(w, bx + dx, bz + dz)) continue;
+                    // Ступенями по 1/8 блока, у каждого столба свой гребень, гуляет во времени.
+                    float wave = 0.85f + 0.15f * Mth.sin((bx + dx) * 1.7f + (bz + dz) * 2.3f + time * 0.3f);
+                    float top = Math.round(h * wave * 8f) / 8f;
+                    if (top < 0.125f) continue;
+                    column(vc, pose, sprite, bx + dx, bz + dz, y0, top, tint, light, w);
+                }
             }
         }
-        buffers.endBatch(TYPE);
+        buffers.endBatch(BLOCKS);
         ps.popPose();
     }
 
+    /** Блок (x, z) входит в кольцо стены: его середина между внутренним и внешним краем. */
+    private static boolean ring(Wall w, int x, int z) {
+        double cx = x + 0.5 - w.at().x, cz = z + 0.5 - w.at().z, d = Math.sqrt(cx * cx + cz * cz);
+        return d >= WaterWall.RADIUS - 0.75 && d <= WaterWall.RADIUS + 0.75;
+    }
+
+    private static void column(VertexConsumer vc, PoseStack.Pose pose, net.minecraft.client.renderer.texture.TextureAtlasSprite s, int x, int z,
+                               float y0, float h, int tint, int light, Wall w) {
+        int c = SpeedLines.argb(0.92f, tint);
+        // Бока — только наружу и внутрь кольца (между соседними столбами не рисуем); каждый блок высоты — свой квадрат рисунка.
+        int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (int[] d : sides) {
+            if (ring(w, x + d[0], z + d[1])) continue;
+            for (float yb = 0f; yb < h; yb += 1f) {
+                float yt = Math.min(h, yb + 1f), v1 = yt - yb;
+                float ax, az, bx2, bz2;
+                if (d[0] != 0) { ax = bx2 = x + (d[0] > 0 ? 1 : 0); az = z; bz2 = z + 1; }
+                else { az = bz2 = z + (d[1] > 0 ? 1 : 0); ax = x; bx2 = x + 1; }
+                quad(vc, pose, s, c, light, d[0], 0, d[1],
+                        ax, y0 + yb, az, bx2, y0 + yb, bz2, bx2, y0 + yt, bz2, ax, y0 + yt, az, v1);
+            }
+        }
+        quad(vc, pose, s, SpeedLines.argb(0.85f, tint), light, 0, 1, 0, x, y0 + h, z, x, y0 + h, z + 1, x + 1, y0 + h, z + 1, x + 1, y0 + h, z, 1f);
+    }
+
+    private static void quad(VertexConsumer vc, PoseStack.Pose pose, net.minecraft.client.renderer.texture.TextureAtlasSprite s, int c, int light,
+                             float nx, float ny, float nz, float x0, float y0, float z0, float x1, float y1, float z1, float x2, float y2, float z2,
+                             float x3, float y3, float z3, float vSpan) {
+        float u0 = s.getU0(), u1 = s.getU1(), v0 = s.getV0(), vv = s.getV(vSpan);
+        int ov = net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY;
+        vc.addVertex(pose, x0, y0, z0).setColor(c).setUv(u0, vv).setOverlay(ov).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, x1, y1, z1).setColor(c).setUv(u1, vv).setOverlay(ov).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, x2, y2, z2).setColor(c).setUv(u1, v0).setOverlay(ov).setLight(light).setNormal(pose, nx, ny, nz);
+        vc.addVertex(pose, x3, y3, z3).setColor(c).setUv(u0, v0).setOverlay(ov).setLight(light).setNormal(pose, nx, ny, nz);
+    }
     /** Ник того, кто за стеной (или в ней, а камера снаружи), не рисуется. */
     @SubscribeEvent
     public static void onNameTag(RenderNameTagEvent event) {

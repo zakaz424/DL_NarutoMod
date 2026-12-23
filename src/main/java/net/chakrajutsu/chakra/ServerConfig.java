@@ -94,6 +94,10 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.water_wall_min_sec").defineInRange("waterWallMinSec", 1.0, 0.25, 10.0);
     private static final ModConfigSpec.DoubleValue WATER_WALL_MAX_SEC = BUILDER.comment("Water wall: how long (seconds) the highest one stands.")
             .translation("config.chakrajutsu.water_wall_max_sec").defineInRange("waterWallMaxSec", 4.0, 0.25, 15.0);
+    private static final ModConfigSpec.DoubleValue YANG_REGEN_SEAL = BUILDER.comment("Seal that speeds up body (yang) chakra recovery while charged: extra yang per tick, before the yang growth boost.")
+            .translation("config.chakrajutsu.yang_regen_seal").defineInRange("yangRegenSeal", 0.05, 0.0, 5.0);
+    private static final ModConfigSpec.DoubleValue YANG_REGEN_SEAL_COST = BUILDER.comment("Seal that speeds up yang recovery: how much of its charge it spends per tick.")
+            .translation("config.chakrajutsu.yang_regen_seal_cost").defineInRange("yangRegenSealCost", 0.02, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue QUAKE_MIN_FALL = BUILDER.comment("Snake + Ox landing: shockwave only from this many blocks above the safe fall.")
             .translation("config.chakrajutsu.quake_min_fall").defineInRange("quakeMinFall", 3.0, 0.0, 64.0);
     private static final ModConfigSpec.DoubleValue QUAKE_RADIUS = BUILDER.comment("Snake + Ox landing: largest shockwave radius (blocks).")
@@ -105,6 +109,8 @@ public final class ServerConfig {
     private static final ModConfigSpec.DoubleValue ANVIL_MAX = BUILDER.comment("Snake + Ox landing right on someone: most damage.")
             .translation("config.chakrajutsu.anvil_max").defineInRange("anvilMax", 40.0, 0.0, 200.0);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static float yangRegenSeal() { return num(YANG_REGEN_SEAL); }
+    public static float yangRegenSealCost() { return num(YANG_REGEN_SEAL_COST); }
     public static float quakeMinFall() { return num(QUAKE_MIN_FALL); }
     public static float quakeRadius() { return num(QUAKE_RADIUS); }
     public static float quakePower() { return num(QUAKE_POWER); }

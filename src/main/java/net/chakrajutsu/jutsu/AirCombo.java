@@ -136,8 +136,8 @@ public final class AirCombo {
         chase(c, CATCH);
         anim(d, DuelPayload.ANIM_LAUNCHED, 0f);
         ServerLevel level = ((ServerLevel) d.level());
-        level.sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.5, d.getZ(), 1, 0, 0, 0, 0);
-        level.sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 0.1, d.getZ(), 8, 0.3, 0.05, 0.3, 0.03);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.5, d.getZ(), 1, 0, 0, 0, 0);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CLOUD, d.getX(), d.getY() + 0.1, d.getZ(), 8, 0.3, 0.05, 0.3, 0.03);
         level.playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 0.9f, 0.8f);
     }
 
@@ -176,7 +176,7 @@ public final class AirCombo {
         if (c.parried) {
             ServerLevel level = ((ServerLevel) d.level());
             Vec3 mid = d.position().add(a.position()).scale(0.5).add(0, 1.2, 0);
-            level.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.2, 0.15, 0.2);
+            net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.2, 0.15, 0.2);
             level.playSound(null, mid.x, mid.y, mid.z, SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 0.7f, 1.3f);
             anim(d, DuelPayload.ANIM_BLOCK, 0f);
             return !last; // погашено добивание — серия кончилась, противник просто падает
@@ -192,8 +192,8 @@ public final class AirCombo {
         if (d.isAlive()) anim(d, DuelPayload.ANIM_HIT, 0f);
         d.fallDistance = 0;
         ServerLevel level = ((ServerLevel) d.level());
-        level.sendParticles(ParticleTypes.CRIT, d.getX(), d.getY() + 1.2, d.getZ(), 8, 0.25, 0.3, 0.25, 0.25);
-        level.sendParticles(ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.1, d.getZ(), 1, 0, 0, 0, 0);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CRIT, d.getX(), d.getY() + 1.2, d.getZ(), 8, 0.25, 0.3, 0.25, 0.25);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.SWEEP_ATTACK, d.getX(), d.getY() + 1.1, d.getZ(), 1, 0, 0, 0, 0);
         level.playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 0.7f, 0.9f + 0.1f * c.hits);
         return true;
     }
@@ -306,8 +306,8 @@ public final class AirCombo {
                 case SLAM -> {
                     d.fallDistance = 0; // урон от удара о землю — свой, ванильный от падения не добавляется
                     ServerLevel level = ((ServerLevel) d.level());
-                    level.sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 1.0, d.getZ(), 2, 0.15, 0.3, 0.15, 0.01);
-                    level.sendParticles(ParticleTypes.CRIT, d.getX(), d.getY() + 1.2, d.getZ(), 2, 0.2, 0.4, 0.2, 0.05);
+                    net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CLOUD, d.getX(), d.getY() + 1.0, d.getZ(), 2, 0.15, 0.3, 0.15, 0.01);
+                    net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CRIT, d.getX(), d.getY() + 1.2, d.getZ(), 2, 0.2, 0.4, 0.2, 0.05);
                     if (net.chakrajutsu.chakra.WallState.stands(d) || d.isInWater() || now > c.until) {
                         COMBOS.remove(a.getId());
                         if (now <= c.until) impact(c);
@@ -329,10 +329,10 @@ public final class AirCombo {
         ServerLevel level = ((ServerLevel) d.level());
         BlockPos below = d.blockPosition().below();
         var state = level.getBlockState(below);
-        if (d.isInWater()) level.sendParticles(ParticleTypes.SPLASH, d.getX(), d.getY() + 0.5, d.getZ(), 40, 0.6, 0.2, 0.6, 0.2);
-        else if (!state.isAir()) level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, state), d.getX(), d.getY() + 0.1, d.getZ(), 40, 0.6, 0.1, 0.6, 0.15);
-        level.sendParticles(ParticleTypes.CLOUD, d.getX(), d.getY() + 0.2, d.getZ(), 16, 0.7, 0.1, 0.7, 0.06);
-        level.sendParticles(ParticleTypes.EXPLOSION, d.getX(), d.getY() + 0.3, d.getZ(), 1, 0, 0, 0, 0);
+        if (d.isInWater()) net.chakrajutsu.effect.Fx.send(level, ParticleTypes.SPLASH, d.getX(), d.getY() + 0.5, d.getZ(), 40, 0.6, 0.2, 0.6, 0.2);
+        else if (!state.isAir()) net.chakrajutsu.effect.Fx.send(level, new BlockParticleOption(ParticleTypes.BLOCK, state), d.getX(), d.getY() + 0.1, d.getZ(), 40, 0.6, 0.1, 0.6, 0.15);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CLOUD, d.getX(), d.getY() + 0.2, d.getZ(), 16, 0.7, 0.1, 0.7, 0.06);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.EXPLOSION, d.getX(), d.getY() + 0.3, d.getZ(), 1, 0, 0, 0, 0);
         level.playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.GENERIC_BIG_FALL, SoundSource.PLAYERS, 1f, 0.7f);
         level.playSound(null, d.getX(), d.getY(), d.getZ(), SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 0.8f, 0.6f);
         d.setDeltaMovement(Vec3.ZERO);

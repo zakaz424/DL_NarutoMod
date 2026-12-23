@@ -57,9 +57,6 @@ public final class BodyNature {
     /** Льёт чакру в точку s: она берёт выбранную стихию. */
     static void poured(ServerPlayer p, CastState st, HandSeal s) {
         st.pointNature[s.ordinal()] = StanceServer.nature(p);
-        if (s == HandSeal.TIGER || s == HandSeal.HORSE) { // одни ноги на двоих
-            st.pointNature[HandSeal.TIGER.ordinal()] = st.pointNature[HandSeal.HORSE.ordinal()] = st.pointNature[s.ordinal()];
-        }
     }
 
     static void clear(CastState st) {

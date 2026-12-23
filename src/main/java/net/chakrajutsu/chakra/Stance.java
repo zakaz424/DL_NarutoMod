@@ -166,7 +166,8 @@ public final class Stance {
     /** Старая ли это точка (её чакра лежит в legs, torso, hand или eyes, и всё прежнее работает от неё). */
     public static boolean legacy(HandSeal s) {
         // Лошадь, как и Тигр, льёт в ноги: на этой чакре держится всё движение (хозяин 22.12: Тигр и Лошадь оба дают прыжки на чакре).
-        return s == HandSeal.TIGER || s == HandSeal.HORSE || s == HandSeal.DOG || s == HandSeal.MONKEY || s == HandSeal.BIRD;
+        // Лошадь с 0.9.0 — своя точка (у сердца): рывки тратят только Тигра, разгон — только Лошадь (хозяин 23.12).
+        return s == HandSeal.TIGER || s == HandSeal.DOG || s == HandSeal.MONKEY || s == HandSeal.BIRD;
     }
 
     /** Движение от стойки (хозяин 22.12). Темп (разгон, окна отскока, инерция) — Лошадь. */
@@ -191,7 +192,7 @@ public final class Stance {
 
     public static float charge(CastState st, HandSeal s) {
         return switch (s) {
-            case TIGER, HORSE -> st.legs;
+            case TIGER -> st.legs;
             case DOG -> st.torso;
             case MONKEY -> st.hand;
             case BIRD -> st.eyes;
@@ -201,7 +202,7 @@ public final class Stance {
 
     public static void add(CastState st, HandSeal s, float v) {
         switch (s) {
-            case TIGER, HORSE -> st.legs += v;
+            case TIGER -> st.legs += v;
             case DOG -> st.torso += v;
             case MONKEY -> st.hand += v;
             case BIRD -> st.eyes += v;

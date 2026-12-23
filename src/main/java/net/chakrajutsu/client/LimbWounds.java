@@ -76,7 +76,7 @@ public final class LimbWounds {
             int n = (int) rate + (r.nextFloat() < rate - (int) rate ? 1 : 0);
             for (int i = 0; i < n; i++) {
                 Vec3 at = surface(p, part, r);
-                p.level().addParticle(ModParticles.BLOOD.get(), at.x, at.y, at.z, (r.nextFloat() - 0.5f) * 0.02f, 0, (r.nextFloat() - 0.5f) * 0.02f);
+                net.chakrajutsu.effect.Fx.add(p.level(), ModParticles.BLOOD.get(), at.x, at.y, at.z, (r.nextFloat() - 0.5f) * 0.02f, 0, (r.nextFloat() - 0.5f) * 0.02f);
             }
         }
     }

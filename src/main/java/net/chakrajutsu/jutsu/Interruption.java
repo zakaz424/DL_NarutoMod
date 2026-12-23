@@ -91,7 +91,7 @@ public final class Interruption {
         st.handMode = HandPosePayload.NONE;
         PacketDistributor.sendToPlayer(p, new InfuseMarkPayload(InfuseMarkPayload.INTERRUPT));
         p.displayClientMessage(Component.translatable("msg.chakrajutsu.interrupted"), true);
-        p.serverLevel().sendParticles(ParticleTypes.SMOKE, p.getX(), p.getEyeY() - 0.4, p.getZ(), 10, 0.3, 0.2, 0.3, 0.03);
+        net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.SMOKE, p.getX(), p.getEyeY() - 0.4, p.getZ(), 10, 0.3, 0.2, 0.3, 0.03);
         if (lost > 1f) ModParticles.scatter(p.serverLevel(), p.getX(), p.getY() + 1.1, p.getZ(), 8 + (int) lost / 2, 0.35);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.5f, 1.5f);
     }

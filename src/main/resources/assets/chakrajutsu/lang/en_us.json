@@ -1,4 +1,6 @@
 {
+  "config.chakrajutsu.yang_regen_seal": "Yang recovery from the Horse",
+  "config.chakrajutsu.yang_regen_seal_cost": "Horse: Horse charge spent per tick",
   "config.chakrajutsu.first_person_body": "Your body in first person",
   "config.chakrajutsu.quake_min_fall": "Ox landing: shockwave from this height",
   "config.chakrajutsu.quake_radius": "Ox landing: largest shockwave radius",

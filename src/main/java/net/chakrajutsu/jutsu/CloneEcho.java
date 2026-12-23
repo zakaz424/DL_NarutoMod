@@ -21,7 +21,7 @@ final class CloneEcho {
         int side = net.chakrajutsu.chakra.WallState.side(p);
         Vec3 own = net.chakrajutsu.chakra.WallState.turn(new Vec3(x, y, z).subtract(p.position()), side).add(p.position());
         Vec3 wide = net.chakrajutsu.chakra.WallState.turn(new Vec3(dx, dy, dz), side);
-        level.sendParticles(type, own.x, own.y, own.z, count, count == 0 ? wide.x : Math.abs(wide.x), count == 0 ? wide.y : Math.abs(wide.y),
+        net.chakrajutsu.effect.Fx.send(level, type, own.x, own.y, own.z, count, count == 0 ? wide.x : Math.abs(wide.x), count == 0 ? wide.y : Math.abs(wide.y),
                 count == 0 ? wide.z : Math.abs(wide.z), speed);
         for (CloneEntity clone : CloneEntity.of(p)) {
             // Двойник смотрит в свою сторону: место поворачивается вместе с ним.
@@ -29,7 +29,7 @@ final class CloneEcho {
             Vec3 at = new Vec3(x - p.getX(), y - p.getY(), z - p.getZ()).yRot(turn).add(clone.position());
             // count = 0: dx, dy, dz — не разброс, а направление полёта.
             Vec3 d = count == 0 ? new Vec3(dx, dy, dz).yRot(turn) : new Vec3(dx, dy, dz);
-            level.sendParticles(type, at.x, at.y, at.z, count, d.x, d.y, d.z, speed);
+            net.chakrajutsu.effect.Fx.send(level, type, at.x, at.y, at.z, count, d.x, d.y, d.z, speed);
         }
     }
 

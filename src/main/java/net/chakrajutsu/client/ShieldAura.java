@@ -60,6 +60,7 @@ public final class ShieldAura {
     /** Голова, туловище, руки, ноги: {x0, y0, z0, x1, y1, z1} в пикселях модели; в PICK туловище чаще. */
     private static final float[][] BOX = {{-4, -8, -4, 4, 0, 4}, {-4, 0, -2, 4, 12, 2}, {-3, -2, -2, 1, 10, 2}, {-1, -2, -2, 3, 10, 2},
             {-2, 0, -2, 2, 12, 2}, {-2, 0, -2, 2, 12, 2}};
+    private static final int[] PICK_BODY = {1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5};
     private static final int[] PICK = {0, 0, 1, 1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5}, FIST = {2}, LEGS = {4, 5};
     /** Чакра руки и ног в тумане: языков и их сила; языки растут с нижней части — с кулака и голеней. */
     private static final int LIMB_TONGUES = 9;
@@ -222,7 +223,7 @@ public final class ShieldAura {
     /** Есть ли чакра в руке или ногах (BodyStatePayload.HAND, LEGS): о себе клиент знает сам, о других говорит сервер. */
     private static boolean has(AbstractClientPlayer p, int flag) {
         if (p != Minecraft.getInstance().player) return (ClientState.body(p.getId()) & flag) != 0;
-        return flag == BodyStatePayload.HAND ? ClientState.hand >= 1f || ClientState.weapon >= 1f : ClientState.legs >= Limbs.WALL_MIN;
+        return flag == BodyStatePayload.HAND ? ClientState.hand >= 1f : ClientState.legs >= Limbs.WALL_MIN; // заряд куная светится на самом кунае (KunaiGlow)
     }
 
     /** Секунды; начинаются заново раз в час, чтобы хватало точности. */
@@ -307,7 +308,7 @@ public final class ShieldAura {
             int oxNature = (shroud >> 12 & 7) - 1;
             // Покров Быка (0.9.0, хозяин 23.12 — как у Эя): по всему телу течёт плотная оболочка, языки тянутся вверх и назад.
             if (s > 0f && !ClientState.legacyKeys) for (int part = 0; part < BOX.length; part++) shell(vc, part, s, t, p.getId());
-            if (oxNature <= 0) for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, PICK, 0f);
+            if (oxNature <= 0) for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, FirstPersonBody.drawing ? PICK_BODY : PICK, 0f);
             else if (s > 0f) for (int part = 0; part < BOX.length; part++) shape(vc, p.getId(), part, oxNature, t, 0.5f + 0.5f * s);
             // Покровы точек — на своём месте, контуром, как аура в сенсорике; стихия — формой, цвет один (чакра).
             int[][] where = {{0}, {1}, {2, 3}, {4, 5}};
@@ -444,7 +445,7 @@ public final class ShieldAura {
         private void shell(VertexConsumer vc, int part, float amount, float t, int seed) {
             if (FirstPersonBody.drawing && part == 0) return; // от первого лица покров головы был бы прямо в камере
             float[] box = BOX[part];
-            float out = 0.9f + 2.4f * amount, amp = 0.4f + 1.2f * amount, base = (0.07f + 0.13f * amount);
+            float out = 0.5f + 0.7f * amount, amp = 0.2f + 0.4f * amount, base = (0.07f + 0.13f * amount);
             int cells = 3;
             for (int face = 0; face < 6; face++) {
                 int ax = face / 2, u = (ax + 1) % 3, v = (ax + 2) % 3;

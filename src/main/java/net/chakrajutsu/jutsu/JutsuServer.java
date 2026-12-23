@@ -69,7 +69,7 @@ public final class JutsuServer {
 
     /** Лотос: тело тоже восстанавливается, чакра стекается к телу кольцом. */
     private static void lotusAura(ServerPlayer player, ChakraData chakra, ServerLevel level, long now, float place) {
-        chakra.regenBody(LOTUS_BODY * place);
+        chakra.regenBody(LOTUS_BODY * place * chakra.yangBoost()); // ян в лотосе — по своему объёму, как инь (×10 у Бога шиноби)
         if (now % 3 != 0 || chakra.spirit() >= chakra.spiritMax() && chakra.body() >= chakra.bodyCap()) return;
         double a = now * 0.21, r = 1.3;
         int streams = place > 1f ? 5 : 3; // сильное место видно: чакра стекается гуще
@@ -499,7 +499,7 @@ public final class JutsuServer {
         if (food >= 18) chakra.regenBody(BODY_REGEN_FULL * mult);
         else if (food >= 7) chakra.regenBody(BODY_REGEN_FED * mult);
         // Просто сидит в медитации (без печати концентрации — та лечит сама): понемногу возвращается и здоровье, если сыт.
-        if (mult > 1f && !st.concentration && food >= 7 && player.level().getGameTime() % HEAL_PERIOD == 0
+        if (meditating(player, st) && !st.concentration && food >= 7 && player.level().getGameTime() % HEAL_PERIOD == 0
                 && player.isAlive() && player.getHealth() < player.getMaxHealth()) player.heal(MEDITATION_HEAL);
     }
 

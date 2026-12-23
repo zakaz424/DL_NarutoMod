@@ -27,14 +27,14 @@ final class WaterSlide {
             Vec3 back = dir.scale(-0.45 * i);
             for (int s = -1; s <= 1; s += 2) {
                 Vec3 at = p.position().add(back).add(side.scale(s * 0.35 * i));
-                level.sendParticles(ParticleTypes.SPLASH, at.x, y, at.z, 2 + (int) (4 * power), 0.08, 0.02, 0.08, 0.05);
-                level.sendParticles(ParticleTypes.BUBBLE_POP, at.x, y, at.z, 1, 0.05, 0.0, 0.05, 0.0);
+                net.chakrajutsu.effect.Fx.send(level, ParticleTypes.SPLASH, at.x, y, at.z, 2 + (int) (4 * power), 0.08, 0.02, 0.08, 0.05);
+                net.chakrajutsu.effect.Fx.send(level, ParticleTypes.BUBBLE_POP, at.x, y, at.z, 1, 0.05, 0.0, 0.05, 0.0);
             }
         }
         // Брызги веером из-под ног.
         for (int k = -2; k <= 2; k++) {
             Vec3 fan = dir.scale(-0.6).add(side.scale(k * 0.35)).normalize();
-            level.sendParticles(ParticleTypes.FALLING_WATER, p.getX(), y + 0.1, p.getZ(), 0, fan.x, 0.6 + 0.2 * power, fan.z, 0.25 + 0.25 * power);
+            net.chakrajutsu.effect.Fx.send(level, ParticleTypes.FALLING_WATER, p.getX(), y + 0.1, p.getZ(), 0, fan.x, 0.6 + 0.2 * power, fan.z, 0.25 + 0.25 * power);
         }
         if (p.tickCount % 6 == 0) level.playSound(null, p.getX(), y, p.getZ(), SoundEvents.PLAYER_SWIM, SoundSource.PLAYERS, 0.35f + 0.3f * power, 1.3f);
     }

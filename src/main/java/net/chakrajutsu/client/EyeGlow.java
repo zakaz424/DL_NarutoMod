@@ -151,7 +151,7 @@ public final class EyeGlow {
         @Override
         public void render(PoseStack ps, MultiBufferSource buffers, int light, T p, float limbSwing, float limbSwingAmount,
                            float partialTick, float age, float headYaw, float headPitch) {
-            if (EYES.isEmpty() || p.isInvisible() || p.isSpectator()) return;
+            if (EYES.isEmpty() || p.isInvisible() || p.isSpectator() || FirstPersonBody.drawing) return; // свои глаза от первого лица не видны
             AbstractClientPlayer whose = owner.apply(p);
             Eyes e = whose == null ? null : EYES.get(whose.getId());
             if (e == null || whose != Minecraft.getInstance().player && MistClient.drowned(p)) return;

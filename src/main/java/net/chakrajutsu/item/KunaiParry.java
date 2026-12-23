@@ -145,8 +145,8 @@ public final class KunaiParry {
         }, p, heavy ? shot.getOwner() : p, true);
 
         Vec3 at = p.getEyePosition().add(p.getLookAngle().scale(0.8));
-        p.serverLevel().sendParticles(ParticleTypes.CRIT, at.x, at.y - 0.3, at.z, 10, 0.15, 0.15, 0.15, 0.25);
-        p.serverLevel().sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y - 0.3, at.z, 12, 0.1, 0.1, 0.1, 0.35);
+        net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.CRIT, at.x, at.y - 0.3, at.z, 10, 0.15, 0.15, 0.15, 0.25);
+        net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.ELECTRIC_SPARK, at.x, at.y - 0.3, at.z, 12, 0.1, 0.1, 0.1, 0.35);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.35f, 2f);
         chakra.trainShuriken(LEARN);
         chakra.trainArt(net.chakrajutsu.chakra.Art.KENJUTSU, LEARN_KEN);

@@ -101,48 +101,51 @@ public final class WaterWake {
         ps.popPose();
     }
 
-    /** Одно плечо клина между двумя узлами: гребень отходит вбок со временем и тает. */
+    /** Пиксель воды: 1/16 блока. След рисуется квадратиками по сетке пикселей (хозяин 23.12: «волны тоже лучше сделать пиксельными»). */
+    private static final float PX = 1f / 16f;
+
+    /** Одно плечо клина между двумя узлами: гребень из пикселей отходит вбок со временем и тает ступенями. */
     private static void arm(VertexConsumer vc, Matrix4f m, Node a, Node b, int side, float now) {
         float ageA = now - a.born(), ageB = now - b.born();
         if (ageA > LIFE) return;
         float offA = 0.25f + SPREAD * ageA, offB = 0.25f + SPREAD * ageB;
-        float alphaA = fade(ageA) * a.power(), alphaB = fade(ageB) * b.power();
+        float alpha = fade(ageA) * a.power();
+        if (alpha < 0.08f) return;
         // Поперёк хода: (-dz, dx).
         double ax = a.x() - a.dz() * side * offA, az = a.z() + a.dx() * side * offA;
         double bx = b.x() - b.dz() * side * offB, bz = b.z() + b.dx() * side * offB;
-        float wA = CREST * (0.6f + 0.4f * a.power()), wB = CREST * (0.6f + 0.4f * b.power());
-        int cA = SpeedLines.argb(0.55f * alphaA, CORE), cB = SpeedLines.argb(0.55f * alphaB, CORE);
-        int eA = SpeedLines.argb(0f, FOAM), eB = SpeedLines.argb(0f, FOAM);
-        // Гребень: середина ярче, края прозрачные — две полосы наружу и внутрь.
-        for (int k = -1; k <= 1; k += 2) {
-            quad(vc, m, ax, a.y(), az, ax - a.dz() * side * wA * k, az + a.dx() * side * wA * k,
-                    bx - b.dz() * side * wB * k, bz + b.dx() * side * wB * k, bx, b.y(), bz, cA, eA, eB, cB);
+        double len = Math.sqrt((bx - ax) * (bx - ax) + (bz - az) * (bz - az));
+        int steps = Math.max(1, (int) (len / (PX * 1.5)));
+        int c = SpeedLines.argb(alpha > 0.5f ? 0.85f : alpha > 0.25f ? 0.6f : 0.35f, alpha > 0.4f ? FOAM : CORE);
+        int size = a.power() > 0.7f ? 2 : 1;
+        for (int i = 0; i < steps; i++) {
+            double k = i / (double) steps;
+            pixel(vc, m, ax + (bx - ax) * k, a.y() + 0.01, az + (bz - az) * k, size, c);
         }
     }
 
-    /** Пенное кольцо у ног: расходится и гаснет за несколько тиков. */
+    /** Пенное кольцо у ног: пиксели по кругу расходятся и гаснут за несколько тиков. */
     private static void ring(VertexConsumer vc, Matrix4f m, Node n, float age) {
-        float r = 0.2f + age * 0.08f, w = 0.06f, alpha = (1f - age / 8f) * 0.5f * n.power();
-        int c = SpeedLines.argb(alpha, FOAM), e = SpeedLines.argb(0f, FOAM);
-        int seg = 10;
-        for (int i = 0; i < seg; i++) {
-            float a0 = i * Mth.TWO_PI / seg, a1 = (i + 1) * Mth.TWO_PI / seg;
-            quad(vc, m, n.x() + Mth.cos(a0) * r, n.y(), n.z() + Mth.sin(a0) * r, n.x() + Mth.cos(a0) * (r + w), n.z() + Mth.sin(a0) * (r + w),
-                    n.x() + Mth.cos(a1) * (r + w), n.z() + Mth.sin(a1) * (r + w), n.x() + Mth.cos(a1) * r, n.y(), n.z() + Mth.sin(a1) * r, c, e, e, c);
+        float r = 0.2f + age * 0.08f, alpha = (1f - age / 8f) * n.power();
+        if (alpha < 0.1f) return;
+        int c = SpeedLines.argb(alpha > 0.5f ? 0.85f : 0.5f, FOAM), dots = 10 + (int) (r * 20);
+        for (int i = 0; i < dots; i++) {
+            float a = i * Mth.TWO_PI / dots;
+            pixel(vc, m, n.x() + Mth.cos(a) * r, n.y() + 0.01, n.z() + Mth.sin(a) * r, 1, c);
         }
     }
 
+    /** Квадратик size×size пикселей на поверхности воды, привязан к сетке пикселей мира — без размытия и полутонов. */
+    private static void pixel(VertexConsumer vc, Matrix4f m, double x, double y, double z, int size, int c) {
+        float x0 = (float) (Math.floor(x / PX) * PX), z0 = (float) (Math.floor(z / PX) * PX), s = size * PX, yy = (float) y;
+        vc.addVertex(m, x0, yy, z0).setColor(c);
+        vc.addVertex(m, x0, yy, z0 + s).setColor(c);
+        vc.addVertex(m, x0 + s, yy, z0 + s).setColor(c);
+        vc.addVertex(m, x0 + s, yy, z0).setColor(c);
+    }
     private static float fade(float age) {
         float t = Mth.clamp(age / LIFE, 0f, 1f);
         return (1f - t) * (1f - t) * Math.min(1f, age / 3f + 0.3f);
-    }
-
-    private static void quad(VertexConsumer vc, Matrix4f m, double x0, double y0, double z0, double x1, double z1, double x2, double z2,
-                             double x3, double y3, double z3, int c0, int c1, int c2, int c3) {
-        vc.addVertex(m, (float) x0, (float) y0, (float) z0).setColor(c0);
-        vc.addVertex(m, (float) x1, (float) y0, (float) z1).setColor(c1);
-        vc.addVertex(m, (float) x2, (float) y3, (float) z2).setColor(c2);
-        vc.addVertex(m, (float) x3, (float) y3, (float) z3).setColor(c3);
     }
 
     /** Мод Wakes рисует свой след: наш по умолчанию тогда выключен (ClientConfig). */

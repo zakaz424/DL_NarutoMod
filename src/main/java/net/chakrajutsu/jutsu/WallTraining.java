@@ -71,7 +71,7 @@ public final class WallTraining {
         level.destroyBlockProgress(id, pos, CRACK);
         player.swing(InteractionHand.MAIN_HAND, true);
         Vec3 c = Vec3.atCenterOf(pos), at = c.add(player.getEyePosition().subtract(c).normalize().scale(0.55));
-        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, block), at.x, at.y, at.z, 8, 0.1, 0.1, 0.1, 0.05);
+        net.chakrajutsu.effect.Fx.send(level, new BlockParticleOption(ParticleTypes.BLOCK, block), at.x, at.y, at.z, 8, 0.1, 0.1, 0.1, 0.05);
         level.playSound(null, pos, SoundEvents.TRIDENT_HIT, SoundSource.PLAYERS, 0.7f, 1.4f);
     }
 

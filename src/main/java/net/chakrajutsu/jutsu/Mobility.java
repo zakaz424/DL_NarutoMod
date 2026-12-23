@@ -160,16 +160,21 @@ public final class Mobility {
         AttributeInstance speed = p.getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed != null) {
             // По стене и потолку бежит так же, как по земле (ванильного спринта там нет), и тратит столько же.
-            if ((p.isSprinting() || st.wallRun) && st.legs > 1f && !Exhaustion.tooTired(chakra)) {
+            // Разгон — Лошадь (своя точка у сердца); без Лошади в стойке, как раньше, — ноги (Тигр).
+            boolean horse = !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && held.contains(HandSeal.HORSE);
+            float fuel = horse ? st.points[HandSeal.HORSE.ordinal()] : st.legs;
+            if ((p.isSprinting() || st.wallRun) && fuel > 1f && !Exhaustion.tooTired(chakra)) {
                 float share = net.chakrajutsu.chakra.Access.runShare(st.portion, chakra.control());
-                double amount = Limbs.runBoost(st.legs, Limbs.swift(chakra.speed()), share);
+                double amount = Limbs.runBoost(fuel, Limbs.swift(chakra.speed()), share);
                 if (moving) {
                     chakra.trainSpeed(SPEED_RUN);
                     chakra.growBodyMax(net.chakrajutsu.chakra.ServerConfig.yangRun() / 20f); // ян растёт от бега
                 }
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
-                if (p.level().getGameTime() > st.hopUntil) {
-                    st.legs -= StanceEffects.run(p, st, 0.25f * share); // Лошадь платит первой
+                if (p.level().getGameTime() > st.hopUntil) { // в темпе (отскоки идут) бег чакру не тратит (хозяин 23.12)
+                    float pay = StanceEffects.run(p, st, 0.25f * share);
+                    if (horse) st.points[HandSeal.HORSE.ordinal()] = Math.max(0f, st.points[HandSeal.HORSE.ordinal()] - pay);
+                    else st.legs -= pay;
                     Exhaustion.tire(chakra, Exhaustion.RUN_TIRE * StanceEffects.runTire(p));
                 }
             } else if (speed.hasModifier(SPRINT_ID)) {
@@ -177,7 +182,7 @@ public final class Mobility {
             }
         }
 
-        st.legs = Math.max(0f, Math.min(Math.max(vessel(chakra, held, HandSeal.TIGER, legCap), vessel(chakra, held, HandSeal.HORSE, legCap)), st.legs));
+        st.legs = Math.max(0f, Math.min(vessel(chakra, held, HandSeal.TIGER, legCap), st.legs));
         st.torso = Math.max(0f, Math.min(vessel(chakra, held, HandSeal.DOG, cap), st.torso));
         broadcastPose(p, st);
         broadcastBody(p, st);
@@ -226,7 +231,6 @@ public final class Mobility {
 
     /** Течёт ли сейчас чакра в эту печать: она в стойке, не полна, не ранена насквозь, а в воздухе — только Тигр, Лошадь и Змея. */
     private static boolean fills(ServerPlayer p, ChakraData chakra, CastState st, java.util.List<HandSeal> stance, HandSeal s, boolean stands) {
-        if (s == HandSeal.HORSE && stance.contains(HandSeal.TIGER)) return false; // одни ноги: с Тигром их наполняет он, Лошадь не удваивает поток
         return stance.contains(s) && (stands || net.chakrajutsu.chakra.Stance.air(s)) && net.chakrajutsu.chakra.Stance.wound(st, s) < 1f
                 && net.chakrajutsu.chakra.Stance.charge(st, s)
                 < net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - 0.01f;
@@ -411,7 +415,7 @@ public final class Mobility {
                 | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT) | (st.lotus ? BodyStatePayload.LOTUS : 0)
                 | st.move << BodyStatePayload.MOVE_SHIFT | shield(st) << BodyStatePayload.SHIELD_SHIFT
                 | (st.charging || st.infusing || st.handCharging || st.eyesCharging || st.quickLegs > 0f ? BodyStatePayload.FILLING : 0)
-                | (st.hand >= 1f || st.weapon >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0)
+                | (st.hand >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0)
                 | (st.eyes >= EYES_MIN ? BodyStatePayload.HEAD : 0)
                 | (int) Math.min(BodyStatePayload.AURA_MASK, Math.round(auraOf(p))) << BodyStatePayload.AURA_SHIFT;
     }
@@ -575,10 +579,10 @@ public final class Mobility {
 
         ServerLevel level = p.serverLevel();
         int n = 10 + (int) Math.min(40f, got);
-        level.sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), n, 0.5, 0.05, 0.5, 0.06);
+        net.chakrajutsu.effect.Fx.send(level, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), n, 0.5, 0.05, 0.5, 0.06);
         net.minecraft.world.level.block.state.BlockState ground = level.getBlockState(p.getOnPos());
         if (!ground.isAir()) {
-            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX(), p.getY() + 0.1, p.getZ(),
+            net.chakrajutsu.effect.Fx.send(level, new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX(), p.getY() + 0.1, p.getZ(),
                     n, 0.6, 0.05, 0.6, 0.1);
         }
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_LAND, SoundSource.PLAYERS, 0.5f + Math.min(0.6f, over / 30f), 0.8f);
@@ -611,15 +615,15 @@ public final class Mobility {
         ServerLevel level = p.serverLevel();
         int n = 8 + (int) Math.min(40f, saved * 2);
         // Другим — облако чакры у ступней; себе — несколько искр, иначе от первого лица оно закрывает прицел.
-        for (ServerPlayer other : level.players()) level.sendParticles(other, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), false,
+        for (ServerPlayer other : level.players()) net.chakrajutsu.effect.Fx.send(level, other, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), false,
                 p.getX(), p.getY() + 0.1, p.getZ(), other == p ? 3 : n, 0.5, 0.05, 0.5, 0.05);
         net.minecraft.world.level.block.state.BlockState ground = level.getBlockState(p.getOnPos());
         if (ox && saved > 2f) { // тяжёлое приземление: пыль кольцом и ударная волна
             for (int i = 0; i < 16; i++) {
                 double a = i * Math.PI / 8;
-                if (!ground.isAir()) level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground),
+                if (!ground.isAir()) net.chakrajutsu.effect.Fx.send(level, new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground),
                         p.getX() + Math.cos(a) * 0.8, p.getY() + 0.1, p.getZ() + Math.sin(a) * 0.8, 3, 0.1, 0.05, 0.1, 0.15);
-                level.sendParticles(ParticleTypes.CLOUD, p.getX() + Math.cos(a) * 1.2, p.getY() + 0.1, p.getZ() + Math.sin(a) * 1.2, 0, Math.cos(a), 0.02, Math.sin(a), 0.25);
+                net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CLOUD, p.getX() + Math.cos(a) * 1.2, p.getY() + 0.1, p.getZ() + Math.sin(a) * 1.2, 0, Math.cos(a), 0.02, Math.sin(a), 0.25);
             }
             level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.MACE_SMASH_GROUND_HEAVY, SoundSource.PLAYERS, 0.6f + Math.min(0.6f, over / 30f), 0.8f);
         }
@@ -636,7 +640,7 @@ public final class Mobility {
             p.setDeltaMovement(v.x, 0.9, v.z);
             p.hurtMarked = true;
             st.legs -= Limbs.legPart(st.legs, control, 1f); // как любой прыжок
-            p.serverLevel().sendParticles(ParticleTypes.SPLASH, p.getX(), p.getY(), p.getZ(), 30, 0.4, 0.1, 0.4, 0.2);
+            net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.SPLASH, p.getX(), p.getY(), p.getZ(), 30, 0.4, 0.1, 0.4, 0.2);
             p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_SPLASH, SoundSource.PLAYERS, 0.6f, 1.4f);
         }
     }
@@ -682,7 +686,7 @@ public final class Mobility {
         t.setDeltaMovement(v.x + away.x, Math.min(v.y, -SPRING_PUSH), v.z + away.z);
         t.hurtMarked = true;
         Vec3 at = p.position().add(t.position()).scale(0.5).add(0, 0.8, 0);
-        p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.CLOUD, at.x, at.y, at.z, 6, 0.2, 0.1, 0.2, 0.02);
+        net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.minecraft.core.particles.ParticleTypes.CLOUD, at.x, at.y, at.z, 6, 0.2, 0.1, 0.2, 0.02);
         p.level().playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_WEAK, net.minecraft.sounds.SoundSource.PLAYERS, 0.6f, 1.4f);
         return true;
     }
@@ -722,7 +726,7 @@ public final class Mobility {
             st.boostSoften = (float) Limbs.jumpExtra(taken) + 1.5f;
             st.boostUntil = p.level().getGameTime() + 100;
             train(p, chakra, AGILITY_JUMP);
-            p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
+            net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
             return;
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.SLIDE) {
@@ -750,7 +754,7 @@ public final class Mobility {
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.BRAKE) {
             st.legs -= Math.max(0f, Math.min(used, st.legs));
-            p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.25, 0.05, 0.25, 0.01);
+            net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.25, 0.05, 0.25, 0.01);
             return;
         }
         train(p, chakra, kind == net.chakrajutsu.network.MoveBoostPayload.WALL_JUMP ? AGILITY_WALL_JUMP : AGILITY_JUMP);
@@ -758,7 +762,9 @@ public final class Mobility {
         // Отскок в ритме бесплатный: пока летит, и бег чакру не тратит.
         st.hopUntil = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.level().getGameTime() + 45 : 0;
         st.hopY = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? p.getY() : Double.NaN;
-        float taken = Math.max(0f, Math.min(used * StanceEffects.tigerCost(p), st.legs)); // Тигр без Лошади: сразу наибольшая скорость, но дороже
+        // Отскок темпа чакру не тратит (хозяин 23.12: «темп не должен тратить чакру»); прыжки и рывки — Тигр (ноги).
+        float taken = kind == net.chakrajutsu.network.MoveBoostPayload.HOP ? 0f
+                : Math.max(0f, Math.min(used * StanceEffects.tigerCost(p), st.legs)); // Тигр без Лошади: сразу наибольшая скорость, но дороже
         st.legs -= taken;
         Exhaustion.tire(chakra, taken * Exhaustion.BOOST_TIRE);
         p.resetFallDistance();
@@ -770,7 +776,7 @@ public final class Mobility {
         };
         st.boostUntil = p.level().getGameTime() + 100;
         if (kind == net.chakrajutsu.network.MoveBoostPayload.AIR_DASH || kind == net.chakrajutsu.network.MoveBoostPayload.DASH_DOWN && st.grabSide == 0) puff(p);
-        else p.serverLevel().sendParticles(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
+        else net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
     }
 
     /** Облачко, от которого оттолкнулся в воздухе, — для остальных: свой клиент уже нарисовал его сам (AirDash.puff). */
@@ -778,8 +784,8 @@ public final class Mobility {
         Vec3 at = p.position().add(0, 0.35, 0).subtract(p.getLookAngle().scale(0.6));
         for (ServerPlayer other : p.serverLevel().players()) {
             if (other == p) continue;
-            p.serverLevel().sendParticles(other, ParticleTypes.POOF, false, at.x, at.y, at.z, 10, 0.15, 0.12, 0.15, 0.05);
-            p.serverLevel().sendParticles(other, ParticleTypes.CLOUD, false, at.x, at.y, at.z, 5, 0.12, 0.1, 0.12, 0.04);
+            net.chakrajutsu.effect.Fx.send(p.serverLevel(), other, ParticleTypes.POOF, false, at.x, at.y, at.z, 10, 0.15, 0.12, 0.15, 0.05);
+            net.chakrajutsu.effect.Fx.send(p.serverLevel(), other, ParticleTypes.CLOUD, false, at.x, at.y, at.z, 5, 0.12, 0.1, 0.12, 0.04);
         }
     }
 
@@ -801,7 +807,7 @@ public final class Mobility {
         event.setNewDamage(event.getNewDamage() - absorb);
         st.torso = Math.max(0f, st.torso - absorb * GUARD_COST);
         StanceEffects.thorns(p, src, absorb); BodyNature.fireShield(p, st, src, absorb);
-        p.serverLevel().sendParticles(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8 + (int) Math.min(20f, absorb * 2f), 0.4, 0.5, 0.4, 0.02);
+        net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8 + (int) Math.min(20f, absorb * 2f), 0.4, 0.5, 0.4, 0.02);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.5f, 1.5f);
     }
 

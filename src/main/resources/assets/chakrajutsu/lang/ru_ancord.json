@@ -1,4 +1,6 @@
 {
+  "config.chakrajutsu.yang_regen_seal": "Восстановление ян от Лошади",
+  "config.chakrajutsu.yang_regen_seal_cost": "Лошадь: расход заряда за тик",
   "config.chakrajutsu.first_person_body": "Своё тело от первого лица",
   "config.chakrajutsu.quake_min_fall": "Приземление с Быком: волна с такой высоты",
   "config.chakrajutsu.quake_radius": "Приземление с Быком: наибольший радиус волны",

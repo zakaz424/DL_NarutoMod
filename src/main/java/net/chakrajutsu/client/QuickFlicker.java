@@ -127,7 +127,7 @@ final class QuickFlicker {
         var dust = new DustParticleOptions(DULL, 0.8f);
         for (int i = 0; i < 12; i++) {
             double a = i * Math.PI / 6;
-            p.level().addParticle(dust, p.getX() + Math.cos(a) * 0.4, p.getY() + 0.08, p.getZ() + Math.sin(a) * 0.4, 0, 0, 0);
+            net.chakrajutsu.effect.Fx.add(p.level(), dust, p.getX() + Math.cos(a) * 0.4, p.getY() + 0.08, p.getZ() + Math.sin(a) * 0.4, 0, 0, 0);
         }
     }
 

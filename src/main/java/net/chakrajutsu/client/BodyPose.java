@@ -210,6 +210,12 @@ public final class BodyPose {
     }
 
     /** Куда смотрит «верх» своего тела сейчас (на полу — вверх, на стене — от стены): для тела от первого лица. */
+    static boolean upright() {
+        var p = net.minecraft.client.Minecraft.getInstance().player;
+        Blend b = p == null ? null : BLENDS.get(p.getId());
+        return b == null || b.upright();
+    }
+
     static Vector3f selfUp() {
         var p = net.minecraft.client.Minecraft.getInstance().player;
         Blend b = p == null ? null : BLENDS.get(p.getId());
@@ -252,8 +258,9 @@ public final class BodyPose {
     private static void change(Player p, Blend b, int was, int to) {
         int from = b.side;
         if (p == Minecraft.getInstance().player) {
-            Quaternionf before = b.frame();
-            hold = camActive ? before.transform(dir(localYaw, localPitch)) : dir(p.getYRot(), p.getXRot());
+            // Переворот камеры на переходе есть, но взгляд поворачивается вместе с телом: куда шёл, туда и идёшь дальше —
+            // вверх по стене → по потолку от стены, без разворота назад (хозяин 23.12). Мировой взгляд больше не держим.
+            hold = null;
         }
         Quaternionf now = b.frame(), turned = b.wall.path().mul(new Quaternionf(now).conjugate()).normalize();
         if (turned.w < 0) turned.set(-turned.x, -turned.y, -turned.z, -turned.w);
@@ -279,9 +286,7 @@ public final class BodyPose {
             lift = from < 0 && to >= 0 && to != WallState.CEILING ? Math.max(0f, -pitch) : WallFrame.pitchAfter(from, to, pitch) - pitch;
             // Долез по стене до потолка (внутренний угол): тело откидывается на 90°, взгляд в мире остаётся прежним —
             // смотрел на потолок, на который лезешь, и стоя на нём смотришь на него же (хозяин 23.12).
-            if (innerCeiling && from >= 0 && from != WallState.CEILING && to == WallState.CEILING) lift = Math.min(90f, pitch + 90f) - pitch;
             innerCeiling = false;
-            lift = 0f; // взгляд держит hold — доворот больше не нужен
             lifted = 0f;
         }
         if (was == to || was >= 0 && to >= 0 && was != WallState.CEILING && to != WallState.CEILING) {

@@ -77,8 +77,8 @@ final class OxQuake {
             int n = 10 + (int) (rr * 5);
             for (int i = 0; i < n; i++) {
                 double a = i * Math.PI * 2 / n, x = p.getX() + Math.cos(a) * rr, z = p.getZ() + Math.sin(a) * rr;
-                if (!ground.isAir()) level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), x, p.getY() + 0.1, z, 2, 0.15, 0.05, 0.15, 0.1);
-                if (ring == 3) level.sendParticles(ParticleTypes.POOF, x, p.getY() + 0.2, z, 1, 0.1, 0.05, 0.1, 0.02);
+                if (!ground.isAir()) net.chakrajutsu.effect.Fx.send(level, new BlockParticleOption(ParticleTypes.BLOCK, ground), x, p.getY() + 0.1, z, 2, 0.15, 0.05, 0.15, 0.1);
+                if (ring == 3) net.chakrajutsu.effect.Fx.send(level, ParticleTypes.POOF, x, p.getY() + 0.2, z, 1, 0.1, 0.05, 0.1, 0.02);
             }
         }
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.5f + Math.min(0.6f, over / 30f), 0.6f);

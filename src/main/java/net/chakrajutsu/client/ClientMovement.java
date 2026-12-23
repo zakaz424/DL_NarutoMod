@@ -264,6 +264,7 @@ public final class ClientMovement {
 
     /** Сколько чакры ног возьмёт следующее движение: порция, а не всё, что есть (Limbs.legPart). */
     static float part() {
+        if (net.chakrajutsu.chakra.Access.allAtOnce(Portion.set(), ClientState.control)) return legs(); // ползунок до упора — всё разом
         return Limbs.legPart(legs(), ClientState.control, Portion.share());
     }
 
@@ -1308,7 +1309,7 @@ public final class ClientMovement {
         BlockState ground = p.level().getBlockState(under);
         if (!ground.isAir()) {
             for (int i = 0; i < 10; i++) {
-                p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.5,
+                net.chakrajutsu.effect.Fx.add(p.level(), new BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.5,
                         p.getY() + 0.1, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.5, -flat.x * 0.15, 0.1, -flat.z * 0.15);
             }
         }
@@ -1929,7 +1930,7 @@ public final class ClientMovement {
         p.playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.5f, 1.4f);
         Direction d = WallState.into(side);
         for (int i = 0; i < 12; i++) {
-            p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state), p.getX() + d.getStepX() * 0.3,
+            net.chakrajutsu.effect.Fx.add(p.level(), new BlockParticleOption(ParticleTypes.BLOCK, state), p.getX() + d.getStepX() * 0.3,
                     p.getY() + 1.6 + d.getStepY() * 0.3 + (p.getRandom().nextDouble() - 0.5) * 0.3, p.getZ() + d.getStepZ() * 0.3, 0, -0.05, 0);
         }
     }
@@ -2208,7 +2209,7 @@ public final class ClientMovement {
         // Индикатор без цифр: свечение на точке зацепа (синее — с чакрой, белое — без).
         if (p.tickCount % 2 == 0) {
             Vec3 at = reachTarget.add(d.getStepX() * 0.3, d == Direction.UP ? HANG : stand ? 0.1 : 1.1, d.getStepZ() * 0.3);
-            p.level().addParticle(reachFast ? net.chakrajutsu.effect.ModParticles.CHAKRA.get() : ParticleTypes.END_ROD, at.x, at.y, at.z, 0, 0, 0);
+            net.chakrajutsu.effect.Fx.add(p.level(), reachFast ? net.chakrajutsu.effect.ModParticles.CHAKRA.get() : ParticleTypes.END_ROD, at.x, at.y, at.z, 0, 0, 0);
         }
         if (stand && (dist < 0.1 || p.onGround())) {
             // Встал на блок: рывок гаснет на нём. Последний шаг — обычным движением, чтобы сервер не возвращал назад.
@@ -2507,7 +2508,7 @@ public final class ClientMovement {
         BlockPos under = BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ());
         var ground = p.level().getBlockState(under);
         if (!ground.isAir()) for (int i = 0; i < 8; i++)
-            p.level().addParticle(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.6,
+            net.chakrajutsu.effect.Fx.add(p.level(), new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.6,
                     p.getY() + 0.1, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.6, flat.x * 0.15, 0.05, flat.z * 0.15);
     }
 
@@ -2549,7 +2550,7 @@ public final class ClientMovement {
         var ground = p.level().getBlockState(BlockPos.containing(p.getX(), p.getY() - 0.2, p.getZ()));
         if (ground.isAir() || !ground.getFluidState().isEmpty()) return;
         for (int i = 0; i < 3; i++)
-            p.level().addParticle(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.5,
+            net.chakrajutsu.effect.Fx.add(p.level(), new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, ground), p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.5,
                     p.getY() + 0.05, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.5, -slideDir.x * 0.1, 0.06, -slideDir.z * 0.1);
     }
 
@@ -2651,13 +2652,13 @@ public final class ClientMovement {
         BlockState state = p.level().getBlockState(wallPos);
         double ox = -facing.getStepX() * 0.1, oz = -facing.getStepZ() * 0.1;
         if (p.tickCount % 3 == 0 && !state.isAir() && moving) {
-            p.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state), p.getX() + ox, p.getY(), p.getZ() + oz, 0, 0, 0);
+            net.chakrajutsu.effect.Fx.add(p.level(), new BlockParticleOption(ParticleTypes.BLOCK, state), p.getX() + ox, p.getY(), p.getZ() + oz, 0, 0, 0);
         }
         // От первого лица на стене ступни у самой камеры: искр меньше, иначе они висят облаком посреди экрана.
         boolean own = Minecraft.getInstance().options.getCameraType().isFirstPerson() && p == Minecraft.getInstance().player;
         if (p.getRandom().nextDouble() < (own ? 0.12 : 0.6)) {
             double a = p.getRandom().nextDouble() * Math.PI * 2;
-            p.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX() + ox + Math.cos(a) * 0.3 * (1 - Math.abs(facing.getStepX())),
+            net.chakrajutsu.effect.Fx.add(p.level(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX() + ox + Math.cos(a) * 0.3 * (1 - Math.abs(facing.getStepX())),
                     p.getY() + (facing == Direction.UP ? -0.08 : Math.sin(a) * 0.3), p.getZ() + oz + (facing == Direction.UP ? Math.sin(a) : Math.cos(a)) * 0.3 * (1 - Math.abs(facing.getStepZ())), 0, 0, 0);
         }
         if (p.tickCount % 8 == 0 && moving) {
@@ -2668,7 +2669,7 @@ public final class ClientMovement {
     private static void chakraFeet(Player p, double chance) {
         if (p.getRandom().nextDouble() > chance * 2) return;
         double a = p.getRandom().nextDouble() * Math.PI * 2;
-        p.level().addParticle(net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX() + Math.cos(a) * 0.35, p.getY() + 0.05,
+        net.chakrajutsu.effect.Fx.add(p.level(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX() + Math.cos(a) * 0.35, p.getY() + 0.05,
                 p.getZ() + Math.sin(a) * 0.35, 0, 0.01, 0);
     }
 
@@ -2830,21 +2831,29 @@ public final class ClientMovement {
         MoveAnim.instead(MoveAnim.PUSH + AirDash.number() - 1);
     }
 
+    /** Вся чакра точки ушла разом: вспышка из пикселей чакры вокруг тела и звук сильнее обычного. */
+    private static void allOut(Player p) {
+        net.chakrajutsu.client.PixelFx.spawn(new net.chakrajutsu.network.FxPayload((byte) net.chakrajutsu.effect.Fx.FLASH, 0xBFE6FF, p.getX(), p.getY() + 0.6, p.getZ(), (short) 3, 0.3f, 0.4f, 0.3f, 0f));
+        net.chakrajutsu.client.PixelFx.spawn(new net.chakrajutsu.network.FxPayload((byte) net.chakrajutsu.effect.Fx.CHAKRA, 0x4AA8FF, p.getX(), p.getY() + 0.5, p.getZ(), (short) 40, 0.35f, 0.5f, 0.35f, 0.12f));
+        p.playSound(SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 0.7f, 0.9f);
+    }
+
     private static void boost(Player p, int kind, float used) {
         jumped = true;
         if (used > 0) chakraAir = chakraChain = true;
         spent += used;
+        if (used > 1f && net.chakrajutsu.chakra.Access.allAtOnce(Portion.set(), ClientState.control)) allOut(p); // всё разом — заметно
         PacketDistributor.sendToServer(new MoveBoostPayload(kind, used));
         p.playSound(SoundEvents.BREEZE_JUMP, 0.5f, 1.2f);
         for (int i = 0; i < 8; i++) {
-            p.level().addParticle(ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(),
+            net.chakrajutsu.effect.Fx.add(p.level(), ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(),
                     (p.getRandom().nextDouble() - 0.5) * 0.2, 0.02, (p.getRandom().nextDouble() - 0.5) * 0.2);
         }
     }
 
     private static void splash(Player p, int n) {
         for (int i = 0; i < n; i++) {
-            p.level().addParticle(lava ? i % 3 == 0 ? ParticleTypes.LAVA : ParticleTypes.FLAME : ParticleTypes.SPLASH, p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.8, p.getY(),
+            net.chakrajutsu.effect.Fx.add(p.level(), lava ? i % 3 == 0 ? ParticleTypes.LAVA : ParticleTypes.FLAME : ParticleTypes.SPLASH, p.getX() + (p.getRandom().nextDouble() - 0.5) * 0.8, p.getY(),
                     p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.8, 0, lava ? 0.03 : 0.1, 0);
         }
     }

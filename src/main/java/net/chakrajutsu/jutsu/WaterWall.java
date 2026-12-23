@@ -115,7 +115,7 @@ public final class WaterWall {
             if (w.until() - now == 10) {
                 for (int i = 0; i < 16; i++) {
                     double a = i * Math.PI * 2 / 16;
-                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, w.at().x + Math.cos(a) * RADIUS, w.at().y + 0.2,
+                    net.chakrajutsu.effect.Fx.send(level, net.minecraft.core.particles.ParticleTypes.SPLASH, w.at().x + Math.cos(a) * RADIUS, w.at().y + 0.2,
                             w.at().z + Math.sin(a) * RADIUS, 6, 0.1, 0.1, 0.1, 0.1);
                 }
                 level.playSound(null, w.at().x, w.at().y, w.at().z, SoundEvents.GENERIC_SPLASH, SoundSource.PLAYERS, 0.8f, 0.9f);

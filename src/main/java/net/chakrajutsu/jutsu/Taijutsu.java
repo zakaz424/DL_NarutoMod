@@ -547,9 +547,9 @@ public final class Taijutsu {
         if (grab != null) grab.parried = true; // отбил одну метку захвата — броска не будет
         ServerLevel level = ((ServerLevel) p.level());
         Vec3 mid = p.position().add(at.attacker().position()).scale(0.5).add(0, 1.2, 0);
-        level.sendParticles(ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.2, 0.15, 0.2);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.2, 0.15, 0.2);
         boolean metal = at.kunai() || p.getMainHandItem().getItem() instanceof KunaiItem;
-        if (metal) level.sendParticles(ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 8, 0.1, 0.1, 0.1, 0.3);
+        if (metal) net.chakrajutsu.effect.Fx.send(level, ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 8, 0.1, 0.1, 0.1, 0.3);
         level.playSound(null, mid.x, mid.y, mid.z, metal ? SoundEvents.ANVIL_LAND : SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, metal ? 0.3f : 0.7f, metal ? 2f : 1.3f);
         blow(at, 80f);
         anim(p, DuelPayload.ANIM_BLOCK, at.at());
@@ -572,8 +572,8 @@ public final class Taijutsu {
                 d.level().getGameTime(), 0);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(d, DuelPayload.of(DuelPayload.ANIM, d.getId(), 0, DuelPayload.ANIM_COUNTER, at.at()[0], at.at()[1], at.at()[2], at.at()[3], a.getId(), DuelPayload.LINE));
         ServerLevel level = ((ServerLevel) a.level());
-        level.sendParticles(ParticleTypes.FLASH, a.getX(), a.getY() + 1.2, a.getZ(), 1, 0, 0, 0, 0);
-        level.sendParticles(ParticleTypes.END_ROD, a.getX(), a.getY() + 1.2, a.getZ(), 12, 0.2, 0.3, 0.2, 0.12);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.FLASH, a.getX(), a.getY() + 1.2, a.getZ(), 1, 0, 0, 0, 0);
+        net.chakrajutsu.effect.Fx.send(level, ParticleTypes.END_ROD, a.getX(), a.getY() + 1.2, a.getZ(), 12, 0.2, 0.3, 0.2, 0.12);
         level.playSound(null, a.getX(), a.getY(), a.getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1f, 0.7f);
         level.playSound(null, a.getX(), a.getY(), a.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1f, 1.6f);
         train(d, Art.TAIJUTSU, LEARN_DEFEND);
