@@ -39,7 +39,7 @@ public class CastState {
     /** Стихия в каждой из 12 точек (BodyNature): какую выбрали на Alt, когда в неё лили чакру. */
     public final net.chakrajutsu.chakra.Nature[] pointNature = filledNone();
     /** Что последним ушло о покровах (ShroudPayload). */
-    public int sentShroud;
+    public int sentShroud, sentCharges;
     /** Заряд куная в руке, разосланный для свечения на модели (KunaiGlowPack). */
     public int sentGlow;
 

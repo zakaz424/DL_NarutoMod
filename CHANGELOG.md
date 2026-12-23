@@ -8,6 +8,10 @@
 - Air dash dots under the crosshair are all empty without a charged Tiger in the stance (there are no air dashes then).
 - Horse alone: chakra jumps speed you up only forward; the height stays that of a plain jump. A block in the way is flown over by the usual obstacle lift, so tempo is not broken.
 - First person: while the body spins (flips, the spinning 5th air dash and other dashes with a turn) it is moved a bit further back from the camera, so the shoulders and legs no longer pass through the view. The usual view, looking down included, is unchanged.
+- Chakra shroud around the body comes only from Ox now. Any other charged seal no longer makes you glow; the glove on the palm stays, and Monkey now shows it on both hands.
+- Bird in the stance shows charged chakra inside other players (and yourself in third person) as blurred pixel spots where it is gathered: brighter with more charge, trembling while it is being filled. Seeing through walls still needs chakra in the eyes.
+- The high-speed look (drop, bullet, streaks) no longer needs the shroud: it appears when you speed up on leg chakra.
+- A thrown charged kunai fades out to nothing instead of going out at once.
 
 **RU**
 - Удар насквозь (Тигр + заряженный Кабан): ЛКМ по цели в дальности рывка бьёт её, и ты пролетаешь прямо сквозь неё, не теряя скорости, — и с земли, и в воздухе. Чакра в глазах не нужна; Птица в стойке только удлиняет рывок. Если сразу за целью блок — встаёшь перед ней, как раньше. Без Кабана рывок с ударом прежний.
@@ -15,6 +19,11 @@
 - Точки воздушных рывков под прицелом все пустые, если в стойке нет заряженного Тигра (рывков в воздухе тогда и нет).
 - Одна Лошадь: прыжки на чакре разгоняют только вперёд, высота — как у обычного прыжка. Блок на пути облетается обычным подъёмом над препятствиями, темп не сбивается.
 - От первого лица: пока тело крутится (сальто, вращение пятого рывка в воздухе и другие рывки с поворотом), оно чуть дальше отодвинуто от камеры — плечи и ноги больше не лезут в кадр. Обычный вид, и взгляд вниз тоже, не изменился.
+- Покров чакры вокруг тела теперь даёт только Бык. От остальных заряженных печатей игрок больше не светится; перчатка на ладони осталась, и у Обезьяны она теперь на обеих руках.
+- Птица в стойке показывает заряженную чакру внутри других игроков (и в себе от третьего лица) размытыми пиксельными пятнами там, где она собрана: больше заряд — ярче, пока копится — дрожит. Сквозь стены по-прежнему видно только с чакрой в глазах.
+- Вид на большой скорости (капля, пуля, полосы) больше не требует покрова: он появляется при разгоне на чакре ног.
+- Брошенный заряженный кунай тает до конца, а не гаснет разом.
+
 ## 0.9.0.7-alpha
 
 **EN**

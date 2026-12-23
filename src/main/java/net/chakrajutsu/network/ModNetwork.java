@@ -123,7 +123,7 @@ public final class ModNetwork {
             ctx.enqueueWork(() -> net.chakrajutsu.client.WaterWallClient.add(payload.x(), payload.y(), payload.z(), payload.height(), payload.ticks()));
         });
         registrar.playToClient(ShroudPayload.TYPE, ShroudPayload.STREAM_CODEC, (payload, ctx) -> {
-            ctx.enqueueWork(() -> ClientState.setShroud(payload.entityId(), payload.packed()));
+            ctx.enqueueWork(() -> ClientState.setShroud(payload.entityId(), payload.packed(), payload.points()));
         });
         registrar.playToClient(BodyStatePayload.TYPE, BodyStatePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.setBody(payload.entityId(), payload.flags()));

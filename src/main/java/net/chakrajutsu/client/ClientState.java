@@ -89,10 +89,19 @@ public final class ClientState {
 
     private static final java.util.Map<Integer, Integer> SHROUD = new java.util.HashMap<>();
 
-    /** Покровы игрока по областям (BodyNature.packed). */
-    public static void setShroud(int entityId, int packed) {
+    /** Заряд каждой печати игрока (BodyNature.points): что видит Птица. */
+    private static final java.util.Map<Integer, Integer> POINTS = new java.util.HashMap<>();
+
+    /** Покровы игрока по областям (BodyNature.packed) и заряд его печатей (BodyNature.points). */
+    public static void setShroud(int entityId, int packed, int points) {
         if (packed == 0) SHROUD.remove(entityId);
         else SHROUD.put(entityId, packed);
+        if (points == 0) POINTS.remove(entityId);
+        else POINTS.put(entityId, points);
+    }
+
+    public static int points(int entityId) {
+        return POINTS.getOrDefault(entityId, 0);
     }
 
     private static final java.util.Map<Integer, Integer> GLOW = new java.util.HashMap<>();

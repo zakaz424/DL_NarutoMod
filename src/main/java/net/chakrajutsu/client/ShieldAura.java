@@ -100,7 +100,7 @@ public final class ShieldAura {
     private static Vector3f moving(LivingEntity p) {
         float t = seconds(), x = (float) (p.getX() - p.xo), y = (float) (p.getY() - p.yo), z = (float) (p.getZ() - p.zo);
         if (x * x + y * y + z * z > 64f) x = y = z = 0f; // быстрее 8 блоков за тик — перенёсся, а не разогнался (разгон доходит до 4,2)
-        float[] v = MOVES.computeIfAbsent(p, k -> new float[5]);
+        float[] v = MOVES.computeIfAbsent(p, k -> new float[8]);
         float k = Math.min(1f, Mth.clamp(t - v[3], 0f, 0.25f) * 9f);
         v[0] += (x - v[0]) * k;
         v[1] += (y - v[1]) * k;
@@ -111,6 +111,31 @@ public final class ShieldAura {
         if (speed >= LIMIT && v[4] == 0f) v[4] = t;
         else if (speed < LIMIT_RESET) v[4] = 0f;
         return new Vector3f(v[0], v[1], v[2]);
+    }
+
+    /** Столько секунд после того, как чакра в ногах кончилась, разгон ещё идёт на ней: прыжок тратит заряд сразу, а летит игрок дальше. */
+    private static final float COMET_HOLD = 3f;
+
+    /** Сила кометы у того, кто разогнан на чакре ног: 0 — нет. Помнит последний заряд и его стихию (MOVES: 5 — когда, 6 — стихия, 7 — сила). */
+    private static float comet(LivingEntity p, int shroud, Vector3f move) {
+        float[] v = MOVES.get(p);
+        float now = seconds(), speed = Mth.sqrt(move.x * move.x + move.z * move.z + move.y * move.y * 0.5f);
+        int legs = shroud >> 9 & 7;
+        if (legs > 0) {
+            v[6] = legs - 1;
+            v[7] = (1 + (shroud >> 24 & 3)) / 4f;
+        }
+        if (legs > 0 || speed > COMET_FROM && v[7] > 0f && now - v[5] < COMET_HOLD) {
+            if (legs > 0 || speed > COMET_KEEP) v[5] = now;
+        } else v[7] = 0f;
+        return speed > COMET_FROM ? v[7] : 0f;
+    }
+
+    /** С какой скорости (блоков за тик) видна комета (BodyAura.draw) и на какой она держится, сколько бы ни длился разгон. */
+    private static final float COMET_FROM = 0.35f, COMET_KEEP = 0.8f;
+
+    private static int cometNature(LivingEntity p) {
+        return (int) MOVES.get(p)[6];
     }
 
     /** Блоков за тик: отсюда предельная скорость (хлопок и редкие дуги), ниже второй — хлопок снова наготове. */
@@ -142,9 +167,45 @@ public final class ShieldAura {
     /** Углы ящика (по биту на ось) для каждой из шести граней, снаружи — против часовой стрелки. */
     private static final int[][] FACES = {{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}};
 
+    /** Пятна чакры для Птицы (ChakraSpots): на виду и за стеной. */
+    private static final RenderType SPOTS = spotsType("chakrajutsu_spots", RenderStateShard.LEQUAL_DEPTH_TEST), SPOTS_WALL = spotsType("chakrajutsu_spots_wall", RenderStateShard.GREATER_DEPTH_TEST);
+
+    private static RenderType spotsType(String name, RenderStateShard.DepthTestStateShard depth) {
+        return RenderType.create(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1 << 14,
+                false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+                        .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.NO_CULL)
+                        .setDepthTestState(depth).setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
+    }
+
+    /** Смотрит ли этот игрок глазами Птицы: она в стойке; по старым клавишам — чакра в глазах. */
+    private static boolean bird() {
+        return ClientState.legacyKeys ? ClientState.eyes >= Mobility.EYES_MIN : StanceMove.has(net.chakrajutsu.jutsu.HandSeal.BIRD);
+    }
+
+    /** Показанный заряд печатей: догоняет настоящий плавно; последнее число — когда считали. */
+    private static final Map<AbstractClientPlayer, float[]> POINTS = new WeakHashMap<>();
+
+    /** Заряд каждой печати игрока 0…1; null — чакра в теле не собрана. */
+    private static float[] points(AbstractClientPlayer p) {
+        int packed = ClientState.points(p.getId());
+        float[] q = POINTS.get(p);
+        if (q == null) {
+            if (packed == 0) return null;
+            POINTS.put(p, q = new float[ChakraSpots.SEALS + 1]);
+        }
+        float t = seconds(), k = Math.min(1f, Mth.clamp(t - q[ChakraSpots.SEALS], 0f, 0.25f) * 5f), most = 0f;
+        q[ChakraSpots.SEALS] = t;
+        for (int i = 0; i < ChakraSpots.SEALS; i++) most = Math.max(most, q[i] += ((packed >> i * 2 & 3) / 3f - q[i]) * k);
+        if (packed != 0 || most > 0.02f) return java.util.Arrays.copyOf(q, ChakraSpots.SEALS);
+        POINTS.remove(p);
+        return null;
+    }
+
     /** Насколько ярко сенсорика видит заряженные части тела игрока whose (тело стоит в стороне dist): 0 — никак. */
     private static float sensed(AbstractClientPlayer whose, double dist) {
-        if (whose == Minecraft.getInstance().player || ClientState.eyes < Mobility.EYES_MIN) return 0f;
+        if (!bird()) return 0f;
+        // Себя Птица показывает со стороны (F5); от первого лица свои точки видны на схеме тела.
+        if (whose == Minecraft.getInstance().player) return ClientState.legacyKeys || FirstPersonBody.drawing ? 0f : bright();
         // Две ауры: своё чутьё + его аура чакры. Птица читает только то, куда смотришь (LOOK_FULL полностью, к LOOK_EDGE гаснет).
         double radius = ClientState.sense + aura(whose);
         return dist > radius ? 0f : bright() * look(whose) * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
@@ -231,6 +292,7 @@ public final class ShieldAura {
     }
 
     private static boolean charged(AbstractClientPlayer p) {
+        if (!ClientState.legacyKeys) return ClientState.points(p.getId()) != 0;
         return has(p, BodyStatePayload.LEGS) || has(p, BodyStatePayload.HAND) || has(p, BodyStatePayload.HEAD) || shielded(p);
     }
 
@@ -323,11 +385,13 @@ public final class ShieldAura {
             if (drowned) s = 0f;
             mist = whose != null && !drowned && MistClient.inMist(p);
             boolean palm = whose != null && !drowned && has(whose, BodyStatePayload.HAND) && !FirstPersonBody.drawing;
-            boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && has(whose, BodyStatePayload.LEGS);
+            boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && (ClientState.legacyKeys || bird()) && has(whose, BodyStatePayload.LEGS);
             float seen = whose == null ? 0f : sensed(whose, Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.position())));
             int shroudAll = whose == null || drowned || ClientState.legacyKeys ? 0 : ClientState.shroud(whose.getId());
             int shroud = shroudAll & 0x7FFF;
-            if (s <= 0f && !fist && !legs && !palm && seen <= 0f && shroud == 0) return;
+            Vector3f move = moving(p);
+            float comet = whose == null || drowned || ClientState.legacyKeys ? 0f : comet(p, shroudAll, move);
+            if (s <= 0f && !fist && !legs && !palm && seen <= 0f && comet <= 0f) return;
             M m = getParentModel();
             ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
             for (int i = 0; i < model.length; i++) {
@@ -337,7 +401,8 @@ public final class ShieldAura {
                 ps.popPose();
             }
             float far = parts[1].getTranslation(at).length();
-            if (seen > 0f) {
+            if (seen > 0f && !ClientState.legacyKeys) spots(buffers, whose, seen, far);
+            else if (seen > 0f) {
                 float out = SENSED_OUT + SENSED_FAR * far, alpha = SENSED_ALPHA * seen * (0.85f + 0.15f * Mth.sin(seconds() * 4f));
                 boolean feet = has(whose, BodyStatePayload.LEGS), hand = has(whose, BodyStatePayload.HAND), torso = shielded(whose), head = has(whose, BodyStatePayload.HEAD);
                 if (coarse() && (feet || hand || torso || head)) feet = hand = torso = head = true; // слабая сенсорика: только «заряжен»
@@ -365,35 +430,13 @@ public final class ShieldAura {
             int oxNature = (shroud >> 12 & 7) - 1;
             // Покров Быка (0.9.0, хозяин 23.12 — как у Эя): по всему телу течёт плотная оболочка, языки тянутся вверх и назад.
             // Молния (хозяин 23.12, v6 — как у Эя): вместо оболочки — аура из зубьев молнии лицом к камере и дуги разрядов (boltAura).
-            // Покровы v6 (хозяин 23.12): все стихии, кроме огня (ждёт утверждения), — плоской аурой лицом к камере со своим силуэтом и вторым слоем.
-            float[] aura = new float[6];
-            int oxAura = Math.max(0, oxNature);
             boolean oxFlat = s > 0f && !ClientState.legacyKeys;
-            if (oxFlat) aura[oxAura] = s;
-            for (int r = 0; r < 4; r++) {
-                int v = shroud >> r * 3 & 7;
-                if (r == 2) continue; // рука: её чакра — перчаткой на кисти, а не покровом всего тела
-                if (v > 0) aura[v - 1] = Math.max(aura[v - 1], (1 + (shroudAll >> 18 + r * 2 & 3)) / 4f);
-            }
-            if (s > 0f && !ClientState.legacyKeys && !oxFlat) for (int part = 0; part < BOX.length; part++) shell(vc, part, s, t, p.getId());
             if (oxFlat) { /* аурой ниже */ } else if (oxNature <= 0) for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, FirstPersonBody.drawing ? PICK_BODY : PICK, 0f);
             else if (s > 0f) for (int part = 0; part < BOX.length; part++) shape(vc, p.getId(), part, oxNature, t, 0.5f + 0.5f * s);
-            // Покровы точек — на своём месте, контуром, как аура в сенсорике; стихия — формой, цвет один (чакра).
-            int[][] where = {{0}, {1}, {2, 3}, {4, 5}};
-            for (int r = 0; r < 4; r++) {
-                int v = shroud >> r * 3 & 7;
-                if (v >= 0) continue; // все стихии — общей аурой (natureAura); старые оболочки точек не рисуются
-                float amount = (1 + (shroudAll >> 18 + r * 2 & 3)) / 4f; // толщина — от того, сколько чакры в точке
-                for (int part : where[r]) {
-                    if (FirstPersonBody.drawing && part == 0) continue;
-                    shell(vc, part, amount, t, p.getId() * 13 + r);
-                    if (v == 1 || v == 4) for (int i = 0; i < 2 + Math.round(4 * amount); i++) tongue(vc, p.getId() * 13 + r * 5 + part, i, t, 0.35f * amount, new int[]{part}, 0f);
-                    shape(vc, p.getId() * 13 + r, part, v - 1, t, 0.4f + 0.6f * amount);
-                }
-            }
-            Vector3f move = moving(p);
-            if (!FirstPersonBody.drawing) bodyAura(buffers.getBuffer(AURA), p, aura, far, move, clock(p.getId()));
-            if (palm) palm(buffers.getBuffer(AURA), ps, m, p, whose, partialTick); // чакра в ладони — перчаткой вокруг кисти (LimbAura)
+            // Покров тела даёт только Бык (хозяин 24.12). Остальную чакру показывает Птица (ChakraSpots), а разгон на чакре ног — комета, и без покрова.
+            if (!FirstPersonBody.drawing && (oxFlat || comet > 0f)) bodyAura(buffers.getBuffer(AURA), p, oxFlat ? Math.max(0, oxNature) : cometNature(p), oxFlat ? s : comet, !oxFlat, far, move, clock(p.getId()));
+            if (palm) palm(buffers.getBuffer(AURA), ps, m, p, whose, partialTick); // чакра в ладонях — перчатками вокруг кистей (LimbAura)
+            vc = buffers.getBuffer(TYPE);
             if (fist) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 3, i, t, LIMB_POWER, FIST, LIMB_FROM);
             if (legs) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 5, i, t, LIMB_POWER, LEGS, LIMB_FROM);
         }
@@ -421,30 +464,44 @@ public final class ShieldAura {
         /** Перчатка чакры на руке модели; в печати чакры рука согнута в запястье, и перчатка идёт за кистью. */
         private void palm(VertexConsumer vc, PoseStack ps, M m, T p, AbstractClientPlayer whose, float partial) {
             boolean slim = whose.getSkin().model() == PlayerSkin.Model.SLIM, seal = HandAnimation.poseOf(whose)[0] == net.chakrajutsu.network.HandPosePayload.HAND_FOCUS;
-            int side = seal && HandAnimation.oneHand(whose) < 0 ? -1 : 1;
-            ps.pushPose();
-            (side > 0 ? m.rightArm : m.leftArm).translateAndRotate(ps);
-            HandGlow.draw(vc, ps, side, slim, seal ? HandAnimation.focusWrist() : null, whose, p.getAttackAnim(partial), false);
-            ps.popPose();
+            int only = seal ? HandAnimation.oneHand(whose) < 0 ? -1 : 1 : 0; // в печати чакры — одна кисть, иначе Обезьяна светится в обеих (хозяин 24.12)
+            int hits = p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
+            for (int side = -1; side <= 1; side += 2) {
+                if (only != 0 && side != only) continue;
+                ps.pushPose();
+                (side > 0 ? m.rightArm : m.leftArm).translateAndRotate(ps);
+                HandGlow.draw(vc, ps, side, slim, seal ? HandAnimation.focusWrist() : null, whose, side == hits ? p.getAttackAnim(partial) : 0f, false);
+                ps.popPose();
+            }
         }
 
         /** Покров всего тела (BodyAura): отсвет на самом теле и чакра вокруг него; её сносит настоящим движением move. */
-        private void bodyAura(VertexConsumer vc, T p, float[] aura, float far, Vector3f move, double t) {
+        private void bodyAura(VertexConsumer vc, T p, int nature, float power, boolean bare, float far, Vector3f move, double t) {
             // Ступни, макушка — из частей модели (камера в начале координат).
             parts[4].transformPosition(a2.set(0, 12 / 16f, 0));
             parts[5].transformPosition(b2.set(0, 12 / 16f, 0));
             feet.set(a2).add(b2).mul(0.5f);
             parts[0].transformPosition(crown.set(0, -8 / 16f, 0));
-            float most = 0f;
-            for (float v : aura) most = Math.max(most, v);
             boolean bent = p instanceof AbstractClientPlayer q && (KunaiStance.active(q) || BodyPose.sit(q) > 0f || HandAnimation.poseOf(q)[0] != 0);
-            if (far < FAR) for (int i = 0; i < (bent ? 2 : BOX.length); i++) bodyLight(vc, i, 0.34f * (0.5f + 0.5f * most)); // согнутые руки и ноги рисует не модель
+            if (far < FAR && !bare) for (int i = 0; i < (bent ? 2 : BOX.length); i++) bodyLight(vc, i, 0.34f * (0.5f + 0.5f * power)); // согнутые руки и ноги рисует не модель
             Vector3f up = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
-            double since = limitSince(p); // ударная волна одна, сколько бы стихий ни было на теле
-            for (int k = 0; k < aura.length; k++) if (aura[k] > 0f) {
-                BodyAura.draw(vc, feet, crown, up, move, k, aura[k], far > FAR, t, since);
-                since = -1;
+            BodyAura.draw(vc, feet, crown, up, move, nature, power, far > FAR, t, limitSince(p), bare);
+        }
+
+        /** Глазами Птицы: пятна чакры в теле whose (ChakraSpots). Сквозь стены — только пока в самой Птице есть чакра. */
+        private void spots(MultiBufferSource buffers, AbstractClientPlayer whose, float seen, float far) {
+            float[] q = points(whose);
+            boolean walls = ClientState.eyes >= Mobility.EYES_MIN;
+            if (walls && whose != Minecraft.getInstance().player && far <= CALM_RANGE * ClientState.sense) { // вблизи за стеной брезжит и спокойное тело
+                VertexConsumer calm = buffers.getBuffer(SENSED_WALL);
+                for (int i = 0; i < BOX.length; i++) limb(calm, i, SENSED_OUT + SENSED_FAR * far, SENSED_ALPHA * seen * WALL_CALM);
             }
+            if (q == null) return;
+            boolean feeding = (ClientState.body(whose.getId()) & BodyStatePayload.FILLING) != 0;
+            Vector3f up = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
+            // Буферы по очереди: второй закрыл бы первый, пока в него ещё пишут.
+            ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, seen, coarse(), feeding, far > FAR, clock(whose.getId()));
+            if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, seen * WALL_CHARGED, coarse(), feeding, far > FAR, clock(whose.getId()));
         }
 
         private final Vector3f[] corner = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};
