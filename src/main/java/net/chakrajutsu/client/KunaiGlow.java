@@ -85,11 +85,27 @@ public final class KunaiGlow {
             if (context != ItemDisplayContext.GUI && context != ItemDisplayContext.GROUND && context != ItemDisplayContext.FIXED
                     && RenderSystem.getProjectionMatrix().m33() == 0f) {
                 Matrix4f m = new Matrix4f(ps.last().pose()).translate(-0.5f, -0.5f, -0.5f);
-                LimbAura.kunai(Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(ShieldAura.AURA), m, KunaiGlowPack.nature(glow),
-                        Math.max(0.2f, KunaiGlowPack.strength(glow)), KunaiGlowPack.blade(glow), flies, steel(originalModel.getParticleIcon()), ShieldAura.clock(id));
+                float strength = KunaiGlowPack.strength(glow);
+                com.mojang.blaze3d.vertex.VertexConsumer vc = Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(ShieldAura.AURA);
+                if (id == 0 && strength < THIN) vc = new Faint(vc, strength / THIN); // брошенный тает до конца, а не гаснет разом
+                LimbAura.kunai(vc, m, KunaiGlowPack.nature(glow),
+                        Math.max(THIN, strength), KunaiGlowPack.blade(glow), flies, steel(originalModel.getParticleIcon()), ShieldAura.clock(id));
             }
             return plain;
         }
+    }
+
+    /** Тоньше этой доли кромка не становится: дальше она только бледнеет. */
+    private static final float THIN = 0.2f;
+
+    /** Те же вершины, но прозрачнее в k раз. */
+    private record Faint(com.mojang.blaze3d.vertex.VertexConsumer to, float k) implements com.mojang.blaze3d.vertex.VertexConsumer {
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) { to.addVertex(x, y, z); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) { to.setColor(r, g, b, Math.round(a * k)); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) { to.setUv(u, v); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { to.setUv1(u, v); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { to.setUv2(u, v); return this; }
+        @Override public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) { to.setNormal(x, y, z); return this; }
     }
 
     private static TextureAtlasSprite read;

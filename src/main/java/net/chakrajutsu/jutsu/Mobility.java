@@ -537,7 +537,7 @@ public final class Mobility {
             if (mode != 0) PacketDistributor.sendToPlayer(viewer, new HandPosePayload(target.getId(), mode, poseSeal(st)));
             int body = bodyFlags(target, st);
             if (body != 0) PacketDistributor.sendToPlayer(viewer, new BodyStatePayload(target.getId(), body));
-            if (st.sentShroud != 0) PacketDistributor.sendToPlayer(viewer, new net.chakrajutsu.network.ShroudPayload(target.getId(), st.sentShroud));
+            if (st.sentShroud != 0 || st.sentCharges != 0) PacketDistributor.sendToPlayer(viewer, new net.chakrajutsu.network.ShroudPayload(target.getId(), st.sentShroud, st.sentCharges));
             if (st.sentGlow != 0) PacketDistributor.sendToPlayer(viewer, new net.chakrajutsu.network.WeaponGlowPayload(target.getId(), st.sentGlow));
         }
     }

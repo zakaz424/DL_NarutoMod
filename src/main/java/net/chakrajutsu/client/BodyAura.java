@@ -321,6 +321,11 @@ final class BodyAura {
      * s — сила 0…1; far — игрок далеко: без второго слоя, внешнего ореола и искр; since — сколько секунд держит предельную скорость (меньше нуля — нет).
      */
     static void draw(VertexConsumer vc, Vector3f feet, Vector3f head, Vector3f cameraUp, Vector3f move, int e, double s, boolean far, double t, double since) {
+        draw(vc, feet, head, cameraUp, move, e, s, far, t, since, false);
+    }
+
+    /** bare — покрова на теле нет (заряжен не Бык): видна только комета разгона. */
+    static void draw(VertexConsumer vc, Vector3f feet, Vector3f head, Vector3f cameraUp, Vector3f move, int e, double s, boolean far, double t, double since, boolean bare) {
         if (feet.distance(head) < .1f) return;
         double speed = Math.sqrt(move.x * move.x + move.z * move.z + move.y * move.y * .5), run = clamp((speed - .21) / .07), walk = clamp(speed / .2);
         Vector3f back = new Vector3f(move).negate();
@@ -330,6 +335,12 @@ final class BodyAura {
         // Шаг поперёк взгляда сносит рисунок в своей плоскости, бег гнёт весь покров назад.
         double side = speed < .02 ? 0 : Math.max(-1, Math.min(1, move.dot(plane.right) / .2)) * (1 - run);
         double gone = clamp((speed - .35) / .45), b = (.5 + .5 * s) * (1 - gone); // на скорости покров перетекает в комету
+        double fast = clamp((speed - .4) / 2);
+        if (bare) {
+            if (gone > 0) comet(vc, plane, feet, head, new Vector3f(move).negate().normalize(), e, s, gone, fast, clamp((speed - .9) / 2.6), t, since);
+            if (fast > 0) rush(vc, plane, move, e, s, fast, t);
+            return;
+        }
         int beat = floor(t * BEAT), str = round(s * 16), r = round(run * 8), v = round(side * 8);
         Shape shape = SHAPES.get(new Key(e, str, beat, r, v, false), BodyAura::build);
         int[] c = new int[CODES];
@@ -366,7 +377,6 @@ final class BodyAura {
         } else plane.sheet(vc, shape.body, -5, 1, c);
         plane.lean = (float) (-side * 6);
         if (!far || e == BOLT) accent(vc, plane, e, s, t, r > 4);
-        double fast = clamp((speed - .4) / 2);
         if (gone > 0) comet(vc, plane, feet, head, new Vector3f(move).negate().normalize(), e, s, gone, fast, clamp((speed - .9) / 2.6), t, since);
         if (fast > 0) rush(vc, plane, move, e, s, fast, t);
     }

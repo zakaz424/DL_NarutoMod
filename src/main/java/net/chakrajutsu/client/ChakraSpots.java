@@ -1,0 +1,97 @@
+package net.chakrajutsu.client;
+
+import static net.chakrajutsu.client.ChakraPixels.*;
+
+import java.util.Arrays;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+
+/**
+ * Чакра внутри тела, какой её видит Птица (образец — preview-chakra-fx/inside.html, хозяин 24.12): размытые пиксельные пятна там, где чакра собрана.
+ * Место видно, точная печать — нет. Все пятна ложатся на одну сетку лицом к камере, поэтому соседние не складываются в белое.
+ * Классов игры здесь нет: рисунок можно снять без запуска.
+ */
+final class ChakraSpots {
+    /** Где чакра печати (порядок HandSeal): {часть тела, x, y, z} в пикселях части; части — голова, туловище, руки, ноги. У Быка пятна нет: у него покров. */
+    private static final float[][][] AT = {{{0, 0, -6.5f, -3}}, {}, {{4, 0, 3, 0}, {5, 0, 3, 0}}, {{0, -4, -4, 0}, {0, 4, -4, 0}}, {{1, 0, .3f, -1}},
+            {{4, 0, 10.5f, 0}, {5, 0, 10.5f, 0}}, {{1, 0, 3, -1}}, {{1, 0, 6, -1}}, {{2, -1, 9, 0}, {3, 1, 9, 0}}, {{0, -2, -3.5f, -4}, {0, 2, -3.5f, -4}},
+            {{1, 0, 9, -1}}, {{2, -1, -.5f, 0}, {3, 1, -.5f, 0}}};
+    private static final double[] SIZE = {2.2, 1.7, 2.6, 1.7, 1.8, 2.3, 2.8, 2.4, 2.8, 1.3, 2.8, 2.4};
+    /** Слабая сенсорика видит только «заряжен»: ровная дымка по всему телу. */
+    private static final float[][] WHOLE = {{0, 0, -4, 0}, {1, 0, 3, 0}, {1, 0, 9, 0}, {2, -1, 2, 0}, {2, -1, 8, 0}, {3, 1, 2, 0}, {3, 1, 8, 0},
+            {4, 0, 3, 0}, {4, 0, 9, 0}, {5, 0, 3, 0}, {5, 0, 9, 0}};
+    static final int SEALS = AT.length;
+    private static final int W = 96, H = 96;
+    private static final float PX = .9375f / 16;
+    private static final double[] alpha = new double[W * H];
+    private static final int[] rgb = new int[W * H];
+
+    private ChakraSpots() {}
+
+    /**
+     * parts — части тела в пространстве камеры; q — заряд каждой печати 0…1; bright — насколько ярко видно; coarse — без мест; feeding — копит прямо сейчас;
+     * far — далеко: пиксели вдвое крупнее.
+     */
+    static void draw(VertexConsumer vc, Matrix4f[] parts, float[] q, Vector3f cameraUp, double bright, boolean coarse,
+                     boolean feeding, boolean far, double t) {
+        Vector3f mid = parts[1].transformPosition(new Vector3f(0, 6 / 16f, 0));
+        float dist = mid.length();
+        if (dist < .3f) return;
+        Vector3f z = new Vector3f(mid).div(-dist), right = new Vector3f(cameraUp).cross(z);
+        if (right.lengthSquared() < 1.0E-6f) return;
+        right.normalize();
+        Vector3f up = new Vector3f(z).cross(right);
+        float cell = far ? PX * 2 : PX;
+        Arrays.fill(alpha, 0);
+        int lit = 0;
+        float most = 0;
+        for (float v : q) {
+            if (v > .02f) lit++;
+            most = Math.max(most, v);
+        }
+        if (lit == 0) return;
+        double tight = lit > 3 ? .8 : 1, pulse = .5 + .5 * Math.sin(t * 5.5), shake = feeding ? 1.1 * Math.abs(Math.sin(t * 9)) : 0;
+        if (coarse) for (float[] g : WHOLE) spot(parts, g, 2.4, .5f * most, mid, z, right, up, dist, cell, 1, pulse, shake, t);
+        else for (int s = 0; s < SEALS; s++) if (q[s] > .02f) for (float[] g : AT[s]) spot(parts, g, SIZE[s], q[s], mid, z, right, up, dist, cell, tight, pulse, shake, t);
+        // Ближе к камере, чем тело, но на том же месте экрана: пятно не прячется в самом теле.
+        float near = Math.max(.3f, 1 - .75f / dist);
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; ) {
+            int i = y * W + x, from = x++;
+            if (alpha[i] <= .02) continue;
+            while (x < W && alpha[y * W + x] == alpha[i] && rgb[y * W + x] == rgb[i]) x++;
+            plate(vc, mid, right, up, cell, near, from, x, y, argb(alpha[i] * bright, rgb[i]));
+        }
+    }
+
+    private static void spot(Matrix4f[] parts, float[] g, double size, float q, Vector3f mid, Vector3f z, Vector3f right, Vector3f up, float dist, float cell,
+                             double tight, double pulse, double shake, double t) {
+        Vector3f p = parts[(int) g[0]].transformPosition(new Vector3f(g[1] / 16, g[2] / 16, g[3] / 16));
+        float deep = -p.dot(z);
+        if (deep < .15f) return;
+        p.mul(dist / deep).sub(mid);
+        double k = PX / cell, cx = p.dot(right) / cell, cy = p.dot(up) / cell;
+        double r = ((size + 1.4 + .5 * pulse) * tight * (.5 + .6 * q) + shake * q) * k, a = .72 * (.4 + .6 * q) * Math.min(1, q * 6);
+        int reach = (int) (r + 3 * k + 2), step = floor(t * 3.5);
+        for (int y = floor(cy) - reach; y <= cy + reach; y++) for (int x = floor(cx) - reach; x <= cx + reach; x++) {
+            int i = (y + H / 2) * W + x + W / 2;
+            if (x < -W / 2 || x >= W / 2 || y < -H / 2 || y >= H / 2) continue;
+            double d = Math.hypot(x + .5 - cx, y + .5 - cy) + (hash(x, y, step) - .5) * 1.6 * k;
+            if (d >= r + 3 * k) continue;
+            double b = a * (d < r * .5 ? .72 : d < r ? .5 : d < r + 1.5 * k ? .3 : .14);
+            if (b <= alpha[i]) continue;
+            alpha[i] = b;
+            rgb[i] = d < r * .5 ? mix(MID, HOT, .35) : d < r ? MID : DEEP;
+        }
+    }
+
+    private static void plate(VertexConsumer vc, Vector3f mid, Vector3f right, Vector3f up, float cell, float near, int x0, int x1, int y, int color) {
+        float a = (x0 - W / 2) * cell, b = (x1 - W / 2) * cell, c = (y - H / 2) * cell, d = c + cell;
+        Vector3f p = new Vector3f();
+        vertex(vc, p.set(mid).fma(a, right).fma(c, up).mul(near), color);
+        vertex(vc, p.set(mid).fma(b, right).fma(c, up).mul(near), color);
+        vertex(vc, p.set(mid).fma(b, right).fma(d, up).mul(near), color);
+        vertex(vc, p.set(mid).fma(a, right).fma(d, up).mul(near), color);
+    }
+}

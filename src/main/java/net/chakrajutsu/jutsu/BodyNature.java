@@ -148,12 +148,21 @@ public final class BodyNature {
         return 0;
     }
 
+    /** Заряд каждой печати стойки для Птицы (client.ChakraSpots): по 2 бита по порядку HandSeal, 0 — пусто, 3 — полная. */
+    static int points(CastState st, List<HandSeal> stance, ChakraData chakra) {
+        int v = 0;
+        for (HandSeal s : stance) if (Stance.charge(st, s) >= 0.5f) v |= Math.max(1, amount(st, stance, chakra, s)) << s.ordinal() * 2;
+        return v;
+    }
+
     private static void sync(ServerPlayer p, CastState st, List<HandSeal> stance) {
         if (p.tickCount % 5 != 0) return;
-        int v = ServerConfig.legacyChargeKeys() ? 0 : packed(st, stance, p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA));
-        if (v == st.sentShroud) return;
+        ChakraData chakra = p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA);
+        int v = ServerConfig.legacyChargeKeys() ? 0 : packed(st, stance, chakra), points = ServerConfig.legacyChargeKeys() ? 0 : points(st, stance, chakra);
+        if (v == st.sentShroud && points == st.sentCharges) return;
         st.sentShroud = v;
-        ShroudPayload msg = new ShroudPayload(p.getId(), v);
+        st.sentCharges = points;
+        ShroudPayload msg = new ShroudPayload(p.getId(), v, points);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, msg);
     }
 }
