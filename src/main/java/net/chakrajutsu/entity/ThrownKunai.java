@@ -73,6 +73,8 @@ public class ThrownKunai extends AbstractArrow {
     private static final EntityDataAccessor<Long> RESIDUE_END = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.LONG);
     /** Стихия и сила заряда для свечения на модели в полёте (KunaiGlowPack), 0 — нет. */
     private static final EntityDataAccessor<Integer> GLOW = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.INT);
+    /** Когда бросили заряженным: от этого тика покров куная плавно гаснет (KunaiGlowPack.fade). */
+    private static final EntityDataAccessor<Long> GLOW_AT = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.LONG);
     /** Чакра, с которой он летит: воткнётся — останется следом. */
     private float charge;
     /**
@@ -111,6 +113,7 @@ public class ThrownKunai extends AbstractArrow {
         builder.define(RESIDUE, 0f);
         builder.define(RESIDUE_END, 0L);
         builder.define(GLOW, 0);
+        builder.define(GLOW_AT, 0L);
     }
 
     /**
@@ -276,10 +279,17 @@ public class ThrownKunai extends AbstractArrow {
         entityData.set(SHOWN, getPickupItemStackOrigin().copy());
     }
 
-    public void setGlow(int packed) { entityData.set(GLOW, packed); }
+    public void setGlow(int packed) {
+        entityData.set(GLOW, packed);
+        entityData.set(GLOW_AT, level().getGameTime());
+    }
 
     /** Светится в полёте; воткнулся — гаснет. */
-    public int glow() { return stuck() ? 0 : entityData.get(GLOW); }
+    /** Покров заряженного куная: в полёте и воткнутым он плавно гаснет за kunaiGlowSeconds после броска (хозяин 23.12, 0.9.0.8). Только вид. */
+    public int glow() {
+        return net.chakrajutsu.chakra.KunaiGlowPack.fade(entityData.get(GLOW), level().getGameTime() - entityData.get(GLOW_AT),
+                net.chakrajutsu.chakra.ServerConfig.kunaiGlowSeconds() * 20);
+    }
 
     public ItemStack shown() {
         return entityData.get(SHOWN);

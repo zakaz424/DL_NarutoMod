@@ -8,6 +8,7 @@
 - Air dash dots under the crosshair are all empty without a charged Tiger in the stance (there are no air dashes then).
 - Horse alone: chakra jumps speed you up only forward; the height stays that of a plain jump. A block in the way is flown over by the usual obstacle lift, so tempo is not broken.
 - First person: while the body spins (flips, the spinning 5th air dash and other dashes with a turn) it is moved a bit further back from the camera, so the shoulders and legs no longer pass through the view. The usual view, looking down included, is unchanged.
+- A charged kunai keeps its chakra sheath after the throw, in flight and stuck in a block, and it fades out smoothly over about 10 s (server config kunaiGlowSeconds). Looks only: damage and charge are unchanged.
 
 **RU**
 - Удар насквозь (Тигр + заряженный Кабан): ЛКМ по цели в дальности рывка бьёт её, и ты пролетаешь прямо сквозь неё, не теряя скорости, — и с земли, и в воздухе. Чакра в глазах не нужна; Птица в стойке только удлиняет рывок. Если сразу за целью блок — встаёшь перед ней, как раньше. Без Кабана рывок с ударом прежний.
@@ -15,6 +16,7 @@
 - Точки воздушных рывков под прицелом все пустые, если в стойке нет заряженного Тигра (рывков в воздухе тогда и нет).
 - Одна Лошадь: прыжки на чакре разгоняют только вперёд, высота — как у обычного прыжка. Блок на пути облетается обычным подъёмом над препятствиями, темп не сбивается.
 - От первого лица: пока тело крутится (сальто, вращение пятого рывка в воздухе и другие рывки с поворотом), оно чуть дальше отодвинуто от камеры — плечи и ноги больше не лезут в кадр. Обычный вид, и взгляд вниз тоже, не изменился.
+- Заряженный кунай после броска сохраняет покров чакры — в полёте и воткнутым в блок, — и он плавно гаснет примерно за 10 с (серверный конфиг kunaiGlowSeconds). Только вид: урон и заряд не изменились.
 ## 0.9.0.7-alpha
 
 **EN**

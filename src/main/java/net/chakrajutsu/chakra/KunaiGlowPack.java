@@ -13,6 +13,14 @@ public final class KunaiGlowPack {
         return (nature & 7) | s << 3 | b << 11;
     }
 
+    /** Свечение через age тиков после броска, если гаснет за ticks: сила плавно падает до нуля, стихия и клинок те же. 0 — погасло. */
+    public static int fade(int packed, long age, int ticks) {
+        if (packed == 0 || ticks <= 0 || age >= ticks) return 0;
+        float left = 1f - Math.max(0, age) / (float) ticks;
+        float s = strength(packed) * left;
+        return s * 255f < 1f ? 0 : pack(nature(packed), s, blade(packed) * left);
+    }
+
     public static int nature(int packed) { return packed & 7; }
 
     public static float strength(int packed) { return (packed >> 3 & 255) / 255f; }
