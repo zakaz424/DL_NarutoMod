@@ -3,9 +3,11 @@
 ## 0.9.0.10-alpha (in progress)
 
 **EN**
+- Fewer stutters: the ghost-aim preview (Shift jump, Ctrl dash, kunai) no longer searches every possible arc each tick. It checks at most a fixed number of path steps per tick and does not search again while the player, the view and the chakra stay put. The jump itself on the key press still searches fully, so where you land does not change; only a far target may show a moment later.
 - Walking on a wall or ceiling past an edge where there is no face to turn onto, the character no longer drifts away: sideways over the top of a slab (Ctrl from a ledge grab, then up past the top with Shift held) or up into the sky at a ceiling corner. The "stand at the edge" press pushed into a face that was no longer there. Now the character steps back onto the face, or lets go and falls if there is none nearby.
 
 **RU**
+- Меньше подвисаний: подсветка призрачного прицела (прыжок Shift, рывок Ctrl, кунай) больше не перебирает каждый тик все возможные дуги. За тик проверяется не больше заданного числа шагов пути, и пока персонаж, взгляд и чакра на месте, поиск не повторяется. Сам прыжок по нажатию ищет полностью, так что куда приземлишься — не меняется; дальняя цель может подсветиться на миг позже.
 - Ходьба по стене и потолку: за краем, где перейти некуда, персонажа больше не уносит — ни вбок над верхом плиты (Ctrl с зацепа за край, потом вверх выше верха с зажатым Shift), ни вверх в небо у угла потолка. «Стою у края» прижимало к грани, которой там уже не было. Теперь персонаж шагает обратно на грань, а если её рядом нет — отпускает и падает.
 ## 0.9.0.9-alpha
 
