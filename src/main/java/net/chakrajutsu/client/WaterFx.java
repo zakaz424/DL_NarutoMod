@@ -40,7 +40,7 @@ import org.joml.Vector3f;
 
 /**
  * Вода из-под ног и от тела (хозяин 24.12). Чем быстрее, тем больше: шаг и бег — брызги; большая скорость — две стены воды по бокам; слайд — волна
- * 3…10 блоков за спиной; влетел в воду — стена языков или круглая корона, она на секунду закрывает обзор; предельная скорость — столбы пены
+ * 3…10 блоков за спиной; влетел в воду — стена языков или круглая корона, она на секунду закрывает обзор; самый быстрый бег (RUSH) — столбы пены
  * блоков в десять, а при резкой остановке они летят дальше вперёд. Только вид: ни урона, ни преграды. Каждый клиент считает сам по движению тех,
  * кого видит. Рисунок — WaterShapes. Волны непрозрачные и рисуются до существ: прячут тех, кто за ними, но не пятна чакры, видимые Птицей сквозь стены.
  */
@@ -50,6 +50,8 @@ public final class WaterFx {
     private static final double RANGE = 128, TELEPORT = 8;
     /** Скорости по воде (блоков за тик): заметный шаг, бег, крылья по бокам. */
     private static final double STEP = 0.06, RUN = 0.24, WINGS = 0.5;
+    /** Столбы: на воде — с WaterShapes.RUSH два тика подряд, рывком над водой — с FLY; держатся, пока не медленнее KEEP. */
+    private static final double FLY = 2.4, KEEP = 1.2;
     /** Влетел в воду быстрее этого вбок или вниз — встаёт стена воды; медленнее — обычный всплеск. */
     private static final double SLAM = 0.7, PLUNGE = 0.95, DIP = 0.3;
     /** Столько живых волн и столбов одновременно; старые уступают место. */
@@ -75,7 +77,8 @@ public final class WaterFx {
         /** Путь с последнего шага, языка волны и столба; весь путь по воде — для ряби крыльев. */
         double step, wave, column, way;
         double wings, wasWings, surf;
-        int count;
+        int count, fast;
+        boolean rush;
         long limitAt = -100, surgeAt = -100, slamAt = -100;
     }
 
@@ -176,7 +179,10 @@ public final class WaterFx {
     /** Игрок на воде: шаги, крылья, слайд, столбы. */
     private static void move(ClientLevel level, Player p, Track k, boolean on, double vx, double vz, double speed, long now, double t) {
         double dx = speed > 1e-3 ? vx / speed : 0, dz = speed > 1e-3 ? vz / speed : 0;
-        boolean slide = on && p.getPose() == Pose.SLIDING, limit = speed >= ShieldAura.LIMIT;
+        boolean slide = on && p.getPose() == Pose.SLIDING;
+        k.fast = on && !slide && speed >= WaterShapes.RUSH ? k.fast + 1 : 0;
+        k.rush = !slide && (k.fast >= 2 || speed >= FLY || k.rush && speed >= KEEP);
+        boolean limit = k.rush;
         double want = on && !slide && !limit && speed >= WINGS ? 0.65 + 0.35 * Mth.clamp((speed - WINGS) / 0.6, 0, 1) : 0;
         k.wings += (want - k.wings) * 0.4;
         if (k.wings < 0.03) k.wings = 0;
@@ -198,7 +204,7 @@ public final class WaterFx {
             }
         } else if (!on) k.step = k.wave = 0;
 
-        // Предельная скорость: над самой водой тоже поднимает столбы.
+        // Столбы за спиной: и на воде, и пролетая над самой водой.
         double under = on ? k.surf : WaterSurface.at(level, p.getX(), p.getY() - 1, p.getZ());
         if (limit && !Double.isNaN(under) && p.getY() - under < 2) {
             if (now - k.limitAt > 20) sound(level, p.getX(), under, p.getZ(), SoundEvents.PLAYER_SPLASH_HIGH_SPEED, 1.4f, 0.55f);
@@ -206,8 +212,9 @@ public final class WaterFx {
             k.surf = under;
             for (k.column += speed; k.column >= COLUMN; k.column -= COLUMN) {
                 int sd = ++k.count + p.getId() * 17;
-                double back = 0.9 + Math.min(speed, k.column), off = (ChakraPixels.hash(sd, 1) - 0.5) * 2.4;
-                add(new WaterShapes.Plume(p.getX() - dx * back - dz * off, under, p.getZ() - dz * back + dx * off, 8 + 3 * ChakraPixels.hash(sd, 2),
+                double back = 0.9 + Math.min(speed, k.column), off = (ChakraPixels.hash(sd, 1) - 0.5) * 2.4, far = back + WaterShapes.columnGap(speed);
+                double cx = p.getX() - dx * far - dz * off, cz = p.getZ() - dz * far + dx * off;
+                if (WaterSurface.at(level, cx, under + 0.1, cz) == under) add(new WaterShapes.Plume(cx, under, cz, 8 + 3 * ChakraPixels.hash(sd, 2),
                         3.3 + 1.2 * ChakraPixels.hash(sd, 3), 0, 0.45, -dx * 1.4, -dz * 1.4, sd), t);
                 for (int side = -1; side <= 1; side += 2) for (int i = 0; i < 2; i++) {
                     int q = sd * 5 + side + i * 2;
@@ -218,7 +225,7 @@ public final class WaterFx {
             }
         }
         // Только что летел на пределе и резко встал: волна летит дальше сама.
-        if (now - k.limitAt <= 4 && now - k.surgeAt > 40 && speed < ShieldAura.LIMIT * 0.45 && k.speed > 1e-3) {
+        if (now - k.limitAt <= 4 && now - k.surgeAt > 40 && speed < WaterShapes.RUSH * 0.5 && k.speed > 1e-3) {
             k.surgeAt = now;
             double bx = k.vx / k.speed, bz = k.vz / k.speed;
             for (WaterShapes.Plume q : WaterShapes.surge(p.getX(), k.surf, p.getZ(), bx, bz, ++k.count + p.getId()))
