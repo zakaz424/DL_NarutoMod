@@ -38,10 +38,11 @@ final class ScrapShapes {
         double bend = (hash(seed, 1) < .5 ? -1 : 1) * (.5 + .7 * hash(seed, 8)) + .3 * Math.sin(t * 7 + seed);
         double longer = .72 + .28 * hash(seed, 3), shorter = .5 + .35 * hash(seed, 4);
         boolean flip = hash(seed, 5) < .5, hole = hash(seed, 2) < .45 && length > 7;
+        int hot = pen.color(al * .95, HOT), mid = pen.color(al * .8, MID), deep = pen.color(al * .62, DEEP), halo = tear <= 0 ? pen.color(al * .16, DEEP) : 0;
         for (int j = -r; j <= r; j++) {
             int from = 0, was = 0; // одинаковые соседние пиксели строки рисуются одной полосой
             for (int i = -r; i <= r + 1; i++) {
-                int c = i > r ? 0 : pixel(pen, i, j, i * dx + j * dy, -i * dy + j * dx, length, width, al, tear, seed, beat, bend, flip ? longer : shorter, flip ? shorter : longer, hole);
+                int c = i > r ? 0 : pixel(i, j, i * dx + j * dy, -i * dy + j * dx, length, width, tear, seed, beat, bend, flip ? longer : shorter, flip ? shorter : longer, hole, hot, mid, deep, halo);
                 if (c == was) continue;
                 if (was != 0) pen.rect(o, pen.right, (from - .5) * PixelPen.PX, (i - .5) * PixelPen.PX, pen.up, (j - .5) * PixelPen.PX, (j + .5) * PixelPen.PX, was);
                 from = i;
@@ -51,17 +52,21 @@ final class ScrapShapes {
     }
 
     /** Цвет пикселя (i, j); a и b — он же вдоль и поперёк клочка; 0 — пусто. */
-    private static int pixel(PixelPen pen, int i, int j, double a, double b, double length, double width, double al, double tear, int seed, int beat, double bend, double left, double right, boolean hole) {
+    private static int pixel(int i, int j, double a, double b, double length, double width, double tear, int seed, int beat, double bend, double left, double right, boolean hole,
+                             int hot, int mid, int deep, int halo) {
         double q = (length / 2 - a) / length;
         if (q < -.05 || q > 1.1) return 0;
-        double e = b - bend * width * q * q, half = width / 2 * (q < .4 ? Math.pow(clamp(q / .4), .8) : 1 + .35 * (q - .4) / .6), side = e > 0 ? left : right;
-        double d = Math.abs(e) / Math.max(.45, half) + (hash(floor(q * 6), e > 0 ? 1 : 0, seed * 31 + beat) - .5) * .5 * clamp(q * 2.5);
+        double e = b - bend * width * q * q, far = Math.abs(e);
+        if (far > 1.7 * Math.max(.45, width * .675)) return 0; // точно мимо: дальше дорогие степень и шум
+        double half = width / 2 * (q < .4 ? Math.pow(clamp(q / .4), .8) : 1 + .35 * (q - .4) / .6), side = e > 0 ? left : right;
+        double d = far / Math.max(.45, half);
+        if (d > 1.7) return 0;
+        d += (hash(floor(q * 6), e > 0 ? 1 : 0, seed * 31 + beat) - .5) * .5 * clamp(q * 2.5);
         if (q > side) d += (q - side) * 9;
-        if (q > .42 && Math.abs(e) < (q - .42) / .58 * width * .42) return 0; // раздвоенный хвост
+        if (q > .42 && far < (q - .42) / .58 * width * .42) return 0; // раздвоенный хвост
         if (hole && Math.hypot((q - .42) * length, e) < Math.max(1.1, width * .17)) return 0;
-        if (tear > 0 && hash(i + 40, j + 40, seed) < tear * 1.2) return 0;
-        if (d < 1 && q >= -.02) return d < .42 && q > .08 && q < .42 ? pen.color(al * .95, HOT) : q < .68 && d < .9 ? pen.color(al * .8, MID) : pen.color(al * .62, DEEP);
-        return d < 1.45 && q < .85 && tear <= 0 ? pen.color(al * .16, DEEP) : 0;
+        if (d < 1 && q >= -.02) return tear > 0 && hash(i + 40, j + 40, seed) < tear * 1.2 ? 0 : d < .42 && q > .08 && q < .42 ? hot : q < .68 && d < .9 ? mid : deep;
+        return d < 1.45 && q < .85 ? halo : 0;
     }
 
     /** Откуда летит клочок: угол по кругу и высота от точки, к которой стягивается. */
