@@ -31,12 +31,17 @@ public final class ShoulderView {
      * side — 1 правое плечо, −1 левое.
      */
     public static Vec3[] place(Vec3 eye, Vec3 look, Vec3 up, int side) {
+        return place(eye, look, up, side, 1.0);
+    }
+
+    /** То же, но плечо отнесено вбок лишь на долю share (стена рядом: 0,5 — полплеча, 0 — прямо сзади). */
+    public static Vec3[] place(Vec3 eye, Vec3 look, Vec3 up, int side, double share) {
         Vec3 right = look.cross(up);
         if (right.lengthSqr() < 1.0E-4) right = look.cross(new Vec3(0, 0, 1)); // взгляд вдоль «верха»
         if (right.lengthSqr() < 1.0E-4) right = new Vec3(1, 0, 0);
         right = right.normalize();
         Vec3 lift = right.cross(look).normalize();
-        Vec3 shoulder = eye.add(right.scale(side * ASIDE)).add(lift.scale(RISE));
+        Vec3 shoulder = eye.add(right.scale(side * ASIDE * share)).add(lift.scale(RISE));
         return new Vec3[]{shoulder, shoulder.subtract(look.scale(BACK_DIST))};
     }
 }

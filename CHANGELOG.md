@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0.11-alpha
+
+**EN**
+- Over-the-shoulder camera: F5 now also has a view from over the shoulder, after the usual view from behind (first person → behind → over the shoulder → front). The camera sits beside and behind the shoulder and never goes into blocks; with a wall right at the shoulder it moves closer to the middle instead of pressing against the head. It looks at the point the character looks at, so the crosshair (now shown in this view) matches where kunai, dashes and strikes go. Works on walls and ceilings. Mod menu, "Screen" tab: "Over-the-shoulder view (F5)" and "Over the left shoulder".
+- Every mob has a small chakra reserve, smaller than a novice's: as much as its max health, at most 40; bosses (wither, ender dragon, warden, elder guardian) up to 250. Numbers in the server config (mobChakraPerHealth, mobChakraMost, bossChakraMost). It is not stored or sent over the network, so many mobs cost nothing.
+- With the Bird in the stance you see a dim chakra spot in the middle of a mob: in your sense range and where you look; through walls only close and only with chakra in your eyes, as with players.
+
+**RU**
+- Камера из-за плеча: на F5 появился вид из-за плеча, после обычного вида сзади (от первого лица → сзади → из-за плеча → спереди). Камера стоит сбоку и сзади и в блоки не заходит; если у плеча стена, камера сдвигается ближе к середине, а не прижимается к голове. Смотрит она туда же, куда персонаж, поэтому прицел (в этом виде он теперь виден) показывает, куда полетят кунай, рывок и удар. Работает на стенах и потолке. Меню мода, вкладка «Экран»: «Вид из-за плеча (F5)» и «Из-за левого плеча».
+- У каждого моба есть небольшой запас чакры, меньше, чем у новичка: сколько у него здоровья, но не больше 40; у боссов (иссушитель, дракон Края, хранитель, древний страж) до 250. Числа — в конфиге сервера (mobChakraPerHealth, mobChakraMost, bossChakraMost). Запас нигде не хранится и не пересылается по сети, так что много мобов ничего не стоят.
+- С Птицей в стойке у моба видно тусклое пятно чакры в середине тела: в радиусе чутья и там, куда смотришь; сквозь стены — только вблизи и только с чакрой в глазах, как у игроков.
 ## 0.9.0.10-alpha
 
 **EN**

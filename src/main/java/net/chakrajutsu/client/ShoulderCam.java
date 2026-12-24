@@ -26,6 +26,8 @@ import org.joml.Vector3f;
 public final class ShoulderCam {
     /** Как далеко ищется точка взгляда (блоки); дальше — точка на этом расстоянии. */
     private static final double AIM_FAR = 128;
+    /** Доли плеча, которые пробуются по очереди, когда сбоку стена. */
+    private static final double[] SHARES = {1.0, 0.5, 0.0};
     private static boolean shoulder;
     private static int last = -1;
     /** Глаза персонажа в этом кадре (на стене — повёрнутого тела): от них идёт луч взгляда. */
@@ -65,8 +67,16 @@ public final class ShoulderCam {
         eye = from;
         Vector3f up = BodyPose.selfUp();
         Vec3 look = new Vec3(camera.getLookVector());
-        Vec3[] at = ShoulderView.place(from, look, new Vec3(up), side());
-        Vec3 shoulderAt = clear(level, entity, from, at[0]), camAt = clear(level, entity, shoulderAt, at[1]);
+        // Плечо упёрлось в стену и сзади тесно — пробуем ближе к середине (половина плеча, прямо сзади): берём, где камера дальше от головы.
+        Vec3 camAt = null;
+        double best = -1;
+        for (double share : SHARES) {
+            Vec3[] at = ShoulderView.place(from, look, new Vec3(up), side(), share);
+            Vec3 shoulderAt = clear(level, entity, from, at[0]), cam = clear(level, entity, shoulderAt, at[1]);
+            double back = cam.distanceTo(shoulderAt);
+            if (back > best + 0.3) { best = back; camAt = cam; }
+            if (back >= ShoulderView.BACK_DIST * 0.8) break;
+        }
         ((net.chakrajutsu.mixin.CameraAccess) camera).chakrajutsu$setPosition(camAt);
         return true;
     }
