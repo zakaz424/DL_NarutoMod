@@ -277,6 +277,16 @@ public final class Limbs {
         return Rank.along(Rank.controlScale(speed), SWIFT);
     }
 
+    /**
+     * То же для бега: до метки Санина как swift, а дальше к Богу шиноби растёт до 1,6 блока за тик с Лошадью, Тигром и ползунком на максимум (хозяин 24.12).
+     * Прыжки, рывки и отскоки считают по swift и от этого не меняются.
+     */
+    private static final float[] RUN_SWIFT = {1f / 6, 0.42f, 0.72f, 1f, 1.1f, 1.424f};
+
+    public static float runSwift(float speed) {
+        return Rank.along(Rank.controlScale(speed), RUN_SWIFT);
+    }
+
     /** Длина рывка в блоках (× swift): от 4; ~9 при полных ногах новичка; до ~15 у мастера. */
     public static double dashDistance(float legs) {
         if (legs < LOW_KNEE) return Mth.lerp(low(legs), DASH_LOW, dashDistance(LOW_KNEE));
