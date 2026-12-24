@@ -33,6 +33,24 @@ final class CloneEcho {
         }
     }
 
+    /** Клочья чакры стягиваются к точке тела (Fx.gather); offset — от ног стоящего на полу, у двойников так же. */
+    static void gather(ServerPlayer p, Vec3 offset, int count, double radius, double length, double seconds) {
+        ServerLevel level = p.serverLevel();
+        Vec3 own = net.chakrajutsu.chakra.WallState.turn(offset, net.chakrajutsu.chakra.WallState.side(p)).add(p.position());
+        net.chakrajutsu.effect.Fx.gather(level, p, own.x, own.y, own.z, count, radius, length, seconds);
+        for (CloneEntity clone : CloneEntity.of(p)) {
+            Vec3 at = offset.yRot((float) Math.toRadians(p.yBodyRot - clone.yBodyRot)).add(clone.position());
+            net.chakrajutsu.effect.Fx.gather(level, clone, at.x, at.y, at.z, count, radius, length, seconds);
+        }
+    }
+
+    /** Чакра рвётся наружу от точки на высоте up (Fx.burst), у двойников так же. */
+    static void burst(ServerPlayer p, double up, int count, double reach, double length) {
+        Vec3 own = net.chakrajutsu.chakra.WallState.turn(new Vec3(0, up, 0), net.chakrajutsu.chakra.WallState.side(p)).add(p.position());
+        net.chakrajutsu.effect.Fx.burst(p.serverLevel(), own.x, own.y, own.z, count, reach, length);
+        for (CloneEntity clone : CloneEntity.of(p)) net.chakrajutsu.effect.Fx.burst(p.serverLevel(), clone.getX(), clone.getY() + up, clone.getZ(), count, reach, length);
+    }
+
     /** Откуда и куда двойник «применяет» технику: рот на той же высоте, что у хозяина, взгляд — свой. */
     static Vec3 look(CloneEntity clone) {
         return clone.getViewVector(1f);

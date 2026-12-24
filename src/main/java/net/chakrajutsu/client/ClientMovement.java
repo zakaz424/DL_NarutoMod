@@ -2911,7 +2911,7 @@ public final class ClientMovement {
     /** Вся чакра точки ушла разом: вспышка из пикселей чакры вокруг тела и звук сильнее обычного. */
     private static void allOut(Player p) {
         net.chakrajutsu.client.PixelFx.spawn(new net.chakrajutsu.network.FxPayload((byte) net.chakrajutsu.effect.Fx.FLASH, 0xBFE6FF, p.getX(), p.getY() + 0.6, p.getZ(), (short) 3, 0.3f, 0.4f, 0.3f, 0f));
-        net.chakrajutsu.client.PixelFx.spawn(new net.chakrajutsu.network.FxPayload((byte) net.chakrajutsu.effect.Fx.CHAKRA, 0x4AA8FF, p.getX(), p.getY() + 0.5, p.getZ(), (short) 40, 0.35f, 0.5f, 0.35f, 0.12f));
+        net.chakrajutsu.client.PixelFx.spawn(new net.chakrajutsu.network.FxPayload((byte) net.chakrajutsu.effect.Fx.BURST, 0, p.getX(), p.getY() + 0.5, p.getZ(), (short) 8, 1.5f, 10f, 0f, 0f));
         p.playSound(SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), 0.7f, 0.9f);
     }
 

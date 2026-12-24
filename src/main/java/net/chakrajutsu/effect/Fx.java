@@ -16,7 +16,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * Техники (огонь, туман, дым двойника и т. п.) этим не переведены — их вид пока не трогаем.
  */
 public final class Fx {
-    public static final int PUFF = 0, BLOCK = 1, WATER = 2, SPARK = 3, FIRE = 4, CHAKRA = 5, HIT = 6, FLASH = 7, SMOKE = 8;
+    public static final int PUFF = 0, BLOCK = 1, WATER = 2, SPARK = 3, FIRE = 4, CHAKRA = 5, HIT = 6, FLASH = 7, SMOKE = 8,
+            /** Клочья чакры: стягиваются к точке; рвутся от неё (client.ChakraScraps). */
+            GATHER = 9, BURST = 10;
     private static final double RANGE = 64.0;
 
     private Fx() {}
@@ -50,6 +52,23 @@ public final class Fx {
         for (net.minecraft.server.level.ServerPlayer to : level.players())
             if (to.distanceToSqr(x, y, z) <= RANGE * RANGE) PacketDistributor.sendToPlayer(to, msg);
         return 1;
+    }
+
+    /**
+     * Клочья чакры стягиваются к точке: radius — откуда летят (блоков), length — длина в пикселях, seconds — сколько летят. Точка держится за who.
+     * В FxPayload поле color здесь — номер сущности, dx и dy — радиус и длина, speed — секунды.
+     */
+    public static void gather(ServerLevel level, net.minecraft.world.entity.Entity who, double x, double y, double z, int count, double radius, double length, double seconds) {
+        near(level, new FxPayload((byte) GATHER, who.getId(), x, y, z, (short) count, (float) radius, (float) length, 0f, (float) seconds));
+    }
+
+    /** Выплеск: клочья рвутся от точки на reach блоков, тормозят и рассыпаются. */
+    public static void burst(ServerLevel level, double x, double y, double z, int count, double reach, double length) {
+        near(level, new FxPayload((byte) BURST, 0, x, y, z, (short) count, (float) reach, (float) length, 0f, 0f));
+    }
+
+    private static void near(ServerLevel level, FxPayload msg) {
+        for (ServerPlayer to : level.players()) if (to.distanceToSqr(msg.x(), msg.y(), msg.z()) <= RANGE * RANGE) PacketDistributor.sendToPlayer(to, msg);
     }
 
     /** Как ServerLevel.sendParticles для одного игрока. */

@@ -36,12 +36,16 @@ public final class PixelFx {
         double x, y, z, vx, vy, vz;
         int age, life, color;
         float size, gravity, drag;
-        boolean glow;
+        boolean glow, chakra;
     }
 
     private PixelFx() {}
 
     public static void spawn(FxPayload m) {
+        if (m.kind() == Fx.GATHER || m.kind() == Fx.BURST) {
+            ChakraScraps.add(m);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         int n = m.count() <= 0 ? 1 : m.count();
         ParticleStatus status = mc.options.particles().get();
@@ -79,7 +83,7 @@ public final class PixelFx {
             case Fx.WATER -> { d.size = PX; d.life = 14 + R.nextInt(10); d.gravity = 0.04f; d.drag = 0.97f; d.vy += 0.06; }
             case Fx.SPARK -> { d.size = PX; d.life = 4 + R.nextInt(4); d.glow = true; d.drag = 0.8f; }
             case Fx.FIRE -> { d.size = PX * (1 + R.nextInt(2)); d.life = 8 + R.nextInt(6); d.glow = true; d.vy += 0.02; d.drag = 0.9f; }
-            case Fx.CHAKRA -> { d.size = PX * (1 + R.nextInt(2)); d.life = 10 + R.nextInt(10); d.glow = true; d.vy += 0.012; d.drag = 0.88f; }
+            case Fx.CHAKRA -> { d.chakra = true; d.size = PX; d.life = 10 + R.nextInt(10); d.glow = true; d.vy += 0.012; d.drag = 0.88f; }
             case Fx.HIT -> { d.size = PX; d.life = 5 + R.nextInt(4); d.glow = true; d.drag = 0.75f; }
             case Fx.FLASH -> { d.size = 6 * PX; d.life = 4; d.glow = true; d.drag = 0f; }
             default -> { d.size = PX; d.life = 10; }
@@ -120,7 +124,8 @@ public final class PixelFx {
             // Пиксель не плавно тает, а под конец «съёживается» на пиксель — без размытия.
             float s = d.size * (k > 0.7f && d.size > PX ? 0.5f : 1f) * 0.5f;
             float alpha = d.glow ? 0.95f : k > 0.8f ? 0.6f : 0.9f;
-            int c = SpeedLines.argb(alpha, d.color);
+            // Чакра: рождается почти белой, потом голубая, в конце тёмно-синяя.
+            int c = SpeedLines.argb(alpha, !d.chakra ? d.color : k < 0.3f ? ChakraPixels.HOT : k < 0.7f ? ChakraPixels.MID : ChakraPixels.DEEP);
             float x = (float) (d.x + d.vx * partial - cam.x), y = (float) (d.y + d.vy * partial - cam.y), z = (float) (d.z + d.vz * partial - cam.z);
             vc.addVertex(m, x + (left.x + up.x) * s, y + (left.y + up.y) * s, z + (left.z + up.z) * s).setColor(c);
             vc.addVertex(m, x + (left.x - up.x) * s, y + (left.y - up.y) * s, z + (left.z - up.z) * s).setColor(c);

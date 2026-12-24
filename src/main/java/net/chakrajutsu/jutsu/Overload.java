@@ -118,7 +118,8 @@ public final class Overload {
         // Взрыв для вида и звука; блоки ломает только с флагом (по умолчанию нет — против гриферства на сервере).
         level.explode(p, source, null, p.getX(), p.getY() + 1.0, p.getZ(), Math.min(r, 4f) * 0.75f, false,
                 ServerConfig.overloadBreaksBlocks() ? Level.ExplosionInteraction.MOB : Level.ExplosionInteraction.NONE);
-        CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 80, 1.2, 1.2, 1.2, 0.4);
+        CloneEcho.particles(p, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 40, 1.2, 1.2, 1.2, 0.4);
+        CloneEcho.burst(p, 1.0, 14, 3.4, 18);
         p.invulnerableTime = 0;
         p.hurt(p.damageSources().source(BLAST), p.getMaxHealth() * ServerConfig.overloadSelf());
     }
