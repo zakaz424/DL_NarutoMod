@@ -126,6 +126,10 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.monkey_hang_cost").defineInRange("monkeyHangCost", 0.2, 0.01, 1.0);
     private static final ModConfigSpec.IntValue KUNAI_GLOW_SECONDS = BUILDER.comment("Seconds a charged kunai keeps its chakra sheath after the throw (in flight and stuck), fading out smoothly. Looks only.")
             .translation("config.chakrajutsu.kunai_glow_seconds").defineInRange("kunaiGlowSeconds", 10, 0, 120);
+    private static final ModConfigSpec.DoubleValue HORSE_TIGER_RUN_LEAST = BUILDER.comment("Horse and Tiger together in the stance: running is this many times faster at the usual portion (Tiger or Horse alone: as before).")
+            .translation("config.chakrajutsu.horse_tiger_run_least").defineInRange("horseTigerRunLeast", 1.15, 1.0, 4.0);
+    private static final ModConfigSpec.DoubleValue HORSE_TIGER_RUN_MOST = BUILDER.comment("Horse and Tiger together: how many times faster running gets with the portion slider turned all the way up.")
+            .translation("config.chakrajutsu.horse_tiger_run_most").defineInRange("horseTigerRunMost", 2.0, 1.0, 4.0);
     private static final ModConfigSpec.DoubleValue WATER_SLIDE_MOST = BUILDER.comment("Slide on water: top speed in blocks per tick (a slide on land stops at 1.0). The wave behind it grows with speed.")
             .translation("config.chakrajutsu.water_slide_most").defineInRange("waterSlideMost", 2.0, 0.5, 4.0);
     private static final ModConfigSpec.DoubleValue WATER_SLIDE_BOOST = BUILDER.comment("Slide on water: the speed you land or run onto the water with is multiplied by this (a slide on land: 1.25).")
@@ -169,6 +173,8 @@ public final class ServerConfig {
     public static double fillPaceLeast() { return SPEC.isLoaded() ? FILL_PACE_LEAST.get() : 0.25; }
     public static double fillPaceMost() { return SPEC.isLoaded() ? FILL_PACE_MOST.get() : 2.0; }
     public static int kunaiGlowSeconds() { return SPEC.isLoaded() ? KUNAI_GLOW_SECONDS.get() : 10; }
+    public static double horseTigerRunLeast() { return SPEC.isLoaded() ? HORSE_TIGER_RUN_LEAST.get() : 1.15; }
+    public static double horseTigerRunMost() { return SPEC.isLoaded() ? HORSE_TIGER_RUN_MOST.get() : 2.0; }
     public static double waterSlideMost() { return SPEC.isLoaded() ? WATER_SLIDE_MOST.get() : 2.0; }
     public static double waterSlideBoost() { return SPEC.isLoaded() ? WATER_SLIDE_BOOST.get() : 2.2; }
     public static double waterSlideKeep() { return SPEC.isLoaded() ? WATER_SLIDE_KEEP.get() : 0.97; }

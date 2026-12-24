@@ -184,6 +184,15 @@ public final class Limbs {
         return (0.3 + 0.7 * Math.min(1f, legs / BASE_CAP)) * swift * share;
     }
 
+    /**
+     * Связка Лошадь + Тигр (хозяин 24.12, 0.9.0.10): бег быстрее в least раз на обычной порции и до most раз на выкрученном ползунке.
+     * amount — прибавка бега (ADD_MULTIPLIED_TOTAL), slider — Access.runSlider; возвращает новую прибавку.
+     */
+    public static double comboRun(double amount, float slider, double least, double most) {
+        double k = least + (most - least) * Math.max(0f, Math.min(1f, slider));
+        return (1 + amount) * k - 1;
+    }
+
     /** Сколько блоков в тик бежит по ровной земле тот, у кого такая скорость (атрибут movement_speed): разгон против трения. */
     public static double groundPace(double speed) {
         return 0.98 * speed / (1 - GROUND_KEEP);

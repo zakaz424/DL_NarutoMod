@@ -146,6 +146,11 @@ public final class Access {
         return 1f + (RUN_MOST - 1f) * (portion(set, control, tiger) - 1f) / (MORE_FULL - 1f);
     }
 
+    /** Где ползунок порции: 0 — обычная порция и меньше, 1 — выкручен до конца (как runShare доходит до RUN_MOST). */
+    public static float runSlider(float set, float control, boolean tiger) {
+        return clamp((runShare(set, control, tiger) - 1f) / (RUN_MOST - 1f));
+    }
+
     // ---- Прыжок на цель: от худшего из ловкости и контроля.
 
     /** Цель видна с AIM_FROM, промах до AIM_MISS блоков сходит на нет к AIM_TRUE. */

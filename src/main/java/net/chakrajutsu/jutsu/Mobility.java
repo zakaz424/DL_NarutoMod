@@ -168,6 +168,9 @@ public final class Mobility {
             if ((p.isSprinting() || st.wallRun) && fuel > 1f && !Exhaustion.tooTired(chakra)) {
                 float share = net.chakrajutsu.chakra.Access.runShare(st.portion, chakra.control(), held.contains(HandSeal.TIGER));
                 double amount = Limbs.runBoost(fuel, Limbs.swift(chakra.speed()), share);
+                if (horse && held.contains(HandSeal.TIGER)) // связка Лошадь + Тигр — сильно быстрее, до вдвое на выкрученном ползунке (0.9.0.10)
+                    amount = Limbs.comboRun(amount, net.chakrajutsu.chakra.Access.runSlider(st.portion, chakra.control(), true),
+                            net.chakrajutsu.chakra.ServerConfig.horseTigerRunLeast(), net.chakrajutsu.chakra.ServerConfig.horseTigerRunMost());
                 if (moving) {
                     chakra.trainSpeed(SPEED_RUN);
                     chakra.growBodyMax(net.chakrajutsu.chakra.ServerConfig.yangRun() / 20f); // ян растёт от бега
