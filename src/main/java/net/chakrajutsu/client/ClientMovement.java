@@ -751,7 +751,7 @@ public final class ClientMovement {
                 if (!keep && turnEdge(p, wallSide, way(p, move))) return;
                 if (keep || !WallStep.gap(p, wallSide)) {
                     // Потолок кончился, а перейти некуда: стоит у края (уходят только по пробелу, хозяин 23.12).
-                    p.setDeltaMovement(new Vec3(0, 0.02, 0));
+                    if (standAtEdge(p, new Vec3(0, 0.02, 0))) return;
                     p.resetFallDistance();
                     wall = true;
                     return;
@@ -794,7 +794,7 @@ public final class ClientMovement {
                 // Дальше идти некуда (на новой грани не хватает места). Со Змеёй — стоит у края, уходят только по пробелу (хозяин 23.12);
                 // по старым ключам — наверху запрыгнуть на край, иначе падение.
                 if (keep || !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
-                    p.setDeltaMovement(out.scale(-0.02));
+                    if (standAtEdge(p, out.scale(-0.02))) return;
                     p.resetFallDistance();
                     wall = true;
                     return;
@@ -816,6 +816,25 @@ public final class ClientMovement {
         p.resetFallDistance();
         wall = true;
         wallFeedback(p, side, move.length() > 0.01);
+    }
+
+    /**
+     * Стоит у края грани: касается её — прижимается (press), перешагнул кромку — шагает обратно на неё, грани рядом нет — сходит (true).
+     * 0.9.0.10: у угла плиты прижим вверх к потолку, которого уже нет над головой, уносил в небо (хозяин 24.12).
+     */
+    private static boolean standAtEdge(LocalPlayer p, Vec3 press) {
+        Vec3 back = WallStep.backOnto(p, wallSide);
+        if (back == null) {
+            p.setDeltaMovement(press);
+            return false;
+        }
+        if (back.lengthSqr() > 0) {
+            p.setDeltaMovement(back);
+            return false;
+        }
+        detach(p, new Vec3(0, -0.1, 0));
+        wallCooldown = 10;
+        return true;
     }
 
     /** Рывок вверх по стене: сколько тиков осталось и скорость; насколько вверх надо смотреть (доля взгляда). */

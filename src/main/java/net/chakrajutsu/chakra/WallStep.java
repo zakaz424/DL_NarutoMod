@@ -40,6 +40,38 @@ public final class WallStep {
         return false;
     }
 
+    /**
+     * Стоит у края грани, где перейти некуда (0.9.0.10). Хитбокс ещё касается грани — прижиматься к ней, как раньше (null).
+     * Уже не касается (перешагнул край: у угла потолка хозяин уходил на 0,35 за кромку) — вернуться на грань: шаг обратно вдоль неё.
+     * Раньше прижим к потолку, которого над головой уже нет, тянул вверх 0,02 за тик без конца — персонаж улетал в небо.
+     * Возвращает скорость; Vec3.ZERO — грани рядом нет вовсе, надо сойти с неё.
+     */
+    public static Vec3 backOnto(Entity e, int side) {
+        return backOnto(e, side, e.getBoundingBox());
+    }
+
+    /** То же с заданным хитбоксом (для теста: повёрнутый хитбокс стоящего на грани). */
+    public static Vec3 backOnto(Entity e, int side, net.minecraft.world.phys.AABB box) {
+        Vec3 out = WallState.out(side);
+        if (!e.level().noCollision(e, box.move(out.scale(-TOUCH)))) return null;
+        Vec3 best = Vec3.ZERO;
+        double bestFar = Double.MAX_VALUE;
+        for (Direction d : Direction.values()) {
+            Vec3 step = Vec3.atLowerCornerOf(d.getNormal());
+            if (Math.abs(step.dot(out)) > 0.5) continue; // только вдоль грани
+            for (double far = 0.1; far <= BACK_REACH + 1.0E-6 && far < bestFar; far += 0.1) {
+                if (!holds(e, side, step.scale(far))) continue;
+                bestFar = far;
+                best = step.scale(BACK_SPEED);
+                break;
+            }
+        }
+        return best;
+    }
+
+    /** Насколько вдавить хитбокс в грань, проверяя касание; как далеко искать грань, чтобы вернуться; скорость возврата за тик. */
+    static final double TOUCH = 0.06, BACK_REACH = 0.6, BACK_SPEED = 0.1;
+
     /** Щель, в которую не поместиться, не шире этого от её края до края. */
     private static final double GAP = 1.1;
 
