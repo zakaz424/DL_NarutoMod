@@ -153,9 +153,16 @@ final class AimJump {
     static float start(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
         // Рывок на цель и к кунаю — от Тигра; прыжок Shift к призрачному прицелу — от Змеи (хозяин 23.12). Даль обоих растёт с Птицей (sight).
         if (kind == Kind.JUMP ? !StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.SNAKE) : !StanceMove.tiger()) return -1f;
-        Plan found = find(p, kind, legs, reach, speed);
+        // Точная дуга — один раз, по нажатию; проверок не больше START_BUDGET (не дольше пары мс). Не нашлась — обычный прыжок или рывок.
+        budget = START_BUDGET;
+        Plan found;
+        try {
+            found = find(p, kind, legs, reach, speed);
+            if (found != null) found = astray(p, found, kind, legs);
+        } finally {
+            budget = Integer.MAX_VALUE;
+        }
         if (found == null) return -1f;
-        found = astray(p, found, kind, legs);
         missAngle = p.getRandom().nextDouble() * Math.PI * 2;
         missFar = Math.sqrt(p.getRandom().nextDouble());
         plan = found;
@@ -214,12 +221,14 @@ final class AimJump {
         if (kind == Kind.JUMP || kind == Kind.DASH) reach *= sight(); // без Птицы — коротко, с полной — во всю даль
         double high = high(kind, legs, reach);
         Vec3 eye = p.getEyePosition();
+        // Луч не длиннее досягаемости (сфера от чакры и ползунка, хозяин 24.12) и предела в настройках (48): дальше — сразу «нет».
+        double ray = Math.min(ClientConfig.aimRange(), Math.max(reach * 1.15, kind == Kind.JUMP ? jumpFar(high, reach) : 0) + high + 2);
         List<BlockPos> tried = new ArrayList<>();
         for (double off : AIM) {
             for (int k = 0; k < (off == 0 ? 1 : 8); k++) {
                 double a = k * Math.PI / 4;
                 Vec3 look = Vec3.directionFromRotation((float) (p.getXRot() + off * Math.sin(a)), (float) (p.getYRot() + off * Math.cos(a)));
-                BlockHitResult hit = p.level().clip(new ClipContext(eye, eye.add(look.scale(24)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+                BlockHitResult hit = p.level().clip(new ClipContext(eye, eye.add(look.scale(ray)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
                 if (hit.getType() != HitResult.Type.BLOCK) continue;
                 Vec3 to = landing(p, hit, look, kind, high, tried);
                 if (to == null) continue;
@@ -327,6 +336,9 @@ final class AimJump {
         double dy = to.y - from.y, h = to.subtract(from).horizontalDistance();
         double far = Math.sqrt(h * h + Math.pow(Math.max(0, dy) / climb, 2));
         if (dy + 0.2 > high || dash && far > reach * 1.15) return null;
+        // Подсветка (0.9.0.12, хозяин 24.12): только «высота × даль» — допрыгнуть ли вообще, без проверки дуги на препятствия.
+        // Саму дугу ищут один раз — по нажатию (start).
+        if (cheap) return dash || h <= jumpFar(high, reach) ? straight(p, from, to, dash, legs, reach, speed, far, high) : null;
         // Рывок и отскок летят по дуге со своей полной скоростью; не проходит (слишком резкий поворот) — чуть медленнее.
         for (double slow : dash ? new double[]{1, 1.4, 2} : new double[]{1}) {
             Plan path = arc(p, from, to, dash, legs, reach, high, speed / slow, climb);
@@ -334,6 +346,33 @@ final class AimJump {
         }
         return null;
     }
+
+    /** Как далеко вбок долетает прыжок к прицелу с самой высокой дугой (high над ногами): то же условие, что в arc. */
+    private static double jumpFar(double high, double reach) {
+        double g = Limbs.GRAVITY, time = 2 * Math.sqrt(2 * Math.max(0.2, high) / g);
+        return Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.swift()), reach);
+    }
+
+    /** Цель для подсветки без дуги: путь — две точки, верх блока и цена — как у найденной дуги. */
+    private static Plan straight(LocalPlayer p, Vec3 from, Vec3 to, boolean dash, float legs, double reach, double speed, double far, double high) {
+        float need = dash ? (float) (legs * Math.min(1, far / reach))
+                : Math.max(Limbs.jumpLegs(Math.max(0, to.y - from.y) + 0.2 - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.swift()),
+                        reach > 0 ? (float) (net.chakrajutsu.chakra.ServerConfig.jumpAimShare() * legs * Math.min(1, far / reach)) : 0f);
+        return new Plan(top(p, to), List.of(from, to), Math.max(Limbs.BOOST_MIN, Math.min(need, legs)), reach, speed, null);
+    }
+
+    /** Подсветка — по видимому верху блока под ступнями цели (у забора он на полблока ниже того, на чём стоят). */
+    private static AABB top(LocalPlayer p, Vec3 to) {
+        BlockPos at = BlockPos.containing(to.x, to.y - 0.01, to.z);
+        VoxelShape shape = shape(p, at);
+        if (shape.isEmpty()) at = at.below();
+        VoxelShape seen = p.level().getBlockState(at).getShape(p.level(), at);
+        AABB box = seen.isEmpty() ? new AABB(to, to).inflate(0.3, 0, 0.3) : seen.bounds().move(at);
+        return new AABB(box.minX, box.maxY, box.minZ, box.maxX, box.maxY, box.maxZ);
+    }
+
+    /** Подсветка: дешёвая проверка вместо дуги. */
+    private static boolean cheap;
 
     private static Plan arc(LocalPlayer p, Vec3 from, Vec3 to, boolean dash, float legs, double reach, double high, double speed, double climb) {
         double dy = to.y - from.y, h = to.subtract(from).horizontalDistance(), g = Limbs.GRAVITY;
@@ -388,7 +427,7 @@ final class AimJump {
      * и без цели под прицелом (блоки есть, пути нет) это доходило до сотен тысяч проверок за тик — игра подвисала (снимки потоков 24.12).
      * Сам прыжок по нажатию (start) ищет без предела, поэтому подсветка может только не показать дальнюю цель, а прыжок не меняется.
      */
-    static final int PREVIEW_BUDGET = 3000;
+    static final int PREVIEW_BUDGET = 3000, START_BUDGET = 20000;
     private static int budget = Integer.MAX_VALUE;
     /** Тот же игрок, взгляд, чакра и дальность, что в прошлый раз: подсветку не ищут заново, но не реже чем раз в REFRESH тиков. */
     private record Key(Kind kind, long x, long y, long z, int yaw, int pitch, int legs, int reach, int speed, int sight) {}
@@ -404,10 +443,12 @@ final class AimJump {
     /** Поиск для подсветки: с пределом проверок. */
     private static Plan findLimited(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
         budget = PREVIEW_BUDGET;
+        cheap = true;
         try {
             return find(p, kind, legs, reach, speed);
         } finally {
             budget = Integer.MAX_VALUE;
+            cheap = false;
         }
     }
 
@@ -425,13 +466,10 @@ final class AimJump {
             sinceSearch = 0;
             shown = findLimited(p, kind, legs, reach, speed);
             if (shown != null) {
-                budget = PREVIEW_BUDGET;
-                try {
-                    List<Vec3> path = astray(p, shown, kind, legs).path;
-                    goal = shown.kunai != null ? KunaiSpots.center(shown.kunai) : path.get(path.size() - 1); // рывок к кунаю — прицел на самом кунае
-                } finally {
-                    budget = Integer.MAX_VALUE;
-                }
+                // Рывок к кунаю — прицел на самом кунае; промах неопытного — точка рядом с целью, без поиска дуги туда (0.9.0.12).
+                Vec3 to = shown.path.get(shown.path.size() - 1);
+                double off = shown.kunai != null ? 0 : Access.miss(ClientState.agility, ClientState.control) * missFar;
+                goal = shown.kunai != null ? KunaiSpots.center(shown.kunai) : off < 0.05 ? to : to.add(Math.cos(missAngle) * off, 0, Math.sin(missAngle) * off);
             }
         }
     }

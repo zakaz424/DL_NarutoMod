@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.0.12-alpha
+
+**EN**
+- Over-the-shoulder camera no longer jitters at walls. It used to jump every frame between three fixed spots (shoulder, half-shoulder, straight behind), and its turn depended on its spot while the spot depended on its turn. Now there is one smooth offset: it moves in toward a wall at once, so it never goes into blocks, and eases back out. It also looks no closer than a few blocks ahead, with that distance changing smoothly. Looking straight down or up no longer spins the picture.
+- On a wall, standing at the corner of a small face (for example a one-block-high block next to another wall, reached by running along the wall), you could not walk any more: only Space got you off. The "stand at the edge" press replaced your movement. Now you can walk while you still touch the face: back onto it or along its edge.
+- Lighter jump and dash aim while Shift or Ctrl is held. The highlight now only checks whether the block under the crosshair can be reached at its height and distance, without testing the whole arc for obstacles. The exact arc is searched once, when you press Space; if none is found, you get the usual jump or dash that way. The ghost flight is worked out only when it is drawn (Bird in the stance and the ghost aim on) and not on every tick. With "Ghost aim" off in the mod menu, nothing is calculated at all. Measured with Ctrl held: 0.5 → 0.08 ms per tick, the worst tick 3.1 → 0.2 ms.
+- Aim range: blocks up to 48 away (was 24) can be aimed at, still only as far as your chakra and portion reach. Setting aimRange in the client config file (config/chakrajutsu-client.toml).
+- Test builds made outside the release folder no longer land in the Modrinth profile, and a build no longer leaves a "jar + jar.disabled" pair with the same name, which Modrinth refused.
+
+**RU**
+- Камера из-за плеча больше не дёргается у стен. Раньше она каждый кадр прыгала между тремя местами (плечо, полплеча, прямо сзади), а её поворот зависел от места, место — от поворота. Теперь смещение одно и плавное: к стене камера подходит сразу, в блоки не заходит, а отходит плавно. Смотрит она не ближе нескольких блоков вперёд, и эта даль тоже меняется плавно. Взгляд прямо вниз или вверх больше не крутит картинку.
+- На стене у угла маленькой грани (например, блок высотой в блок рядом с другой стеной, куда добежал по стене) нельзя было ходить, сходил только пробел: «стою у края» подменяло движение прижимом. Теперь ходить можно, пока касаешься грани: обратно на неё или вдоль края.
+- Прицел прыжка и рывка с зажатым Shift или Ctrl стал легче. Подсветка проверяет только, допрыгнуть ли до блока под прицелом на такую высоту и даль, без проверки всей дуги на препятствия. Точную дугу ищут один раз, по нажатию пробела; не нашлась — обычный прыжок или рывок в ту сторону. Полёт призрака считается, только когда его рисуют (Птица в стойке и включённый призрачный прицел), и не каждый тик. Если в меню мода выключить «Призрачный прицел», не считается ничего. Замер с зажатым Ctrl: 0,5 → 0,08 мс на тик, худший тик 3,1 → 0,2 мс.
+- Дальность прицела: целиться можно в блоки до 48 (было 24), но по-прежнему только докуда хватает чакры и порции. Настройка aimRange в файле настроек клиента (config/chakrajutsu-client.toml).
+- Пробные сборки не из папки выпуска больше не попадают в профиль Modrinth, и сборка больше не оставляет пару «jar + jar.disabled» с одним именем, на которую ругался Modrinth.
 ## 0.9.0.11-alpha
 
 **EN**

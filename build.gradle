@@ -213,7 +213,11 @@ tasks.named('clean', Delete).configure {
 tasks.register('installTestJar') {
     def dir = providers.gradleProperty('testModsDir').orNull
     def jarFile = tasks.named('jar').flatMap { it.archiveFile }
-    onlyIf { dir != null && new File(dir).isDirectory() && System.getenv('CI') == null }
+    // Только из одной папки, из которой выпускают (24.12): копия проекта в другом месте (временная папка сессии) кладла пробный jar в профиль
+    // и выключала выпущенную версию. Папка — свойство testModsFrom в ~/.gradle/gradle.properties; нет его — не копируется.
+    def from = providers.gradleProperty('testModsFrom').orElse('').get()
+    def home = projectDir.canonicalPath.replace('\\', '/')
+    onlyIf { dir != null && new File(dir).isDirectory() && System.getenv('CI') == null && !from.isEmpty() && home.equalsIgnoreCase(new File(from).canonicalPath.replace('\\', '/')) }
     doLast {
         def mods = new File(dir)
         def built = jarFile.get().asFile
@@ -226,6 +230,10 @@ tasks.register('installTestJar') {
             done << [old, off]
             true
         }
+        // Выключенный файл с тем же именем (прошлая сборка того же номера) — в сторону с пометкой времени: пара «jar + jar.disabled»
+        // с одним именем ломает Modrinth (хозяин 24.12, «resolve the duplicate»).
+        def same = new File(mods, built.name + '.disabled')
+        if (same.exists()) same.renameTo(new File(mods, built.name.replace('.jar', '-old-' + new Date().format('MMdd-HHmmss') + '.jar.disabled')))
         def on = new File(mods, built.name)
         if (!ok) {
             done.each { pair -> pair[1].renameTo(pair[0]) }

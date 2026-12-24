@@ -223,6 +223,11 @@ public final class BodyPose {
         return b == null || b.upright() ? null : b.frame();
     }
 
+    /** Свои углы взгляда на стене или потолке (рысканье, наклон — как у Minecraft, но в повёрнутом теле); null — на полу или камера не своя. */
+    static float[] selfLocal() {
+        return camActive && selfFrame() != null ? new float[]{localYaw, localPitch} : null;
+    }
+
     static Vector3f selfUp() {
         var p = net.minecraft.client.Minecraft.getInstance().player;
         Blend b = p == null ? null : BLENDS.get(p.getId());

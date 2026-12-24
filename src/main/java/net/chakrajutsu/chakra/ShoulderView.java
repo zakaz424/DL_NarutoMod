@@ -14,6 +14,29 @@ public final class ShoulderView {
 
     private ShoulderView() {}
 
+    /** Правая рука взгляда при рысканье yaw (как у Minecraft): не зависит от наклона, поэтому не скачет, когда смотришь вниз или вверх. */
+    public static Vec3 right(float yaw) {
+        double r = Math.toRadians(yaw);
+        return new Vec3(-Math.cos(r), 0, -Math.sin(r));
+    }
+
+    /** Камера: глаза, отнесённые вбок на долю share плеча, чуть вверх по телу и назад на back блоков. right и up — правая рука и «верх» тела. */
+    public static Vec3 at(Vec3 eye, Vec3 look, Vec3 right, Vec3 up, int side, double share, double back) {
+        return eye.add(right.scale(side * ASIDE * share)).add(up.scale(RISE)).subtract(look.scale(back));
+    }
+
+    /** Сглаживание: к стене — сразу (камера не заходит в блоки), от стены — плавно, не быстрее outPerSecond. dt — секунды кадра. */
+    public static double ease(double shown, double now, double dt, double outPerSecond) {
+        if (Double.isNaN(shown) || now <= shown) return now;
+        return Math.min(now, shown + outPerSecond * Math.max(0.0, Math.min(dt, 0.1)));
+    }
+    /** Плавно догоняет даль: по логарифму (близкое меняется так же заметно, как далёкое), rate — доля разницы в секунду. */
+    public static double follow(double shown, double want, double dt, double rate) {
+        if (Double.isNaN(shown) || shown <= 0) return want;
+        double k = 1.0 - Math.exp(-rate * Math.max(0.0, dt));
+        return Math.exp(Math.log(shown) + (Math.log(want) - Math.log(shown)) * k);
+    }
+
     /** Вид и включено ли плечо. */
     public record State(int type, boolean shoulder) {}
 

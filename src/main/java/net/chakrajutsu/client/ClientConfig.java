@@ -55,7 +55,10 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.shoulder_left").define("shoulderLeft", false);
     private static final ModConfigSpec.DoubleValue KUNAI_MARK_FAR = BUILDER.comment("How far (blocks) your own charged kunai mark is seen with full chakra in the eyes; with less, proportionally closer.")
             .translation("config.chakrajutsu.kunai_mark_far").defineInRange("kunaiMarkFar", 128.0, 16.0, 256.0);
+    private static final ModConfigSpec.DoubleValue AIM_RANGE = BUILDER.comment("How far (blocks) the jump and dash aim looks for a block under the crosshair; nearer still if chakra does not reach.")
+            .translation("config.chakrajutsu.aim_range").defineInRange("aimRange", 48.0, 8.0, 64.0);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static double aimRange() { return SPEC.isLoaded() ? AIM_RANGE.get() : 48.0; }
     public static double kunaiMarkFar() { return SPEC.isLoaded() ? KUNAI_MARK_FAR.get() : 128.0; }
 
     /** Что можно выключить на вкладке «Экран». */

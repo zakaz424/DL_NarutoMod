@@ -25,6 +25,7 @@
   "config.chakrajutsu.nature_speed": "Молния в ногах: прибавка к скорости",
   "config.chakrajutsu.aim_short": "Даль прицельных прыжка и рывка без Птицы (доля)",
   "config.chakrajutsu.jump_aim_share": "Цена прыжка Shift к прицелу, доля от рывка",
+  "config.chakrajutsu.aim_range": "Дальность прицела прыжка и рывка",
   "config.chakrajutsu.kunai_mark_far": "Дальность метки куная при полных глазах",
   "config.chakrajutsu.wind_blade_min": "Клинок ветра: длина при нулевом контроле (блоки)",
   "config.chakrajutsu.wind_blade_max": "Клинок ветра: длина у Бога (блоки)",

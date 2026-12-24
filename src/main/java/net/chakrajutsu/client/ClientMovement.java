@@ -751,7 +751,7 @@ public final class ClientMovement {
                 if (!keep && turnEdge(p, wallSide, way(p, move))) return;
                 if (keep || !WallStep.gap(p, wallSide)) {
                     // Потолок кончился, а перейти некуда: стоит у края (уходят только по пробелу, хозяин 23.12).
-                    if (standAtEdge(p, new Vec3(0, 0.02, 0))) return;
+                    if (standAtEdge(p, new Vec3(0, 0.02, 0), move)) return;
                     p.resetFallDistance();
                     wall = true;
                     return;
@@ -794,7 +794,7 @@ public final class ClientMovement {
                 // Дальше идти некуда (на новой грани не хватает места). Со Змеёй — стоит у края, уходят только по пробелу (хозяин 23.12);
                 // по старым ключам — наверху запрыгнуть на край, иначе падение.
                 if (keep || !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
-                    if (standAtEdge(p, out.scale(-0.02))) return;
+                    if (standAtEdge(p, out.scale(-0.02), move)) return;
                     p.resetFallDistance();
                     wall = true;
                     return;
@@ -822,10 +822,12 @@ public final class ClientMovement {
      * Стоит у края грани: касается её — прижимается (press), перешагнул кромку — шагает обратно на неё, грани рядом нет — сходит (true).
      * 0.9.0.10: у угла плиты прижим вверх к потолку, которого уже нет над головой, уносил в небо (хозяин 24.12).
      */
-    private static boolean standAtEdge(LocalPlayer p, Vec3 press) {
+    private static boolean standAtEdge(LocalPlayer p, Vec3 press, Vec3 move) {
         Vec3 back = WallStep.backOnto(p, wallSide);
         if (back == null) {
-            p.setDeltaMovement(press);
+            // Ещё касается грани: ходить можно, пока касается (0.9.0.12). Раньше скорость заменялась одним прижимом, и стоящий на краю
+            // маленькой грани (угол блока высотой в блок у стены, хозяин 24.12) не мог сойти ни одной клавишей — только пробелом.
+            p.setDeltaMovement(WallStep.whileTouching(p, wallSide, move).add(press));
             return false;
         }
         if (back.lengthSqr() > 0) {
@@ -1402,8 +1404,8 @@ public final class ClientMovement {
             boolean enemy = ready && !TargetDash.active() && TargetDash.find(p, reach, inForward < 0);
             if (enemy) TargetDash.mark(p);
             AimJump.look(p, able && !ready, legs, reach, reach / natural);
-            AimJump.preview(p, ready && !enemy, AimJump.Kind.DASH, legs, far, far / ticks);
-            if (!ready) return;
+            AimJump.preview(p, ready && !enemy && aimOn(), AimJump.Kind.DASH, legs, far, far / ticks);
+            if (!ready || !ghostShown()) return;
             Vec3 goal = enemy ? TargetDash.goal() : AimJump.goal();
             ghost = goal != null ? new JumpPath.End(goal, true) : enemy ? null : wallLanding(p, from, far, ticks);
         } finally {
@@ -1459,16 +1461,42 @@ public final class ClientMovement {
         if (up && !ClientState.legacyKeys && StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.SNAKE) && (p.onGround() || water) && wallSide < 0 && !SealWheel.active()) {
             float snake = snakeLegs(); // прыжок к прицелу от Змеи: призрак — по её заряду и дали рывка
             double jr = dashReach(p, Limbs.capacity(ClientState.control));
-            AimJump.preview(p, snake >= Limbs.BOOST_MIN, AimJump.Kind.JUMP, snake, jr, jr / Limbs.dashTicks(Limbs.dashLegs(snake, p.getArmorValue())));
+            AimJump.preview(p, snake >= Limbs.BOOST_MIN && aimOn(), AimJump.Kind.JUMP, snake, jr, jr / Limbs.dashTicks(Limbs.dashLegs(snake, p.getArmorValue())));
             ready = snake >= Limbs.BOOST_MIN;
-        } else AimJump.preview(p, (ready || rush || hook) && !enemy, !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, far, ready ? far / ticks : speed);
+        } else AimJump.preview(p, (ready || rush || hook) && !enemy && aimOn(), !ready ? AimJump.Kind.KUNAI : up ? AimJump.Kind.JUMP : AimJump.Kind.DASH, legs, far, ready ? far / ticks : speed);
         if ((rush || hook) && !ready && !enemy && !AimJump.active() && AimJump.goal() != null) ghost = new JumpPath.End(AimJump.goal(), true); // на лету — на кунае
         // Стоит с зажатым Shift или Ctrl: где окажется, если прыгнуть сейчас.
-        if (ready && (up || !KunaiStance.guards(p)) && !Duel.active() && !Lotus.active()) {
+        // Призрак рисуется только с Птицей и включённым прицелом (JumpGhost): без них его полёт не считают (0.9.0.12, это была самая тяжёлая часть).
+        if (ready && ghostShown() && (up || !KunaiStance.guards(p)) && !Duel.active() && !Lotus.active()) {
             Vec3 goal = enemy ? TargetDash.goal() : AimJump.goal();
-            ghost = goal != null ? new JumpPath.End(goal, true) : enemy ? null : landing(p, up, legs);
+            if (goal != null || enemy) ghost = goal != null ? new JumpPath.End(goal, true) : null;
+            else if (lastLanding != null && ++landingAge < (p.position().distanceToSqr(landingFrom) < 0.01
+                    && Math.abs(p.getYRot() - landingYaw) < 2 && Math.abs(p.getXRot() - landingPitch) < 2 ? LANDING_EVERY : 2)) ghost = lastLanding;
+            else {
+                // Полёт без цели просчитывается по тикам — не каждый тик, а через тик, а пока стоишь и почти не водишь взглядом — раз в LANDING_EVERY (0.9.0.12).
+                ghost = lastLanding = landing(p, up, legs);
+                landingAge = 0;
+                landingFrom = p.position();
+                landingYaw = p.getYRot();
+                landingPitch = p.getXRot();
+            }
         }
     }
+
+    /** Прицел прыжка и рывка включён в меню («Призрачный прицел»): выключен — подсветку и призрак не считают вовсе (0.9.0.12, хозяин 24.12). */
+    private static boolean aimOn() {
+        return ClientConfig.Switch.JUMP_GHOST.on();
+    }
+
+    private static boolean ghostShown() {
+        return aimOn() && StanceMove.bird();
+    }
+
+    private static JumpPath.End lastLanding;
+    private static int landingAge;
+    private static Vec3 landingFrom = Vec3.ZERO;
+    private static float landingYaw, landingPitch;
+    private static final int LANDING_EVERY = 4;
 
     /** Куда сейчас унесёт прыжок с зажатым Shift или Ctrl (ступни); null — такого прыжка не будет (JumpGhost). */
     private static JumpPath.End ghost;

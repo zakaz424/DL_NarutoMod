@@ -26,8 +26,6 @@ import org.joml.Vector3f;
 public final class ShoulderCam {
     /** Как далеко ищется точка взгляда (блоки); дальше — точка на этом расстоянии. */
     private static final double AIM_FAR = 128;
-    /** Доли плеча, которые пробуются по очереди, когда сбоку стена. */
-    private static final double[] SHARES = {1.0, 0.5, 0.0};
     private static boolean shoulder;
     private static int last = -1;
     /** Глаза персонажа в этом кадре (на стене — повёрнутого тела): от них идёт луч взгляда. */
@@ -58,37 +56,66 @@ public final class ShoulderCam {
         last = now;
     }
 
+    /** Сколько показано: доля плеча и расстояние назад (сглаживаются, ShoulderView.ease); когда считали. */
+    private static double shownShare = Double.NaN, shownBack = Double.NaN;
+    private static long shownAt;
+    /** От стены камера отходит не быстрее: доля плеча и блоки за секунду. */
+    private static final double SHARE_OUT = 2.5, BACK_OUT = 6.0;
+    /** Запас до блока (блоки). */
+    private static final double MARGIN = 0.2;
+
     /**
      * Ставит камеру из-за плеча (зовёт CameraWallMixin в конце Camera.setup); false — вид не тот, ничего не тронуто.
-     * Путь глаза → плечо → камера проверяется на блоки: камера останавливается за 0,15 до блока и в стену не заходит.
+     * Одно непрерывное смещение: вбок — насколько свободно до стены, назад — насколько свободно позади. К стене камера подходит сразу
+     * (в блоки не заходит), от стены отходит плавно, поэтому у стены и в углах не дёргается каждый кадр. Направления — от взгляда персонажа,
+     * а не от камеры (её поворот зависит от места, и место — от поворота: так камеру раскачивало).
      */
     public static boolean place(net.minecraft.client.Camera camera, net.minecraft.world.level.BlockGetter level, net.minecraft.world.entity.Entity entity, Vec3 from) {
-        if (!active() || entity != Minecraft.getInstance().player) return false;
-        eye = from;
-        Vector3f up = BodyPose.selfUp();
-        Vec3 look = new Vec3(camera.getLookVector());
-        // Плечо упёрлось в стену и сзади тесно — пробуем ближе к середине (половина плеча, прямо сзади): берём, где камера дальше от головы.
-        Vec3 camAt = null;
-        double best = -1;
-        for (double share : SHARES) {
-            Vec3[] at = ShoulderView.place(from, look, new Vec3(up), side(), share);
-            Vec3 shoulderAt = clear(level, entity, from, at[0]), cam = clear(level, entity, shoulderAt, at[1]);
-            double back = cam.distanceTo(shoulderAt);
-            if (back > best + 0.3) { best = back; camAt = cam; }
-            if (back >= ShoulderView.BACK_DIST * 0.8) break;
+        if (!active() || entity != Minecraft.getInstance().player) {
+            shownShare = shownBack = Double.NaN;
+            return false;
         }
+        LocalPlayer p = (LocalPlayer) entity;
+        eye = from;
+        float pt = camera.getPartialTickTime();
+        Vec3 look, right, up = new Vec3(BodyPose.selfUp());
+        float[] local = BodyPose.selfLocal();
+        Quaternionf frame = BodyPose.selfFrame();
+        if (local != null && frame != null) {
+            look = new Vec3(frame.transform(Vec3.directionFromRotation(local[1], local[0]).toVector3f()));
+            right = new Vec3(frame.transform(ShoulderView.right(local[0]).toVector3f()));
+        } else {
+            look = Vec3.directionFromRotation(p.getViewXRot(pt), p.getViewYRot(pt));
+            right = ShoulderView.right(p.getViewYRot(pt));
+        }
+        int side = side();
+        // Вбок: сколько свободно до стены у плеча (с запасом).
+        Vec3 full = ShoulderView.at(from, look, right, up, side, 1.0, 0.0);
+        double share = free(level, entity, from, full) ;
+        Vec3 shoulderAt = ShoulderView.at(from, look, right, up, side, share, 0.0);
+        // Назад: сколько свободно позади плеча.
+        double back = free(level, entity, shoulderAt, shoulderAt.subtract(look.scale(ShoulderView.BACK_DIST))) * ShoulderView.BACK_DIST;
+        long now = net.minecraft.Util.getNanos();
+        double dt = shownAt == 0 ? 0 : (now - shownAt) / 1.0E9;
+        shownAt = now;
+        shownShare = ShoulderView.ease(shownShare, share, dt, SHARE_OUT);
+        shownBack = ShoulderView.ease(shownBack, back, dt, BACK_OUT);
+        Vec3 camAt = ShoulderView.at(from, look, right, up, side, shownShare, shownBack);
+        // Последняя проверка: от глаз до камеры — ни одного блока (сглаживание не должно завести в стену).
+        double safe = free(level, entity, from, camAt);
+        if (safe < 1.0) camAt = from.add(camAt.subtract(from).scale(safe));
         ((net.chakrajutsu.mixin.CameraAccess) camera).chakrajutsu$setPosition(camAt);
         return true;
     }
 
-    private static Vec3 clear(net.minecraft.world.level.BlockGetter level, net.minecraft.world.entity.Entity e, Vec3 from, Vec3 to) {
-        var hit = level.clip(new ClipContext(from, to, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, e));
-        if (hit.getType() == HitResult.Type.MISS) return to;
-        Vec3 d = to.subtract(from);
-        double len = d.length();
-        return len < 1.0E-4 ? from : from.add(d.scale(Math.max(0.0, hit.getLocation().distanceTo(from) - 0.15) / len));
+    /** Какая доля пути from → to свободна от блоков с запасом MARGIN (0…1). */
+    private static double free(net.minecraft.world.level.BlockGetter level, net.minecraft.world.entity.Entity e, Vec3 from, Vec3 to) {
+        double len = to.distanceTo(from);
+        if (len < 1.0E-4) return 1.0;
+        var hit = level.clip(new ClipContext(from, to.add(to.subtract(from).scale(MARGIN / len)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, e));
+        if (hit.getType() == HitResult.Type.MISS) return 1.0;
+        return Math.max(0.0, Math.min(1.0, (hit.getLocation().distanceTo(from) - MARGIN) / len));
     }
-
     /** Точка, куда смотрит персонаж: цель под прицелом или первый блок по взгляду. */
     private static Vec3 aim(LocalPlayer p, Vec3 from, Vec3 look) {
         Minecraft mc = Minecraft.getInstance();
@@ -98,21 +125,44 @@ public final class ShoulderCam {
         return hit.getType() == HitResult.Type.MISS ? to : hit.getLocation();
     }
 
+    /**
+     * Поправка рысканья на смещение плеча гаснет, когда смотришь почти отвесно (cos² наклона): там рысканье вырождается, и поправка
+     * в несколько градусов крутила картинку на десятки — «камера багается, когда веду вниз» (хозяин 24.12).
+     */
+    static float steady(float aimYaw, float ownYaw, float pitch) {
+        double c = Math.cos(Math.toRadians(pitch));
+        return ownYaw + (float) (net.minecraft.util.Mth.wrapDegrees(aimYaw - ownYaw) * c * c);
+    }
+
+    /** Даль, куда смотрит камера (сглажена), и когда считали; ближе AIM_NEAR не смотрит; скорость догонки (доля в секунду, по логарифму дали). */
+    private static double aimFar = Double.NaN;
+    private static long aimAt;
+    static final double AIM_NEAR = 4.0, AIM_RATE = 8.0;
+
     @SubscribeEvent(priority = EventPriority.LOW) // после BodyPose: поворот стены уже посчитан
     public static void onAngles(ViewportEvent.ComputeCameraAngles event) {
         if (!active() || eye == null) return;
         LocalPlayer p = Minecraft.getInstance().player;
         Vec3 look = Vec3.directionFromRotation(p.getXRot(), p.getYRot());
         Vec3 cam = event.getCamera().getPosition();
-        Vec3 d = aim(p, eye, look).subtract(cam);
+        // Камера смотрит в точку взгляда, но не ближе AIM_NEAR и со сглаживанием дали: иначе у стены и при взгляде в пол точка прыгает
+        // с далёкой на близкую, и поворот камеры от смещения плеча скачет на десятки градусов (хозяин 24.12, «камера багается»).
+        double far = aim(p, eye, look).distanceTo(eye);
+        long now = net.minecraft.Util.getNanos();
+        double dt = aimAt == 0 ? 1.0 : Math.min(0.1, (now - aimAt) / 1.0E9);
+        aimAt = now;
+        aimFar = ShoulderView.follow(aimFar, Math.max(AIM_NEAR, far), dt, AIM_RATE);
+        Vec3 d = eye.add(look.scale(aimFar)).subtract(cam);
         if (d.lengthSqr() < 1.0E-4) return;
         Vector3f dir = d.normalize().toVector3f();
         Quaternionf f = BodyPose.selfFrame();
         float[] a;
-        if (f == null) a = new float[]{BodyPose.yawOf(dir), BodyPose.pitchOf(dir), 0f};
+        float[] own = BodyPose.selfLocal();
+        if (f == null) a = new float[]{steady(BodyPose.yawOf(dir), p.getYRot(), BodyPose.pitchOf(dir)), BodyPose.pitchOf(dir), 0f};
         else {
             Vector3f local = new Quaternionf(f).conjugate().transform(new Vector3f(dir));
-            a = BodyPose.cameraAngles(f, BodyPose.yawOf(local), BodyPose.pitchOf(local));
+            float pitch = BodyPose.pitchOf(local);
+            a = BodyPose.cameraAngles(f, own == null ? BodyPose.yawOf(local) : steady(BodyPose.yawOf(local), own[0], pitch), pitch);
         }
         if (!Float.isFinite(a[0]) || !Float.isFinite(a[1])) return;
         event.setYaw(a[0]);

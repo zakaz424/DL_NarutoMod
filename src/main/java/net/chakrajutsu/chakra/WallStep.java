@@ -69,6 +69,30 @@ public final class WallStep {
         return best;
     }
 
+    /**
+     * Шаг у края, пока хитбокс касается грани (0.9.0.12): весь шаг, если после него касание остаётся; иначе та его составляющая по оси,
+     * что касание сохраняет (скольжение вдоль края); ни одна — стоит. Так с края можно уйти обратно на грань или вдоль неё.
+     */
+    public static Vec3 whileTouching(Entity e, int side, Vec3 move) {
+        return whileTouching(e, side, move, e.getBoundingBox());
+    }
+
+    /** То же с заданным хитбоксом (для теста). */
+    public static Vec3 whileTouching(Entity e, int side, Vec3 move, net.minecraft.world.phys.AABB box) {
+        if (move.lengthSqr() < 1.0E-8) return Vec3.ZERO;
+        if (touches(e, side, box, move)) return move;
+        Vec3 best = Vec3.ZERO;
+        for (Direction.Axis axis : Direction.Axis.values()) {
+            Vec3 part = Vec3.ZERO.with(axis, move.get(axis));
+            if (part.lengthSqr() > best.lengthSqr() && touches(e, side, box, part)) best = part;
+        }
+        return best;
+    }
+
+    private static boolean touches(Entity e, int side, net.minecraft.world.phys.AABB box, Vec3 by) {
+        return !e.level().noCollision(e, box.move(by).move(WallState.out(side).scale(-TOUCH)));
+    }
+
     /** Насколько вдавить хитбокс в грань, проверяя касание; как далеко искать грань, чтобы вернуться; скорость возврата за тик. */
     static final double TOUCH = 0.06, BACK_REACH = 0.6, BACK_SPEED = 0.1;
 
