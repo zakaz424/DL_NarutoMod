@@ -111,7 +111,7 @@ final class ChakraShapes {
             if (r <= 1) continue;
             int dots = (int) (r * 6.3);
             for (int i = 0; i < dots; i++) {
-                double an = TAU * i / dots, x = round(Math.cos(an) * r), y = round(Math.sin(an) * r), bx = (cx + x) / 12.5, by = (cy + y) / 21;
+                double an = TAU * i / dots, x = round(Math.cos(an) * r), y = round(Math.sin(an) * r), bx = (cx + x) / 11, by = (cy + y) / 17.5;
                 if (bx * bx + by * by > 1) continue;
                 pen.face(c, x, y, 1, (1 - a / OX) * (k == 0 ? 1 : .6), HOT);
                 pen.face(c, x + Math.signum(Math.cos(an)), y, 1, .5 * (1 - a / OX) * (k == 0 ? 1 : .6), MID);
@@ -195,9 +195,9 @@ final class ChakraShapes {
         Vector3f up = new Vector3f(side).cross(way).normalize();
         for (int q = 0; q < 16; q++) {
             double an = TAU * hash(q, seed, 1), rr = .2 + .5 * hash(q, seed, 2), s0 = -back + hash(q, seed, 3) * .9, e0 = end - .1 - hash(q, seed, 4) * .5;
-            Vector3f o = new Vector3f(c).fma((float) (Math.cos(an) * rr * .7), side).fma((float) (Math.sin(an) * rr * 1.3), up);
+            Vector3f o = new Vector3f(c).fma((float) (Math.cos(an) * rr * .7), side).fma((float) (Math.sin(an) * rr * 1.05), up);
             Vector3f face = new Vector3f(way).cross(o).normalize(); // полоса повёрнута к камере
-            double w = q % 4 == 0 ? 1 / 16.0 : .5 / 16;
+            double w = q % 4 == 0 ? .7 / 16 : .5 / 16;
             for (double s = s0; s < e0; s += .25) {
                 double u = (s - s0) / Math.max(.1, e0 - s0);
                 if (hash(floor(s * 4), q, seed) < 1 - k * 1.35) continue;
