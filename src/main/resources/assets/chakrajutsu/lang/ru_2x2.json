@@ -12,6 +12,7 @@
   "config.chakrajutsu.water_wall_min_sec": "Стена воды: сколько секунд стоит самая низкая",
   "config.chakrajutsu.water_wall_max_sec": "Стена воды: сколько секунд стоит самая высокая",
   "config.chakrajutsu.water_wake": "След на воде",
+  "config.chakrajutsu.water_splash": "Брызги и волны на воде",
   "config.chakrajutsu.fall_snake_share": "Доля падения, которую гасит одна Змея",
   "config.chakrajutsu.fall_ox_share": "Доля падения, которую гасят Змея и Бык",
   "config.chakrajutsu.fall_ox_cost": "Цена гашения Змеи с Быком (во сколько раз)",

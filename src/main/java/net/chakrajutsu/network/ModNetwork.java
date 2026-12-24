@@ -119,6 +119,7 @@ public final class ModNetwork {
         registrar.playToClient(QuakePayload.TYPE, QuakePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.QuakeClient.add(payload.x(), payload.y(), payload.z(), payload.radius()));
         });
+        registrar.playToClient(FlashPayload.TYPE, FlashPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.ChakraFlash.add(payload)));
         registrar.playToClient(WaterWallPayload.TYPE, WaterWallPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.WaterWallClient.add(payload.x(), payload.y(), payload.z(), payload.height(), payload.ticks()));
         });

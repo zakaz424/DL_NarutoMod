@@ -12,6 +12,7 @@
   "config.chakrajutsu.water_wall_min_sec": "Water wall: seconds the lowest stands",
   "config.chakrajutsu.water_wall_max_sec": "Water wall: seconds the highest stands",
   "config.chakrajutsu.water_wake": "Wake on the water",
+  "config.chakrajutsu.water_splash": "Splashes and waves",
   "config.chakrajutsu.fall_snake_share": "Fall taken by Snake alone (share)",
   "config.chakrajutsu.fall_ox_share": "Fall taken by Snake with Ox (share)",
   "config.chakrajutsu.fall_ox_cost": "Snake fall price with Ox (times)",
