@@ -6,7 +6,6 @@ import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.RandomSource;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
@@ -21,15 +20,10 @@ public final class ModParticles {
     /** Капля крови из раненой части тела (тайдзюцу): тёмно-красная, падает вниз. */
     public static final Supplier<SimpleParticleType> BLOOD = PARTICLES.register("blood", () -> new SimpleParticleType(false));
 
-    /** Рассеянная чакра улетает: язычки расходятся в стороны и вверх. */
+    /** Рассеянная чакра улетает: клочья рвутся наружу; из ладони (малый radius) — мельче и ближе. */
     public static void scatter(ServerLevel level, double x, double y, double z, int count, double radius) {
-        RandomSource r = level.random;
-        for (int i = 0; i < count; i++) {
-            double a = r.nextDouble() * Math.PI * 2, s = 0.04 + r.nextDouble() * 0.08;
-            double cx = Math.cos(a), cz = Math.sin(a);
-            level.sendParticles(CHAKRA.get(), x + cx * radius, y + (r.nextDouble() - 0.5) * radius * 2, z + cz * radius,
-                    0, cx * s, 0.08 + r.nextDouble() * 0.12, cz * s, 1.0);
-        }
+        boolean small = radius < 0.15;
+        Fx.burst(level, x, y, z, Math.max(3, Math.min(small ? 5 : 8, count / 3)), small ? 0.9 : 1.6, small ? 8 : 12);
     }
 
     private ModParticles() {}

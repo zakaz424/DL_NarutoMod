@@ -58,26 +58,25 @@ public final class JutsuServer {
         return p.level().getBiome(p.blockPosition()).is(STRONG_PLACES) ? PLACE_MULT : 1f;
     }
 
-    /** Частицы концентрации: с опытом гуще и спокойнее. */
-    private static void concentrationAura(ServerPlayer player, ServerLevel level, float skill, long now) {
-        if (now % 4 != 0) return;
-        double speed = 0.02 / (1 + skill);
-        double spread = 0.6 - skill * 0.06;
-        CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 0.9, player.getZ(),
-                1 + Math.round(skill * 2), spread, 0.5, spread, speed);
+    /** Солнечное сплетение, куда стекается чакра: стоя и в лотосе. */
+    private static final net.minecraft.world.phys.Vec3 CORE = new net.minecraft.world.phys.Vec3(0, 1.12, 0), CORE_LOTUS = new net.minecraft.world.phys.Vec3(0, 0.55, 0);
+
+    /** Клочья чакры стягиваются к телу (хозяин 24.12, «Вперемешку»): крупные изредка, мелкие чаще; с опытом гуще. */
+    private static void stream(ServerPlayer player, boolean lotus, long now, int small, int big) {
+        if (now % small == 0) CloneEcho.gather(player, lotus ? CORE_LOTUS : CORE, 1, 1.5, 6.5, 1.8);
+        if (now % big == 0) CloneEcho.gather(player, lotus ? CORE_LOTUS : CORE, 1, 1.8, 15, 2.3);
     }
 
-    /** Лотос: тело тоже восстанавливается, чакра стекается к телу кольцом. */
-    private static void lotusAura(ServerPlayer player, ChakraData chakra, ServerLevel level, long now, float place) {
+    private static void concentrationAura(ServerPlayer player, boolean lotus, float skill, long now) {
+        stream(player, lotus, now, 8 - Math.min(3, (int) (skill / 1.5f)), 20);
+    }
+
+    /** Лотос: тело тоже восстанавливается, чакра стекается гуще. */
+    private static void lotusAura(ServerPlayer player, ChakraData chakra, long now, float place) {
         // Ян в лотосе — вровень с инь (meditationYang), отдельной добавки нет.
-        if (now % 3 != 0 || chakra.spirit() >= chakra.spiritMax() && chakra.body() >= chakra.bodyCap()) return;
-        double a = now * 0.21, r = 1.3;
-        int streams = place > 1f ? 5 : 3; // сильное место видно: чакра стекается гуще
-        for (int i = 0; i < streams; i++) {
-            double b = a + i * Math.PI * 2 / streams, cx = Math.cos(b), cz = Math.sin(b);
-            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX() + cx * r, player.getY() + 0.15, player.getZ() + cz * r,
-                    0, -cx * 0.09 - cz * 0.04, 0.035, -cz * 0.09 + cx * 0.04, 1.0);
-        }
+        if (chakra.spirit() >= chakra.spiritMax() && chakra.body() >= chakra.bodyCap()) return;
+        boolean strong = place > 1f; // сильное место видно: клочьев больше
+        stream(player, true, now, strong ? 4 : 6, strong ? 9 : 14);
     }
 
     /** Сколько тиков неподвижности в приседе нужно, чтобы началась медитация. */
@@ -348,11 +347,11 @@ public final class JutsuServer {
                     // Опыт концентрации — только реально восстановленная чакра (полный запас ничего не даёт).
                     chakra.addMeditation(chakra.regenSpirit(regen) / Rank.volumeBoost(chakra.spiritMax()));
                     meditationYang(chakra, regen);
-                    concentrationAura(player, level, skill, now);
+                    concentrationAura(player, st.lotus, skill, now);
                     if (now % HEAL_PERIOD == 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
                         player.heal(Rank.along(skill, CONCENTRATION_HEAL) * (st.lotus ? LOTUS_HEAL_MULT : 1f) * place);
                     }
-                    if (st.lotus) lotusAura(player, chakra, level, now, place);
+                    if (st.lotus) lotusAura(player, chakra, now, place);
                 } else {
                     chakra.regenSpirit(regen);
                     if (meditating(player, st)) meditationYang(chakra, regen);
@@ -363,7 +362,7 @@ public final class JutsuServer {
         if (chakra.tryCycleGrowth(now)) {
             // Объём вырос после истощения: тихий глубокий вдох, без чисел.
             player.playNotifySound(SoundEvents.BREEZE_INHALE, SoundSource.PLAYERS, 0.5f, 0.6f);
-            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 1.0, player.getZ(), 12, 0.35, 0.5, 0.35, 0.01);
+            CloneEcho.gather(player, CORE, 6, 1.6, 9, 1.6);
         }
 
         Mobility.tick(player, chakra, st, moving);
@@ -393,7 +392,7 @@ public final class JutsuServer {
             boolean training = player.getData(ModAttachments.SKILL).training() == st.prepared;
             st.reset();
             player.displayClientMessage(Component.translatable(training ? "msg.chakrajutsu.unstable_training" : "msg.chakrajutsu.unstable"), true);
-            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + player.getEyeHeight() - 0.5, player.getZ(), 24, 0.4, 0.3, 0.4, 0.12);
+            CloneEcho.burst(player, player.getEyeHeight() - 0.5, 12, 2.1, 15);
             CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.5, player.getZ(), 12, 0.3, 0.2, 0.3, 0.05);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.8f);
@@ -406,11 +405,10 @@ public final class JutsuServer {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.45f, 1.9f);
             PacketDistributor.sendToPlayer(player, new net.chakrajutsu.network.InfuseMarkPayload(net.chakrajutsu.network.InfuseMarkPayload.THRESHOLD));
         }
-        // Вместо шкалы — ощущение: чем больше влито, тем плотнее свечение у рук.
-        if (level.getGameTime() % 3 == 0) {
-            int count = 1 + (int) (st.infused / 10f);
-            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + player.getEyeHeight() - 0.6, player.getZ(),
-                    count, 0.25, 0.2, 0.25, 0.005);
+        // Вместо шкалы — ощущение: клочья чакры втягиваются в сложенные руки, чем больше влито, тем гуще.
+        if (level.getGameTime() % 4 == 0) {
+            net.minecraft.world.phys.Vec3 hands = net.minecraft.world.phys.Vec3.directionFromRotation(0f, player.yBodyRot).scale(0.35).add(0, player.getEyeHeight() - 0.4, 0);
+            CloneEcho.gather(player, hands, 1 + (int) Math.min(2f, st.infused / 40f), 0.95, 8, 1.1);
         }
     }
 
@@ -465,10 +463,7 @@ public final class JutsuServer {
         if ((now - st.maxSince) % 40 == 20) {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_AMBIENT, SoundSource.PLAYERS, 0.9f, 0.7f);
         }
-        if (now % 2 == 0) {
-            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 0.9, player.getZ(), 3, 0.45, 0.6, 0.45, 0.04);
-            CloneEcho.particles(player, net.chakrajutsu.effect.ModParticles.CHAKRA.get(), player.getX(), player.getY() + 1.0, player.getZ(), 4, 0.5, 0.7, 0.5, 0.0);
-        }
+        if (st.infusing && now % 6 == 0) CloneEcho.burst(player, 1.0, 2, 0.95, 8); // техника полна: лишняя чакра рвётся наружу. Полную печать со стороны не видно
     }
 
     /** Какая доля недавней скорости помнится через тик; дальше TELEPORT блоков за тик — перенос, а не полёт. */
