@@ -50,7 +50,7 @@ public final class StanceEffects {
     /** Лошадь: бег тратит её, а не ноги, и утомляет до вдвое меньше. */
     static final float HORSE_TIRE = 0.5f;
     /** Тигр: удар вблизи до +20%, за удар — немного чакры ног. Кабан: до +30%, на скорости ещё до +20%, отбрасывание сильнее. */
-    static final float TIGER_HIT = 0.2f, TIGER_HIT_COST = 0.5f, BOAR_HIT = 0.3f, BOAR_SPEED_HIT = 0.2f, BOAR_KNOCK = 0.5f;
+    static final float BOAR_HIT = 0.3f, BOAR_SPEED_HIT = 0.2f, BOAR_KNOCK = 0.5f;
     /** Скорость (блоков за тик), при которой бонус Кабана за скорость полный. */
     static final double BOAR_FULL_SPEED = 0.4;
     /** Заяц: радиус чутья до вдвое больше. Крыса: твоя аура чакры до 70% меньше. */
@@ -311,7 +311,7 @@ public final class StanceEffects {
             p.getData(ModAttachments.CHAKRA).growBodyMax(ServerConfig.yangHit());
     }
 
-    /** Удар вблизи: Тигр и Кабан прибавляют урон, Кабан — ещё и отбрасывание. */
+    /** Удар вблизи: Кабан прибавляет урон и отбрасывает. Тигр — только для движения и к урону ничего не прибавляет (хозяин 24.12, 0.9.0.16). */
     @SubscribeEvent
     public static void onMelee(LivingIncomingDamageEvent event) {
         DamageSource src = event.getSource();
@@ -319,16 +319,13 @@ public final class StanceEffects {
                 || src.is(DamageTypeTags.IS_PROJECTILE)) return;
         CastState st = p.getData(ModAttachments.CAST);
         List<HandSeal> stance = stance(p);
-        if (stance.size() == 1 && stance.get(0) == HandSeal.TIGER && !hasNewPoints(st)) return; // стойка по умолчанию: как раньше
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
-        float tiger = stance.contains(HandSeal.TIGER) ? Stance.power(st, chakra, stance, HandSeal.TIGER) : 0f;
         // Кабан — только в ударе насквозь (0.9.0.8): прежний «таран» на каждый удар вблизи заменён им.
         float boar = piercing(st, p.level().getGameTime()) ? Stance.power(st, chakra, stance, HandSeal.BOAR) : 0f;
         double speed = p.getKnownMovement().horizontalDistance();
-        float more = TIGER_HIT * tiger + BOAR_HIT * boar + BOAR_SPEED_HIT * boar * (float) Math.min(1.0, speed / BOAR_FULL_SPEED);
+        float more = BOAR_HIT * boar + BOAR_SPEED_HIT * boar * (float) Math.min(1.0, speed / BOAR_FULL_SPEED);
         if (more <= 0.001f) return;
         event.setAmount(event.getAmount() * (1f + more));
-        if (tiger > 0f) st.legs = Math.max(0f, st.legs - TIGER_HIT_COST);
         LivingEntity target = event.getEntity();
         if (boar > 0.01f) {
             target.knockback(BOAR_KNOCK * boar, p.getX() - target.getX(), p.getZ() - target.getZ());
@@ -344,11 +341,6 @@ public final class StanceEffects {
     /** Сила Кабана в стойке (0 — его нет или он пуст). */
     public static float boarPower(ServerPlayer p) {
         return Stance.power(p.getData(ModAttachments.CAST), p.getData(ModAttachments.CHAKRA), stance(p), HandSeal.BOAR);
-    }
-
-    private static boolean hasNewPoints(CastState st) {
-        for (HandSeal s : HandSeal.values()) if (!Stance.legacy(s) && st.points[s.ordinal()] > 0.5f) return true;
-        return false;
     }
 
     // ---- Стихия в оружии и заряженном ударе (этап 7). Стойку стихия не красит, технику здесь не трогаем.

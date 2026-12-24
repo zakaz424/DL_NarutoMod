@@ -74,6 +74,6 @@ public final class MobSense {
         boolean far = dist > 24, walls = ClientState.eyes >= Mobility.EYES_MIN && dist <= NEAR * ClientState.sense;
         var buffers = event.getMultiBufferSource();
         ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, bright, false, false, far, ShieldAura.clock(e.getId()));
-        if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, bright * 0.5, false, false, far, ShieldAura.clock(e.getId()));
+        if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, bright, false, false, far, ShieldAura.clock(e.getId()), true);
     }
 }

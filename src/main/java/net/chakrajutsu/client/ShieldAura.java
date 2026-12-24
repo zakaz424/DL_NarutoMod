@@ -538,7 +538,7 @@ public final class ShieldAura {
             Vector3f up = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
             // Буферы по очереди: второй закрыл бы первый, пока в него ещё пишут.
             ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, seen, coarse(), feeding, far > FAR, clock(whose.getId()));
-            if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, seen * WALL_CHARGED, coarse(), feeding, far > FAR, clock(whose.getId()));
+            if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, seen, coarse(), feeding, far > FAR, clock(whose.getId()), true);
         }
 
         private final Vector3f[] corner = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0.16-alpha
+
+**EN**
+- The Tiger is for movement only now: it no longer adds to melee damage, alone or together with other seals (it used to give up to +20%), and a strike no longer spends leg chakra on that bonus. Dashes, R in the air and full speed at once are unchanged. The Boar's piercing strike, the hand shroud and the strike from a leap work as before. The Tiger description in the guide no longer promises a stronger strike.
+- Chakra seen through walls with the Bird is easier to see: 0.40 of the drawing instead of 0.25 (0.9.0.14 halved it twice). Players and mobs alike. Chakra in plain view stays as it was. Client config spotWallAlpha.
+
+**RU**
+- Тигр теперь только для движения: к урону удара вблизи он больше ничего не прибавляет, ни один, ни в связке с другими печатями (было до +20%), и удар больше не тратит на это чакру ног. Рывки, R в воздухе и сразу полная скорость остались. Удар насквозь Кабана, покров рук и удар с налёта работают как раньше. В справке у Тигра больше нет обещания сильного удара.
+- Чакру за стенами с Птицей видно лучше: 0,40 от рисунка вместо 0,25 (в 0.9.0.14 её дважды приглушили). Одинаково у игроков и мобов. Чакра на виду осталась как была. Конфиг клиента spotWallAlpha.
 ## 0.9.0.15-alpha
 
 **EN**

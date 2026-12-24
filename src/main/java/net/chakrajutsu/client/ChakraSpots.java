@@ -41,6 +41,12 @@ final class ChakraSpots {
      */
     static void draw(VertexConsumer vc, Matrix4f[] parts, float[] q, Vector3f cameraUp, double bright, boolean coarse,
                      boolean feeding, boolean far, double t) {
+        draw(vc, parts, q, cameraUp, bright, coarse, feeding, far, t, false);
+    }
+
+    /** wall — слой сквозь стены: своя непрозрачность spotWallAlpha (0.9.0.16), а не spotAlpha поверх прежнего множителя 0,5. */
+    static void draw(VertexConsumer vc, Matrix4f[] parts, float[] q, Vector3f cameraUp, double bright, boolean coarse,
+                     boolean feeding, boolean far, double t, boolean wall) {
         Vector3f mid = parts[1].transformPosition(new Vector3f(0, 6 / 16f, 0));
         float dist = mid.length();
         if (dist < .3f) return;
@@ -63,7 +69,7 @@ final class ChakraSpots {
         // Ближе к камере, чем тело, но на том же месте экрана: пятно не прячется в самом теле.
         float near = Math.max(.3f, 1 - .75f / dist);
         // Прозрачнее (хозяин 24.12, 0.9.0.14: «я всё-таки гирлянда»): общий множитель из конфига, белое ядро — ещё на треть слабее.
-        double see = bright * ClientConfig.spotAlpha();
+        double see = bright * (wall ? ClientConfig.spotWallAlpha() : ClientConfig.spotAlpha());
         for (int y = 0; y < H; y++) for (int x = 0; x < W; ) {
             int i = y * W + x, from = x++;
             if (alpha[i] <= .02) continue;
