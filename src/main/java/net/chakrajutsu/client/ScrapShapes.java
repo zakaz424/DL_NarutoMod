@@ -20,6 +20,8 @@ final class ScrapShapes {
     /** Сколько секунд живёт клочок выплеска; у самого тела стянутый клочок уже почти погас. */
     static final double BURST = .95;
     private static final double END = .16;
+    /** Дальше стольких блоков клочок рисуется вдвое более крупными пикселями: вчетверо дешевле, а глазу почти всё равно. */
+    private static final double FAR = 16;
 
     private ScrapShapes() {}
 
@@ -34,7 +36,7 @@ final class ScrapShapes {
         dy /= n;
         length *= .55 + .45 * Math.min(1, n);
         if (length < 1.5 || al < .03) return;
-        int r = (int) Math.ceil(length * .6 + width * .7 + 1), beat = floor(t * 9 + hash(seed, 9) * 5) / 2;
+        int k = o.lengthSquared() > FAR * FAR ? 2 : 1, r = (int) Math.ceil((length * .6 + width * .7 + 1) / k), beat = floor(t * 9 + hash(seed, 9) * 5) / 2;
         double bend = (hash(seed, 1) < .5 ? -1 : 1) * (.5 + .7 * hash(seed, 8)) + .3 * Math.sin(t * 7 + seed);
         double longer = .72 + .28 * hash(seed, 3), shorter = .5 + .35 * hash(seed, 4);
         boolean flip = hash(seed, 5) < .5, hole = hash(seed, 2) < .45 && length > 7;
@@ -42,9 +44,9 @@ final class ScrapShapes {
         for (int j = -r; j <= r; j++) {
             int from = 0, was = 0; // одинаковые соседние пиксели строки рисуются одной полосой
             for (int i = -r; i <= r + 1; i++) {
-                int c = i > r ? 0 : pixel(i, j, i * dx + j * dy, -i * dy + j * dx, length, width, tear, seed, beat, bend, flip ? longer : shorter, flip ? shorter : longer, hole, hot, mid, deep, halo);
+                int c = i > r ? 0 : pixel(i * k, j * k, (i * dx + j * dy) * k, (-i * dy + j * dx) * k, length, width, tear, seed, beat, bend, flip ? longer : shorter, flip ? shorter : longer, hole, hot, mid, deep, halo);
                 if (c == was) continue;
-                if (was != 0) pen.rect(o, pen.right, (from - .5) * PixelPen.PX, (i - .5) * PixelPen.PX, pen.up, (j - .5) * PixelPen.PX, (j + .5) * PixelPen.PX, was);
+                if (was != 0) pen.rect(o, pen.right, (from - .5) * k * PixelPen.PX, (i - .5) * k * PixelPen.PX, pen.up, (j - .5) * k * PixelPen.PX, (j + .5) * k * PixelPen.PX, was);
                 from = i;
                 was = c;
             }
