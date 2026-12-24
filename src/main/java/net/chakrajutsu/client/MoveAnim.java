@@ -45,8 +45,7 @@ public final class MoveAnim {
     /** Быстрее этого (блоков в тик) коснулся земли — приседает, гася удар. Сколько тиков длится присед и удар. */
     private static final double LAND_SPEED = 0.9;
     private static final int LAND_TICKS = 8, HIT_TICKS = 8;
-    /** Дольше этого в воздухе поза движения не держится: дальше обычное падение. Раньше AIR_MIN земля её не снимает. */
-    private static final int AIR_MAX = 70, AIR_MIN = 3;
+
     /** Скорость перехода между позами (в секунду), входа в позу и выхода из неё. */
     private static final float SMOOTH = 20f, ENTER = 12f, LEAVE = 6f;
     /** Длительность сальто и паузы перед ним, когда толкается от стены (секунды). */
@@ -117,7 +116,7 @@ public final class MoveAnim {
                 if (!ClientMovement.sliding()) move = NONE;
             }
             default -> {
-                if (onGround && age > AIR_MIN && !TargetDash.active() || age > AIR_MAX) move = NONE;
+                if (net.chakrajutsu.chakra.AirPose.ends(onGround, age, TargetDash.active())) move = NONE;
             }
         }
     }

@@ -94,6 +94,18 @@ public final class HandAnimation {
     private static final float[] shownWrist = new float[3];
 
     /** Сгиб запястья в печати чакры в руке (градусы). */
+    /**
+     * Руки в печати (медитация, концентрация и прочие сложенные печати, кроме печати чакры и зацепа) — ставит их на модели m так же,
+     * как их рисует SealArmsLayer, и отдаёт сгиб кисти; null — рук в печати нет. Нужно перчатке Обезьяны: слой ShieldAura может
+     * рисоваться раньше слоя печатей, и тогда руки модели ещё висят вдоль тела — чакра оказывалась у бёдер (хозяин 24.12, 0.9.0.10).
+     */
+    static float[] sealHands(PlayerModel<?> m, AbstractClientPlayer p, float ageInTicks) {
+        int[] pose = poseOf(p);
+        if (pose[0] == 0 || pose[0] == HandPosePayload.GRAB || pose[0] == HandPosePayload.HAND_FOCUS) return null;
+        SealArmsLayer.sealArms(m, pose, ageInTicks, oneHand(p));
+        return WRIST[poseIndex(pose[0], pose[1])];
+    }
+
     static float[] focusWrist() {
         return WRIST[HAND_FOCUS];
     }
@@ -276,7 +288,8 @@ public final class HandAnimation {
             float[] wrist = grips ? WRIST[GRAB] : shownWrist;
             arm.wrist(wrist[0] * rad, side * wrist[1] * rad, side * wrist[2] * rad);
             arm.render(ps, event.getMultiBufferSource(), skin, event.getPackedLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, sleeves);
-            if (!grips && side == (only == 0 ? 1 : only) && ShieldAura.handCharged(player)) {
+            // Заряд ладони — на обеих руках в кадре, как перчатка Обезьяны на модели (хозяин 24.12, 0.9.0.10); держащая стену — без.
+            if (!grips && ShieldAura.handCharged(player)) {
                 arm.forearm().translateAndRotate(ps);
                 HandGlow.draw(event.getMultiBufferSource().getBuffer(ShieldAura.AURA), ps, side, slim, wrist, player, 0f, true);
             }

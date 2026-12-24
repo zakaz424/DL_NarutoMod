@@ -364,6 +364,8 @@ public final class ShieldAura {
     static final class Layer<T extends LivingEntity, M extends PlayerModel<T>> extends RenderLayer<T, M> {
         private final Function<T, AbstractClientPlayer> owner;
         private final Matrix4f[] parts = new Matrix4f[BOX.length];
+        /** На сколько (радианы) скрещённые в лотосе ноги повёрнуты внутрь. */
+        private static final float CROSS = 0.4f;
         private final Vector3f at = new Vector3f(), normal = new Vector3f(), base = new Vector3f(), mid = new Vector3f(), tip = new Vector3f(),
                 side = new Vector3f(), drag = new Vector3f();
         private boolean mist;
@@ -400,6 +402,12 @@ public final class ShieldAura {
                 model[i].translateAndRotate(ps);
                 parts[i].set(ps.last().pose());
                 ps.popPose();
+            }
+            // Сидит в лотосе: прямые ноги модели спрятаны и смотрят вниз, сквозь опору (на воде — под воду). Чакра ног — по скрещённым ногам:
+            // вперёд от бёдер и чуть внутрь (хозяин 24.12, 0.9.0.10: «при медитации новая чакра уходит под воду»).
+            if (p instanceof AbstractClientPlayer sat && BodyPose.sit(sat) > 0.5f) {
+                parts[4].rotateY(-CROSS).rotateX(-Mth.HALF_PI);
+                parts[5].rotateY(CROSS).rotateX(-Mth.HALF_PI);
             }
             float far = parts[1].getTranslation(at).length();
             if (seen > 0f && !ClientState.legacyKeys) spots(buffers, whose, seen, far);
@@ -465,13 +473,14 @@ public final class ShieldAura {
         /** Перчатка чакры на руке модели; в печати чакры рука согнута в запястье, и перчатка идёт за кистью. */
         private void palm(VertexConsumer vc, PoseStack ps, M m, T p, AbstractClientPlayer whose, float partial) {
             boolean slim = whose.getSkin().model() == PlayerSkin.Model.SLIM, seal = HandAnimation.poseOf(whose)[0] == net.chakrajutsu.network.HandPosePayload.HAND_FOCUS;
+            float[] folded = p == whose ? HandAnimation.sealHands(m, whose, whose.tickCount + partial) : null; // руки в печати — перчатка на них, а не у бёдер
             int only = seal ? HandAnimation.oneHand(whose) < 0 ? -1 : 1 : 0; // в печати чакры — одна кисть, иначе Обезьяна светится в обеих (хозяин 24.12)
             int hits = p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
             for (int side = -1; side <= 1; side += 2) {
                 if (only != 0 && side != only) continue;
                 ps.pushPose();
                 (side > 0 ? m.rightArm : m.leftArm).translateAndRotate(ps);
-                HandGlow.draw(vc, ps, side, slim, seal ? HandAnimation.focusWrist() : null, whose, side == hits ? p.getAttackAnim(partial) : 0f, false);
+                HandGlow.draw(vc, ps, side, slim, seal ? HandAnimation.focusWrist() : folded, whose, side == hits ? p.getAttackAnim(partial) : 0f, false);
                 ps.popPose();
             }
         }

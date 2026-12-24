@@ -92,8 +92,12 @@ public final class FirstPersonBody {
         var inv = p.getInventory();
         ItemStack helmet = inv.armor.get(3), main = inv.items.get(inv.selected), off = inv.offhand.get(0);
         var buffers = mc.renderBuffers().bufferSource();
+        // Стрелы и жала в себе от первого лица закрывают обзор (хозяин 24.12, 0.9.0.10): на время своего тела их нет; в 3-м лице и у других — есть.
+        int arrows = p.getArrowCount(), stingers = p.getStingerCount();
         try {
             drawing = true;
+            p.setArrowCount(0);
+            p.setStingerCount(0);
             inv.armor.set(3, ItemStack.EMPTY);
             inv.items.set(inv.selected, ItemStack.EMPTY);
             offHeld = !off.isEmpty();
@@ -105,6 +109,8 @@ public final class FirstPersonBody {
             drawnAt = net.minecraft.Util.getMillis();
         } finally {
             drawing = false;
+            p.setArrowCount(arrows);
+            p.setStingerCount(stingers);
 
             inv.armor.set(3, helmet);
             inv.items.set(inv.selected, main);
