@@ -64,6 +64,8 @@ public final class StanceEffects {
     static final float LOST_TICKS = 40f, POINT_FADE = 0.025f;
 
     private static final ResourceLocation OX_KNOCK = ChakraJutsuMod.id("ox_knockback");
+    /** Место под сердца Быка: без него игра режет поглощение до нуля (предел — атрибут MAX_ABSORPTION, у игрока 0). */
+    private static final ResourceLocation OX_ROOM = ChakraJutsuMod.id("ox_hearts");
 
     static List<HandSeal> stance(ServerPlayer p) {
         return StanceServer.stance(p);
@@ -137,6 +139,13 @@ public final class StanceEffects {
             float have = Math.min(st.oxHearts, p.getAbsorptionAmount()), lost = st.oxHearts - have;
             if (lost > 0.01f) st.points[HandSeal.OX.ordinal()] = Math.max(0f, st.points[HandSeal.OX.ordinal()] - lost * OX_COST);
             float want = OX_HEARTS * Stance.power(st, chakra, stance, HandSeal.OX);
+            // 0.9.0.15: сердцам нужно место. Без него игра срезала поглощение до нуля, сердец не было, а заряд Быка
+            // каждую секунду уходил, будто их сбили. Место — поверх золотого яблока, его часть остаётся его.
+            var room = p.getAttribute(Attributes.MAX_ABSORPTION);
+            if (room != null) {
+                if (want > 0.01f) room.addOrUpdateTransientModifier(new AttributeModifier(OX_ROOM, want, AttributeModifier.Operation.ADD_VALUE));
+                else if (room.hasModifier(OX_ROOM)) { room.removeModifier(OX_ROOM); p.setAbsorptionAmount(p.getAbsorptionAmount()); }
+            }
             if (have < want) {
                 p.setAbsorptionAmount(p.getAbsorptionAmount() + (want - have));
                 have = want;

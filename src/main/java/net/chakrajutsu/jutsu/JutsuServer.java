@@ -441,7 +441,9 @@ public final class JutsuServer {
      * гул переполнения и синяя аура вокруг (видно и слышно рядом), у себя — чакра «вытекает» из индикатора.
      */
     private static void markMax(ServerPlayer player, ChakraData chakra, CastState st, ServerLevel level, long now) {
-        float cap = net.chakrajutsu.chakra.Limbs.hold(chakra.control()), legCap = net.chakrajutsu.chakra.Limbs.legCapacity(chakra.control());
+        float cap = net.chakrajutsu.chakra.Limbs.hold(chakra.control());
+        // Ноги полны — по настоящей вместимости Тигра с местами стойки, а не по базовой (0.9.0.15).
+        float legCap = Mobility.vessel(chakra, StanceServer.stance(player), HandSeal.TIGER, net.chakrajutsu.chakra.Limbs.legCapacity(chakra.control()));
         boolean full = false;
         if (st.infusing && st.prepared != null) {
             full = st.infused >= st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - 0.01f;

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0.15-alpha
+
+**EN**
+- A lone Tiger in the stance now charges the legs to the full point. With more stance places the Tiger point holds more, but R poured only up to the old base amount: about 27% of the point for a God of Shinobi and 36% for a Sannin. Now a lone Tiger fills like any stance: to the full point, and holding R past full starts the overload. A full point takes longer to fill and costs more, but holds that much more chakra.
+- The rebound on water when you release R with too much chakra in the legs now counts from the real Tiger capacity, so it does not fire early with a fuller Tiger. The overflow hum and aura also wait for the full Tiger point.
+- Ox hearts now actually appear. The game cut the extra hearts down to zero (a player has no room for absorption without a golden apple), so there were none, and every second the Ox spent its charge as if they had been knocked off. Now they show on top of a golden apple, and the Ox charge goes only when a hit takes hearts off.
+- Course gates no longer hide water, ice and stained glass behind their zone. The see-through zone wrote depth and cut away everything translucent behind it. The same fix for the jump target highlight. Colour, transparency and when the zone shows are unchanged.
+
+**RU**
+- Один Тигр в стойке теперь заряжает ноги до полной точки. С местами стойки точка Тигра вмещает больше, но R лил только до старой базовой вместимости: у Бога шиноби примерно на 27% точки, у Санина на 36%. Теперь один Тигр наполняется, как любая стойка: до полной точки, а если держать R дальше, начинается перегруз. До полной дольше и дороже, но и чакры в ногах столько же больше.
+- Отскок на воде, когда отпускаешь R с перебором чакры в ногах, теперь считается от настоящей вместимости Тигра и не срабатывает раньше времени. Гул и аура «полно» тоже ждут полной точки Тигра.
+- Сердца Быка теперь правда появляются. Игра срезала дополнительные сердца до нуля (у игрока без золотого яблока нет под них места), поэтому их не было, а заряд Быка каждую секунду уходил, будто их сбили. Теперь они видны и поверх золотого яблока, а заряд Быка уходит, только когда удар сбивает сердца.
+- Ворота трассы больше не прячут воду, лёд и цветное стекло за своей зоной. Полупрозрачная зона писала глубину и отрезала всё прозрачное позади неё. То же исправлено у подсветки цели прыжка. Цвет, прозрачность и когда зону видно — как раньше.
 ## 0.9.0.14-alpha
 
 **EN**

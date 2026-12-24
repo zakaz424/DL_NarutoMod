@@ -488,12 +488,12 @@ final class AimJump {
         // Светящаяся кромка: полоска по верху блока, видна и сбоку, и снизу.
         AABB rim = shown.top.inflate(0.01, 0, 0.01).setMinY(shown.top.minY - 0.12).setMaxY(shown.top.maxY + 0.015);
         AABB shade = rim.inflate(0.03, 0.03, 0.03);
-        LevelRenderer.addChainedFilledBoxVertices(ps, buffers.getBuffer(RenderType.debugFilledBox()), shade.minX, shade.minY, shade.minZ,
+        LevelRenderer.addChainedFilledBoxVertices(ps, buffers.getBuffer(CourseGateRenderer.SEE_BOX), shade.minX, shade.minY, shade.minZ,
                 shade.maxX, shade.maxY, shade.maxZ, 0.02f, 0.05f, 0.1f, 0.3f * bright);
-        buffers.endBatch(RenderType.debugFilledBox());
-        LevelRenderer.addChainedFilledBoxVertices(ps, buffers.getBuffer(RenderType.debugFilledBox()), rim.minX, rim.minY, rim.minZ,
+        buffers.endBatch(CourseGateRenderer.SEE_BOX);
+        LevelRenderer.addChainedFilledBoxVertices(ps, buffers.getBuffer(CourseGateRenderer.SEE_BOX), rim.minX, rim.minY, rim.minZ,
                 rim.maxX, rim.maxY, rim.maxZ, 0.25f, 0.66f, 1f, 0.45f * bright);
-        buffers.endBatch(RenderType.debugFilledBox());
+        buffers.endBatch(CourseGateRenderer.SEE_BOX);
         LevelRenderer.renderLineBox(ps, buffers.getBuffer(RenderType.lines()), rim, 0.8f, 0.95f, 1f, 0.9f * bright);
         buffers.endBatch(RenderType.lines());
         ps.popPose();

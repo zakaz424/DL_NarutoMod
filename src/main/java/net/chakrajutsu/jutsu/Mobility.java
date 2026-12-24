@@ -112,7 +112,9 @@ public final class Mobility {
             float rest = StanceEffects.surface(st, surface * (1.2f - Limbs.effectiveControl(chakra.controlNow(), true)) * more); // платит Змея
             if (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) st.legs = Math.max(0f, st.legs - rest); // старые клавиши: остаток — из ног
         }
-        if (st.charging && !fillsTorso(p, st) && !defaultStance(p)) {
+        // Один Тигр наполняется, как любая стойка (0.9.0.15, хозяин 24.12: «соло Тигр не заряжает ноги на максимум»): прежняя ветка
+        // лила только до базовой вместимости ног, а у Тигра на всех местах она больше в slotCap раз. Старая ветка — только для старых клавиш.
+        if (st.charging && !fillsTorso(p, st) && !(defaultStance(p) && net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys())) {
             fillStance(p, chakra, st);
         } else if (st.charging) {
             boolean torso = fillsTorso(p, st);
@@ -693,7 +695,9 @@ public final class Mobility {
     public static void onChargeRelease(ServerPlayer p, CastState st) {
         st.charging = false;
         float control = p.getData(ModAttachments.CHAKRA).control();
-        if (st.waterWalking && st.legs > Limbs.legCapacity(control) * Limbs.WATER_OVERFILL) {
+        // Перебор — от настоящей вместимости ног: с местами стойки Тигр держит больше базовой (0.9.0.15).
+        float legCap = vessel(p.getData(ModAttachments.CHAKRA), StanceServer.stance(p), HandSeal.TIGER, Limbs.legCapacity(control));
+        if (st.waterWalking && st.legs > legCap * Limbs.WATER_OVERFILL) {
             Vec3 v = p.getDeltaMovement();
             p.setDeltaMovement(v.x, 0.9, v.z);
             p.hurtMarked = true;

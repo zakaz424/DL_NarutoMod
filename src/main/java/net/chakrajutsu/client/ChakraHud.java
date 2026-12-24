@@ -74,7 +74,7 @@ public final class ChakraHud {
         float body = ClientState.bodyMax > 0 ? ClientState.body / ClientState.bodyMax : 0f;
         shownSpirit += (spirit - shownSpirit) * 0.15f;
         shownBody += (body - shownBody) * 0.15f;
-        shownLegs += (ClientState.legs / Limbs.legCapacity(ClientState.control) - shownLegs) * 0.2f;
+        shownLegs += (Math.min(1f, ClientState.legs / Limbs.legCapacity(ClientState.control)) - shownLegs) * 0.2f;
         shownTorso += (ClientState.torso / Limbs.hold(ClientState.control) - shownTorso) * 0.2f;
         // Руки на схеме светятся от чакры в ладони (печать концентрации чакры в руке).
         shownArms += (ClientState.hand / Limbs.hold(ClientState.control) - shownArms) * 0.2f;
