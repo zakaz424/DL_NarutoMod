@@ -31,6 +31,8 @@ public class CastState {
     /** Чакра в ведущей руке (печать концентрации чакры в руке) и складывается ли сейчас эта печать. */
     public float hand;
     public boolean handCharging;
+    /** Горит покров на руке (Access.handShroud): точка руки почти полна и ранг позволяет; от него удар сильнее, а рука светится у всех. */
+    public boolean handShroud;
     /** Чакра в оружии — отдельный запас: та же печать с оружием в руке наполняет его, а не ладонь. Убрал это оружие из рук — она пропала. */
     public float weapon, sentWeapon;
     public net.minecraft.world.item.ItemStack weaponStack = net.minecraft.world.item.ItemStack.EMPTY;

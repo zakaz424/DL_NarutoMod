@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.9.0.13-alpha
+
+**EN**
+- Update the client and the server together: this version adds new network messages.
+- New chakra particles from the artist: torn scraps instead of flat squares. In meditation they flow into the body, while you feed a technique they flow into the hands, and on release they burst outward and crumble. Only you see your own seal charging. They are cheap to draw: at most 48 at once, none off-screen, coarser far away.
+- Hand shroud (the chakra glove on the hand) appears only when there is a lot of chakra in the hand: from the moment the hand point on the body chart has grown to fill its whole frame (no black edge left). It goes out a little below that, so it does not flicker. The charge, strikes, kunai and hanging work as before without it.
+- On the body chart every point now grows to its full frame at 80% charge and turns light blue when full, the same moment the hand shroud lights.
+- Who can use the shroud: before Genin, nobody; a Genin only with the Dragon in the stance, or with the Tiger as the only seal besides the Monkey; from Chunin on, always. Everyone sees the same, because the server decides.
+- Mastery (control) makes the shroud brighter and a strike with it stronger: the chakra part of a bare-hand strike is ×1 for a Genin, ×1.06 for a Chunin, ×1.19 for a Sannin and ×1.25 for a God of Shinobi. Without the shroud strikes are as before. Server config shroudHitMost.
+- First person: both hands with a shroud glow now, not only the leading one. While running with the arms back, the leading hand of the body is shown (there used to be no right hand at all). There is always exactly one leading hand in view.
+- Over-the-shoulder camera while running near walls: you no longer see through the wall. Running widens the field of view and the camera sways, and the edge of the view went into the wall beside you. Now the camera keeps the whole near edge of the view out of blocks at the current field of view, and steps away from the wall if it has to.
+
+**RU**
+- Клиент и сервер обновлять вместе: в этой версии новые сетевые сообщения.
+- Новые частицы чакры от художника: рваные клочья вместо плоских квадратов. В медитации стягиваются к телу, при вливании в технику — к рукам, при выплеске разлетаются и рассыпаются. Свою зарядку печати видишь только ты. Рисуются дёшево: не больше 48 сразу, вне кадра не рисуются, вдали проще.
+- Покров на руке (перчатка чакры) появляется, только когда чакры в руке много: с того момента, как точка руки на схеме тела выросла на всю рамку и чёрного края не видно. Гаснет чуть ниже, чтобы не мигал. Заряд, удары, кунай и вис без покрова работают как раньше.
+- На схеме тела точки теперь дорастают до всей рамки на 80% заряда, а полная точка светлая. Это тот же момент, когда загорается покров на руке.
+- Кому доступен покров: до Генина — никому; Генину — только с Драконом в стойке или когда Тигр — единственная печать, кроме Обезьяны; с Чунина — всегда. Решает сервер, поэтому все видят одинаково.
+- Мастерство (контроль) делает покров ярче, а удар им сильнее: часть удара голой рукой от чакры ×1 у Генина, ×1,06 у Чунина, ×1,19 у Санина и ×1,25 у Бога шиноби. Без покрова удары как раньше. Конфиг сервера shroudHitMost.
+- От первого лица с покровом светятся обе руки, а не только ведущая. На бегу с руками назад теперь видна ведущая рука тела (раньше правой руки не было совсем). Ведущая рука в кадре всегда одна.
+- Камера из-за плеча на бегу у стен: стену больше не видно насквозь. На бегу растёт угол обзора и камера покачивается, и край картинки заходил в стену рядом. Теперь камера держит весь ближний край картинки вне блоков при нынешнем угле обзора и, если надо, отходит от стены.
 ## 0.9.0.12-alpha
 
 **EN**

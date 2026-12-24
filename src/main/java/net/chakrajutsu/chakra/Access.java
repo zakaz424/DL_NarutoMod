@@ -42,6 +42,47 @@ public final class Access {
         return SWAP_NEAR + (SWAP_FAR - SWAP_NEAR) * clamp((mastery - SWAP_FROM) / (SWAP_FULL - SWAP_FROM));
     }
 
+    // ---- Покров на руке (перчатка чакры): от заряда точки руки, ранга и мастерства контроля (хозяин 24.12, 0.9.0.13).
+
+    /**
+     * Покров появляется, когда точка руки выросла на всю рамку (на схеме тела не видно чёрного края, ChakraHud.drawPoints): с этой доли
+     * заряда; гаснет чуть ниже (HAND_SHROUD_OFF), чтобы не мигал на границе.
+     */
+    public static final float HAND_SHROUD_ON = 0.8f, HAND_SHROUD_OFF = 0.74f;
+    /** С какой метки контроля покров без условий (Чунин) и с какой — хоть как-то (Генин: с Драконом в стойке или с одним Тигром). */
+    private static final float SHROUD_FREE = 2f, SHROUD_FROM = 1f;
+    /** Мастерство покрова 0…1: от метки Генина к Богу шиноби. */
+    private static final float SHROUD_MASTER_FROM = 1f, SHROUD_MASTER_FULL = 5f;
+
+    /**
+     * Можно ли сейчас покрыть руку. До Генина — нет; Генин — только с Драконом в стойке или когда Тигр — единственная печать, кроме Обезьяны
+     * (без Обезьяны в ладонь чакра не льётся вовсе); с Чунина — всегда. Исключение из «ранги — только метки» (хозяин 24.12).
+     */
+    public static boolean handShroudOpen(float control, java.util.List<net.chakrajutsu.jutsu.HandSeal> stance) {
+        float s = Rank.controlScale(control);
+        if (s >= SHROUD_FREE) return true;
+        if (s < SHROUD_FROM) return false;
+        if (stance.contains(net.chakrajutsu.jutsu.HandSeal.DRAGON)) return true;
+        for (net.chakrajutsu.jutsu.HandSeal h : stance)
+            if (h != net.chakrajutsu.jutsu.HandSeal.TIGER && h != net.chakrajutsu.jutsu.HandSeal.MONKEY) return false;
+        return stance.contains(net.chakrajutsu.jutsu.HandSeal.TIGER);
+    }
+
+    /** Горит ли покров при заполнении точки руки fill (0…1); was — горел ли тик назад (запас на выключение). */
+    public static boolean handShroud(float fill, boolean was, boolean open) {
+        return open && fill >= (was ? HAND_SHROUD_OFF : HAND_SHROUD_ON);
+    }
+
+    /** Мастерство покрова 0…1 (контроль): ярче покров и сильнее удар им. */
+    public static float shroudMastery(float control) {
+        return clamp((Rank.controlScale(control) - SHROUD_MASTER_FROM) / (SHROUD_MASTER_FULL - SHROUD_MASTER_FROM));
+    }
+
+    /** Во сколько раз сильнее прибавка к удару от чакры в руке, пока горит покров: most — предел у Бога (конфиг). */
+    public static float shroudHit(float control, float most) {
+        return 1f + most * shroudMastery(control);
+    }
+
     // ---- Порция чакры на одно движение: от контроля.
 
     /**

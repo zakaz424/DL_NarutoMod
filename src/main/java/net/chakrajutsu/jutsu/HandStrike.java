@@ -122,6 +122,7 @@ public final class HandStrike {
         if (!(src.getDirectEntity() instanceof ServerPlayer p) || src.getEntity() != p) return;
         if (!src.is(DamageTypes.PLAYER_ATTACK) || src.is(DamageTypeTags.IS_PROJECTILE)) return;
         CastState st = p.getData(ModAttachments.CAST);
+        boolean shroud = st.handShroud;
         float chakra = take(p, st);
         if (chakra <= 0f) return;
         LivingEntity target = event.getEntity();
@@ -134,6 +135,9 @@ public final class HandStrike {
         // Базовое усиление атаки.
         float k = net.chakrajutsu.chakra.Limbs.controlPower(p.getData(ModAttachments.CHAKRA).controlNow());
         float bonus = chakra * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(p.level());
+        // Покров на голой руке: удар им сильнее с мастерством контроля (до shroudHitMost у Бога). Без покрова — как раньше.
+        if (shroud && !isWeapon(p.getMainHandItem()))
+            bonus *= net.chakrajutsu.chakra.Access.shroudHit(p.getData(ModAttachments.CHAKRA).control(), net.chakrajutsu.chakra.ServerConfig.shroudHitMost());
         event.setAmount(event.getAmount() + bonus);
         // Стихия: заряженного оружия — его (ПКМ на Обезьяне), иначе — точки руки (BodyNature).
         net.chakrajutsu.chakra.Nature hn = isWeapon(p.getMainHandItem()) && st.weaponNature != net.chakrajutsu.chakra.Nature.NONE ? st.weaponNature : StanceEffects.handNature(p);

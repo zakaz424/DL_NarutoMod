@@ -124,6 +124,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.fill_pace_most").defineInRange("fillPaceMost", 2.0, 1.0, 10.0);
     private static final ModConfigSpec.DoubleValue MONKEY_HANG_COST = BUILDER.comment("Monkey: share of the usual palm cost while hanging on a wall or ceiling on Shift (1 = as before 0.9.0.7, smaller = hangs longer).")
             .translation("config.chakrajutsu.monkey_hang_cost").defineInRange("monkeyHangCost", 0.2, 0.01, 1.0);
+    private static final ModConfigSpec.DoubleValue SHROUD_HIT_MOST = BUILDER.comment("Hand shroud: how much stronger the chakra part of a bare-hand strike is while the shroud is lit, for a God of Shinobi (0.25 = +25%); grows smoothly with control from Genin.")
+            .translation("config.chakrajutsu.shroud_hit_most").defineInRange("shroudHitMost", 0.25, 0.0, 2.0);
     private static final ModConfigSpec.IntValue KUNAI_GLOW_SECONDS = BUILDER.comment("Seconds a charged kunai keeps its chakra sheath after the throw (in flight and stuck), fading out smoothly. Looks only.")
             .translation("config.chakrajutsu.kunai_glow_seconds").defineInRange("kunaiGlowSeconds", 10, 0, 120);
     private static final ModConfigSpec.DoubleValue MOB_CHAKRA_PER_HEALTH = BUILDER.comment("Every mob has a little chakra: this much per point of its max health (a novice player has 100).")
@@ -191,6 +193,7 @@ public final class ServerConfig {
     public static double slideJumpHigher() { return SPEC.isLoaded() ? SLIDE_JUMP_HIGHER.get() : 0.25; }
     public static double slideJumpFarther() { return SPEC.isLoaded() ? SLIDE_JUMP_FARTHER.get() : 0.35; }
     public static int slideJumpTicks() { return SPEC.isLoaded() ? SLIDE_JUMP_TICKS.get() : 6; }
+    public static float shroudHitMost() { return SPEC.isLoaded() ? (float) (double) SHROUD_HIT_MOST.get() : 0.25f; }
     public static float monkeyHangCost() { return SPEC.isLoaded() ? (float) (double) MONKEY_HANG_COST.get() : 0.2f; }
     public static float wallTurnAngle() { return SPEC.isLoaded() ? (float) (double) WALL_TURN_ANGLE.get() : 60f; }
     public static float quakePower() { return num(QUAKE_POWER); }

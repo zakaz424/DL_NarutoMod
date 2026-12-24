@@ -29,7 +29,8 @@ public final class HandGlow {
      */
     static void draw(VertexConsumer vc, PoseStack ps, int side, boolean slim, float[] wrist, AbstractClientPlayer whose, float hit, boolean near) {
         int shroud = ClientState.legacyKeys ? 0 : ClientState.shroud(whose.getId()), v = shroud >> 6 & 7;
-        float s = v > 0 ? (1 + (shroud >> 22 & 3)) / 4f : 0.6f;
+        // Яркость: покров Быка — его сила; иначе мастерство покрова руки (хозяин 24.12): от 0,6 у Генина до 1 у Бога.
+        float s = Math.max(v > 0 ? (1 + (shroud >> 22 & 3)) / 4f : 0f, 0.6f + 0.4f * ShieldAura.shroudGlow(whose));
         float x = -side * (slim ? 0.5f : 1f), half = slim ? 1.5f : 2f;
         Matrix4f m = new Matrix4f(ps.last().pose());
         double t = ShieldAura.clock(whose.getId());

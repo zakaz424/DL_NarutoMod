@@ -176,6 +176,24 @@ public final class HandAnimation {
 
     // ------------------------------------------------------------------ от первого лица
 
+    private static int frame, decidedFrame = -1;
+    private static boolean decided;
+
+    @SubscribeEvent
+    public static void onFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
+        frame++;
+    }
+
+    /** Руки на бегу за спиной: ванильной руки нет. Решается раз за кадр, чтобы тело (FirstPersonBody) и ваниль не разошлись: ни двух рук, ни ни одной. */
+    static boolean armsBackNow(AbstractClientPlayer player) {
+        if (decidedFrame != frame) {
+            decidedFrame = frame;
+            decided = raise < 0.02f && !KunaiStance.active(player) && !(TeethItem.slot(player).isEmpty() && teeth > 0.05f && !TeethItem.stack(player).isEmpty())
+                    && BodyPose.run(player) > 0.5f && !charges(player) && !MoveAnim.hitting() && !player.swinging && !player.isUsingItem();
+        }
+        return decided;
+    }
+
     @SubscribeEvent
     public static void onRenderHand(RenderHandEvent event) {
         Minecraft mc = Minecraft.getInstance();
@@ -224,9 +242,9 @@ public final class HandAnimation {
                 }
                 return;
             }
-            // Бег ниндзя: руки отведены за спину — в кадре их (и предмета) не видно.
-            // Удар и использование предмета видно и на бегу.
-            if (BodyPose.run(player) > 0.5f && !charges(player) && !MoveAnim.hitting() && !player.swinging && !player.isUsingItem()) event.setCanceled(true);
+            // Бег ниндзя: руки отведены за спину — ванильной руки (и предмета) в кадре нет; ведущую руку тогда рисует тело от первого лица
+            // (FirstPersonBody), чтобы в кадре всегда была ровно одна (хозяин 24.12). Удар и использование предмета видно и на бегу.
+            if (armsBackNow(player)) event.setCanceled(true);
             return;
         }
         event.setCanceled(true);

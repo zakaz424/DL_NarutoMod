@@ -149,6 +149,13 @@ public final class Mobility {
         // Места стойки увеличивают и старые точки (ноги, туловище, ладонь, глаза): держим заряд до их вместимости, а не до базовой.
         java.util.List<HandSeal> held = StanceServer.stance(p);
         tickHand(p, chakra, st, vessel(chakra, held, HandSeal.MONKEY, cap));
+        // Покров на руке — от заполнения точки руки, как его видно на схеме тела (та же вместимость), и от ранга контроля.
+        if (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) st.handShroud = st.hand >= 1f;
+        else {
+            float handCap = net.chakrajutsu.chakra.Stance.capacity(chakra, held, HandSeal.MONKEY);
+            st.handShroud = net.chakrajutsu.chakra.Access.handShroud(handCap > 0f ? st.hand / handCap : 0f, st.handShroud,
+                    net.chakrajutsu.chakra.Access.handShroudOpen(chakra.control(), held));
+        }
         tickEyes(chakra, st, vessel(chakra, held, HandSeal.BIRD, Limbs.eyeCapacity(chakra.control(), chakra.art(net.chakrajutsu.chakra.Art.SENSING))));
         // В творческом режиме события падения нет (урона нет) — волну ловим по приземлению сами.
         if (p.getAbilities().mayfly && !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
@@ -444,6 +451,7 @@ public final class Mobility {
                 | (st.charging || st.infusing || st.handCharging || st.eyesCharging || st.quickLegs > 0f ? BodyStatePayload.FILLING : 0)
                 | (st.hand >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0)
                 | (st.eyes >= EYES_MIN ? BodyStatePayload.HEAD : 0)
+                | (st.handShroud ? BodyStatePayload.SHROUD | Math.round(3f * net.chakrajutsu.chakra.Access.shroudMastery(p.getData(ModAttachments.CHAKRA).control())) << BodyStatePayload.SHROUD_LEVEL_SHIFT : 0)
                 | (int) Math.min(BodyStatePayload.AURA_MASK, Math.round(auraOf(p))) << BodyStatePayload.AURA_SHIFT;
     }
 

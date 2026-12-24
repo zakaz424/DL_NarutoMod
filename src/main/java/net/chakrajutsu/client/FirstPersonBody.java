@@ -133,8 +133,11 @@ public final class FirstPersonBody {
         // Ведущая рука от первого лица — только ванильная (хозяин, 0.9.0.1: «дублируется правая рука … ведущая без дубля: правая, если основная правая,
         // и левая, если левая»). Вторую руку модели оставляем: её ваниль без предмета не рисует.
         boolean right = event.getEntity().getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT;
-        (right ? model.rightArm : model.leftArm).visible = false;
-        (right ? model.rightSleeve : model.leftSleeve).visible = false;
+        // На бегу с руками за спиной ванильной руки нет (HandAnimation.armsBackNow) — тогда ведущая рука модели остаётся видна (хозяин 24.12).
+        if (!HandAnimation.armsBackNow((net.minecraft.client.player.AbstractClientPlayer) event.getEntity())) {
+            (right ? model.rightArm : model.leftArm).visible = false;
+            (right ? model.rightSleeve : model.leftSleeve).visible = false;
+        }
         if (!offHeld) { // во второй руке предмет — её рисует ваниль, модельную прячем тоже
         } else {
             (right ? model.leftArm : model.rightArm).visible = false;

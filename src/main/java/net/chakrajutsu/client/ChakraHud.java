@@ -292,6 +292,11 @@ public final class ChakraHud {
         g.pose().popPose();
     }
 
+    /** Доля стороны квадрата чакры в точке: 1 — во всю рамку, с Access.HAND_SHROUD_ON заряда. */
+    static float full(float f) {
+        return (float) Math.min(1.0, Math.sqrt(Math.max(0f, f) / net.chakrajutsu.chakra.Access.HAND_SHROUD_ON));
+    }
+
     /** Сторона чёрного квадрата точки; чакра в нём растёт от середины к краям. */
     private static final int SQUARE = 3;
 
@@ -325,7 +330,9 @@ public final class ChakraHud {
                 }
                 g.fill(x0, y0, x0 + SQUARE, y0 + SQUARE, 0xE80C0C10);
                 // Сколько чакры — по размеру: квадрат растёт от середины к краям (не по прозрачности).
-                if (f > 0.02f) square(g, mx, my, SQUARE * (float) Math.sqrt(f), SpeedLines.argb(0.95f, f >= 0.99f ? HudStyle.CHAKRA_LIGHT : HudStyle.CHAKRA));
+                // Квадрат дорастает до всей рамки (чёрного края не видно) ровно с той доли, с которой на руке загорается покров (Access.HAND_SHROUD_ON),
+                // дальше держит размер; полная точка — светлая.
+                if (f > 0.02f) square(g, mx, my, SQUARE * full(f), SpeedLines.argb(0.95f, f >= 0.99f ? HudStyle.CHAKRA_LIGHT : HudStyle.CHAKRA));
                 if (w > 0.02f) square(g, mx, my, SQUARE * (float) Math.sqrt(w), SpeedLines.argb(0.85f, HudStyle.RED)); // рана — красный квадрат поверх
                 float sp = spend == null ? 0f : spend[i];
                 if (sp > 0.03f) {

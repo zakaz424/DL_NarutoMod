@@ -339,10 +339,29 @@ public final class ShieldAura {
         return flag == BodyStatePayload.HAND ? ClientState.hand >= 1f : ClientState.legs >= Limbs.WALL_MIN; // заряд куная светится на самом кунае (KunaiGlow)
     }
 
-    /** Чакра в ладони (Обезьяна, HandGlow). */
+    /** Покров на руке (перчатка, HandGlow): горит, только когда точка руки почти полна и ранг позволяет (Access.handShroud, хозяин 24.12). */
     static boolean handCharged(AbstractClientPlayer p) {
         // Кунай заряжен — светится он сам: перчатку поверх него не рисуем, слои не наслаиваются (хозяин 23.12, 0.9.0.7).
-        return has(p, BodyStatePayload.HAND) && ClientState.weaponGlow(p.getId()) == 0;
+        return shroudLit(p) && ClientState.weaponGlow(p.getId()) == 0;
+    }
+
+    private static boolean selfShroud;
+
+    /** Горит ли покров на руке: о себе клиент считает сам по точке руки (как сервер), о других говорит сервер. */
+    static boolean shroudLit(AbstractClientPlayer p) {
+        if (p != Minecraft.getInstance().player) return (ClientState.body(p.getId()) & BodyStatePayload.SHROUD) != 0;
+        if (ClientState.legacyKeys) return ClientState.hand >= 1f;
+        java.util.List<net.chakrajutsu.jutsu.HandSeal> stance = new java.util.ArrayList<>();
+        for (int id : ClientState.stance) if (id >= 0 && id < net.chakrajutsu.jutsu.HandSeal.values().length) stance.add(net.chakrajutsu.jutsu.HandSeal.values()[id]);
+        selfShroud = net.chakrajutsu.chakra.Access.handShroud(ClientState.pointFill[net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal()], selfShroud,
+                net.chakrajutsu.chakra.Access.handShroudOpen(ClientState.control, stance));
+        return selfShroud;
+    }
+
+    /** Яркость покрова на руке от мастерства, 0…1. */
+    static float shroudGlow(AbstractClientPlayer p) {
+        if (p != Minecraft.getInstance().player) return (ClientState.body(p.getId()) >> BodyStatePayload.SHROUD_LEVEL_SHIFT & 3) / 3f;
+        return net.chakrajutsu.chakra.Access.shroudMastery(ClientState.control);
     }
 
     /** Секунды; начинаются заново раз в час, чтобы хватало точности. */
@@ -387,7 +406,8 @@ public final class ShieldAura {
             boolean drowned = whose != null && whose != Minecraft.getInstance().player && MistClient.drowned(p);
             if (drowned) s = 0f;
             mist = whose != null && !drowned && MistClient.inMist(p);
-            boolean palm = whose != null && !drowned && has(whose, BodyStatePayload.HAND) && !FirstPersonBody.drawing;
+            // От первого лица перчатка — на тех руках модели, что видны (ведущую рисует ваниль, HandGlow.onArm), чтобы светились обе (хозяин 24.12).
+        boolean palm = whose != null && !drowned && handCharged(whose);
             boolean fist = mist && has(whose, BodyStatePayload.HAND), legs = mist && (ClientState.legacyKeys || bird()) && has(whose, BodyStatePayload.LEGS);
             float seen = whose == null ? 0f : sensed(whose, Math.sqrt(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.position())));
             int shroudAll = whose == null || drowned || ClientState.legacyKeys ? 0 : ClientState.shroud(whose.getId());
@@ -478,6 +498,7 @@ public final class ShieldAura {
             int hits = p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
             for (int side = -1; side <= 1; side += 2) {
                 if (only != 0 && side != only) continue;
+                if (FirstPersonBody.drawing && !(side > 0 ? m.rightArm : m.leftArm).visible) continue; // от первого лица — только видимые руки модели
                 ps.pushPose();
                 (side > 0 ? m.rightArm : m.leftArm).translateAndRotate(ps);
                 HandGlow.draw(vc, ps, side, slim, seal ? HandAnimation.focusWrist() : folded, whose, side == hits ? p.getAttackAnim(partial) : 0f, false);

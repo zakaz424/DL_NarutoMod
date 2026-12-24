@@ -24,6 +24,8 @@ public record BodyStatePayload(int entityId, int flags) implements CustomPacketP
             FILLING = 1 << 16, HAND = 1 << 17, LEGS = 1 << 18,
             /** Бит 8: чакра в глазах (голова светится для сенсорики). */
             HEAD = 1 << 8,
+            /** Бит 9: горит покров на руке (Access.handShroud); биты 10–11: его яркость от мастерства, 0…3. */
+            SHROUD = 1 << 9, SHROUD_LEVEL_SHIFT = 10,
             /** Биты 25–30: аура чакры, в блоках (Mobility.auraOf) — с какого расстояния его чувствуют вместе с чужим чутьём. */
             AURA_SHIFT = 25, AURA_MASK = 63;
     public static final Type<BodyStatePayload> TYPE = new Type<>(ChakraJutsuMod.id("body_state"));

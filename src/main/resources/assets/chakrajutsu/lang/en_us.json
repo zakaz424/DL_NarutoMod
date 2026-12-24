@@ -26,6 +26,7 @@
   "config.chakrajutsu.aim_short": "Aimed jump and dash reach without Bird (share)",
   "config.chakrajutsu.jump_aim_share": "Aimed Shift jump price, share of the dash",
   "config.chakrajutsu.aim_range": "Jump and dash aim range",
+  "config.chakrajutsu.shroud_hit_most": "Hand shroud: strike bonus for a God of Shinobi",
   "config.chakrajutsu.kunai_mark_far": "Kunai mark range with full chakra in the eyes",
   "config.chakrajutsu.wind_blade_min": "Wind blade: longest at zero control (blocks)",
   "config.chakrajutsu.wind_blade_max": "Wind blade: longest for a God (blocks)",

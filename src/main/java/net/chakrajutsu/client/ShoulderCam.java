@@ -101,13 +101,75 @@ public final class ShoulderCam {
         shownShare = ShoulderView.ease(shownShare, share, dt, SHARE_OUT);
         shownBack = ShoulderView.ease(shownBack, back, dt, BACK_OUT);
         Vec3 camAt = ShoulderView.at(from, look, right, up, side, shownShare, shownBack);
-        // Последняя проверка: от глаз до камеры — ни одного блока (сглаживание не должно завести в стену).
+        // Последняя проверка: от глаз до камеры — ни одного блока (сглаживание не должно завести в стену). Не одним лучом, а и по углам
+        // ближней плоскости при нынешнем угле обзора: на бегу FOV растёт, плоскость шире, и её угол заходил в стену рядом (хозяин 24.12).
         double safe = free(level, entity, from, camAt);
         if (safe < 1.0) camAt = from.add(camAt.subtract(from).scale(safe));
+        camAt = clear(entity, from, camAt, nearCorner());
         ((net.chakrajutsu.mixin.CameraAccess) camera).chakrajutsu$setPosition(camAt);
         return true;
     }
 
+    /** Угол обзора последнего кадра (с бегом, зельями и модами — ViewportEvent.ComputeFov в самом конце). */
+    private static double fov = 70.0;
+
+    @net.neoforged.bus.api.SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    public static void onFov(net.neoforged.neoforge.client.event.ViewportEvent.ComputeFov event) {
+        if (event.usedConfiguredFov()) fov = event.getFOV();
+    }
+
+    /** Ближняя плоскость Minecraft (блоки). */
+    private static final double NEAR = 0.05, CORNER_SPARE = 0.05, BOB_SPARE = 0.1;
+
+    /** Как далеко от камеры угол ближней плоскости при нынешнем FOV и сторонах окна, с запасом. */
+    static double nearCorner() {
+        var w = Minecraft.getInstance().getWindow();
+        // Покачивание камеры при ходьбе (ванильное bobView) сдвигает вид и в третьем лице — до ~0,1 блока на бегу: держим запас и на него.
+        double bob = Minecraft.getInstance().options.bobView().get() ? BOB_SPARE : 0.0;
+        return corner(fov, w.getHeight() > 0 ? (double) w.getWidth() / w.getHeight() : 16.0 / 9.0) + CORNER_SPARE + bob;
+    }
+
+    /** Расстояние от камеры до угла ближней плоскости: fov — вертикальный угол (градусы), aspect — ширина/высота. */
+    static double corner(double fov, double aspect) {
+        double t = Math.tan(Math.toRadians(Math.min(179.0, fov)) / 2.0);
+        return NEAR * Math.sqrt(1.0 + t * t * (1.0 + aspect * aspect));
+    }
+
+    /**
+     * Куб с полустороной r вокруг камеры не должен задевать блоки (в нём углы ближней плоскости): задел — камеру выталкивает из блока
+     * по самой короткой оси, как тело из стены. Вытолкнуло за стену (луч от глаз пересёк блок) — камера подходит к глазам, пока куб не свободен.
+     */
+    static Vec3 clear(net.minecraft.world.entity.Entity e, Vec3 from, Vec3 cam, double r) {
+        Vec3 c = cam;
+        for (int i = 0; i < 4; i++) {
+            Vec3 push = push(e.level(), c, r);
+            if (push == null) break;
+            c = c.add(push);
+        }
+        if (push(e.level(), c, r) == null && free(e.level(), e, from, c) >= 0.999) return c;
+        for (int k = 1; k <= 10; k++) { // ближе к глазам
+            Vec3 q = cam.add(from.subtract(cam).scale(k / 10.0));
+            if (push(e.level(), q, r) == null) return q;
+        }
+        return cam;
+    }
+
+    /** На сколько вытолкнуть куб из блоков (самая короткая ось у самого глубокого пересечения); null — не задевает. */
+    private static Vec3 push(net.minecraft.world.level.Level level, Vec3 c, double r) {
+        net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(c, c).inflate(r);
+        Vec3 best = null;
+        for (net.minecraft.world.phys.shapes.VoxelShape shape : level.getBlockCollisions(null, box))
+            for (net.minecraft.world.phys.AABB b : shape.toAabbs()) {
+                if (!b.intersects(box)) continue;
+                double px = c.x < (b.minX + b.maxX) / 2 ? b.minX - box.maxX : b.maxX - box.minX;
+                double py = c.y < (b.minY + b.maxY) / 2 ? b.minY - box.maxY : b.maxY - box.minY;
+                double pz = c.z < (b.minZ + b.maxZ) / 2 ? b.minZ - box.maxZ : b.maxZ - box.minZ;
+                double ax = Math.abs(px), ay = Math.abs(py), az = Math.abs(pz);
+                Vec3 p = ax <= ay && ax <= az ? new Vec3(px, 0, 0) : ay <= az ? new Vec3(0, py, 0) : new Vec3(0, 0, pz);
+                if (best == null || p.lengthSqr() > best.lengthSqr()) best = p;
+            }
+        return best == null ? null : best.scale(1.0 + 1.0E-3 / Math.max(1.0E-3, best.length()));
+    }
     /** Какая доля пути from → to свободна от блоков с запасом MARGIN (0…1). */
     private static double free(net.minecraft.world.level.BlockGetter level, net.minecraft.world.entity.Entity e, Vec3 from, Vec3 to) {
         double len = to.distanceTo(from);
