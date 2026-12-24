@@ -13,6 +13,8 @@
 - A charged Rat in the stance hides your Snake footprints.
 - Other players see the Boar wedge from the very start of your strike-through dash, not only on the hit.
 - Horse and Tiger together in the stance make running much faster: a little at the usual portion, up to twice as fast with the portion slider all the way up. Tiger or Horse alone run as before. Config horseTigerRunLeast / horseTigerRunMost.
+- With Horse and Tiger a God of Shinobi now runs clearly faster than a Sannin.
+- Foam columns behind you and the highest slide wave now start at 1.32 blocks per tick, reached by running fast with Horse and Tiger.
 - A long flight (launched high into the air) keeps the flight pose until you land; after about 3.5 s it used to switch to walking in mid-air. Others see it too.
 - First person: stuck arrows and bee stingers are no longer drawn on your own body (in third person and for others they stay). Both charged hands now show the palm chakra, not only the leading one.
 - Meditation: the palm chakra sits on the hands folded in the seal, and the chakra of the legs on the crossed legs. Before, the gloves glowed at the hips and the leg chakra sank under the seat (under the water when sitting on it).
@@ -29,6 +31,8 @@
 - Заряженная Крыса в стойке прячет твои следы Змеи.
 - Другие игроки видят клин Кабана с самого начала твоего рывка насквозь, а не только в момент удара.
 - Лошадь и Тигр вместе в стойке сильно ускоряют бег: на обычной порции немного, с выкрученным до конца ползунком порции — до двух раз. Один Тигр или одна Лошадь — как раньше. Конфиг horseTigerRunLeast / horseTigerRunMost.
+- Бог шиноби с Лошадью и Тигром бежит заметно быстрее Санина.
+- Столбы пены за спиной и самая высокая волна слайда появляются с 1,32 блока за тик, их даёт быстрый бег с Лошадью и Тигром.
 - Долгий полёт (запуск высоко в воздух) держит позу полёта до приземления; раньше примерно через 3,5 с она сменялась ходьбой прямо в воздухе. Это видят и другие.
 - От первого лица: застрявшие стрелы и жала пчёл на своём теле больше не рисуются (в третьем лице и у других — остаются). Заряд ладони виден на обеих руках, а не только на ведущей.
 - Медитация: чакра ладоней — на руках, сложенных в печать, чакра ног — на скрещённых ногах. Раньше перчатки светились у бёдер, а чакра ног уходила под сиденье (сидя на воде — под воду).
