@@ -1,14 +1,38 @@
 # Changelog
 
-## 0.9.0.10-alpha (in progress)
+## 0.9.0.10-alpha
 
 **EN**
 - Fewer stutters: the ghost-aim preview (Shift jump, Ctrl dash, kunai) no longer searches every possible arc each tick. It checks at most a fixed number of path steps per tick and does not search again while the player, the view and the chakra stay put. The jump itself on the key press still searches fully, so where you land does not change; only a far target may show a moment later.
 - Walking on a wall or ceiling past an edge where there is no face to turn onto, the character no longer drifts away: sideways over the top of a slab (Ctrl from a ledge grab, then up past the top with Shift held) or up into the sky at a ceiling corner. The "stand at the edge" press pushed into a face that was no longer there. Now the character steps back onto the face, or lets go and falls if there is none nearby.
+- Update the client and the server together: this version adds new network messages.
+- New water from the artist: splashes from steps and running, water walls at speed, a 3–10 block slide wave, a water wall on impact, columns about 10 blocks high at top speed and a wave on a sudden stop. Can be turned off in the mod settings.
+- Chakra flashes when it works: Dog shield where it was hit, Ox shroud, jump push, Boar pierce, Snake footprints on walls and water. Bird makes the eyes glow blue.
+- The wave of a sudden stop on water really pushes those in front of you back (no damage; closer ones harder). Strength in the server config (brakeWavePush).
+- Sliding on water is very fast: much faster than on the ground and keeps its speed longer (config waterSlideMost, waterSlideBoost, waterSlideKeep).
+- A charged Rat in the stance hides your Snake footprints.
+- Other players see the Boar wedge from the very start of your strike-through dash, not only on the hit.
+- Horse and Tiger together in the stance make running much faster: a little at the usual portion, up to twice as fast with the portion slider all the way up. Tiger or Horse alone run as before. Config horseTigerRunLeast / horseTigerRunMost.
+- A long flight (launched high into the air) keeps the flight pose until you land; after about 3.5 s it used to switch to walking in mid-air. Others see it too.
+- First person: stuck arrows and bee stingers are no longer drawn on your own body (in third person and for others they stay). Both charged hands now show the palm chakra, not only the leading one.
+- Meditation: the palm chakra sits on the hands folded in the seal, and the chakra of the legs on the crossed legs. Before, the gloves glowed at the hips and the leg chakra sank under the seat (under the water when sitting on it).
+- Own body on a wall: looking straight at the wall no longer spins the body under the camera, and on the turn from the wall in front (2) to the side wall (4) it no longer jumps or passes through the camera. The body took its turn from the world view angles, which lose the turn when you look straight at the wall; now it uses the camera's own angles on the wall.
 
 **RU**
 - Меньше подвисаний: подсветка призрачного прицела (прыжок Shift, рывок Ctrl, кунай) больше не перебирает каждый тик все возможные дуги. За тик проверяется не больше заданного числа шагов пути, и пока персонаж, взгляд и чакра на месте, поиск не повторяется. Сам прыжок по нажатию ищет полностью, так что куда приземлишься — не меняется; дальняя цель может подсветиться на миг позже.
 - Ходьба по стене и потолку: за краем, где перейти некуда, персонажа больше не уносит — ни вбок над верхом плиты (Ctrl с зацепа за край, потом вверх выше верха с зажатым Shift), ни вверх в небо у угла потолка. «Стою у края» прижимало к грани, которой там уже не было. Теперь персонаж шагает обратно на грань, а если её рядом нет — отпускает и падает.
+- Клиент и сервер обновлять вместе: в этой версии новые сетевые сообщения.
+- Новая вода от художника: брызги от шага и бега, стены воды на скорости, волна слайда 3–10 блоков, стена воды при влёте, столбы около 10 блоков на предельной скорости и волна при резкой остановке. Выключается в настройках мода.
+- Чакра вспыхивает, когда срабатывает: щит Собаки в месте удара, покров Быка, толчок прыжка, удар Кабана насквозь, следы Змеи на стене и воде. У Птицы глаза светятся синим.
+- Волна при резкой остановке на воде и правда отталкивает тех, кто впереди (без урона, ближних сильнее). Сила — в конфиге сервера (brakeWavePush).
+- Слайд по воде очень быстрый: намного быстрее, чем по земле, и дольше держит скорость (конфиг waterSlideMost, waterSlideBoost, waterSlideKeep).
+- Заряженная Крыса в стойке прячет твои следы Змеи.
+- Другие игроки видят клин Кабана с самого начала твоего рывка насквозь, а не только в момент удара.
+- Лошадь и Тигр вместе в стойке сильно ускоряют бег: на обычной порции немного, с выкрученным до конца ползунком порции — до двух раз. Один Тигр или одна Лошадь — как раньше. Конфиг horseTigerRunLeast / horseTigerRunMost.
+- Долгий полёт (запуск высоко в воздух) держит позу полёта до приземления; раньше примерно через 3,5 с она сменялась ходьбой прямо в воздухе. Это видят и другие.
+- От первого лица: застрявшие стрелы и жала пчёл на своём теле больше не рисуются (в третьем лице и у других — остаются). Заряд ладони виден на обеих руках, а не только на ведущей.
+- Медитация: чакра ладоней — на руках, сложенных в печать, чакра ног — на скрещённых ногах. Раньше перчатки светились у бёдер, а чакра ног уходила под сиденье (сидя на воде — под воду).
+- Своё тело на стене: если смотришь прямо в стену, тело под камерой больше не разворачивает, а на переходе со стены перед собой (2) на боковую (4) оно не прыгает и не проходит сквозь камеру. Поворот тела брался из мировых углов взгляда, а они теряют его, когда смотришь прямо в стену; теперь на стене берутся углы самой камеры.
 ## 0.9.0.9-alpha
 
 **EN**
