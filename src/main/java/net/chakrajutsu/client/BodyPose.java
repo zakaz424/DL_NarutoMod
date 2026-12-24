@@ -577,7 +577,12 @@ public final class BodyPose {
             ps.mulPose(f);
             // Тело смотрит по локальному взгляду; сошёл с опоры — углы игрока уже локальные.
             float yaw = p.getYRot(), pitch = p.getXRot();
-            if (b.side >= 0) {
+            if (b.side >= 0 && p == Minecraft.getInstance().player && camActive && Float.isFinite(localYaw)) {
+                // Свой игрок: локальные углы камеры как есть. Пересчёт из мировых терял поворот, когда смотришь в стену (локальный наклон
+                // около 90°): тело под камерой разворачивалось как попало и на переходе 2 → 4 перескакивало (хозяин 24.12, 0.9.0.10).
+                yaw = localYaw;
+                pitch = localPitch;
+            } else if (b.side >= 0) {
                 Vector3f local = new Quaternionf(f).conjugate().transform(dir(yaw, pitch));
                 yaw = yawOf(local);
                 pitch = pitchOf(local);
