@@ -18,6 +18,8 @@ final class ChakraSpots {
     private static final float[][][] AT = {{{0, 0, -6.5f, -3}}, {}, {{4, 0, 3, 0}, {5, 0, 3, 0}}, {{0, -4, -4, 0}, {0, 4, -4, 0}}, {{1, 0, .3f, -1}},
             {{4, 0, 10.5f, 0}, {5, 0, 10.5f, 0}}, {{1, 0, 3, -1}}, {{1, 0, 6, -1}}, {{2, -1, 9, 0}, {3, 1, 9, 0}}, {{0, -2, -3.5f, -4}, {0, 2, -3.5f, -4}},
             {{1, 0, 9, -1}}, {{2, -1, -.5f, 0}, {3, 1, -.5f, 0}}};
+    /** Размер пятен целиком (ядро, ореол, дрожь): хозяин 24.12, 0.9.0.9 — «меньше на 30%». */
+    private static final double SPOT_SCALE = 0.7;
     private static final double[] SIZE = {2.2, 1.7, 2.6, 1.7, 1.8, 2.3, 2.8, 2.4, 2.8, 1.3, 2.8, 2.4};
     /** Слабая сенсорика видит только «заряжен»: ровная дымка по всему телу. */
     private static final float[][] WHOLE = {{0, 0, -4, 0}, {1, 0, 3, 0}, {1, 0, 9, 0}, {2, -1, 2, 0}, {2, -1, 8, 0}, {3, 1, 2, 0}, {3, 1, 8, 0},
@@ -71,7 +73,7 @@ final class ChakraSpots {
         float deep = -p.dot(z);
         if (deep < .15f) return;
         p.mul(dist / deep).sub(mid);
-        double k = PX / cell, cx = p.dot(right) / cell, cy = p.dot(up) / cell;
+        double k = PX / cell * SPOT_SCALE, cx = p.dot(right) / cell, cy = p.dot(up) / cell;
         double r = ((size + 1.4 + .5 * pulse) * tight * (.5 + .6 * q) + shake * q) * k, a = .72 * (.4 + .6 * q) * Math.min(1, q * 6);
         int reach = (int) (r + 3 * k + 2), step = floor(t * 3.5);
         for (int y = floor(cy) - reach; y <= cy + reach; y++) for (int x = floor(cx) - reach; x <= cx + reach; x++) {

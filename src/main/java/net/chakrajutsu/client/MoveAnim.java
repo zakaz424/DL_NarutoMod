@@ -53,6 +53,8 @@ public final class MoveAnim {
     private static final float FLIP_TIME = 0.45f, KICK_TIME = 0.1f;
     /** Наклон по ходу движения: доля угла между вертикалью и скоростью; предел (радианы). */
     private static final float LEAN = 0.62f, LEAN_MAX = 2.1f;
+    /** С такого наклона (радианы) тело от первого лица отодвигают, как при вращении. */
+    private static final float SPIN_LEAN = 0.7f;
     /** На сколько блоков опускается тело в приземлении. */
     private static final float LAND_DROP = 0.4f;
     /** Вокруг чего крутится тело: высота середины роста. */
@@ -412,7 +414,10 @@ public final class MoveAnim {
     /** Тело сейчас крутится (сальто, винт, вращение пятого рывка, кувырок): 1 — да, 0 — нет. От первого лица его тогда отодвигают от камеры. */
     static float spinning(Player p) {
         State s = STATES.get(p.getId());
-        return s == null || Util.getMillis() - s.last > 250 || s.spin == 0f && s.roll == 0f ? 0f : 1f;
+        if (s == null || Util.getMillis() - s.last > 250) return 0f;
+        // 0.9.0.9 (хозяин: «иногда всё равно лезет»): сильный наклон по ходу (нырок, полёт кулаком вперёд) тоже уводит плечи к камере.
+        boolean leans = s.leanX * s.leanX + s.leanZ * s.leanZ > SPIN_LEAN * SPIN_LEAN;
+        return s.spin != 0f || s.roll != 0f || leans ? 1f : 0f;
     }
 
     /** Чья модель сейчас рисуется целиком: руку от первого лица позы не трогают. */

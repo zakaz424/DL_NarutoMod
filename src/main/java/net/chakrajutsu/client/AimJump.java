@@ -70,6 +70,25 @@ final class AimJump {
         return plan != null;
     }
 
+    /**
+     * Прыжок Shift к призрачному прицелу (Змея) в полёте можно прервать рывком в воздухе или к кунаю (хозяин 24.12, 0.9.0.9): раньше управление
+     * возвращалось только на земле. Рывок к цели, к кунаю и отскок по пути не прерываются.
+     */
+    static boolean interruptible() {
+        return plan != null && flying == Kind.JUMP;
+    }
+
+    /** Рывок в воздухе забирает управление у прыжка к прицелу; true — путь был и снят. */
+    static boolean yieldToDash() {
+        return net.chakrajutsu.chakra.AirDashRule.yields(plan != null, flying == Kind.JUMP) && clear();
+    }
+
+    private static boolean clear() {
+        plan = null;
+        rest = 0;
+        return true;
+    }
+
     static void stop() {
         plan = null;
         rest = 0;

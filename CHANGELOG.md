@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.9.0.9-alpha
+
+**EN**
+- A thrown charged kunai shows its chakra sheath again, in flight and stuck, fading over about 10 s. Its brightness was taken from the charge after the kunai had already turned it into speed (zero), so in 0.9.0.8 the sheath faded from nothing.
+- During a Shift jump to the ghost aim you can dash in the air (R) or dash to a kunai (Ctrl + jump): the dash breaks the jump. Before, control came back only on landing. Dashes to a target or a kunai and tempo hops are not interrupted.
+- First person: the body is moved further back while it spins and also while it leans hard (dive, flying fist first); it moves back at once and returns smoothly.
+- Chakra spots seen with Bird are 30% smaller.
+
+**RU**
+- Брошенный заряженный кунай снова показывает покров чакры — в полёте и воткнутым, — он гаснет примерно за 10 с. Яркость бралась из заряда уже после того, как кунай перевёл его в скорость (там 0), поэтому в 0.9.0.8 покров гас «из ничего».
+- Во время прыжка Shift к призрачному прицелу можно сделать рывок в воздухе (R) или рывок к кунаю (Ctrl + прыжок): рывок прерывает прыжок. Раньше управление возвращалось только на земле. Рывки к цели, к кунаю и отскоки темпа не прерываются.
+- От первого лица: тело отодвигается дальше, пока крутится и пока сильно наклонено (нырок, полёт кулаком вперёд); уходит назад сразу, возвращается плавно.
+- Пятна чакры, видимые с Птицей, на 30% меньше.
 ## 0.9.0.8-alpha
 
 **EN**

@@ -69,6 +69,15 @@ public final class HandStrike {
     public static final List<Technique> TECHNIQUES = new ArrayList<>();
 
     /** Меньше этого в руке — удар обычный. Урон за единицу чакры, отбрасывание: база + за единицу. */
+    /**
+     * Покров брошенного куная (0.9.0.9): яркость от заряда до броска. Раньше бралась из CHARGE уже после того, как кунай перевёл заряд в скорость
+     * (там 0), — покров выходил почти нулевым и с плавным угасанием 0.9.0.8 не был виден вовсе. Заряд есть — покров не тоньше GLOW_LEAST.
+     */
+    public static int glowFor(int nature, float charge) {
+        return charge <= 0f ? 0 : net.chakrajutsu.chakra.KunaiGlowPack.pack(nature, Math.max(GLOW_LEAST, Math.min(1f, charge / 6f)), 0f);
+    }
+    public static final float GLOW_LEAST = 0.3f;
+
     public static final float MIN = 1f, DAMAGE_PER_CHAKRA = 0.2f, KNOCKBACK_BASE = 0.3f, KNOCKBACK_PER_CHAKRA = 1f / 40f;
 
     /** Оружие, которое заряжается само: мечи, топоры, булава, кунай, трезубец, лук, арбалет. */
@@ -160,6 +169,7 @@ public final class HandStrike {
         if (st.weapon < MIN || shot.tickCount > 0 || !from(st.weaponStack, shot)) return;
         float k = net.chakrajutsu.chakra.Limbs.controlPower(p.getData(ModAttachments.CHAKRA).controlNow());
         float more = st.weapon * DAMAGE_PER_CHAKRA * k * net.chakrajutsu.ModGameRules.damage(level);
+        float glowCharge = more; // яркость покрова — от заряда до того, как кунай забрал его в скорость
         if (shot instanceof ThrownKunai kunai) {
             kunai.hasten(more);
             more = 0f;
@@ -170,7 +180,7 @@ public final class HandStrike {
                 ? st.weaponNature : StanceEffects.nature(p);
         shot.getPersistentData().putInt(NATURE, nature.ordinal());
         if (shot instanceof net.chakrajutsu.entity.ThrownKunai thrownKunai) // свечение в полёте — на модели летящего куная
-            thrownKunai.setGlow(net.chakrajutsu.chakra.KunaiGlowPack.pack(nature.ordinal(), Math.min(1f, shot.getPersistentData().getFloat(CHARGE) / 6f), 0f));
+            thrownKunai.setGlow(glowFor(nature.ordinal(), glowCharge));
         if (nature == net.chakrajutsu.chakra.Nature.WIND) shot.setDeltaMovement(shot.getDeltaMovement().scale(1f + StanceEffects.WIND_THROW));
         if (shot instanceof ThrownKunai fast) fast.syncLaunch(); // ветер разогнал — клиенту полную скорость
         st.weaponNature = net.chakrajutsu.chakra.Nature.NONE;

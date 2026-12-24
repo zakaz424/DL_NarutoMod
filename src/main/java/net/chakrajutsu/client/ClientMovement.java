@@ -1067,13 +1067,15 @@ public final class ClientMovement {
 
     /** На лету и может рвануть к кунаю: падает, прыгнул или сбежал с края — всё равно. Тратит рывок в воздухе. */
     private static boolean kunaiFree(LocalPlayer p) {
-        return airDashDelay <= 0 && !p.onGround() && !water && !held() && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && !AimJump.active()
+        return airDashDelay <= 0 && !p.onGround() && !water && !held() && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && (!AimJump.active() || AimJump.interruptible())
                 && !TargetDash.active() && !Rhythm.committed() && !Rhythm.holding() && !ClientEvents.claimed() && !KunaiStance.guards(p) && !AirCam.active(p)
                 && !Duel.active() && !ClientState.horror && !ClientState.faint && AirDash.left() > 0 && part() >= Limbs.BOOST_MIN && StanceMove.tiger();
     }
 
     private static boolean airToKunai(LocalPlayer p) {
         if (!kunaiFree(p)) return false;
+        boolean wasAimed = AimJump.interruptible();
+        if (wasAimed) AimJump.stop(); // AimJump.start ниже не начнёт новый путь, пока висит старый
         float used = dashToKunai(p, part(), 1.0);
         if (used < 0) return false;
         AirDash.spend();
@@ -2859,8 +2861,10 @@ public final class ClientMovement {
         if ((magnet || !jumped && chakraRunning(p)) && airToKunai(p)) return;
         boolean down = p.getXRot() > 45f, halt = down && !Rhythm.committed() && (chakraAir || chakraChain)
                 && Math.max(planned.length(), Rhythm.tempo() ? Rhythm.speed() : 0) >= Momentum.FROM;
-        if (airDashDelay > 0 || AimJump.active() || Rhythm.committed() || ClientEvents.claimed() || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
+        if (airDashDelay > 0 || AimJump.active() && !AimJump.interruptible() || Rhythm.committed() || ClientEvents.claimed() || p.onGround() || water || wall || grabSide >= 0 || magnet || (!jumped && chakraRunning(p))) return;
         float legs = part();
+        if (AimJump.interruptible() && (legs < Limbs.BOOST_MIN || !StanceMove.tiger() || AirDash.left() <= 0)) return; // рывка не будет — прыжок к прицелу не трогаем
+        AimJump.yieldToDash();
         if (legs < Limbs.BOOST_MIN || !StanceMove.tiger()) { // рывки R в воздухе — от Тигра; без него только падение вниз без чакры
             if (halt) dryDive(p);
             return;
