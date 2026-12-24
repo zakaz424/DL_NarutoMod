@@ -47,6 +47,8 @@ public abstract class CameraWallMixin {
             vanillaEye = new Vec3(feet.x, feet.y + entity.getEyeHeight(), feet.z);
         }
         Vec3 eye = BodyPose.cameraEye(entity, feet, detached ? vanillaEye : getPosition());
+        if (detached && !reverse && net.chakrajutsu.client.ShoulderCam.place((Camera) (Object) this, level, entity, eye != null && Double.isFinite(eye.x + eye.y + eye.z) ? eye : vanillaEye))
+            return; // из-за плеча (0.9.0.11)
         if (eye == null || !Double.isFinite(eye.x + eye.y + eye.z)) return; // NaN в камере вешает игру (Frustum)
         // Камера никогда не уходит в блоки: путь от безопасной точки (центр тела) к глазам проверяется на столкновение.
         Vec3 safe = entity.getBoundingBox().getCenter();

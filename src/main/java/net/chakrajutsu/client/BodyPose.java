@@ -216,6 +216,13 @@ public final class BodyPose {
         return b == null || b.upright();
     }
 
+    /** Поворот своего тела на стене или потолке; null — стоит на полу. */
+    static Quaternionf selfFrame() {
+        var p = net.minecraft.client.Minecraft.getInstance().player;
+        Blend b = p == null ? null : BLENDS.get(p.getId());
+        return b == null || b.upright() ? null : b.frame();
+    }
+
     static Vector3f selfUp() {
         var p = net.minecraft.client.Minecraft.getInstance().player;
         Blend b = p == null ? null : BLENDS.get(p.getId());

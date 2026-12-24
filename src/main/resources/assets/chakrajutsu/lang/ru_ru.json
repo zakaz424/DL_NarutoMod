@@ -2,6 +2,8 @@
   "config.chakrajutsu.yang_regen_seal": "Восстановление ян от Лошади",
   "config.chakrajutsu.yang_regen_seal_cost": "Лошадь: расход заряда за тик",
   "config.chakrajutsu.first_person_body": "Своё тело от первого лица",
+  "config.chakrajutsu.shoulder_cam": "Вид из-за плеча (F5)",
+  "config.chakrajutsu.shoulder_left": "Из-за левого плеча",
   "config.chakrajutsu.quake_min_fall": "Приземление с Быком: волна с такой высоты",
   "config.chakrajutsu.quake_radius": "Приземление с Быком: наибольший радиус волны",
   "config.chakrajutsu.quake_power": "Приземление с Быком: отброс в центре",

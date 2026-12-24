@@ -126,6 +126,12 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.monkey_hang_cost").defineInRange("monkeyHangCost", 0.2, 0.01, 1.0);
     private static final ModConfigSpec.IntValue KUNAI_GLOW_SECONDS = BUILDER.comment("Seconds a charged kunai keeps its chakra sheath after the throw (in flight and stuck), fading out smoothly. Looks only.")
             .translation("config.chakrajutsu.kunai_glow_seconds").defineInRange("kunaiGlowSeconds", 10, 0, 120);
+    private static final ModConfigSpec.DoubleValue MOB_CHAKRA_PER_HEALTH = BUILDER.comment("Every mob has a little chakra: this much per point of its max health (a novice player has 100).")
+            .translation("config.chakrajutsu.mob_chakra_per_health").defineInRange("mobChakraPerHealth", 1.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue MOB_CHAKRA_MOST = BUILDER.comment("Most chakra an ordinary mob can have (keep it below a novice, 100).")
+            .translation("config.chakrajutsu.mob_chakra_most").defineInRange("mobChakraMost", 40.0, 0.0, 1000.0);
+    private static final ModConfigSpec.DoubleValue BOSS_CHAKRA_MOST = BUILDER.comment("Most chakra a boss (wither, ender dragon, warden, elder guardian, other bosses) can have.")
+            .translation("config.chakrajutsu.boss_chakra_most").defineInRange("bossChakraMost", 250.0, 0.0, 5000.0);
     private static final ModConfigSpec.DoubleValue HORSE_TIGER_RUN_LEAST = BUILDER.comment("Horse and Tiger together in the stance: running is this many times faster at the usual portion (Tiger or Horse alone: as before).")
             .translation("config.chakrajutsu.horse_tiger_run_least").defineInRange("horseTigerRunLeast", 1.15, 1.0, 4.0);
     private static final ModConfigSpec.DoubleValue HORSE_TIGER_RUN_MOST = BUILDER.comment("Horse and Tiger together: how many times faster running gets with the portion slider turned all the way up.")
@@ -173,6 +179,9 @@ public final class ServerConfig {
     public static double fillPaceLeast() { return SPEC.isLoaded() ? FILL_PACE_LEAST.get() : 0.25; }
     public static double fillPaceMost() { return SPEC.isLoaded() ? FILL_PACE_MOST.get() : 2.0; }
     public static int kunaiGlowSeconds() { return SPEC.isLoaded() ? KUNAI_GLOW_SECONDS.get() : 10; }
+    public static double mobChakraPerHealth() { return SPEC.isLoaded() ? MOB_CHAKRA_PER_HEALTH.get() : 1.0; }
+    public static double mobChakraMost() { return SPEC.isLoaded() ? MOB_CHAKRA_MOST.get() : 40.0; }
+    public static double bossChakraMost() { return SPEC.isLoaded() ? BOSS_CHAKRA_MOST.get() : 250.0; }
     public static double horseTigerRunLeast() { return SPEC.isLoaded() ? HORSE_TIGER_RUN_LEAST.get() : 1.15; }
     public static double horseTigerRunMost() { return SPEC.isLoaded() ? HORSE_TIGER_RUN_MOST.get() : 2.0; }
     public static double waterSlideMost() { return SPEC.isLoaded() ? WATER_SLIDE_MOST.get() : 2.0; }
