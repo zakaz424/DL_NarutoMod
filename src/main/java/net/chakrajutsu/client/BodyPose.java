@@ -193,7 +193,11 @@ public final class BodyPose {
             int side = ClientMovement.wallSide();
             // По воде на чакре — тоже бег ниндзя, даже без спринта: тело не раскачивается.
             boolean running = side < 0 ? p.isSprinting() || ClientMovement.onWater() && moving(p, 0.12) : ClientMovement.wallRunning();
-            boolean run = running && ClientState.legs > 1f && HandAnimation.localPose()[0] == 0;
+            // Бег на чакре — от того же, от чего сервер даёт скорость (Mobility): с Лошадью в стойке — её точка, без неё — ноги (0.9.0.14).
+            // Раньше смотрели только на ноги: на стене с Лошадью без заряда ног бег был, а рук назад — нет.
+            boolean fuel = !ClientState.legacyKeys && StanceMove.has(net.chakrajutsu.jutsu.HandSeal.HORSE)
+                    ? StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.HORSE) : ClientState.legs > 1f;
+            boolean run = running && fuel && HandAnimation.localPose()[0] == 0;
             return new int[]{side, run ? 1 : 0};
         }
         int flags = ClientState.body(p.getId());

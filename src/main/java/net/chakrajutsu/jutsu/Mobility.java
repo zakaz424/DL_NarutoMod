@@ -202,6 +202,12 @@ public final class Mobility {
         broadcastBody(p, st);
     }
 
+    /** Чем платит бег на чакре: с Лошадью в стойке — её точкой, без неё — ногами (как и разгон выше; поза бега — от того же, 0.9.0.14). */
+    static float runFuel(ServerPlayer p, CastState st) {
+        boolean horse = !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && StanceServer.stance(p).contains(HandSeal.HORSE);
+        return horse ? st.points[HandSeal.HORSE.ordinal()] : st.legs;
+    }
+
     /** Стойка по умолчанию (один Тигр): R наполняет ноги, Shift + R — туловище, всё как до 0.9. */
     static boolean defaultStance(ServerPlayer p) {
         java.util.List<HandSeal> s = StanceServer.stance(p);
@@ -445,7 +451,7 @@ public final class Mobility {
     }
 
     private static int bodyFlags(ServerPlayer p, CastState st) {
-        return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && st.legs > 1f ? BodyStatePayload.RUN : 0)
+        return (st.wallSide & BodyStatePayload.SIDE_MASK) | ((p.isSprinting() || st.wallRun) && runFuel(p, st) > 1f ? BodyStatePayload.RUN : 0)
                 | ((st.grabSide & 7) << BodyStatePayload.GRAB_SHIFT) | (st.lotus ? BodyStatePayload.LOTUS : 0)
                 | st.move << BodyStatePayload.MOVE_SHIFT | shield(st) << BodyStatePayload.SHIELD_SHIFT
                 | (st.charging || st.infusing || st.handCharging || st.eyesCharging || st.quickLegs > 0f ? BodyStatePayload.FILLING : 0)

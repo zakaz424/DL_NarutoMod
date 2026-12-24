@@ -28,6 +28,9 @@ final class ChakraSpots {
     private static final int W = 96, H = 96;
     private static final float PX = .9375f / 16;
     private static final double[] alpha = new double[W * H];
+    /** Цвет белого ядра пятна и во сколько он слабее остального (0.9.0.14). */
+    private static final int CORE = mix(MID, HOT, .35);
+    private static final double CORE_DIM = 0.67;
     private static final int[] rgb = new int[W * H];
 
     private ChakraSpots() {}
@@ -59,11 +62,13 @@ final class ChakraSpots {
         else for (int s = 0; s < SEALS; s++) if (q[s] > .02f) for (float[] g : AT[s]) spot(parts, g, SIZE[s], q[s], mid, z, right, up, dist, cell, tight, pulse, shake, t);
         // Ближе к камере, чем тело, но на том же месте экрана: пятно не прячется в самом теле.
         float near = Math.max(.3f, 1 - .75f / dist);
+        // Прозрачнее (хозяин 24.12, 0.9.0.14: «я всё-таки гирлянда»): общий множитель из конфига, белое ядро — ещё на треть слабее.
+        double see = bright * ClientConfig.spotAlpha();
         for (int y = 0; y < H; y++) for (int x = 0; x < W; ) {
             int i = y * W + x, from = x++;
             if (alpha[i] <= .02) continue;
             while (x < W && alpha[y * W + x] == alpha[i] && rgb[y * W + x] == rgb[i]) x++;
-            plate(vc, mid, right, up, cell, near, from, x, y, argb(alpha[i] * bright, rgb[i]));
+            plate(vc, mid, right, up, cell, near, from, x, y, argb(alpha[i] * see * (rgb[i] == CORE ? CORE_DIM : 1), rgb[i]));
         }
     }
 
@@ -84,7 +89,7 @@ final class ChakraSpots {
             double b = a * (d < r * .5 ? .72 : d < r ? .5 : d < r + 1.5 * k ? .3 : .14);
             if (b <= alpha[i]) continue;
             alpha[i] = b;
-            rgb[i] = d < r * .5 ? mix(MID, HOT, .35) : d < r ? MID : DEEP;
+            rgb[i] = d < r * .5 ? CORE : d < r ? MID : DEEP;
         }
     }
 

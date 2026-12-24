@@ -18,7 +18,7 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 /**
- * Зрение сужается от скорости: на земле мягко темнеют края экрана, а в прыжках и полёте на чакре сверху и снизу сходятся
+ * Зрение сужается от скорости: в быстром беге, в прыжках и полёте на чакре сверху и снизу сходятся
  * чёрные полосы, как в кино, — чем быстрее, тем толще. От ужаса края краснеют, как у границы мира, и темнеют толчками в такт сердцу. Темноту ужаса даёт ванильный эффект вардена (Mobility.sense), сердце — его же звук.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
@@ -27,7 +27,7 @@ public final class SpeedVignette {
     /** С какой скорости (блоков в тик) края начинают темнеть — быстрее ванильного бега с прыжками — и где предел. */
     private static final float START = 0.45f, FULL = 2.4f;
     /** Предел затемнения краёв от скорости и от ужаса (1 — край чёрный). */
-    private static final float SPEED_MAX = 0.75f, FEAR_MAX = 1f;
+    private static final float FEAR_MAX = 1f;
     /** Дальше стольких блоков за тик — перенос, а не скорость. */
     private static final double TELEPORT = 8;
     /** Тиков между ударами сердца. */
@@ -90,11 +90,12 @@ public final class SpeedVignette {
         if (Minecraft.getInstance().player == null) return;
         float part = Math.min(1f, delta.getRealtimeDeltaTicks());
         boolean flight = ClientMovement.chakraFlight(Minecraft.getInstance().player);
+        // Быстрый бег по земле сужает экран теми же полосами, что прыжки на скорости (хозяин 24.12, 0.9.0.14):
+        // толщина от скорости, края больше не темнеют.
         shown += ((flight ? 0f : strength()) - shown) * 0.25f * part;
-        bars += ((flight ? barSize() : 0f) - bars) * 0.18f * part;
+        bars += ((flight ? barSize() : shown * barSize()) - bars) * 0.18f * part;
         if (bars > 0.002f) bars(g, bars * g.guiHeight());
         fear += ((ClientState.horror ? 1f : 0f) - fear) * 0.2f * part;
-        if (shown > 0.01f) dim(g, SPEED_MAX * shown, 2);
         if (fear > 0.01f) {
             // Удар сердца: края резко сходятся и медленно отпускают.
             float t = (Util.getMillis() - beatAt) / 1000f, pulse = (float) Math.exp(-4f * t);

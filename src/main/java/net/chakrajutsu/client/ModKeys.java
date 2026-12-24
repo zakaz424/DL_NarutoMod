@@ -68,6 +68,10 @@ public final class ModKeys {
         } catch (IOException e) {
             LOGGER.warn("Chakra & Jutsu: keys not read", e);
         }
+        // 0.9.0.14: влив в технику по умолчанию — на R, как заряд точек (хозяин 24.12). Один раз переносим только прежнее
+        // умолчание (мышь 5); клавишу, которую игрок выбрал сам, не трогаем.
+        boolean moved = !saved.containsKey(TECHNIQUE_ON_R);
+        if (moved && "key.mouse.5".equals(saved.get(ClientSetup.CHAKRA_TECHNIQUE.getName()))) saved.remove(ClientSetup.CHAKRA_TECHNIQUE.getName());
         for (KeyMapping k : all()) {
             String v = saved.get(k.getName());
             if (v == null) continue;
@@ -84,8 +88,11 @@ public final class ModKeys {
             }
         }
         KeyMapping.resetMapping();
-        if (fresh) save();
+        if (fresh || moved) save();
     }
+
+    /** Отметка в файле клавиш: перенос клавиши техники на R уже сделан. */
+    static final String TECHNIQUE_ON_R = "moved.technique_on_r";
 
     static void save() {
         List<String> lines = new ArrayList<>();
@@ -95,6 +102,7 @@ public final class ModKeys {
             if (k.getKeyModifier() != KeyModifier.NONE) v += ":" + k.getKeyModifier().name();
             lines.add(k.getName() + "=" + v);
         }
+        lines.add(TECHNIQUE_ON_R + "=1"); // перенос влива в технику с мыши 5 на R уже сделан (0.9.0.14)
         try {
             Files.createDirectories(FILE.getParent());
             Files.write(FILE, lines, StandardCharsets.UTF_8);

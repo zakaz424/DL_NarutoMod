@@ -196,6 +196,32 @@ public final class KunaiVolley {
         return out;
     }
 
+    /** Сколько ближайших мобов проверять для рикошета: дальше RANGE и сверх этого числа не смотрим, чтобы бросок не тормозил. */
+    static final int RICOCHET_MOBS = 16;
+
+    /**
+     * Кого можно достать рикошетом за укрытием (0.9.0.14): игроки и, с тех пор как у мобов есть чакра, мобы — не дальше RANGE,
+     * мобов не больше RICOCHET_MOBS ближайших. Свои клоны и запрещённые отсекает Targeting.valid, своих питомцев — здесь.
+     * Порядок — сначала те, кто ближе к взгляду.
+     */
+    static List<LivingEntity> ricochetTargets(ServerPlayer p, ServerLevel level) {
+        List<LivingEntity> out = new ArrayList<>(level.players());
+        List<net.minecraft.world.entity.Mob> mobs = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(RANGE),
+                m -> m.isAlive() && !(m instanceof net.minecraft.world.entity.OwnableEntity o && p.getUUID().equals(o.getOwnerUUID())));
+        mobs.sort(Comparator.comparingDouble(m -> m.distanceToSqr(p)));
+        out.addAll(mobs.subList(0, Math.min(RICOCHET_MOBS, mobs.size())));
+        out.sort(Comparator.comparingDouble((LivingEntity t) -> t == p ? 2 : -facing(p, t)));
+        return out;
+    }
+
+    /** Санин видит чакру этой цели: у игрока — заряженные ноги, рука или тело в радиусе чутья; у моба — его запас (одно пятно у сердца). */
+    static boolean senses(ServerPlayer p, LivingEntity target) {
+        if (target instanceof Player t) return senses(p, t);
+        CastState st = p.getData(ModAttachments.CAST);
+        if (st.eyes < Mobility.EYES_MIN || net.chakrajutsu.chakra.MobChakra.of(target) <= 0f) return false;
+        return p.distanceTo(target) <= Mobility.senseRadius(st.eyes, p.getData(ModAttachments.CHAKRA).control(), false, true, false);
+    }
+
     /** Санин видит чакру этого игрока: у того заряжены ноги, рука или тело, и он в радиусе чутья. */
     static boolean senses(ServerPlayer p, Player target) {
         CastState st = p.getData(ModAttachments.CAST), them = target.getData(ModAttachments.CAST);
@@ -238,7 +264,7 @@ public final class KunaiVolley {
         near.sort(Comparator.comparingDouble((ServerPlayer t) -> t == p ? 2 : -facing(p, t)));
         // Рикошет: в каждого, чью чакру видно за стеной (впереди), уходит пара — из тех кунаев, что не нужны целям на виду.
         if (sannin && aims) {
-            for (Player t : near) {
+            for (LivingEntity t : ricochetTargets(p, level)) {
                 if (left - marked < 2 || t == p || !t.isAlive() || t.isSpectator() || !Targeting.valid(p, t) || Targeting.sees(p, t) || !senses(p, t)) continue;
                 Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
                 if (to.length() > RANGE || !around && to.normalize().dot(p.getLookAngle()) < Math.cos(Math.toRadians(75))) continue;
@@ -397,7 +423,7 @@ public final class KunaiVolley {
     }
 
     /** Пара для рикошета: первый летит к точке и оттуда — к цели, второй встречает его там и отлетает в сторону. */
-    private static void ThrownKunai_bounce(ServerPlayer p, net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.ItemStack second, Vec3 at, Player t, float speed) {
+    private static void ThrownKunai_bounce(ServerPlayer p, net.minecraft.world.item.ItemStack stack, net.minecraft.world.item.ItemStack second, Vec3 at, LivingEntity t, float speed) {
         Vec3 eye = p.getEyePosition(), to = at.subtract(eye);
         Vec3 side = to.cross(new Vec3(0, 1, 0)).normalize().scale(0.35);
         ThrownKunai lead = shoot(p, stack, to, speed, 0f, true);
@@ -409,7 +435,7 @@ public final class KunaiVolley {
     }
 
     /** Точка, видная и бросающему, и цели: ближайшая по сумме путей. null — такой нет. */
-    private static Vec3 bounce(ServerPlayer p, Player t) {
+    private static Vec3 bounce(ServerPlayer p, LivingEntity t) {
         Vec3 eye = p.getEyePosition(), aim = t.getBoundingBox().getCenter();
         Vec3 best = null;
         double shortest = Double.MAX_VALUE;

@@ -25,6 +25,7 @@
   "config.chakrajutsu.nature_speed": "Lightning in the legs: extra speed",
   "config.chakrajutsu.aim_short": "Aimed jump and dash reach without Bird (share)",
   "config.chakrajutsu.jump_aim_share": "Aimed Shift jump price, share of the dash",
+  "config.chakrajutsu.spot_alpha": "Chakra spots in the body: opacity",
   "config.chakrajutsu.aim_range": "Jump and dash aim range",
   "config.chakrajutsu.shroud_hit_most": "Hand shroud: strike bonus for a God of Shinobi",
   "config.chakrajutsu.kunai_mark_far": "Kunai mark range with full chakra in the eyes",

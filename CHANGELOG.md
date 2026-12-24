@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.9.0.14-alpha
+
+**EN**
+- Fast running now narrows the screen with the same cinema bars as a fast jump, stronger the faster you run. The old darkening of the edges while running is gone.
+- Ice no longer acts like water. Ice over water (ice, packed, blue and frosted) used to be taken for open water: wakes, waves, splashes and foam plumes on ice. Now they only appear on open water; water next to ice works as before. The slide on ice instead of the roll stays as it is.
+- Chakra spots inside the body (seen with the Bird) are half as opaque, and the white core is a third dimmer again. Shapes and colours are unchanged. Client config spotAlpha (0.1–1, default 0.5).
+- Chakra into a technique is on R by default now, the same key as charging the points: with a technique folded, R feeds the technique, otherwise the points. If your technique key was still the old default (mouse button 5), it moves to R once; a key you picked yourself stays.
+- Kunai ricochet behind cover now reaches mobs too, not only players. Same rules: Sannin mastery, Shift held, at least two kunai, the target hidden behind a wall and its chakra visible to you (Bird in the eyes, within sensing range). Your own clones and tamed animals are skipped; at most the 16 nearest mobs within 32 blocks are checked.
+- Running on a wall with the Horse in the stance now shows the arms-back pose. The pose waited for leg chakra, while the run itself is paid from the Horse point, so with the Horse it never came.
+
+**RU**
+- Быстрый бег теперь сужает экран теми же полосами, что быстрый прыжок, тем сильнее, чем быстрее бежишь. Прежнее затемнение краёв на бегу убрано.
+- Лёд больше не ведёт себя как вода. Лёд поверх воды (обычный, плотный, синий и морозный) принимался за открытую воду: след, волны, брызги и столбы пены на льду. Теперь они только на открытой воде; вода рядом со льдом работает как раньше. Слайд на льду вместо кувырка остался как был.
+- Пятна чакры в теле (видны с Птицей) вдвое прозрачнее, а белое ядро — ещё на треть слабее. Форма и цвет те же. Конфиг клиента spotAlpha (0,1–1, по умолчанию 0,5).
+- Влив чакры в технику по умолчанию на R, на той же клавише, что заряд точек: сложена техника — R вливает в неё, иначе в точки. Если клавиша техники у тебя стояла по старому умолчанию (мышь 5), она один раз переедет на R; клавишу, выбранную тобой, мод не трогает.
+- Рикошет куная за укрытие теперь достаёт и мобов, а не только игроков. Правила те же: мастерство Санина, зажатый Shift, минимум два куная, цель за стеной и её чакра видна тебе (Птица в глазах, в радиусе чутья). Свои клоны и прирученные животные не в счёт; проверяются не больше 16 ближайших мобов в 32 блоках.
+- Бег по стене с Лошадью в стойке теперь с позой «руки назад». Поза ждала чакру в ногах, а бег с Лошадью платится из её точки, поэтому с Лошадью позы не было.
 ## 0.9.0.13-alpha
 
 **EN**

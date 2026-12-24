@@ -14,7 +14,9 @@ public final class WaterSurface {
         for (int i = 0; i < 2; i++) {
             BlockPos pos = BlockPos.containing(x, y - 0.2 - i, z);
             FluidState f = level.getFluidState(pos);
-            if (f.is(FluidTags.WATER) && level.getFluidState(pos.above()).isEmpty()) return pos.getY() + f.getHeight(level, pos);
+            // Над водой твёрдый блок (лёд поверх воды, плита, кувшинка) — это не открытая вода: следа, волн и брызг там нет (0.9.0.14).
+            if (f.is(FluidTags.WATER) && level.getFluidState(pos.above()).isEmpty()
+                    && level.getBlockState(pos.above()).getCollisionShape(level, pos.above()).isEmpty()) return pos.getY() + f.getHeight(level, pos);
         }
         return Double.NaN;
     }
