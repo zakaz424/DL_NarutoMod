@@ -115,6 +115,8 @@ public final class EyeGlow {
     }
 
     private static final Map<Integer, Eyes> EYES = new HashMap<>();
+    /** Повороты головы тех, у кого глаза светятся от Птицы (BirdEyes). */
+    private static final Map<Integer, Eyes> BIRDS = new HashMap<>();
 
     public static void set(EyesPayload m) {
         if (m.eyes() == 0) {
@@ -130,6 +132,7 @@ public final class EyeGlow {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         EYES.clear();
+        BIRDS.clear();
     }
 
     @SubscribeEvent
@@ -151,10 +154,12 @@ public final class EyeGlow {
         @Override
         public void render(PoseStack ps, MultiBufferSource buffers, int light, T p, float limbSwing, float limbSwingAmount,
                            float partialTick, float age, float headYaw, float headPitch) {
-            if (EYES.isEmpty() || p.isInvisible() || p.isSpectator() || FirstPersonBody.drawing) return; // свои глаза от первого лица не видны
+            if (p.isInvisible() || p.isSpectator() || FirstPersonBody.drawing) return; // свои глаза от первого лица не видны
             AbstractClientPlayer whose = owner.apply(p);
             Eyes e = whose == null ? null : EYES.get(whose.getId());
-            if (e == null || whose != Minecraft.getInstance().player && MistClient.drowned(p)) return;
+            if (whose == null || whose != Minecraft.getInstance().player && MistClient.drowned(p)) return;
+            double[] bird = e == null ? BirdEyes.of(whose, Util.getMillis() / 1000.0) : null;
+            if (e == null && bird == null) return;
             boolean world = RenderSystem.getProjectionMatrix().m33() == 0f; // иначе — фигурка в инвентаре
             ps.pushPose();
             getParentModel().head.translateAndRotate(ps);
@@ -163,6 +168,14 @@ public final class EyeGlow {
             float dist = world ? head.getTranslation(new Vector3f()).length() : NEAR + 1f;
             if (dist > GONE) return;
             long now = Util.getMillis();
+            if (e == null) {
+                Eyes turned = BIRDS.computeIfAbsent(whose.getId(), k -> new Eyes());
+                if (p == whose && world) turned.turn(now, Mth.rotLerp(partialTick, p.yHeadRotO, p.yHeadRot));
+                Matrix3f axes = new Matrix3f(RenderSystem.getModelViewMatrix()).transpose();
+                if (dist < BirdEyes.GONE) BirdEyes.draw(buffers.getBuffer(TYPES[LIGHT]), head, axes.transform(new Vector3f(1, 0, 0)).normalize(), axes.transform(new Vector3f(0, 1, 0)).normalize(),
+                        bird, now % 3_600_000L / 1000.0, p == whose && world ? turned::past : ago -> 0f);
+                return;
+            }
             if (p == whose && world) e.turn(now, Mth.rotLerp(partialTick, p.yHeadRotO, p.yHeadRot));
             Matrix3f view = new Matrix3f(RenderSystem.getModelViewMatrix()).transpose(); // оси камеры: вправо, вверх, к камере
             Painter painter = new Painter(e.kind, head, view, dist, now % 3_600_000L / 1000f, (now - e.on) / 1000f, (now - e.used) / 1000f,

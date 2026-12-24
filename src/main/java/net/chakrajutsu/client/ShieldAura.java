@@ -139,7 +139,8 @@ public final class ShieldAura {
     }
 
     /** Блоков за тик: отсюда предельная скорость (хлопок и редкие дуги), ниже второй — хлопок снова наготове. */
-    private static final float LIMIT = 3.6f, LIMIT_RESET = 2.6f;
+    static final float LIMIT = 3.6f;
+    private static final float LIMIT_RESET = 2.6f;
 
     /** Сколько секунд он держит предельную скорость (для BodyAura.draw); меньше нуля — не держит. */
     private static double limitSince(LivingEntity p) {
@@ -482,6 +483,12 @@ public final class ShieldAura {
             parts[5].transformPosition(b2.set(0, 12 / 16f, 0));
             feet.set(a2).add(b2).mul(0.5f);
             parts[0].transformPosition(crown.set(0, -8 / 16f, 0));
+            float shudder = bare ? 0f : ChakraFlash.shudder(p.getId());
+            if (shudder != 0f) { // удар по покрову Быка: вздрагивает весь
+                Vector3f left = Minecraft.getInstance().gameRenderer.getMainCamera().getLeftVector();
+                feet.fma(shudder * 0.4f, left);
+                crown.fma(shudder, left);
+            }
             boolean bent = p instanceof AbstractClientPlayer q && (KunaiStance.active(q) || BodyPose.sit(q) > 0f || HandAnimation.poseOf(q)[0] != 0);
             if (far < FAR && !bare) for (int i = 0; i < (bent ? 2 : BOX.length); i++) bodyLight(vc, i, 0.34f * (0.5f + 0.5f * power)); // согнутые руки и ноги рисует не модель
             Vector3f up = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();

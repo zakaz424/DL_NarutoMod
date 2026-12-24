@@ -73,6 +73,7 @@ public final class SpeedStrike {
             p.setSprinting(sprint);
         }
         if (!st.strikeLanded) return;
+        if (level.getGameTime() - st.pierceAt <= 2) ChakraFlashes.pierce(p, e);
         e.knockback(Math.min(KNOCK_MAX, KNOCK_BASE + KNOCK_PER_SPEED * speed), p.getX() - e.getX(), p.getZ() - e.getZ());
         e.hurtMarked = true;
         p.getData(ModAttachments.CHAKRA).trainAgility(AGILITY);

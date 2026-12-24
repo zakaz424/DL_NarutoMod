@@ -777,7 +777,7 @@ public final class Mobility {
             st.boostSoften = (float) Limbs.jumpExtra(taken) + 1.5f;
             st.boostUntil = p.level().getGameTime() + 100;
             train(p, chakra, AGILITY_JUMP);
-            net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
+            ChakraFlashes.push(p, taken, chakra.controlNow());
             return;
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.HORSE_JUMP) { // прыжок одной Лошади: платит её точка (сердце), ноги и Тигр не тратятся
@@ -790,7 +790,7 @@ public final class Mobility {
             st.boostSoften = (float) Limbs.dashDistance(Limbs.BOOST_MIN) + 3f;
             st.boostUntil = p.level().getGameTime() + 100;
             train(p, chakra, AGILITY_JUMP);
-            net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
+            ChakraFlashes.push(p, taken, chakra.controlNow());
             return;
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.SLIDE) {
@@ -840,6 +840,7 @@ public final class Mobility {
         };
         st.boostUntil = p.level().getGameTime() + 100;
         if (kind == net.chakrajutsu.network.MoveBoostPayload.AIR_DASH || kind == net.chakrajutsu.network.MoveBoostPayload.DASH_DOWN && st.grabSide == 0) puff(p);
+        else if (kind == net.chakrajutsu.network.MoveBoostPayload.JUMP) ChakraFlashes.push(p, taken, chakra.controlNow());
         else net.chakrajutsu.effect.Fx.send(p.serverLevel(), ParticleTypes.CLOUD, p.getX(), p.getY() + 0.1, p.getZ(), 6, 0.2, 0.05, 0.2, 0.03);
     }
 
@@ -871,6 +872,7 @@ public final class Mobility {
         event.setNewDamage(event.getNewDamage() - absorb);
         st.torso = Math.max(0f, st.torso - absorb * GUARD_COST);
         StanceEffects.thorns(p, src, absorb); BodyNature.fireShield(p, st, src, absorb);
+        ChakraFlashes.shield(p, src, st.torso, vessel(p.getData(ModAttachments.CHAKRA), StanceServer.stance(p), HandSeal.DOG, Limbs.hold(p.getData(ModAttachments.CHAKRA).controlNow())));
         net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8 + (int) Math.min(20f, absorb * 2f), 0.4, 0.5, 0.4, 0.02);
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.5f, 1.5f);
     }

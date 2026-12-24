@@ -73,6 +73,11 @@ final class TargetDash {
         return target != null && strike;
     }
 
+    /** Летит на цель с ударом Кабана насквозь (ChakraFlash). */
+    static boolean piercing() {
+        return striking() && pierce;
+    }
+
     static boolean latched() {
         return latch;
     }

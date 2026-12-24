@@ -428,6 +428,11 @@ public final class BodyPose {
         return target(p)[0] >= 0;
     }
 
+    /** Сторона стены под ступнями видимого игрока (WallState); меньше нуля — не на стене. */
+    static int side(Player p) {
+        return target(p)[0];
+    }
+
     /** Насколько игрок в позе бега ниндзя (0…1) — для рук в HandAnimation. */
     static float run(Player p) {
         Blend b = BLENDS.get(p.getId());

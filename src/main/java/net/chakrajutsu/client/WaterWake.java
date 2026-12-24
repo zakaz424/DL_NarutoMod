@@ -93,7 +93,7 @@ public final class WaterWake {
             for (Node n : trail) {
                 if (prev != null) for (int side = -1; side <= 1; side += 2) arm(vc, m, prev, n, side, now);
                 float age = now - n.born();
-                if (age < 8f) ring(vc, m, n, age);
+                if (age < 8f && !WaterFx.on()) ring(vc, m, n, age);
                 prev = n;
             }
         }
