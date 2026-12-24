@@ -3,10 +3,10 @@
 ## 0.9.0.10-alpha (in progress)
 
 **EN**
-- Walking on a ceiling: past an edge where there is no face to turn onto (for example at the corner of a slab), the character no longer floats up into the sky. The "stand at the edge" press pushed up into a ceiling that was no longer overhead. Now the character steps back onto the face, or lets go and falls if there is none nearby. The same for walls.
+- Walking on a wall or ceiling past an edge where there is no face to turn onto, the character no longer drifts away: sideways over the top of a slab (Ctrl from a ledge grab, then up past the top with Shift held) or up into the sky at a ceiling corner. The "stand at the edge" press pushed into a face that was no longer there. Now the character steps back onto the face, or lets go and falls if there is none nearby.
 
 **RU**
-- Ходьба по потолку: за краем, где перейти некуда (например, у угла плиты), персонажа больше не уносит в небо. «Стою у края» прижимало вверх к потолку, которого над головой уже не было. Теперь персонаж шагает обратно на грань, а если её рядом нет — отпускает и падает. То же на стенах.
+- Ходьба по стене и потолку: за краем, где перейти некуда, персонажа больше не уносит — ни вбок над верхом плиты (Ctrl с зацепа за край, потом вверх выше верха с зажатым Shift), ни вверх в небо у угла потолка. «Стою у края» прижимало к грани, которой там уже не было. Теперь персонаж шагает обратно на грань, а если её рядом нет — отпускает и падает.
 ## 0.9.0.9-alpha
 
 **EN**
