@@ -468,12 +468,21 @@ public final class Mobility {
     /** Сила (ChakraData.might), с которой аура наибольшая: у новичка около 1. */
     private static final float AURA_MIGHT = 5f;
 
-    /** Чутьё: 16 блоков, Заяц в стойке раздвигает до 64 — наполовину сам, остальное с искусством сенсорики. */
+    /** Чутьё: база растёт с искусством сенсорики (senseBase), Заяц в стойке раздвигает до 64 — наполовину сам, остальное с искусством. */
     public static double senseOf(ServerPlayer p) {
         float hare = Math.min(1f, StanceEffects.power(p, HandSeal.HARE));
-        float art = Math.min(net.chakrajutsu.chakra.Rank.controlScale(p.getData(ModAttachments.CHAKRA).art(net.chakrajutsu.chakra.Art.SENSING)),
-                net.chakrajutsu.chakra.Rank.SANNIN.ordinal()) / net.chakrajutsu.chakra.Rank.SANNIN.ordinal();
-        return SENSE_BASE + (SENSE_MOST - SENSE_BASE) * hare * (0.5f + 0.5f * art);
+        float scale = net.chakrajutsu.chakra.Rank.controlScale(p.getData(ModAttachments.CHAKRA).art(net.chakrajutsu.chakra.Art.SENSING));
+        float art = Math.min(scale, net.chakrajutsu.chakra.Rank.SANNIN.ordinal()) / net.chakrajutsu.chakra.Rank.SANNIN.ordinal();
+        double base = senseBase(scale, net.chakrajutsu.chakra.ServerConfig.senseBaseLeast(), net.chakrajutsu.chakra.ServerConfig.senseBaseMost());
+        return base + (SENSE_MOST - base) * hare * (0.5f + 0.5f * art);
+    }
+
+    /** Доли пути базы чутья от новичка к Богу на метках рангов (0.9.0.17): 16, 18, 21, 24, 28, 32 при настройках по умолчанию. */
+    private static final float[] SENSE_STEPS = {0f, 0.125f, 0.3125f, 0.5f, 0.75f, 1f};
+
+    /** База чутья без Зайца на месте scale шкалы сенсорики: от least у новичка до most у Бога, между метками плавно. */
+    public static double senseBase(float scale, double least, double most) {
+        return least + (most - least) * net.chakrajutsu.chakra.Rank.along(scale, SENSE_STEPS);
     }
 
     /** Аура чакры: 8–48 блоков по силе, каждая проведённая точка стойки прибавляет AURA_POINT, Крыса прячет. */

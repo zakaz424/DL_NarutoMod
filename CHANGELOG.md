@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0.17-alpha
+
+**EN**
+- Chakra sense reaches further with skill in sensing, without the Hare too: 16 blocks for a beginner (as before), then 18 for Genin, 21 Chunin, 24 Jonin, 28 Sannin and 32 for a God of Shinobi, growing smoothly between ranks. The Hare still widens it up to 64. With the Bird, a God sees chakra twice as far, and mobs behind walls up to 16 blocks instead of 8. Server config: senseBaseLeast, senseBaseMost.
+
+**RU**
+- Чутьё чакры растёт с искусством сенсорики и без Зайца: у новичка 16 блоков (как было), у Генина 18, Чунина 21, Джонина 24, Санина 28, у Бога шиноби 32, между рангами плавно. Заяц по-прежнему раздвигает его до 64. С Птицей Бог видит чакру вдвое дальше, а мобов за стенами — до 16 блоков вместо 8. Серверный конфиг: senseBaseLeast, senseBaseMost.
 ## 0.9.0.16-alpha
 
 **EN**

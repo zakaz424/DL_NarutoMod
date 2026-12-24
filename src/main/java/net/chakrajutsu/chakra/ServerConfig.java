@@ -124,6 +124,10 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.fill_pace_most").defineInRange("fillPaceMost", 2.0, 1.0, 10.0);
     private static final ModConfigSpec.DoubleValue MONKEY_HANG_COST = BUILDER.comment("Monkey: share of the usual palm cost while hanging on a wall or ceiling on Shift (1 = as before 0.9.0.7, smaller = hangs longer).")
             .translation("config.chakrajutsu.monkey_hang_cost").defineInRange("monkeyHangCost", 0.2, 0.01, 1.0);
+    private static final ModConfigSpec.DoubleValue SENSE_BASE_LEAST = BUILDER.comment("Chakra sense range without the Hare, for a beginner in sensing (blocks).")
+            .translation("config.chakrajutsu.sense_base_least").defineInRange("senseBaseLeast", 16.0, 4.0, 64.0);
+    private static final ModConfigSpec.DoubleValue SENSE_BASE_MOST = BUILDER.comment("Chakra sense range without the Hare, for a God of Shinobi in sensing (blocks); grows smoothly through the ranks. The Hare still widens it up to 64.")
+            .translation("config.chakrajutsu.sense_base_most").defineInRange("senseBaseMost", 32.0, 4.0, 64.0);
     private static final ModConfigSpec.DoubleValue SHROUD_HIT_MOST = BUILDER.comment("Hand shroud: how much stronger the chakra part of a bare-hand strike is while the shroud is lit, for a God of Shinobi (0.25 = +25%); grows smoothly with control from Genin.")
             .translation("config.chakrajutsu.shroud_hit_most").defineInRange("shroudHitMost", 0.25, 0.0, 2.0);
     private static final ModConfigSpec.IntValue KUNAI_GLOW_SECONDS = BUILDER.comment("Seconds a charged kunai keeps its chakra sheath after the throw (in flight and stuck), fading out smoothly. Looks only.")
@@ -193,6 +197,8 @@ public final class ServerConfig {
     public static double slideJumpHigher() { return SPEC.isLoaded() ? SLIDE_JUMP_HIGHER.get() : 0.25; }
     public static double slideJumpFarther() { return SPEC.isLoaded() ? SLIDE_JUMP_FARTHER.get() : 0.35; }
     public static int slideJumpTicks() { return SPEC.isLoaded() ? SLIDE_JUMP_TICKS.get() : 6; }
+    public static double senseBaseLeast() { return SPEC.isLoaded() ? SENSE_BASE_LEAST.get() : 16.0; }
+    public static double senseBaseMost() { return SPEC.isLoaded() ? SENSE_BASE_MOST.get() : 32.0; }
     public static float shroudHitMost() { return SPEC.isLoaded() ? (float) (double) SHROUD_HIT_MOST.get() : 0.25f; }
     public static float monkeyHangCost() { return SPEC.isLoaded() ? (float) (double) MONKEY_HANG_COST.get() : 0.2f; }
     public static float wallTurnAngle() { return SPEC.isLoaded() ? (float) (double) WALL_TURN_ANGLE.get() : 60f; }

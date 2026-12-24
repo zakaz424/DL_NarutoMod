@@ -28,6 +28,8 @@
   "config.chakrajutsu.spot_wall_alpha": "Пятна чакры сквозь стены: непрозрачность",
   "config.chakrajutsu.spot_alpha": "Пятна чакры в теле: непрозрачность",
   "config.chakrajutsu.aim_range": "Дальность прицела прыжка и рывка",
+  "config.chakrajutsu.sense_base_least": "Чутьё новичка",
+  "config.chakrajutsu.sense_base_most": "Чутьё Бога шиноби",
   "config.chakrajutsu.shroud_hit_most": "Покров руки: прибавка к удару у Бога шиноби",
   "config.chakrajutsu.kunai_mark_far": "Дальность метки куная при полных глазах",
   "config.chakrajutsu.wind_blade_min": "Клинок ветра: длина при нулевом контроле (блоки)",

@@ -28,6 +28,8 @@
   "config.chakrajutsu.spot_wall_alpha": "Chakra spots through walls: opacity",
   "config.chakrajutsu.spot_alpha": "Chakra spots in the body: opacity",
   "config.chakrajutsu.aim_range": "Jump and dash aim range",
+  "config.chakrajutsu.sense_base_least": "Sense range of a beginner",
+  "config.chakrajutsu.sense_base_most": "Sense range of a God of Shinobi",
   "config.chakrajutsu.shroud_hit_most": "Hand shroud: strike bonus for a God of Shinobi",
   "config.chakrajutsu.kunai_mark_far": "Kunai mark range with full chakra in the eyes",
   "config.chakrajutsu.wind_blade_min": "Wind blade: longest at zero control (blocks)",
