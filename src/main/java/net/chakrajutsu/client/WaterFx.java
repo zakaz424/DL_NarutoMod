@@ -224,6 +224,9 @@ public final class WaterFx {
             for (WaterShapes.Plume q : WaterShapes.surge(p.getX(), k.surf, p.getZ(), bx, bz, ++k.count + p.getId()))
                 if (WaterSurface.at(level, q.x(), k.surf + 0.1, q.z()) == k.surf) add(q, t); // по суше волна не идёт
             sound(level, p.getX() + bx * 4, k.surf, p.getZ() + bz * 4, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, 1.6f, 0.5f);
+            // Своя остановка: волна и правда отталкивает тех, кто впереди (сервер, BrakeWave; 0.9.0.10).
+            if (p == Minecraft.getInstance().player) net.neoforged.neoforge.network.PacketDistributor.sendToServer(
+                    new net.chakrajutsu.network.MoveBoostPayload(net.chakrajutsu.network.MoveBoostPayload.BRAKE_WAVE, (float) Math.atan2(bz, bx)));
         }
     }
 

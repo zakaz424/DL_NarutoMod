@@ -740,6 +740,14 @@ public final class Mobility {
             st.pierceAt = p.level().getGameTime();
             return;
         }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.BRAKE_WAVE) {
+            ChakraFlashes.brakeWave(p, used);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.BOAR_RUSH) {
+            ChakraFlashes.wedge(p, used);
+            return;
+        }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.KUNAI_FLIGHT) {
             // Рывок к кунаю (хозяин 23.12, 0.9.0.7): урона от падения не бывает — ни с земли, ни со стены, ни при прилёте ниже.
             p.resetFallDistance();

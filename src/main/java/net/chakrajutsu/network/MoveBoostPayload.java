@@ -37,7 +37,11 @@ public record MoveBoostPayload(int kind, float used) implements CustomPacketPayl
             /** Рывок к кунаю по рассчитанному пути: ни в полёте, ни при прилёте падение не ранит; used — тики пути. */
             KUNAI_FLIGHT = 18,
             /** Удар насквозь с Кабаном: следующий удар с налёта (StrikePayload) — его, не глаз. */
-            BOAR_PIERCE = 19;
+            BOAR_PIERCE = 19,
+            /** Резко встал на воде на предельной скорости: волна отталкивает тех, кто впереди (BrakeWave); used — направление бега, угол atan2(z, x). */
+            BRAKE_WAVE = 20,
+            /** Начал удар насквозь с Кабаном: клин перед плечом видят и другие (FlashPayload.WEDGE); used — тики рывка. */
+            BOAR_RUSH = 21;
     public static final Type<MoveBoostPayload> TYPE = new Type<>(ChakraJutsuMod.id("move_boost"));
     public static final StreamCodec<ByteBuf, MoveBoostPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MoveBoostPayload::kind,

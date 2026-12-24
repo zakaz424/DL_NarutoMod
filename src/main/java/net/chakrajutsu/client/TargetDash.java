@@ -343,6 +343,8 @@ final class TargetDash {
     static void strike(LocalPlayer p, LivingEntity e) {
         quiet = false;
         pierce = boar();
+        if (pierce) net.neoforged.neoforge.network.PacketDistributor.sendToServer(new net.chakrajutsu.network.MoveBoostPayload(net.chakrajutsu.network.MoveBoostPayload.BOAR_RUSH,
+                (float) Math.min(30, Math.ceil(p.distanceTo(e) / Math.max(0.3, Math.max(p.getDeltaMovement().length(), Rhythm.speed()))) + 4)));
         bounce = Rhythm.tempo() || !paid;
         double own = Math.max(p.getDeltaMovement().length(), Rhythm.speed());
         if (paid) own = Math.max(own, ClientMovement.strikeDash(p, preyLength));

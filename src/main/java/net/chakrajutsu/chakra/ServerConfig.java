@@ -126,6 +126,14 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.monkey_hang_cost").defineInRange("monkeyHangCost", 0.2, 0.01, 1.0);
     private static final ModConfigSpec.IntValue KUNAI_GLOW_SECONDS = BUILDER.comment("Seconds a charged kunai keeps its chakra sheath after the throw (in flight and stuck), fading out smoothly. Looks only.")
             .translation("config.chakrajutsu.kunai_glow_seconds").defineInRange("kunaiGlowSeconds", 10, 0, 120);
+    private static final ModConfigSpec.DoubleValue WATER_SLIDE_MOST = BUILDER.comment("Slide on water: top speed in blocks per tick (a slide on land stops at 1.0). The wave behind it grows with speed.")
+            .translation("config.chakrajutsu.water_slide_most").defineInRange("waterSlideMost", 2.0, 0.5, 4.0);
+    private static final ModConfigSpec.DoubleValue WATER_SLIDE_BOOST = BUILDER.comment("Slide on water: the speed you land or run onto the water with is multiplied by this (a slide on land: 1.25).")
+            .translation("config.chakrajutsu.water_slide_boost").defineInRange("waterSlideBoost", 2.2, 1.0, 5.0);
+    private static final ModConfigSpec.DoubleValue WATER_SLIDE_KEEP = BUILDER.comment("Slide on water: share of speed kept each tick (a slide on land: 0.95). Higher = slides farther.")
+            .translation("config.chakrajutsu.water_slide_keep").defineInRange("waterSlideKeep", 0.97, 0.8, 0.995);
+    private static final ModConfigSpec.DoubleValue BRAKE_WAVE_PUSH = BUILDER.comment("Sudden stop on water at top speed: how hard the wave pushes those ahead of you (blocks per tick, no damage). 0 = looks only.")
+            .translation("config.chakrajutsu.brake_wave_push").defineInRange("brakeWavePush", 1.4, 0.0, 4.0);
     private static final ModConfigSpec.DoubleValue SLIDE_JUMP_HIGHER = BUILDER.comment("Jump out of a slide (during it and slideJumpTicks after): how much higher than a plain jump (0.25 = +25% height).")
             .translation("config.chakrajutsu.slide_jump_higher").defineInRange("slideJumpHigher", 0.25, 0.0, 2.0);
     private static final ModConfigSpec.DoubleValue SLIDE_JUMP_FARTHER = BUILDER.comment("Jump out of a slide: how much more forward speed it keeps (0.35 = +35%); never faster than the slide itself can go.")
@@ -161,6 +169,10 @@ public final class ServerConfig {
     public static double fillPaceLeast() { return SPEC.isLoaded() ? FILL_PACE_LEAST.get() : 0.25; }
     public static double fillPaceMost() { return SPEC.isLoaded() ? FILL_PACE_MOST.get() : 2.0; }
     public static int kunaiGlowSeconds() { return SPEC.isLoaded() ? KUNAI_GLOW_SECONDS.get() : 10; }
+    public static double waterSlideMost() { return SPEC.isLoaded() ? WATER_SLIDE_MOST.get() : 2.0; }
+    public static double waterSlideBoost() { return SPEC.isLoaded() ? WATER_SLIDE_BOOST.get() : 2.2; }
+    public static double waterSlideKeep() { return SPEC.isLoaded() ? WATER_SLIDE_KEEP.get() : 0.97; }
+    public static double brakeWavePush() { return SPEC.isLoaded() ? BRAKE_WAVE_PUSH.get() : 1.4; }
     public static double slideJumpHigher() { return SPEC.isLoaded() ? SLIDE_JUMP_HIGHER.get() : 0.25; }
     public static double slideJumpFarther() { return SPEC.isLoaded() ? SLIDE_JUMP_FARTHER.get() : 0.35; }
     public static int slideJumpTicks() { return SPEC.isLoaded() ? SLIDE_JUMP_TICKS.get() : 6; }

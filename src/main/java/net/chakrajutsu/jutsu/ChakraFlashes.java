@@ -61,6 +61,45 @@ public final class ChakraFlashes {
         send(p, FlashPayload.PUSH, ground ? hit.getLocation() : p.position(), ground ? new Vec3(0, 1, 0) : Vec3.ZERO, Math.min(1f, 0.15f + 0.85f * taken / Limbs.capacity(control)));
     }
 
+    private static final java.util.Map<java.util.UUID, Long> WAVED = new java.util.HashMap<>();
+
+    /**
+     * Резкая остановка на воде на предельной скорости (клиент видит её первым, WaterFx): волна отталкивает тех, кто впереди, без урона.
+     * Только у воды и не чаще BrakeWave.COOLDOWN тиков.
+     */
+    static void brakeWave(ServerPlayer p, float angle) {
+        double push = net.chakrajutsu.chakra.ServerConfig.brakeWavePush();
+        long now = p.level().getGameTime();
+        Long last = WAVED.get(p.getUUID());
+        if (push <= 0 || last != null && now - last < net.chakrajutsu.chakra.BrakeWave.COOLDOWN || !nearWater(p)) return;
+        WAVED.put(p.getUUID(), now);
+        double dx = Math.cos(angle), dz = Math.sin(angle);
+        Vec3 from = p.position();
+        var box = p.getBoundingBox().inflate(net.chakrajutsu.chakra.BrakeWave.REACH, net.chakrajutsu.chakra.BrakeWave.HIGH, net.chakrajutsu.chakra.BrakeWave.REACH);
+        for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, box, e -> e != p && e.isAlive() && !e.isSpectator())) {
+            double ahead = net.chakrajutsu.chakra.BrakeWave.along(from, dx, dz, e.position());
+            if (ahead < 0) continue;
+            Vec3 kick = net.chakrajutsu.chakra.BrakeWave.push(ahead, dx, dz, push).scale(1 - e.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE));
+            e.setDeltaMovement(e.getDeltaMovement().add(kick));
+            e.hurtMarked = true;
+        }
+    }
+
+    private static boolean nearWater(ServerPlayer p) {
+        for (int dy = 0; dy >= -2; dy--) {
+            net.minecraft.core.BlockPos at = net.minecraft.core.BlockPos.containing(p.getX(), p.getY() - 0.2 + dy, p.getZ());
+            if (p.level().getFluidState(at).is(net.minecraft.tags.FluidTags.WATER)) return true;
+        }
+        return false;
+    }
+
+    /** Полетел с Кабаном на удар насквозь: клин видят и другие (до удара его видел только сам игрок). */
+    static void wedge(ServerPlayer p, float ticks) {
+        Vec3 v = p.getLookAngle();
+        PacketDistributor.sendToPlayersTrackingEntity(p, new FlashPayload(FlashPayload.WEDGE, p.getId(), p.getX(), p.getY(), p.getZ(), (float) v.x, (float) v.y, (float) v.z,
+                Math.max(0.1f, Math.min(1.5f, ticks / 20f))));
+    }
+
     /** Удар Кабана насквозь попал. */
     static void pierce(ServerPlayer p, LivingEntity target) {
         Vec3 to = target.position().subtract(p.position()), c = target.position().add(0, target.getBbHeight() * 0.55, 0);

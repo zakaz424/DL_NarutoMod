@@ -35,6 +35,7 @@ public final class ChakraFlash {
                 case FlashPayload.SHIELD -> ChakraShapes.SHIELD;
                 case FlashPayload.OX -> ChakraShapes.OX;
                 case FlashPayload.PUSH -> ChakraShapes.PUSH;
+                case FlashPayload.WEDGE -> f.power();
                 default -> ChakraShapes.PIERCE;
             };
         }
@@ -58,6 +59,7 @@ public final class ChakraFlash {
     }
 
     public static void add(FlashPayload f) {
+        if (f.kind() == FlashPayload.PIERCE) FLASHES.removeIf(l -> l.f.kind() == FlashPayload.WEDGE && l.f.entityId() == f.entityId()); // долетел — клин сменяет удар
         if (FLASHES.size() >= MOST) FLASHES.pollFirst();
         FLASHES.addLast(new Live(f, now(), ++count % 1000));
     }
@@ -76,9 +78,9 @@ public final class ChakraFlash {
         return (float) s;
     }
 
-    /** Кто не оставляет следов. Печать Крысы прячет их (решено 24.12), но о чужой Крысе клиент пока не знает: это — за механикой. */
+    /** Кто не оставляет следов: невидимый, наблюдатель и тот, у кого в стойке заряжена Крыса (0.9.0.10; заряды чужой стойки приходят в ShroudPayload). */
     private static boolean hidden(AbstractClientPlayer p) {
-        return p.isInvisible() || p.isSpectator();
+        return p.isInvisible() || p.isSpectator() || net.chakrajutsu.jutsu.BodyNature.charged(ClientState.points(p.getId()), net.chakrajutsu.jutsu.HandSeal.RAT);
     }
 
     @SubscribeEvent
@@ -173,6 +175,14 @@ public final class ChakraFlash {
                 if (c.length() > RANGE) return;
                 ChakraShapes.pierce(pen, c, to, own ? 0.3 : 2.4, 3.4, a, l.seed);
                 if (e != null && !own && a < 0.25) wedge(pen, e, to, 1 - a / 0.25, a, partial);
+            }
+            case FlashPayload.WEDGE -> { // чужой рывок с Кабаном: клин виден с начала подлёта (0.9.0.10)
+                if (e == null || e == mc.player) return;
+                Vec3 at = e.getPosition(partial);
+                if (pen.at(at.x, at.y, at.z).length() > RANGE) return;
+                Vector3f way = new Vector3f((float) (e.getX() - e.xo), (float) (e.getY() - e.yo), (float) (e.getZ() - e.zo));
+                if (way.length() < 0.05f) way = to;
+                wedge(pen, e, way, 1 - 0.5 * a / Math.max(0.1, f.power()), a, partial);
             }
             default -> {}
         }

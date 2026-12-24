@@ -148,6 +148,11 @@ public final class BodyNature {
         return 0;
     }
 
+    /** Заряжена ли печать s в упаковке points (см. points ниже): например, Крыса прячет следы Змеи (client.ChakraFlash). */
+    public static boolean charged(int points, HandSeal s) {
+        return (points >>> s.ordinal() * 2 & 3) != 0;
+    }
+
     /** Заряд каждой печати стойки для Птицы (client.ChakraSpots): по 2 бита по порядку HandSeal, 0 — пусто, 3 — полная. */
     static int points(CastState st, List<HandSeal> stance, ChakraData chakra) {
         int v = 0;

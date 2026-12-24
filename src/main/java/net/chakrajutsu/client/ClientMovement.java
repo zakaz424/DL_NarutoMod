@@ -2514,7 +2514,7 @@ public final class ClientMovement {
         Vec3 flat = new Vec3(planned.x, 0, planned.z);
         double speed = Math.max(flat.length(), ROLL_SPEED);
         slideDir = flat.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, p.getYRot()) : flat.normalize();
-        slideSpeed = Math.min(SLIDE_MOST, speed * SLIDE_BOOST);
+        slideSpeed = Math.min(net.chakrajutsu.chakra.ServerConfig.waterSlideMost(), speed * net.chakrajutsu.chakra.ServerConfig.waterSlideBoost()); // по воде — очень быстро (0.9.0.10)
         slideLeft = SLIDE_TIME;
         p.resetFallDistance();
         Momentum.stop();
@@ -2550,7 +2550,7 @@ public final class ClientMovement {
         if (slideLeft > 0) {
             boolean roof = !p.level().noCollision(p, p.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(p.position()).deflate(0.01));
             slideLeft--;
-            slideSpeed *= roof ? SLIDE_ROOF_KEEP : SLIDE_KEEP;
+            slideSpeed *= roof ? SLIDE_ROOF_KEEP : water ? net.chakrajutsu.chakra.ServerConfig.waterSlideKeep() : SLIDE_KEEP;
             if (roof && slideLeft == 0) slideLeft = 1;
             if (p.horizontalCollision || !p.onGround() && !water && !roof || slideSpeed < SLIDE_END || p.isInWater() || held() || ClientState.faint) slideLeft = 0;
             if (slideLeft > 0) {
@@ -2564,7 +2564,9 @@ public final class ClientMovement {
                 || AimJump.active() || TargetDash.active() || ClientState.faint || ClientState.horror) return;
         Vec3 flat = new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo);
         slideDir = flat.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, p.getYRot()) : flat.normalize();
-        slideSpeed = Math.min(SLIDE_MOST, Math.max(strode, Momentum.active() ? planned.horizontalDistance() : 0) * SLIDE_BOOST);
+        double base = Math.max(strode, Momentum.active() ? planned.horizontalDistance() : 0);
+        slideSpeed = water ? Math.min(net.chakrajutsu.chakra.ServerConfig.waterSlideMost(), base * net.chakrajutsu.chakra.ServerConfig.waterSlideBoost())
+                : Math.min(SLIDE_MOST, base * SLIDE_BOOST);
         slideLeft = SLIDE_TIME;
         Momentum.stop();
         MoveAnim.play(MoveAnim.SLIDE);
