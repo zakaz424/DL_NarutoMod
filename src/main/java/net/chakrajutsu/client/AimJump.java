@@ -256,7 +256,7 @@ final class AimJump {
         able &= StanceMove.tiger(); // на блок и к кунаю — от Тигра
         if (!able || plan != null) near = null;
         else if (p.tickCount % 2 == 0) {
-            Plan found = find(p, Kind.KUNAI, legs, reach, speed);
+            Plan found = findLimited(p, Kind.KUNAI, legs, reach, speed);
             near = found == null ? null : found.kunai;
         }
     }
@@ -375,6 +375,7 @@ final class AimJump {
 
     private static boolean free(LocalPlayer p, List<Vec3> path) {
         for (int i = 1; i < path.size(); i++) {
+            if (--budget < 0) return false; // подсветка: проверок на тик не больше PREVIEW_BUDGET
             Vec3 move = path.get(i).subtract(path.get(i - 1));
             AABB box = body(p, path.get(i - 1)).move(0, 0.001, 0);
             if (Entity.collideBoundingBox(p, move, box, p.level(), List.of()).distanceToSqr(move) > 1.0E-4) return false;
@@ -382,16 +383,55 @@ final class AimJump {
         return true;
     }
 
+    /**
+     * Сколько шагов пути проверить на столкновения за тик ради подсветки (0.9.0.10). Поиск перебирает до 17 лучей, высоты дуги и её виды,
+     * и без цели под прицелом (блоки есть, пути нет) это доходило до сотен тысяч проверок за тик — игра подвисала (снимки потоков 24.12).
+     * Сам прыжок по нажатию (start) ищет без предела, поэтому подсветка может только не показать дальнюю цель, а прыжок не меняется.
+     */
+    static final int PREVIEW_BUDGET = 3000;
+    private static int budget = Integer.MAX_VALUE;
+    /** Тот же игрок, взгляд, чакра и дальность, что в прошлый раз: подсветку не ищут заново, но не реже чем раз в REFRESH тиков. */
+    private record Key(Kind kind, long x, long y, long z, int yaw, int pitch, int legs, int reach, int speed, int sight) {}
+    private static Key lastKey;
+    private static int sinceSearch;
+    static final int REFRESH = 10;
+
+    private static Key key(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
+        return new Key(kind, Math.round(p.getX() * 20), Math.round(p.getY() * 20), Math.round(p.getZ() * 20), Math.round(p.getYRot() * 2), Math.round(p.getXRot() * 2),
+                Math.round(legs * 20), (int) Math.round(reach * 20), (int) Math.round(speed * 100), (int) Math.round(sight() * 20));
+    }
+
+    /** Поиск для подсветки: с пределом проверок. */
+    private static Plan findLimited(LocalPlayer p, Kind kind, float legs, double reach, double speed) {
+        budget = PREVIEW_BUDGET;
+        try {
+            return find(p, kind, legs, reach, speed);
+        } finally {
+            budget = Integer.MAX_VALUE;
+        }
+    }
+
     /** Цель подсвечена, пока зажат Shift или Ctrl на земле и чакры хватает, в окне ритма и в самом полёте. */
     static void preview(LocalPlayer p, boolean ready, Kind kind, float legs, double reach, double speed) {
         if (rest > 0) rest--;
         if (plan != null) shown = plan;
-        else if (!ready) shown = null;
-        else {
-            shown = find(p, kind, legs, reach, speed);
+        else if (!ready) {
+            shown = null;
+            lastKey = null;
+        } else {
+            Key key = key(p, kind, legs, reach, speed);
+            if (key.equals(lastKey) && ++sinceSearch < REFRESH) return; // ничего не сдвинулось — прошлый ответ в силе
+            lastKey = key;
+            sinceSearch = 0;
+            shown = findLimited(p, kind, legs, reach, speed);
             if (shown != null) {
-                List<Vec3> path = astray(p, shown, kind, legs).path;
-                goal = shown.kunai != null ? KunaiSpots.center(shown.kunai) : path.get(path.size() - 1); // рывок к кунаю — прицел на самом кунае
+                budget = PREVIEW_BUDGET;
+                try {
+                    List<Vec3> path = astray(p, shown, kind, legs).path;
+                    goal = shown.kunai != null ? KunaiSpots.center(shown.kunai) : path.get(path.size() - 1); // рывок к кунаю — прицел на самом кунае
+                } finally {
+                    budget = Integer.MAX_VALUE;
+                }
             }
         }
     }
