@@ -97,6 +97,7 @@ public final class SoloSeals {
             case RAM -> true;
             case HORSE -> true;
             case OX -> true;
+            case DOG -> true;
             // has+
             default -> false;
         };
@@ -145,6 +146,17 @@ public final class SoloSeals {
                 p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1f, 0.6f);
                 yield 0;
             }
+            case DOG -> {
+                double r = ServerConfig.soloDogRadius();
+                for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, p.getBoundingBox().inflate(r), e -> e != p && e.isAlive() && !e.isSpectator() && e.distanceToSqr(p) <= r * r)) {
+                    double dx = p.getX() - e.getX(), dz = p.getZ() - e.getZ();
+                    if (dx * dx + dz * dz < 1.0E-4) dx = 0.01;
+                    e.knockback(ServerConfig.soloDogKnock(), dx, dz);
+                }
+                net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 40, r * 0.5, 0.5, r * 0.5, 0.15);
+                p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1f, 1.3f);
+                yield 0;
+            }
             // apply+
             default -> -1;
         };
@@ -188,6 +200,7 @@ public final class SoloSeals {
             p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 1f, 0.8f);
             return;
         }
+        if (p.level().getGameTime() < a.until[HandSeal.DOG.ordinal()]) event.setAmount(event.getAmount() * (1f - ServerConfig.soloDogGuard())); // вспышка щита Собаки
         // hurt+
     }
 
