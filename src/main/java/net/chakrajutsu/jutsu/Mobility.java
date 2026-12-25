@@ -239,7 +239,8 @@ public final class Mobility {
             // R на Обезьяне наполняет только ладонь, даже с оружием в руке (хозяин 23.12): оружие — только ПКМ на Обезьяне в колесе.
             net.minecraft.world.item.ItemStack weapon = net.minecraft.world.item.ItemStack.EMPTY;
             float room = net.chakrajutsu.chakra.Stance.capacity(chakra, stance, s) - (weapon.isEmpty() ? net.chakrajutsu.chakra.Stance.charge(st, s) : st.weapon);
-            float cost = net.chakrajutsu.chakra.Stance.cost(s);
+            // Покровы дороже (Costs.shroud): Бык и ладонь Обезьяны (из неё перчатка).
+            float cost = net.chakrajutsu.chakra.Stance.cost(s) * (s == HandSeal.OX || s == HandSeal.MONKEY ? net.chakrajutsu.chakra.Costs.shroud(chakra) : 1f);
             float got = chakra.drainChakra(Math.max(0f, Math.min(r * (s == HandSeal.MONKEY ? Taijutsu.armFill(st) : 1f), room)) * cost, net.chakrajutsu.chakra.YinYang.STANCE) / cost;
             if (weapon.isEmpty()) net.chakrajutsu.chakra.Stance.add(st, s, got);
             if (got > 0f) BodyNature.poured(p, st, s); // точка берёт стихию, выбранную на Alt
@@ -342,7 +343,9 @@ public final class Mobility {
                     * Taijutsu.armFill(st);
             // Заряжаешь кунай (оружие) — чакра сперва перетекает в него из ладони, ладонь пустеет (хозяин 23.12, 0.9.0.7); пуста — льётся из тела, как было.
             float fromPalm = arms ? palmToWeapon(st, rate, cap) : 0f;
-            float got = chakra.drainChakra(Math.max(0f, Math.min(rate - fromPalm, cap - (arms ? st.weapon : st.hand))), net.chakrajutsu.chakra.YinYang.HAND);
+            // Из тела в оружие дороже (Costs.weapon), в голую ладонь со старыми клавишами — как покров (Costs.shroud).
+            float price = arms ? net.chakrajutsu.chakra.Costs.weapon(chakra) : net.chakrajutsu.chakra.Costs.shroud(chakra);
+            float got = chakra.drainChakra(Math.max(0f, Math.min(rate - fromPalm, cap - (arms ? st.weapon : st.hand))) * price, net.chakrajutsu.chakra.YinYang.HAND) / price;
             if (arms) st.weapon += got;
             else st.hand += got;
             chakra.addHandFocus(got);

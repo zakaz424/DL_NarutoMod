@@ -135,7 +135,7 @@ public enum Jutsu {
     /** Во сколько раз чакра «дешевле» сейчас (молния в грозу — 0.75; множитель сервера jutsuCost). */
     public float costFactor(ServerPlayer player) {
         float weather = this == LIGHTNING_STRIKE && player.level().isThundering() ? 0.75f : 1f;
-        return weather * net.chakrajutsu.ModGameRules.cost(player.level());
+        return weather * net.chakrajutsu.ModGameRules.cost(player.level()) * net.chakrajutsu.chakra.Costs.jutsu(player.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA));
     }
 
     public List<Set<HandSeal>> sequence() { return sequence; }
