@@ -233,6 +233,8 @@
   "dojutsu.chakrajutsu.sage": "Sage Mode",
   "dojutsu.chakrajutsu.bijuu": "Tailed Beast Mode",
   "command.chakrajutsu.eyes.off": "%s: ordinary eyes",
+  "command.chakrajutsu.cloak.on": "%s: Kurama's cloak, tails: %s",
+  "command.chakrajutsu.cloak.off": "%s: cloak removed",
   "command.chakrajutsu.level.bad": "Level: academy, genin, chunin, jonin, sannin, god (\"chunin 50%%\" works too) or a number from 0 to 5",
   "tooltip.chakrajutsu.leg_weights": "Heavy to walk in, but your legs learn faster",
   "entity.chakrajutsu.kunai": "Kunai",

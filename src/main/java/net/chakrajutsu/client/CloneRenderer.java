@@ -68,7 +68,7 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
     }
 
     /** Хозяин, если он рядом и виден клиенту. */
-    private static AbstractClientPlayer owner(CloneEntity clone) {
+    static AbstractClientPlayer owner(CloneEntity clone) {
         return clone.ownerId().map(clone.level()::getPlayerByUUID).orElse(null) instanceof AbstractClientPlayer p ? p : null;
     }
 

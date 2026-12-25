@@ -1,7 +1,5 @@
 package net.chakrajutsu.client;
 
-import java.util.Map;
-import java.util.WeakHashMap;
 import java.util.function.Function;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -48,20 +46,6 @@ public final class BijuFx {
                     .setCullState(RenderStateShard.NO_CULL).createCompositeState(false));
 
     private BijuFx() {}
-
-    /** На игроке покров: синяя чакра тела под ним не рисуется. */
-    static boolean on(AbstractClientPlayer p) {
-        return p != null && BijuCloak.stage(p) > 0;
-    }
-
-    /** Лицо закрыто: глаз додзюцу не видно. */
-    static boolean hidesFace(AbstractClientPlayer p) {
-        int stage = p == null ? 0 : BijuCloak.stage(p);
-        return stage >= 4 && stage < 9;
-    }
-
-    /** Бег и поза каждого, сглаженные: 0 — бежит, 1 — чакра облегает тело, 2 — когда считали. */
-    private static final Map<LivingEntity, float[]> MOVES = new WeakHashMap<>();
 
     @SubscribeEvent
     public static void addLayers(EntityRenderersEvent.AddLayers event) {
@@ -122,16 +106,8 @@ public final class BijuFx {
                 BijuShapes.own(solid, glow, body, stage, 1, t);
                 return;
             }
-            float[] v = MOVES.computeIfAbsent(p, k -> new float[3]);
-            float now = (float) (net.minecraft.Util.getMillis() % 3_600_000L) / 1000f, step = Mth.clamp(now - v[2], 0f, 0.25f);
-            double speed = Math.hypot(p.getX() - p.xo, p.getZ() - p.zo);
-            // Ось тела: у стоящего смотрит вниз; на четвереньках, вплавь и в полёте — нет.
-            float down = parts[1].transformDirection(new Vector3f(0, 1, 0)).normalize().y;
-            float run = (float) Mth.clamp((speed - 0.22) / 0.06, 0, 1), close = run > 0.5f || down > -0.75f ? 1f : 0f;
-            v[0] += (run - v[0]) * Math.min(1f, step * 7f);
-            v[1] = Mth.clamp(v[1] + Mth.clamp(close - v[1], -step * 5f, step * 5f), 0f, 1f);
-            v[2] = now;
-            BijuShapes.draw(solid, glow, body, stage, 1, v[0], v[1], EyeGlow.kindOf(whose.getId()) == 0, far > FAR, t);
+            BijuPose.Moves v = BijuPose.moves(p, whose, stage);
+            BijuShapes.draw(solid, glow, body, stage, v.lit, v.run, v.close, EyeGlow.kindOf(whose.getId()) == 0, far > FAR, t);
         }
     }
 

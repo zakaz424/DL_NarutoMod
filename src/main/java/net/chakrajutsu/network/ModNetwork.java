@@ -121,6 +121,7 @@ public final class ModNetwork {
         });
         registrar.playToClient(FlashPayload.TYPE, FlashPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.ChakraFlash.add(payload)));
         registrar.playToClient(HandJutsuPayload.TYPE, HandJutsuPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.HandJutsuFx.set(payload)));
+        registrar.playToClient(BijuPayload.TYPE, BijuPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.BijuCloak.set(payload)));
         registrar.playToClient(WaterWallPayload.TYPE, WaterWallPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.WaterWallClient.add(payload.x(), payload.y(), payload.z(), payload.height(), payload.ticks()));
         });

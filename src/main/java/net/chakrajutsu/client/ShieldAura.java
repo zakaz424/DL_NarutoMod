@@ -429,7 +429,7 @@ public final class ShieldAura {
             float s = whose == null ? 0f : strength(whose);
             // В тумане тело тонет в пелене, а чакра в нём светится. Дальше, чем видно тело, — только глазам с чакрой.
             boolean drowned = whose != null && whose != Minecraft.getInstance().player && MistClient.drowned(p);
-            boolean biju = BijuFx.on(whose); // покров хвостатого вместо синего
+            boolean biju = BijuCloak.on(whose); // покров хвостатого вместо синего
             if (drowned || biju) s = 0f;
             mist = whose != null && !drowned && MistClient.inMist(p);
             // От первого лица перчатка — на тех руках модели, что видны (ведущую рисует ваниль, HandGlow.onArm), чтобы светились обе (хозяин 24.12).

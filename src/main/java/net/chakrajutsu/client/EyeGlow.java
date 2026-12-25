@@ -204,7 +204,7 @@ public final class EyeGlow {
                            float partialTick, float age, float headYaw, float headPitch) {
             if (p.isInvisible() || p.isSpectator() || FirstPersonBody.drawing) return; // свои глаза от первого лица не видны
             AbstractClientPlayer whose = owner.apply(p);
-            if (BijuFx.hidesFace(whose)) return; // под коркой второй стадии и черепом глаз не видно
+            if (BijuCloak.hidesFace(whose)) return; // под коркой второй стадии и черепом глаз не видно
             Eyes e = whose == null ? null : EYES.get(whose.getId());
             if (whose == null || whose != Minecraft.getInstance().player && MistClient.drowned(p)) return;
             double[] bird = e == null ? BirdEyes.of(whose, Util.getMillis() / 1000.0) : null;
