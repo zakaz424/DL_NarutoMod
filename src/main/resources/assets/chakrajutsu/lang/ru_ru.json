@@ -419,6 +419,8 @@
   "screen.chakrajutsu.menu.no_techniques": "Печати ещё не запомнились: здесь появятся техники, освоенные хотя бы до Генина.",
   "config.chakrajutsu.shift_hint": "Значок Shift",
   "config.chakrajutsu.shift_hint.tooltip": "В полёте у прицела: к какой стене или блоку сейчас притянет Shift. Стоя на стене: Shift + ПКМ по её блоку — зацеп.",
+  "config.chakrajutsu.kunai_sight": "Прицел куная",
+  "config.chakrajutsu.kunai_sight.tooltip": "Кунай или сюрикен в руке: призрачная рамка показывает настоящий разброс следующего броска; у пачки она шире.",
   "config.chakrajutsu.jump_ghost": "Призрачный прицел",
   "config.chakrajutsu.jump_ghost.tooltip": "С зажатым Shift или Ctrl показывает, куда сейчас прыгнешь.",
   "config.chakrajutsu.air_dashes": "Точки рывков",

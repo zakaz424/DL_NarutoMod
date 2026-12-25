@@ -52,6 +52,7 @@ public final class ChakraHud {
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("rhythm"), Rhythm::render);
         // Слои с текстом — над всеми виньетками (хозяин 25.12): registerAbove(CAMERA_OVERLAYS) кладёт каждый следующий слой НИЖЕ прежних,
         // и затемнение бега закрывало надписи /dev chakra, гонки и меток.
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("kunai_sight"), KunaiSight::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("aim_marks"), AimMarks::render);
         event.registerAboveAll(ChakraJutsuMod.id("course"), CourseHud::render);
         event.registerAboveAll(ChakraJutsuMod.id("world_labels"), WorldLabels::render);

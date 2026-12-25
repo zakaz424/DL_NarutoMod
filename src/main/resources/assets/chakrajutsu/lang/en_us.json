@@ -419,6 +419,8 @@
   "screen.chakrajutsu.menu.no_techniques": "No seals learned by heart yet: techniques mastered at least to Genin appear here.",
   "config.chakrajutsu.shift_hint": "Shift hint",
   "config.chakrajutsu.shift_hint.tooltip": "In the air, by the crosshair: which wall or block Shift would pull you to. Standing on a wall: Shift + RMB on its block grabs it.",
+  "config.chakrajutsu.kunai_sight": "Kunai crosshair",
+  "config.chakrajutsu.kunai_sight.tooltip": "Kunai or shuriken in hand: a ghost frame shows the real spread of the next throw; a volley opens it.",
   "config.chakrajutsu.jump_ghost": "Ghost crosshair",
   "config.chakrajutsu.jump_ghost.tooltip": "While Shift or Ctrl is held, shows where you would land.",
   "config.chakrajutsu.air_dashes": "Dash dots",

@@ -26,7 +26,7 @@ public class KunaiItem extends Item {
     public static final int WINDUP_TICKS = 4, THROW_REST = 4;
     /** Скорость броска (блоков в тик) и разброс: быстро и почти точно в прицел. */
     public static final float THROW_SPEED = 3.2f;
-    static final float THROW_SPREAD = 0.3f;
+    public static final float THROW_SPREAD = 0.3f;
 
     /** Старый кунай Кирико в чьём-то инвентаре — сразу кунай со скином Кирико (KirikoMigration). */
     @Override

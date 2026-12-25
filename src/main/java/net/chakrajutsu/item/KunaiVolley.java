@@ -367,8 +367,9 @@ public final class KunaiVolley {
      * вокруг прицела (SCATTER_YAW × SCATTER_PITCH градусов), а если под прицелом цель — в эллипсе вокруг неё (SCATTER_WIDE × SCATTER_TALL блоков,
      * так что вдали разброс уже). Первый (если exactFirst) — точно в прицел. У каждого скорость чуть своя, вылет — через 0…SCATTER_DELAY тиков.
      */
-    private static final float SCATTER_YAW = 14f, SCATTER_PITCH = 7f, SCATTER_SPEED = 0.08f;
-    private static final double SCATTER_WIDE = 1.6, SCATTER_TALL = 0.9;
+    public static final float SCATTER_YAW = 14f, SCATTER_PITCH = 7f;
+    private static final float SCATTER_SPEED = 0.08f;
+    public static final double SCATTER_WIDE = 1.6, SCATTER_TALL = 0.9;
     private static final int SCATTER_DELAY = 2;
 
     public static void scatter(ServerPlayer p, List<net.minecraft.world.item.ItemStack> stacks, float speed, float spread, boolean exactFirst) {
@@ -421,6 +422,23 @@ public final class KunaiVolley {
             AABB box = l.getBoundingBox().inflate(Math.tan(Math.toRadians(marginDeg)) * dist);
             if (box.clip(eye, eye.add(look.scale(RANGE))).isEmpty() && !box.contains(eye)) continue;
             if (!Targeting.sees(p, l) || net.chakrajutsu.jutsu.WorldEffects.hidden(p, e)) continue;
+            best = l;
+            bestDist = dist;
+        }
+        return best;
+    }
+
+    /** То же, что underAim, глазами клиента (для прицела KunaiSight): ближняя живая цель на луче взгляда с запасом AIM_MARGIN. */
+    public static LivingEntity aimedClient(Player p) {
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        LivingEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (var e : p.level().getEntities(p, p.getBoundingBox().expandTowards(look.scale(RANGE)).inflate(2), e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator())) {
+            LivingEntity l = (LivingEntity) e;
+            double dist = l.getBoundingBox().getCenter().distanceTo(eye);
+            if (dist > RANGE || dist >= bestDist) continue;
+            AABB box = l.getBoundingBox().inflate(Math.tan(Math.toRadians(AIM_MARGIN)) * dist);
+            if (box.clip(eye, eye.add(look.scale(RANGE))).isEmpty() && !box.contains(eye)) continue;
             best = l;
             bestDist = dist;
         }

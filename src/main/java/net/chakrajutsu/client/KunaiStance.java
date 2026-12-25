@@ -222,6 +222,7 @@ public final class KunaiStance {
             }
             if (now > wanted || p.getCooldowns().isOnCooldown(sh) || !armed(p, now)) return;
             release(p, sh);
+            KunaiSight.shurikenThrown(p);
             return;
         }
         // ПКМ всё ещё зажата после броска — следующий не ждёт, пока рука снова встанет в стойку.
