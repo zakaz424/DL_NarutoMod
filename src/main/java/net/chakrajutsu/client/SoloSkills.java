@@ -35,5 +35,10 @@ final class SoloSkills {
         dashLeft = DASH_TICKS;
     }
 
+    /** Спрятан ли от импульса Птицы (одиночная Крыса). */
+    static boolean hiddenFromPulse(net.minecraft.world.entity.LivingEntity e) {
+        return false;
+    }
+
     private SoloSkills() {}
 }

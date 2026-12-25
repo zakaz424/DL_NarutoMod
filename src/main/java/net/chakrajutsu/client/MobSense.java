@@ -68,9 +68,11 @@ public final class MobSense {
     public static void onRender(RenderLivingEvent.Post<?, ?> event) {
         LivingEntity e = event.getEntity();
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || e.isInvisible() || ClientState.legacyKeys || !StanceMove.has(HandSeal.BIRD)) return;
+        // Импульс одиночной Птицы (ЛКМ): все живые в радиусе видны пятном и сквозь стены, кроме спрятанных Крысой.
+        boolean pulse = mc.player != null && e != mc.player && SoloSeal.on(HandSeal.BIRD) && !SoloSkills.hiddenFromPulse(e);
+        if (mc.player == null || e.isInvisible() || !pulse && (ClientState.legacyKeys || !StanceMove.has(HandSeal.BIRD))) return;
         float chakra = MobChakra.of(e);
-        if (chakra <= 0f) return;
+        if (chakra <= 0f && !pulse) return;
         long now = net.minecraft.Util.getMillis() / 8; // один кадр — примерно один отсчёт
         if (now != frame) { frame = now; drawn = 0; }
         if (drawn >= MOST) return;
@@ -78,7 +80,7 @@ public final class MobSense {
         Vec3 center = e.getPosition(event.getPartialTick()).add(0, e.getBbHeight() * 0.55, 0), to = center.subtract(cam.getPosition());
         double dist = to.length();
         float deg = dist < 1.0E-3 ? 0f : (float) Math.toDegrees(Math.acos(Mth.clamp(to.normalize().dot(new Vec3(cam.getLookVector())), -1.0, 1.0)));
-        float seen = MobChakra.seen(dist, range(), deg) * DIM;
+        float seen = pulse && dist <= SoloSeal.extra(HandSeal.BIRD) ? DIM : MobChakra.seen(dist, range(), deg) * DIM;
         if (seen <= 0f) return;
         drawn++;
         // Пятно Лошади (у сердца, часть «туловище»): ставим туловище так, чтобы оно легло в середину моба.
@@ -89,8 +91,8 @@ public final class MobSense {
         float[] q = new float[ChakraSpots.SEALS];
         q[HandSeal.HORSE.ordinal()] = LEAST + (1f - LEAST) * MobChakra.share(chakra);
         Vector3f up = cam.getUpVector();
-        float bright = Mobility.eyesBright(ClientState.eyes, ClientState.control) * seen;
-        boolean far = dist > 24, walls = dist <= wallRange();
+        float bright = Math.max(Mobility.eyesBright(ClientState.eyes, ClientState.control), pulse ? 0.8f : 0f) * seen;
+        boolean far = dist > 24, walls = dist <= wallRange() || pulse;
         var buffers = event.getMultiBufferSource();
         ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, bright, false, false, far, ShieldAura.clock(e.getId()));
         if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, bright, false, false, far, ShieldAura.clock(e.getId()), true);

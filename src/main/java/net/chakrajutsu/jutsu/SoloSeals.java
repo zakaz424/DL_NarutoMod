@@ -99,6 +99,7 @@ public final class SoloSeals {
             case OX -> true;
             case DOG -> true;
             case SNAKE -> true;
+            case BIRD -> true;
             // has+
             default -> false;
         };
@@ -162,6 +163,7 @@ public final class SoloSeals {
                 a.snakeExtra = true;
                 yield 0;
             }
+            case BIRD -> Math.round(ServerConfig.soloBirdRadius());
             // apply+
             default -> -1;
         };
