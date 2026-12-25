@@ -1,0 +1,14 @@
+{
+  "loader": "neoforge:separate_transforms",
+  "base": { "parent": "minecraft:item/generated", "textures": { "layer0": "chakrajutsu:item/kunai_skin_senbon_slot" } },
+  "perspectives": {
+    "firstperson_righthand": { "parent": "chakrajutsu:item/kunai_skin_senbon_hand" },
+    "firstperson_lefthand": { "parent": "chakrajutsu:item/kunai_skin_senbon_hand" },
+    "thirdperson_righthand": { "parent": "chakrajutsu:item/kunai_skin_senbon_hand" },
+    "thirdperson_lefthand": { "parent": "chakrajutsu:item/kunai_skin_senbon_hand" },
+    "ground": { "parent": "chakrajutsu:item/kunai_skin_senbon_hand" },
+    "fixed": { "parent": "chakrajutsu:item/kunai_skin_senbon_hand" },
+    "head": { "parent": "chakrajutsu:item/kunai_skin_senbon_hand" },
+    "none": { "parent": "chakrajutsu:item/kunai_skin_senbon_hand" }
+  }
+}
