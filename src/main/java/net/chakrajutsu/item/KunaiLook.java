@@ -29,7 +29,7 @@ public final class KunaiLook {
         return s == null || s < 0 || s >= SKINS.size() ? 0 : s;
     }
 
-    /** Есть ли у этого предмета скины (кунай из чакростали и железный; не сюрикен и не кунай Кирико). */
+    /** Есть ли у этого предмета скины (кунай из чакростали и железный; не сюрикен). */
     public static boolean skinnable(ItemStack stack) {
         return stack.is(ModItems.KUNAI.get()) || stack.is(ModItems.IRON_KUNAI.get());
     }

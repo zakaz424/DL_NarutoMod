@@ -36,6 +36,7 @@ public final class ModItems {
     /** Кунай: удар, отбивание, бросок. */
     public static final DeferredItem<KunaiItem> KUNAI = ITEMS.register("kunai", () -> new KunaiItem(new Item.Properties()));
     /** Кунай Кирико: тот же кунай, другие имя и вид. */
+    /** Устарел (0.9.1.5): Кирико теперь скин обычного куная. Остаётся в реестре для старых миров; KirikoMigration его переделывает. */
     public static final DeferredItem<KunaiItem> KIRIKO_KUNAI = ITEMS.register("kiriko_kunai", () -> new KunaiItem(new Item.Properties()));
 
     /** Железные кунай и сюрикен (0.9.1.4): умеют всё, кроме чакры — железо её не держит (хозяин 25.12). */
@@ -64,7 +65,6 @@ public final class ModItems {
             .displayItems((params, output) -> {
                 output.accept(JOURNAL.get());
                 output.accept(KUNAI.get());
-                output.accept(KIRIKO_KUNAI.get());
                 output.accept(SHURIKEN.get());
                 output.accept(IRON_KUNAI.get());
                 output.accept(IRON_SHURIKEN.get());

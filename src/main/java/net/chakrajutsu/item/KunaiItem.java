@@ -28,6 +28,13 @@ public class KunaiItem extends Item {
     public static final float THROW_SPEED = 3.2f;
     static final float THROW_SPREAD = 0.3f;
 
+    /** Старый кунай Кирико в чьём-то инвентаре — сразу кунай со скином Кирико (KirikoMigration). */
+    @Override
+    public void inventoryTick(ItemStack stack, Level level, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
+        if (!level.isClientSide() && KirikoMigration.old(stack) && entity instanceof Player p && p.getInventory().getItem(slot) == stack)
+            p.getInventory().setItem(slot, KirikoMigration.convert(stack));
+    }
+
     public KunaiItem(Properties properties) {
         // Урон удара как у каменного меча (5), бьёт чаще: 2 удара в секунду против 1,6.
         super(properties.stacksTo(1).attributes(SwordItem.createAttributes(Tiers.STONE, 3, -2.0f)));

@@ -300,6 +300,14 @@ public class ThrownKunai extends AbstractArrow {
                 net.chakrajutsu.chakra.ServerConfig.kunaiGlowSeconds() * 20);
     }
 
+    /** Старый кунай Кирико, воткнутый или в полёте, становится кунаем со скином Кирико (KirikoMigration). */
+    public void migrateKiriko() {
+        ItemStack s = getPickupItemStackOrigin();
+        if (!net.chakrajutsu.item.KirikoMigration.old(s)) return;
+        setPickupItemStack(net.chakrajutsu.item.KirikoMigration.convert(s));
+        entityData.set(SHOWN, getPickupItemStackOrigin().copy());
+    }
+
     public ItemStack shown() {
         return entityData.get(SHOWN);
     }
