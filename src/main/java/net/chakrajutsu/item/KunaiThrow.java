@@ -38,6 +38,17 @@ public final class KunaiThrow {
      */
     private static final java.util.Map<java.util.UUID, Long> SHIFT_SINCE = new java.util.HashMap<>();
     private static final java.util.Map<java.util.UUID, Boolean> FAN = new java.util.HashMap<>();
+    /** Поток сюрикенов: когда ушёл прошлый и который он по счёту подряд. */
+    private static final java.util.Map<java.util.UUID, long[]> STREAM = new java.util.HashMap<>();
+
+    /** Который это сюрикен подряд (0 — первый): пауза дольше ShurikenItem.STREAM_RESET тиков начинает поток заново. */
+    public static int streak(ServerPlayer p) {
+        long now = p.serverLevel().getGameTime();
+        long[] s = STREAM.computeIfAbsent(p.getUUID(), u -> new long[]{Long.MIN_VALUE / 2, -1});
+        s[1] = now - s[0] <= ShurikenItem.STREAM_RESET ? s[1] + 1 : 0;
+        s[0] = now;
+        return (int) s[1];
+    }
 
     /** Только что нажатый Shift: веер этого броска. */
     public static boolean fanNow(ServerPlayer p, long now) {
@@ -155,6 +166,7 @@ public final class KunaiThrow {
             return;
         }
         // Веера сюрикенов больше нет (0.9.1.6, автор: «их ты просто можешь быстро кидать на лкм (веер им не нужен)»): один клик — один сюрикен.
+        if (used instanceof ShurikenItem) spread += ShurikenItem.streamSpread(streak(p));
         ThrownKunai kunai = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
         // Не shootFromRotation: тот добавляет кунаю вертикальную скорость бросающего, если он не на земле. Стоящий на воде на чакре
         // для сервера «не на земле» и всё время падает, и кунай уходил вниз под воду. Скорость бросающего — только по горизонтали.
