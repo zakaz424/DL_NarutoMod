@@ -11,6 +11,8 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 @Mod(value = ChakraJutsuMod.MODID, dist = Dist.CLIENT)
 public final class ClientConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+    /** Дальность камеры из-за плеча (блоки): по умолчанию прежние 2,4. */
+    static final double SHOULDER_DIST_DEFAULT = 2.4, SHOULDER_DIST_MIN = 1.5, SHOULDER_DIST_MAX = 8.0;
     private static final ModConfigSpec.BooleanValue EYES_HINT = BUILDER.comment("Enemy in dash range but no chakra in your eyes: dim outline and a hint at the crosshair.")
             .translation("config.chakrajutsu.eyes_hint").define("eyesHint", true);
     private static final ModConfigSpec.BooleanValue AIM_PUNCH = BUILDER.comment("Taijutsu: a line that hits you gives the camera a light push.")
@@ -69,7 +71,11 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.dojutsu_view_strength").defineInRange("dojutsuViewStrength", 0.9, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue SPOT_WALL_ALPHA = BUILDER.comment("Chakra spots seen through walls (Bird): how opaque, 1 = as drawn by the artist (0.9.0.16 default: 0.40; it was 0.25 in 0.9.0.14-15).")
             .translation("config.chakrajutsu.spot_wall_alpha").defineInRange("spotWallAlpha", 0.4, 0.05, 1.0);
+    private static final ModConfigSpec.DoubleValue SHOULDER_DIST = BUILDER.comment("Over-the-shoulder view: how far behind the camera stands (blocks); further keeps the tailed-beast cloak tails out of the way. Walls still pull it in.")
+            .translation("config.chakrajutsu.shoulder_dist").defineInRange("shoulderDistance", SHOULDER_DIST_DEFAULT, SHOULDER_DIST_MIN, SHOULDER_DIST_MAX);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static double shoulderDistance() { return SPEC.isLoaded() ? SHOULDER_DIST.get() : SHOULDER_DIST_DEFAULT; }
+    static void shoulderDistance(double to) { put(SHOULDER_DIST, Math.max(SHOULDER_DIST_MIN, Math.min(SHOULDER_DIST_MAX, to))); }
     public static double aimRange() { return SPEC.isLoaded() ? AIM_RANGE.get() : 48.0; }
     public static double spotAlpha() { return SPEC.isLoaded() ? SPOT_ALPHA.get() : 0.5; }
     public static boolean dojutsuView() { return !SPEC.isLoaded() || DOJUTSU_VIEW.get(); }

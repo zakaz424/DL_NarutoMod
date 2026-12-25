@@ -107,7 +107,8 @@ public final class ShoulderCam {
         double share = free(level, entity, from, full) ;
         Vec3 shoulderAt = ShoulderView.at(from, look, right, up, side, share, 0.0);
         // Назад: сколько свободно позади плеча.
-        double back = free(level, entity, shoulderAt, shoulderAt.subtract(look.scale(ShoulderView.BACK_DIST))) * ShoulderView.BACK_DIST;
+        double dist = ClientConfig.shoulderDistance();
+        double back = free(level, entity, shoulderAt, shoulderAt.subtract(look.scale(dist))) * dist;
         long now = net.minecraft.Util.getNanos();
         double dt = shownAt == 0 ? 0 : (now - shownAt) / 1.0E9;
         shownAt = now;

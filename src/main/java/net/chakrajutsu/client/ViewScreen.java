@@ -25,6 +25,32 @@ final class ViewScreen extends ModMenuScreen {
             addRenderableWidget(CycleButton.onOffBuilder(s.on()).withTooltip(v -> Tooltip.create(Component.translatable(s.key() + ".tooltip")))
                     .create(x + 12 + i % 2 * (W / 2 - 10), y + 100 + i / 2 * 21, W / 2 - 14, 18, Component.translatable(s.key()), (b, v) -> s.set(v)));
         }
+        int i = all.length;
+        Distance d = new Distance(x + 12 + i % 2 * (W / 2 - 10), y + 100 + i / 2 * 21, W / 2 - 14);
+        d.setTooltip(Tooltip.create(Component.translatable("config.chakrajutsu.shoulder_dist.tooltip")));
+        addRenderableWidget(d);
+    }
+
+    /** Ползунок дальности камеры из-за плеча (0.9.1.6): запоминается в chakrajutsu-client.toml. */
+    static final class Distance extends net.minecraft.client.gui.components.AbstractSliderButton {
+        Distance(int x, int y, int w) {
+            super(x, y, w, 18, Component.empty(), (ClientConfig.shoulderDistance() - ClientConfig.SHOULDER_DIST_MIN) / (ClientConfig.SHOULDER_DIST_MAX - ClientConfig.SHOULDER_DIST_MIN));
+            updateMessage();
+        }
+
+        double now() {
+            return Math.round(net.minecraft.util.Mth.lerp(value, ClientConfig.SHOULDER_DIST_MIN, ClientConfig.SHOULDER_DIST_MAX) * 10) / 10.0;
+        }
+
+        @Override
+        protected void updateMessage() {
+            setMessage(Component.translatable("config.chakrajutsu.shoulder_dist", String.format(java.util.Locale.ROOT, "%.1f", now())));
+        }
+
+        @Override
+        protected void applyValue() {
+            ClientConfig.shoulderDistance(now());
+        }
     }
 
     @Override
