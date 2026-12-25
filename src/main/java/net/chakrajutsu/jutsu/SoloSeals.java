@@ -98,6 +98,7 @@ public final class SoloSeals {
             case HORSE -> true;
             case OX -> true;
             case DOG -> true;
+            case SNAKE -> true;
             // has+
             default -> false;
         };
@@ -157,6 +158,10 @@ public final class SoloSeals {
                 p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 1f, 1.3f);
                 yield 0;
             }
+            case SNAKE -> {
+                a.snakeExtra = true;
+                yield 0;
+            }
             // apply+
             default -> -1;
         };
@@ -201,6 +206,17 @@ public final class SoloSeals {
             return;
         }
         if (p.level().getGameTime() < a.until[HandSeal.DOG.ordinal()]) event.setAmount(event.getAmount() * (1f - ServerConfig.soloDogGuard())); // вспышка щита Собаки
+        if (a.snakeExtra && p.level().getGameTime() < a.until[HandSeal.SNAKE.ordinal()] && src.getEntity() instanceof net.minecraft.world.entity.LivingEntity
+                && !src.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) && !src.is(net.minecraft.tags.DamageTypeTags.IS_FALL) && !src.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
+                && !src.is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            // Второе уклонение (одиночная Змея): стоячее уже потрачено или его нет — этот удар соскальзывает.
+            event.setCanceled(true);
+            a.snakeExtra = false;
+            a.until[HandSeal.SNAKE.ordinal()] = 0;
+            net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 0.9, p.getZ(), 10, 0.3, 0.5, 0.3, 0.05);
+            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.6f, 1.8f);
+            return;
+        }
         // hurt+
     }
 
