@@ -31,6 +31,8 @@ public final class MobSense {
     /** Самое маленькое пятно (запас около нуля): иначе у коровы его не разглядеть; у босса — как у полного игрока. */
     private static final float LEAST = 0.4f;
     private static final int MOST = 32;
+    /** Пятно при импульсе Птицы: не меньше этого (1 — как у полного игрока). */
+    private static final float PULSE_SIZE = 1f;
     private static final RenderType SPOTS = type("chakrajutsu_mob_spots", RenderStateShard.LEQUAL_DEPTH_TEST),
             SPOTS_WALL = type("chakrajutsu_mob_spots_wall", RenderStateShard.GREATER_DEPTH_TEST);
     private static long frame = -1;
@@ -89,9 +91,10 @@ public final class MobSense {
         Matrix4f torso = new Matrix4f(event.getPoseStack().last().pose()).translate(0, e.getBbHeight() * 0.55f + 3f / 16, 0).scale(1, -1, 1);
         for (int i = 0; i < parts.length; i++) parts[i] = torso;
         float[] q = new float[ChakraSpots.SEALS];
-        q[HandSeal.HORSE.ordinal()] = LEAST + (1f - LEAST) * MobChakra.share(chakra);
+        // Импульс показывает всех одинаково крупно и ярко: малое тусклое пятно мелкого моба за стеной в 10 блоках было не разглядеть.
+        q[HandSeal.HORSE.ordinal()] = pulse ? Math.max(PULSE_SIZE, LEAST + (1f - LEAST) * MobChakra.share(chakra)) : LEAST + (1f - LEAST) * MobChakra.share(chakra);
         Vector3f up = cam.getUpVector();
-        float bright = Math.max(Mobility.eyesBright(ClientState.eyes, ClientState.control), pulse ? 0.8f : 0f) * seen;
+        float bright = pulse ? 1f : Mobility.eyesBright(ClientState.eyes, ClientState.control) * seen;
         boolean far = dist > 24, walls = dist <= wallRange() || pulse;
         var buffers = event.getMultiBufferSource();
         ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, bright, false, false, far, ShieldAura.clock(e.getId()));

@@ -92,4 +92,17 @@ public final class SoloSeal {
     }
 
     private SoloSeal() {}
+    /** Цвет силуэта при импульсе Птицы — чакра (HudStyle.CHAKRA). */
+    public static final int PULSE_COLOR = 0x3FA9FF;
+
+    /**
+     * Импульс одиночной Птицы: живые в радиусе обведены силуэтом сквозь стены (контур, как у тумана и противника под ударом).
+     * Пятна у сердца при этом рисует MobSense; одного пятна за стеной было почти не видно (кадр 25.12).
+     */
+    public static boolean pulseSilhouette(net.minecraft.world.entity.Entity e) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player == null || e == mc.player || !(e instanceof net.minecraft.world.entity.LivingEntity l) || !l.isAlive() || e.isInvisible()) return false;
+        if (!on(HandSeal.BIRD) || SoloSkills.hiddenFromPulse(l)) return false;
+        return e.distanceTo(mc.player) <= extra(HandSeal.BIRD);
+    }
 }

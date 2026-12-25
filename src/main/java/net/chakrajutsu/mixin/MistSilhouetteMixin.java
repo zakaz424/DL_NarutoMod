@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MistSilhouetteMixin {
     @Inject(method = "shouldEntityAppearGlowing", at = @At("RETURN"), cancellable = true)
     private void chakrajutsu$mistSilhouette(Entity entity, CallbackInfoReturnable<Boolean> cir) {
-        if (!cir.getReturnValueZ() && MistClient.silhouette(entity)) cir.setReturnValue(true);
+        if (!cir.getReturnValueZ() && (MistClient.silhouette(entity) || net.chakrajutsu.client.SoloSeal.pulseSilhouette(entity))) cir.setReturnValue(true);
     }
 }
