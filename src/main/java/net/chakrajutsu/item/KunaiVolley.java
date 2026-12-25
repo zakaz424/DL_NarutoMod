@@ -89,7 +89,10 @@ public final class KunaiVolley {
         // Цель ушла в туман, а в глазах чакры нет: рамка пропадает сразу, а не догорает.
         st.locks.keySet().removeIf(id -> p.level().getEntity(id) instanceof LivingEntity e && net.chakrajutsu.jutsu.WorldEffects.hidden(p, e));
         List<LivingEntity> seen = aiming ? inCone(p) : List.of();
-        for (LivingEntity e : seen) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
+        // 0.9.1.6 (автор: «чтоб оно запускалось только после того как ты навел на моба»): новая цель начинает сводиться, только когда прицел
+        // прошёл по ней (underAim, луч с запасом AIM_MARGIN); начатая досводится, пока в конусе. Несколько целей — провести прицелом по каждой.
+        LivingEntity hover = aiming ? underAim(p) : null;
+        for (LivingEntity e : seen) if (e == hover || st.locks.containsKey(e.getId())) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
         st.locks.replaceAll((id, v) -> seen.stream().anyMatch(e -> e.getId() == id) ? v : v - 1f / DROP_TICKS);
         st.locks.values().removeIf(v -> v <= 0f);
         int most = most(st.eyes);
