@@ -131,11 +131,7 @@ public final class ModNetwork {
         registrar.playToClient(WeaponGlowPayload.TYPE, WeaponGlowPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.setWeaponGlow(payload.entityId(), payload.packed()));
         });
-        registrar.playBidirectional(WeightDropPayload.TYPE, WeightDropPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> {
-            if (ctx.flow().isServerbound()) {
-                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.item.WeightDrop.request(player);
-            } else net.chakrajutsu.client.WeightDropClient.on(payload);
-        }));
+        registrar.playToClient(WeightDropPayload.TYPE, WeightDropPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.WeightDropClient.on(payload)));
         registrar.playToClient(QuakePayload.TYPE, QuakePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.QuakeClient.add(payload.x(), payload.y(), payload.z(), payload.radius()));
         });

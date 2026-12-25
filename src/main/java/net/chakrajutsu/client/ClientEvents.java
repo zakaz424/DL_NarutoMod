@@ -140,7 +140,6 @@ public final class ClientEvents {
         while (ClientSetup.DISPEL.consumeClick()) {
             PacketDistributor.sendToServer(new DispelPayload(false));
         }
-        while (ClientSetup.DROP_WEIGHTS.consumeClick()) PacketDistributor.sendToServer(net.chakrajutsu.network.WeightDropPayload.request());
         while (ClientSetup.DISPEL_CLONES.consumeClick()) {
             PacketDistributor.sendToServer(new DispelPayload(true));
         }

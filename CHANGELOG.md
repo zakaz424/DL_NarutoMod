@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased (draft, not built) / Черновик, не собрано
+
+### English
+- Single seals: a press of LMB on a seal closes the wheel at once, at the press. The seal folds by itself and works for any click length, whether you still hold the wheel key or not; the wheel opens again only on a new press of its key. On cooldown, without chakra or on Monkey the wheel closes too, with a clear sign.
+- You can see that a single seal worked: a chakra burst on the body and a sound; above the body diagram a round icon of the seal (bright with a melting chakra rim while it lasts, then dim and slowly refilling over the cooldown, a white flash when it is ready). Cannot: the icon shakes red with a dull sound; Monkey says its charge is on RMB. Seals on cooldown are dimmed in the wheel.
+- Single Tiger: the dash is twice as fast (the same 6 blocks in 4 ticks), and the next jump or chakra dash within 5 s is 40% stronger (no damage). Numbers in the server config.
+- Shadow clone ring: the artist's picture of the seal instead of the 3D hands; it glows softly on hover, flashes on RMB, is dim while the technique is unknown.
+- Leg weights are dropped without a key: take them off and throw them out of the inventory (Q over the leggings slot, drag past the window, or take off and throw within 10 s). The B key is gone.
+- Meditation: clicking the kunai look arrows no longer ends meditation.
+- Asuma's knife: the cutting edge faces down and out in the hand.
+- Clouds no longer cover the body chakra cloak; dark katana, scroll and senbon icons fixed.
+
+### Русский
+- Одиночные печати: ЛКМ по печати закрывает колесо сразу, в момент нажатия. Печать складывается сама и срабатывает при любой длине клика, держишь ли клавишу колеса или уже отпустил; колесо откроется снова только новым нажатием клавиши. На откате, без чакры и на Обезьяне колесо тоже закрывается, с понятным знаком.
+- Видно, что одиночная печать сработала: вспышка чакры на теле и звук; над схемой тела круглый значок печати (яркий, с тающим ободком чакры, пока действует, потом тусклый и медленно наполняется откатом, белая вспышка — снова готова). Нельзя — значок вздрагивает красным, глухой звук; у Обезьяны подсказка, что её заряд на ПКМ. Печати на откате в колесе притушены.
+- Одиночный Тигр: рывок вдвое быстрее (те же 6 блоков за 4 тика), а следующий прыжок или рывок на чакре в течение 5 с на 40% сильнее (без урона). Числа в конфиге сервера.
+- Кольцо теневого клона: вместо объёмных рук картинка печати от художника; при наведении мягко светится, при ПКМ вспыхивает, пока техника неизвестна — тусклое.
+- Гири сбрасываются без клавиши: сними и выброси из инвентаря (Q над слотом штанов, за окно или снять и выбросить не позже 10 с). Клавиши B больше нет.
+- Медитация: клики по стрелкам вида куная больше не выводят из неё.
+- Нож Асумы: режущая кромка в руке смотрит вниз и наружу.
+- Облака больше не закрывают покров чакры; тёмные значки катан, свитков и сенбонов исправлены.
 ## 0.9.1.5-alpha — the hang on entering a world fixed; kunai looks Minato, Asuma's knife and senbon / Исправлено зависание при входе в мир; виды куная Минато, нож Асумы и сенбоны
 
 _0.9.1.4 could hang on entering a world, please update. / 0.9.1.4 могла зависнуть при входе в мир, обновитесь._

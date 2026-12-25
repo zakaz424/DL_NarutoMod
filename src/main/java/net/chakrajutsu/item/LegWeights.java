@@ -72,5 +72,6 @@ public class LegWeights extends ArmorItem {
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
         lines.add(Component.translatable("tooltip.chakrajutsu.leg_weights").withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.chakrajutsu.leg_weights_drop").withStyle(ChatFormatting.DARK_GRAY));
     }
 }

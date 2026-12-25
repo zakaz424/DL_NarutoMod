@@ -52,10 +52,6 @@ public final class ClientSetup {
     public static final KeyMapping DISPEL_CLONES = new KeyMapping("key.chakrajutsu.dispel_clones",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, CATEGORY);
 
-    /** Сбросить гири (0.9.1.3): B в ванилле свободна. */
-    public static final KeyMapping DROP_WEIGHTS = new KeyMapping("key.chakrajutsu.drop_weights",
-            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, CATEGORY);
-
     /** Зажата вместе с клавишей чакры — чакра течёт в глаза. */
     public static final KeyMapping EYES = new KeyMapping("key.chakrajutsu.eyes",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, CATEGORY);

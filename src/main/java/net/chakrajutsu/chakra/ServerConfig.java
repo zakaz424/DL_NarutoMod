@@ -198,6 +198,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.weights_boost_seconds").defineInRange("weightsBoostSeconds", 10, 0, 120);
     private static final ModConfigSpec.IntValue WEIGHTS_WORN_MINUTES = BUILDER.comment("Leg weights dropped: the speed boost only comes if they were worn this many minutes in a row.")
             .translation("config.chakrajutsu.weights_worn_minutes").defineInRange("weightsWornMinutes", 5, 0, 120);
+    private static final ModConfigSpec.IntValue WEIGHTS_TOSS_SECONDS = BUILDER.comment("Leg weights: thrown out of the inventory at most this many seconds after taking them off still counts as dropping them (thud, boost).")
+            .translation("config.chakrajutsu.weights_toss_seconds").defineInRange("weightsTossSeconds", 10, 0, 600);
     private static final ModConfigSpec.IntValue WEIGHTS_SHAKE_COOLDOWN = BUILDER.comment("Leg weights dropped: seconds before the next drop can shake the ground again.")
             .translation("config.chakrajutsu.weights_shake_cooldown").defineInRange("weightsShakeCooldown", 10, 0, 600);
     private static final ModConfigSpec.IntValue KUNAI_FAN_TICKS = BUILDER.comment("Kunai: Shift pressed less than this many ticks before the throw = a fan; held longer = aiming at targets (20 ticks = 1 s).")
@@ -260,6 +262,7 @@ public final class ServerConfig {
     public static float weightsBoost() { return SPEC.isLoaded() ? (float) (double) WEIGHTS_BOOST.get() : 0.3f; }
     public static int weightsBoostSeconds() { return SPEC.isLoaded() ? WEIGHTS_BOOST_SECONDS.get() : 10; }
     public static int weightsWornMinutes() { return SPEC.isLoaded() ? WEIGHTS_WORN_MINUTES.get() : 5; }
+    public static int weightsTossSeconds() { return SPEC.isLoaded() ? WEIGHTS_TOSS_SECONDS.get() : 10; }
     public static int weightsShakeCooldown() { return SPEC.isLoaded() ? WEIGHTS_SHAKE_COOLDOWN.get() : 10; }
     public static float yangRegenSeal() { return num(YANG_REGEN_SEAL); }
     public static float yangRegenSealCost() { return num(YANG_REGEN_SEAL_COST); }
