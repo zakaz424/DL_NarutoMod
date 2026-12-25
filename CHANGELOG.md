@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.9.1.2-alpha — Kurama's cloak, shadow clone, Rasengan and Chidori / Покров Курамы, теневой клон, Расенган и Чидори
+
+_The second 0.9.1 build: Kurama's cloak to try on, the shadow clone, Rasengan and Chidori with their look in the hand, approved item textures. / Вторая сборка 0.9.1: покров Курамы на пробу, теневой клон, Расенган и Чидори с видом в руке, утверждённые текстуры предметов._
+
+**EN**
+- Kurama's cloak, look only (the artist): /chakrajutsu cloak kurama <1|2|3|4|6|9> on, /chakrajutsu cloak off (operator). Every stage that is drawn: 1–3 tails, the second stage, the skeleton at 6, the golden union at 9; on all fours when running. Seen by everyone nearby, lasts until death, logout or off. No power and no extra chakra yet. Checked in a hidden client on every stage: standing, walking, running, jump, seals, water, wall, ceiling, armour with a kunai, all three cameras. FPS 116–118 with and without the cloak. Not checked yet: dash, hang, a second player's view, relog.
+- /dev jutsu rasengan | chidori | off: only shows the technique in the hand, no damage, no scroll needed (the artist).
+- Shadow Clone Jutsu (scroll, Genin control, 60–150 chakra). The Clone seals Ram → Snake → Tiger, then LMB in the wheel: that is the cross, and it makes shadow clones instead of plain ones. Without the cross you get the usual clone. LMB in the wheel with no seals is still Confrontation (the stance).
+- Shadow clones are solid and fight for real: they attack whoever hit you or whoever you hit, at 60% of your punch. Any hit dispels one; a fall does not.
+- The body chakra is split evenly between you and the clones. When a clone dispels (a hit, H or G, or its time runs out), its share comes back to you.
+- How many: 1 at the threshold, up to 3 at full chakra, up to 8 once the technique is mastered. 8 is the cap for FPS. They live 30–90 seconds.
+- Rasengan and Chidori, with no seals: open the wheel, hover over the Monkey with an empty hand and hold RMB.
+  - With no element you get the Rasengan. It needs Sannin control; from Jonin up you can make it alone, but it can slip. Below Jonin you can only make it with your own shadow clone within 4 blocks.
+  - With Lightning you get the Chidori. It needs Jonin control.
+  - Any other element, a technique you have not learned, or no clone nearby gives a plain palm charge, with a short hint.
+- How the ball works:
+  - It grows while you hold RMB. Past the normal limit it overpours, like other techniques.
+  - Let go before the threshold and it scatters. After the threshold it stays in the hand for a while (Rasengan 12 s, Chidori 6 s) and slowly melts.
+  - LMB on an enemy strikes. G (dispel) cancels it.
+  - The dash strike (LMB on a highlighted enemy) carries the ball too, so a fight can open with a dash.
+  - The strike is technique damage, not a taijutsu hit: it cannot be parried in a duel, but a ready Snake dodges it. Rasengan 14–32 with a strong knockback; Chidori 16–36, pierces lightning defence.
+- Scrolls of Rasengan and Chidori, blue and pale violet. They are learned like any scroll: keep it open in the hotbar and land the strikes. While the scroll is open, early slips and early releases also count as practice, up to half of the required repetitions. /chakrajutsu level … god and the commands that grant techniques include both.
+- The ball in the hand is the artist's look (HandJutsu): it grows from the threshold to the normal limit, overpour does not inflate it further.
+- Approved textures (texture artist): Kiriko kunai, leg weights, course key, shinobi journal; course start, checkpoint and finish blocks (top and sides). Shuriken, both katanas, the dummy and the scroll keep their old look for now.
+- Fixed: after dying on a wall or ceiling the view stayed upside down after respawn.
+
+**RU**
+- Покров Курамы, только вид (художник): /chakrajutsu cloak kurama <1|2|3|4|6|9> on, /chakrajutsu cloak off (оператор). Все нарисованные стадии: 1–3 хвоста, вторая стадия, скелет на 6, золотой союз на 9; на бегу на четвереньках. Виден всем рядом, держится до смерти, выхода или off. Силы и запаса чакры пока не даёт. Проверил в скрытом клиенте на каждой стадии: стоит, идёт, бежит, прыжок, печати, вода, стена, потолок, броня с кунаем, все три камеры. FPS 116–118 и с покровом, и без. Пока не проверены: рывок, вис, вид для второго игрока, перезаход.
+- /dev jutsu rasengan | chidori | off: только показ техники в руке, без урона и без свитка (художник).
+- Теневое клонирование (свиток, контроль Генина, 60–150 чакры). Печати клонирования Баран → Змея → Тигр, затем ЛКМ в колесе: это крест, и выходят теневые клоны. Без креста — обычный клон. ЛКМ в колесе без печатей, как и раньше, — Конфронтация (стойка).
+- Теневые клоны плотные и дерутся по-настоящему: бьют того, кто бил тебя, или кого бил ты, на 60% твоего удара. Любой удар рассеивает клона, падение — нет.
+- Чакра тела делится поровну между тобой и клонами. Рассеялся клон (удар, H или G, кончилось время) — его доля возвращается к тебе.
+- Сколько: 1 у порога, до 3 при полной чакре, до 8, когда техника освоена. 8 — предел ради FPS. Живут 30–90 секунд.
+- Расенган и Чидори, без печатей: открой колесо, наведи на Обезьяну с пустой рукой и держи ПКМ.
+  - Без стихии получается Расенган. Нужен контроль Саннина; от Джонина можно и одному, но может сорваться. Ниже Джонина — только с твоим теневым клоном не дальше 4 блоков.
+  - С Молнией получается Чидори. Нужен контроль Джонина.
+  - Другая стихия, невыученная техника или нет клона рядом — просто заряд ладони и короткая подсказка.
+- Как ведёт себя шар:
+  - Растёт, пока держишь ПКМ. Сверх обычного предела — перелив, как у других техник.
+  - Отпустил до порога — рассеялся. После порога шар держится в руке (Расенган 12 с, Чидори 6 с) и понемногу тает.
+  - ЛКМ по врагу — удар. G (рассеивание) — отмена.
+  - Рывок с ударом (ЛКМ по подсвеченному врагу) тоже несёт шар: бой можно начать рывком.
+  - Удар — урон техники, а не тайдзюцу: в поединке не отбивается, но готовая Змея уклоняется. Расенган 14–32 и сильный отброс; Чидори 16–36, пробивает защиту от молнии.
+- Свитки Расенгана и Чидори, синий и бледно-фиолетовый. Учатся как любой свиток: держи развёрнутым в хотбаре и попадай. Пока свиток развёрнут, ранние срывы и отпускания до порога тоже засчитываются в учёбу, до половины нужных повторений. /chakrajutsu level … god и команды выдачи техник дают обе.
+- Шар в руке — вид художника (HandJutsu): растёт от порога до обычного предела, перелив сверх него его больше не раздувает.
+- Утверждённые текстуры (братик по текстурам): кунай Кирико, гири, ключ трассы, дневник шиноби; блоки старта, отметки и финиша трассы (верх и бока). Сюрикен, обе катаны, манекен и свиток пока прежние.
+- Исправлено: если умер на стене или потолке, после возрождения вид оставался перевёрнутым.
+
+**Что проверить**
+- /chakrajutsu cloak kurama 1, 2, 3, 4, 6, 9 on: бегай, прыгай, по стене, по воде, рывок, вис; посмотри с другого игрока, перезайди; /chakrajutsu cloak off.
+- /dev jutsu rasengan и chidori — только вид.
+- Новые текстуры: иконки, в руке, на земле, блоки трассы.
+- Баран → Змея → Тигр и ЛКМ: появились теневые клоны. Без ЛКМ — обычный клон. ЛКМ без печатей — стойка, как раньше.
+- Ударь моба при клонах: клоны бросаются на него и наносят урон. Ударь клона — он исчезает, чакра в теле прибавилась. H убирает всех, чакра возвращается.
+- С полной чакрой и освоенной техникой клонов больше. Посмотри FPS при 8.
+- Без стихии ПКМ на Обезьяне с пустой рукой: шар растёт, отпустил — держится, ЛКМ по мобу — сильный удар с отбросом.
+- С Молнией то же самое даёт Чидори. С Огнём — просто светится ладонь.
+- Проверь подсказки: без свитка — «не знаешь такой техники»; с низким контролем и без клона — «нужен теневой клон рядом».
+- Рывок с ударом при готовом шаре. Удар в поединке: отбить нельзя, Змея уклоняется.
+
 ## 0.9.1.1-alpha — Weapons and higher-rank techniques / Оружие и техники рангом выше
 
 _0.9.1: techniques, tailed-beast cloaks and weapons. The first build: shuriken, katana and two stronger techniques. / 0.9.1: техники, покровы хвостатых и оружие. Первая сборка: сюрикен, катана и две техники посильнее._

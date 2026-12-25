@@ -334,6 +334,14 @@ public final class ClientEvents {
         if (SealWheel.active() || NatureWheel.active() || Portion.scroll(event.getScrollDeltaY())) event.setCanceled(true);
     }
 
+    /** Возрождение (и возврат из Края): новое тело стоит на земле — стена, потолок, зацеп и поза тела прежнего не держатся (0.9.1.2: умер на потолке — вид оставался перевёрнутым). */
+    @SubscribeEvent
+    public static void onRespawn(ClientPlayerNetworkEvent.Clone event) {
+        ClientMovement.reset();
+        BodyPose.reset();
+        net.chakrajutsu.chakra.WallState.CLIENT.clear();
+    }
+
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         Lotus.stop();

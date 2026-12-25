@@ -187,7 +187,6 @@ public final class PalmJutsu {
             }
         }
         PalmLook.show(p, kind(h.jutsu), look(p, h));
-        if (now % 2 == 0) sparks(p, h);
         if (h.jutsu == Jutsu.CHIDORI && now % 6 == 0)
             level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BEEHIVE_WORK, SoundSource.PLAYERS, 0.9f, 1.8f + p.getRandom().nextFloat() * 0.2f);
         else if (h.jutsu == Jutsu.RASENGAN && now % 10 == 0)
@@ -225,16 +224,17 @@ public final class PalmJutsu {
         return true;
     }
 
-    /** Сила вида 0…1: от порога к пределу переливания. */
+    /** Сила вида 0…1: до порога растёт к 0,35, от порога к обычному пределу — до 1; перелив сверх предела вид не раздувает (он у художника до 1). */
     static float look(ServerPlayer p, Held h) {
-        float limit = Math.max(h.jutsu.minChakra + 1f, Overfill.limit(h.jutsu, p));
-        return Mth.clamp(h.infused / limit, 0.05f, 1f);
+        Jutsu j = h.jutsu;
+        if (h.infused < j.minChakra) return Mth.clamp(0.35f * h.infused / j.minChakra, 0.05f, 0.35f);
+        return Mth.clamp(0.35f + 0.65f * j.power(h.infused), 0.35f, 1f);
     }
 
     private static final DustParticleOptions BLUE = new DustParticleOptions(new org.joml.Vector3f(0.35f, 0.7f, 1f), 0.8f),
             WHITE = new DustParticleOptions(new org.joml.Vector3f(0.85f, 0.92f, 1f), 0.6f);
 
-    /** Пока нет вида художника: немного частиц у ладони. */
+    /** Временные частицы у ладони, пока вида художника не было; с HandJutsu (0.9.1.2) не зовутся: от первого лица крупные квадраты заслоняли шар. */
     static void sparks(ServerPlayer p, Held h) {
         Vec3 at = Mobility.hand(p, true);
         float s = look(p, h);
