@@ -21,12 +21,35 @@ import net.minecraft.client.model.geom.ModelPart;
 @Mixin(ModelPart.class)
 public abstract class ModelPartMixin implements BendPart {
     @Shadow @Final private List<ModelPart.Cube> cubes;
-    @Unique private float chakrajutsu$angle, chakrajutsu$at;
+    @Unique private float chakrajutsu$angle, chakrajutsu$at, chakrajutsu$over, chakrajutsu$wrist, chakrajutsu$wristAt;
 
     @Override
     public void chakrajutsu$bend(float angle, float at) {
+        chakrajutsu$cubes(angle, at, 0f, 0f, 0f);
+    }
+
+    @Override
+    public void chakrajutsu$cubes(float angle, float at, float over, float wrist, float wristAt) {
         chakrajutsu$angle = angle;
         chakrajutsu$at = at;
+        chakrajutsu$over = over;
+        chakrajutsu$wrist = wrist;
+        chakrajutsu$wristAt = wristAt;
+    }
+
+    @Override
+    public float chakrajutsu$over() {
+        return chakrajutsu$over;
+    }
+
+    @Override
+    public float chakrajutsu$wrist() {
+        return chakrajutsu$wrist;
+    }
+
+    @Override
+    public float chakrajutsu$wristAt() {
+        return chakrajutsu$wristAt;
     }
 
     @Override
@@ -42,19 +65,19 @@ public abstract class ModelPartMixin implements BendPart {
     @Inject(method = "copyFrom", at = @At("TAIL"))
     private void chakrajutsu$copyBend(ModelPart from, CallbackInfo ci) {
         BendPart b = (BendPart) (Object) from;
-        chakrajutsu$angle = b.chakrajutsu$bendAngle();
-        chakrajutsu$at = b.chakrajutsu$bendAt();
+        chakrajutsu$cubes(b.chakrajutsu$bendAngle(), b.chakrajutsu$bendAt(), b.chakrajutsu$over(), b.chakrajutsu$wrist(), b.chakrajutsu$wristAt());
     }
 
     @Inject(method = "loadPose", at = @At("TAIL"))
     private void chakrajutsu$straighten(CallbackInfo ci) {
-        chakrajutsu$angle = 0f;
+        chakrajutsu$angle = chakrajutsu$wrist = 0f;
     }
 
     @Inject(method = "compile", at = @At("HEAD"), cancellable = true)
     private void chakrajutsu$drawBent(PoseStack.Pose pose, VertexConsumer buffer, int light, int overlay, int color, CallbackInfo ci) {
-        if (chakrajutsu$angle == 0f) return;
-        BendDraw.draw(cubes, pose, buffer, light, overlay, color, chakrajutsu$angle, chakrajutsu$at);
+        if (chakrajutsu$angle == 0f && chakrajutsu$wrist == 0f) return;
+        if (chakrajutsu$over > 0f) BendDraw.cubes(cubes, pose, buffer, light, overlay, color, this);
+        else BendDraw.draw(cubes, pose, buffer, light, overlay, color, chakrajutsu$angle, chakrajutsu$at);
         ci.cancel();
     }
 }
