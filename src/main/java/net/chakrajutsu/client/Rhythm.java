@@ -35,7 +35,8 @@ public final class Rhythm {
     private static final double KEEP_STRUCK = 0.8;
     /** Разгон: с какой скоростью начинается каждый следующий прыжок или рывок на чакре подряд; дальше последнего не растёт. */
     private static double stage(int n) {
-        return net.chakrajutsu.chakra.HorsePace.stage(n, !StanceMove.horse());
+        // Одиночная Лошадь (ЛКМ): сразу старшая ступень, как у Тигра, — не выше его предела.
+        return net.chakrajutsu.chakra.HorsePace.stage(n, !StanceMove.horse() || SoloSeal.on(net.chakrajutsu.jutsu.HandSeal.HORSE));
     }
 
     /** Одна Лошадь: скорость прошлого прыжка подряд (0 — разгона нет); прибавка — от порции на ползунке (HorsePace.next). */
@@ -140,7 +141,7 @@ public final class Rhythm {
 
     /** Разгон сейчас: во столько раз быстрее прыжок, рывок и падение. */
     static double pace() {
-        if (StanceMove.horseOnly()) return combo == 0 ? 1.0 : horsePace; // одна Лошадь: свой разгон от порции
+        if (StanceMove.horseOnly() && !SoloSeal.on(net.chakrajutsu.jutsu.HandSeal.HORSE)) return combo == 0 ? 1.0 : horsePace; // одна Лошадь: свой разгон от порции
         return stage(combo); // Тигр без Лошади — сразу наибольшая
     }
 

@@ -94,6 +94,7 @@ public final class SoloSeals {
             case TIGER -> true;
             case BOAR -> true;
             case RAM -> true;
+            case HORSE -> true;
             // has+
             default -> false;
         };
@@ -136,6 +137,7 @@ public final class SoloSeals {
                 a.ramX = p.getX(); a.ramZ = p.getZ();
                 yield 0;
             }
+            case HORSE -> 0;
             // apply+
             default -> -1;
         };
