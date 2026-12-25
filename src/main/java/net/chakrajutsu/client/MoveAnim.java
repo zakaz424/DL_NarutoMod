@@ -36,9 +36,11 @@ public final class MoveAnim {
      * Рывки R в воздухе: PUSH — первый, дальше по счёту до пятого (PUSH + 4). Толчок от облачка у всех один, а летит по-разному,
      * чтобы противник видел, сколько рывков уже потрачено: бежит по воздуху — винтом — сальто вперёд — руки крыльями — кулаком вперёд, крутясь.
      */
-    private static final int PUSH_LAST = PUSH + 4;
+    static final int PUSH_LAST = PUSH + 4;
     /** Один оборот винта и сальто в рывке (секунды); оборот пятого рывка. */
     private static final float ROLL_TIME = 0.4f, DRILL_TIME = 0.3f;
+    /** Сколько оборотов делает пятый рывок, прежде чем приготовиться к падению. */
+    private static final int DRILL_TURNS = 2;
     /** Бег в полёте: шагов-циклов в секунду. Толчок от облачка: сколько секунд поджат и до какого времени ноги вытянуты. */
     private static final float STRIDE = 1.6f, TUCK_TIME = 0.1f, STRETCH_TIME = 0.38f;
 
@@ -372,8 +374,14 @@ public final class MoveAnim {
             case 4 -> arms(o, 0.15f, 1.5f, 0.15f, 1.5f).legs(o, 0.35f * run + 0.2f, 0.25f, -0.35f * run + 0.2f, 0.25f); // руки крыльями
             default -> {
                 // Последний: кулак вперёд, всё тело сверлит воздух.
-                arms(o, -3.0f, 0f, behind, 0.1f).legs(o, 0.1f, 0f, 0.1f, 0f);
-                body[3] = (t / DRILL_TIME % 1f) * 2f * (float) Math.PI;
+                if (t < DRILL_TIME * DRILL_TURNS) {
+                    arms(o, -3.0f, 0f, behind, 0.1f).legs(o, 0.1f, 0f, 0.1f, 0f);
+                    body[3] = (t / DRILL_TIME % 1f) * 2f * (float) Math.PI;
+                } else {
+                    // Докрутил: руки разошлись, ступни ищут землю.
+                    arms(o, 0.3f, 1.3f, 0.3f, 1.3f).legs(o, -0.35f, 0.1f, 0.3f, 0.1f);
+                    body[0] = 0.25f;
+                }
             }
         }
     }
@@ -464,7 +472,7 @@ public final class MoveAnim {
     /** Наклон, сальто и присед всего тела. */
     static void turn(Player p, PoseStack ps) {
         State s = STATES.get(p.getId());
-        // Прыжок, приземление и перекат наклоняют и опускают части тела сами (NinjaLeaps).
+        // Прыжок, приземление, перекат и рывки наклоняют и опускают части тела сами (NinjaLeaps).
         float whole = 1f - NinjaLeaps.share(p);
         float lean = (float) Math.sqrt(s.leanX * s.leanX + s.leanZ * s.leanZ);
         ps.translate(0f, s.drop * whole + CENTER, 0f);
