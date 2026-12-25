@@ -13,11 +13,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.chakrajutsu.entity.CloneEntity;
 
 /**
- * Бег под красным покровом (1–3 хвоста): ставит на модель галоп из BijuGait. Когда вставать на четвереньки, решает BijuPose;
- * здесь только сама поза, поверх его. У второй стадии и скелета поза пока прежняя.
+ * Бег под красным покровом и второй стадией (1–4 хвоста): ставит на модель бег из BijuGait. Когда вставать на четвереньки, решает BijuPose;
+ * здесь только сама поза, поверх его. У скелета (6 хвостов) поза пока прежняя.
  */
 public final class BijuRun {
-    private static final int LAST = 3;
+    private static final int LAST = 4;
 
     private static final class State {
         final BijuGait gait = new BijuGait();
@@ -41,10 +41,10 @@ public final class BijuRun {
             s.gait.reset();
             return;
         }
-        place(m, k, step(s, e));
+        place(m, k, step(s, e, stage >= 4));
     }
 
-    private static BijuGait step(State s, LivingEntity e) {
+    private static BijuGait step(State s, LivingEntity e, boolean wild) {
         float now = (Util.getMillis() % 3_600_000L) / 1000f, dt = now - s.now;
         if (dt < 0f || dt > 1f) {
             s.gait.reset();
@@ -60,7 +60,7 @@ public final class BijuRun {
             s.turn += (Mth.clamp(rate, -6f, 6f) - s.turn) * Math.min(1f, dt * 8f);
             s.yaw = e.yBodyRot;
         }
-        s.gait.step(dt, speed, -speed * s.turn, up, e.onGround());
+        s.gait.step(wild, dt, speed, -speed * s.turn, up, e.onGround());
         return s.gait;
     }
 
