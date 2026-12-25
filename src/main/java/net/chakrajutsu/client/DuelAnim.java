@@ -76,6 +76,12 @@ public final class DuelAnim {
         STATES.clear();
     }
 
+    /** Насколько тело сейчас в боевой позе, 0…1. */
+    static float weight(LivingEntity e) {
+        State s = STATES.get(e.getId());
+        return s == null ? 0f : s.weight;
+    }
+
     /** Насколько податься вперёд, чтобы кулак дошёл до противника (единицы модели). */
     private static float lunge(int id, State s) {
         var level = net.minecraft.client.Minecraft.getInstance().level;

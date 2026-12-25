@@ -361,6 +361,11 @@ public final class ShieldAura {
 
     /** Покров на руке (перчатка, HandGlow): горит, только когда точка руки почти полна и ранг позволяет (Access.handShroud, хозяин 24.12). */
     static boolean handCharged(AbstractClientPlayer p) {
+        return HandJutsuFx.active(p) || gloved(p);
+    }
+
+    /** Перчатка чакры, без техник в руке. */
+    static boolean gloved(AbstractClientPlayer p) {
         // Кунай заряжен — светится он сам: перчатку поверх него не рисуем, слои не наслаиваются (хозяин 23.12, 0.9.0.7).
         return shroudLit(p) && ClientState.weaponGlow(p.getId()) == 0;
     }
@@ -424,7 +429,8 @@ public final class ShieldAura {
             float s = whose == null ? 0f : strength(whose);
             // В тумане тело тонет в пелене, а чакра в нём светится. Дальше, чем видно тело, — только глазам с чакрой.
             boolean drowned = whose != null && whose != Minecraft.getInstance().player && MistClient.drowned(p);
-            if (drowned) s = 0f;
+            boolean biju = BijuCloak.on(whose); // покров хвостатого вместо синего
+            if (drowned || biju) s = 0f;
             mist = whose != null && !drowned && MistClient.inMist(p);
             // От первого лица перчатка — на тех руках модели, что видны (ведущую рисует ваниль, HandGlow.onArm), чтобы светились обе (хозяин 24.12).
         boolean palm = whose != null && !drowned && handCharged(whose);
@@ -433,7 +439,7 @@ public final class ShieldAura {
             int shroudAll = whose == null || drowned || ClientState.legacyKeys ? 0 : ClientState.shroud(whose.getId());
             int shroud = shroudAll & 0x7FFF;
             Vector3f move = moving(p);
-            float comet = whose == null || drowned || ClientState.legacyKeys ? 0f : comet(p, shroudAll, move);
+            float comet = whose == null || drowned || biju || ClientState.legacyKeys ? 0f : comet(p, shroudAll, move);
             if (s <= 0f && !fist && !legs && !palm && seen <= 0f && comet <= 0f) return;
             M m = getParentModel();
             ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};

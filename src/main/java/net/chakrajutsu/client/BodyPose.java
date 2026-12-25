@@ -639,7 +639,7 @@ public final class BodyPose {
             // Бег ниндзя: корпус наклонён вперёд по направлению тела.
             float bodyYaw = (float) Math.toRadians(p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * event.getPartialTick());
             Vector3f axis = new Vector3f((float) Math.cos(bodyYaw), 0, (float) Math.sin(bodyYaw));
-            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run * (1f - MoveAnim.weight(p)), axis));
+            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run * (1f - MoveAnim.weight(p)) * (1f - BijuPose.four(p)), axis));
             if (moves) MoveAnim.turn(p, ps);
         }
     }

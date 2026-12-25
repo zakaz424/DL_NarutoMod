@@ -251,6 +251,8 @@
   "dojutsu.chakrajutsu.sage": "режим мудреца",
   "dojutsu.chakrajutsu.bijuu": "режим хвостатого",
   "command.chakrajutsu.eyes.off": "%s: обычные глаза",
+  "command.chakrajutsu.cloak.on": "%s: покров Курамы, хвостов — %s",
+  "command.chakrajutsu.cloak.off": "%s: покров снят",
   "command.chakrajutsu.level.bad": "Уровень: академия, генин, чунин, джонин, санин, бог (можно «чунин 50%%») или число от 0 до 5",
   "tooltip.chakrajutsu.leg_weights": "Тяжело ступать, зато ноги учатся быстрее",
   "entity.chakrajutsu.kunai": "Кунай",

@@ -64,10 +64,11 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
         });
         addLayer(new ShieldAura.Layer<>(this, CloneRenderer::owner));
         addLayer(new EyeGlow.Layer<>(this, CloneRenderer::owner));
+        addLayer(new BijuFx.Layer<>(this, CloneRenderer::owner));
     }
 
     /** Хозяин, если он рядом и виден клиенту. */
-    private static AbstractClientPlayer owner(CloneEntity clone) {
+    static AbstractClientPlayer owner(CloneEntity clone) {
         return clone.ownerId().map(clone.level()::getPlayerByUUID).orElse(null) instanceof AbstractClientPlayer p ? p : null;
     }
 
