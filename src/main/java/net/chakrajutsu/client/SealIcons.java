@@ -53,7 +53,7 @@ final class SealIcons {
     static float draw(GuiGraphics g, int seal, float cx, float cy, float most) {
         Style style = ClientConfig.sealStyle();
         AbstractClientPlayer p = Minecraft.getInstance().player;
-        if (style == Style.HANDS_3D && p != null) {
+        if ((style == Style.HANDS_3D || seal >= SEALS) && p != null) { // у Креста нет животного — всегда руки
             hands(g, p, seal, cx, cy, most);
             return most;
         }

@@ -1,81 +1,176 @@
 package net.chakrajutsu.jutsu;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
+import net.chakrajutsu.brain.Order;
+import net.chakrajutsu.chakra.CastState;
 import net.chakrajutsu.chakra.ModAttachments;
-import net.chakrajutsu.chakra.Rank;
 import net.chakrajutsu.entity.CloneEntity;
 import net.chakrajutsu.entity.ModEntities;
 
 /**
- * Теневое клонирование (Кагэ Бушин, 0.9.1, хозяин 25.12). Печати клонирования и крест (ЛКМ в колесе после Тигра).
+ * Теневое клонирование (Кагэ Бушин). Печати клонирования и крест (ЛКМ в колесе после Тигра).
+ * 0.9.1.3, хозяин 25.12: «ползунком ты выбираешь, сколько чакры ты отдаёшь клонам. А тем, как долго ты держишь впуск… количеством».
  * <ul>
- *   <li>Клоны плотные и бьют по-настоящему, но слабее хозяина (HIT_SHARE от его удара); исчезают от любого удара.</li>
- *   <li>Чакра тела делится поровну между хозяином и клонами; рассеялся клон (удар, H, время) — его доля возвращается.</li>
- *   <li>Сколько клонов: от чакры и владения (Rank.jutsuScale) — 1…MOST; больше нельзя ради FPS.</li>
+ *   <li>ползунок порции — сколько чакры получит каждый клон (EACH × множитель порции, не меньше LEAST_EACH), фиксируется в начале впуска;</li>
+ *   <li>время впуска — сколько клонов: каждая полная порция — ещё один клон (звук, строка над хотбаром), до предела по умению и месту;</li>
+ *   <li>платишь инь (YinYang); клону она делится пополам: ян — здоровье (сколько ударов держит), инь — техники и движение на чакре;</li>
+ *   <li>чакра снята с хозяина, пока клон жив; рассеялся сам — остаток возвращается, разбит ударами (ян кончился) — его ян пропал;</li>
+ *   <li>у каждого клона свой приказ, флаг техник, поле под стойку; решает мозг (brain.Brain), место — строй (brain.Formation).</li>
  * </ul>
- * Теневой клон рядом нужен Расенгану ниже Джонина (HandJutsu, когда появится механика).
+ * Теневой клон рядом на «Охране» нужен Расенгану ниже Джонина (PalmJutsu).
  */
 public final class ShadowClones {
     /** Самое большее теневых клонов одновременно (FPS и сервер). */
     public static final int MOST = 8;
+    /** Обычная порция на клона и меньше какой не дать (толпа пустых клонов не нужна). */
+    public static final float EACH = 12f, LEAST_EACH = 6f;
     /** Удар клона — такая доля обычного удара хозяина (кулак 1 + оружие). */
     public static final float HIT_SHARE = 0.6f;
-    /** Сколько живут (тиков) при минимуме и максимуме чакры. */
+    /** Сколько живут (тиков) при минимуме и максимуме чакры на клона. */
     static final int LIFE_MIN = 600, LIFE_MAX = 1800;
 
-    /** Сколько клонов: power 0…1, mastery 0…1 (владение техникой). */
-    public static int count(float power, float mastery) {
-        return Mth.clamp(1 + Math.round(2 * power + 5 * mastery * power), 1, MOST);
+    /** Порция на клона в этот впуск. */
+    private static final Map<UUID, Float> LOCKED = new HashMap<>();
+    /** Приказ и флаг техник, с которыми появляются новые клоны (окно клонов на H — потом). */
+    private static final Map<UUID, Order> SPAWN_ORDER = new HashMap<>();
+    private static final Map<UUID, Boolean> SPAWN_JUTSU = new HashMap<>();
+
+    static float mastery(ServerPlayer p) {
+        return Mth.clamp(p.getData(ModAttachments.SKILL).count(Jutsu.SHADOW_CLONE) / (float) Jutsu.SHADOW_CLONE.requiredUses(), 0f, 1f);
     }
 
+    static int alive(ServerPlayer p) {
+        int n = 0;
+        for (CloneEntity c : CloneEntity.of(p)) if (c.shadow()) n++;
+        return n;
+    }
+
+    /** Предел клонов за раз: по умению (2 у новичка … MOST у мастера) и месту (живые теневые клоны). */
+    public static int cap(ServerPlayer p) {
+        int skill = 2 + Math.round((MOST - 2) * mastery(p));
+        return Math.max(0, Math.min(skill, MOST - alive(p)));
+    }
+
+    /** Порция на клона по ползунку сейчас. */
+    public static float each(ServerPlayer p, CastState st) {
+        var c = p.getData(ModAttachments.CHAKRA);
+        boolean tiger = StanceServer.stance(p).contains(HandSeal.TIGER);
+        return Math.max(LEAST_EACH, EACH * net.chakrajutsu.chakra.Access.portion(st.portion, c.controlNow(), tiger));
+    }
+
+    /** Начало впуска: порция на клона фиксируется, чтобы все были одинаковыми. */
+    public static void lock(ServerPlayer p, CastState st) {
+        LOCKED.put(p.getUUID(), each(p, st));
+    }
+
+    public static float locked(ServerPlayer p) {
+        Float v = LOCKED.get(p.getUUID());
+        return v != null ? v : each(p, p.getData(ModAttachments.CAST));
+    }
+
+    /** Больше этого в технику не влить: предел клонов × порция. */
+    public static float limit(ServerPlayer p) {
+        return Math.max(Jutsu.SHADOW_CLONE.minChakra, cap(p) * locked(p));
+    }
+
+    /** Сколько клонов выйдет из влитого. */
+    public static int count(float infused, float each, int cap) {
+        return Math.min(cap, (int) (infused / each + 1e-4f));
+    }
+
+    /** Впуск идёт: набралась ещё одна порция — ещё клон (звук и строка над хотбаром). */
+    public static void onInfuse(ServerPlayer p, float was, float now) {
+        float each = locked(p);
+        int cap = cap(p);
+        int before = count(was, each, cap), after = count(now, each, cap);
+        if (after > before) {
+            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 0.5f, 1.2f + 0.08f * after);
+            p.displayClientMessage(Component.translatable("msg.chakrajutsu.shadow_clone_count", after, Math.round(each)), true);
+        }
+    }
+
+    /** Приказ отдельному клону (окно клонов — потом; сейчас — тесты). */
+    public static void order(CloneEntity c, Order o) {
+        c.order(o);
+    }
+
+    /** Приказ и флаг техник для клонов, которые появятся. */
+    public static void spawnWith(ServerPlayer p, Order o, boolean jutsu) {
+        SPAWN_ORDER.put(p.getUUID(), o);
+        SPAWN_JUTSU.put(p.getUUID(), jutsu);
+    }
+
+    /** Через Jutsu.Effect: power 0…1. Влитое — из Jutsu.cast (infusedNow). */
     public static void cast(ServerPlayer p, float t) {
+        castWith(p, infusedNow);
+    }
+
+    /** Влито в технику в этот каст (Jutsu.cast кладёт перед эффектом). */
+    static float infusedNow;
+
+    public static void castWith(ServerPlayer p, float infused) {
         ServerLevel level = p.serverLevel();
-        var skill = p.getData(ModAttachments.SKILL);
-        float mastery = Mth.clamp(skill.count(Jutsu.SHADOW_CLONE) / (float) Jutsu.SHADOW_CLONE.requiredUses(), 0f, 1f);
-        List<CloneEntity> old = new ArrayList<>();
-        for (CloneEntity c : CloneEntity.of(p)) if (c.shadow()) old.add(c);
-        int n = Math.min(count(t, mastery), MOST - old.size());
+        float each = locked(p);
+        LOCKED.remove(p.getUUID());
+        int cap = cap(p);
+        var chakra = p.getData(ModAttachments.CHAKRA);
+        int n = count(infused, each, cap);
+        if (n <= 0 && cap > 0) { // влил меньше порции, но не меньше порога — один клон послабее
+            n = 1;
+            each = infused;
+        }
         if (n <= 0) {
-            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.shadow_clone_most"), true);
+            p.displayClientMessage(Component.translatable("msg.chakrajutsu.shadow_clone_most"), true);
+            chakra.regenSpirit(infused); // места нет — влитое не пропадает
             return;
         }
-        var chakra = p.getData(ModAttachments.CHAKRA);
-        float each = chakra.body() / (n + 1);
         float hit = (float) Math.max(1.0, p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)) * HIT_SHARE;
-        int life = Math.round(Mth.lerp(t, LIFE_MIN, LIFE_MAX));
+        int life = Math.round(Mth.lerp(Mth.clamp((each - LEAST_EACH) / (EACH * 2f - LEAST_EACH), 0f, 1f), LIFE_MIN, LIFE_MAX));
+        Order order = SPAWN_ORDER.getOrDefault(p.getUUID(), Order.GUARD);
+        boolean jutsu = SPAWN_JUTSU.getOrDefault(p.getUUID(), false);
         Vec3 fwd = Vec3.directionFromRotation(0, p.getYRot());
         Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
-        int made = 0;
+        float back = infused - each * n; // лишнее сверх целых порций — хозяину
         for (int i = 0; i < n; i++) {
             CloneEntity clone = ModEntities.CLONE.get().create(level);
-            if (clone == null) continue;
+            if (clone == null) {
+                back += each;
+                continue;
+            }
             double a = (i + 0.5) / n - 0.5;
             Vec3 pos = p.position().add(side.scale(a * 2.0 * Math.min(n, 4))).add(fwd.scale(i % 2 == 0 ? 0.8 : -0.6));
             clone.moveTo(pos.x, p.getY(), pos.z, p.getYRot(), 0f);
             if (!level.noCollision(clone)) clone.moveTo(p.getX(), p.getY(), p.getZ(), p.getYRot(), 0f);
             clone.setup(p, life);
-            clone.makeShadow(hit, each);
+            clone.makeShadow(hit, each * 0.5f, each * 0.5f, order, jutsu);
             level.addFreshEntity(clone);
             level.sendParticles(ParticleTypes.CLOUD, clone.getX(), clone.getY() + 1, clone.getZ(), 24, 0.35, 0.7, 0.35, 0.03);
-            made++;
         }
-        chakra.setBody(chakra.body() - each * made);
+        if (back > 0.01f) chakra.regenSpirit(back);
         level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PUFFER_FISH_BLOW_UP, SoundSource.PLAYERS, 1f, 0.8f);
     }
 
-    /** Для Расенгана ниже Джонина: есть ли свой теневой клон в пределах d блоков. */
+    /** Для Расенгана ниже Джонина: есть ли свой теневой клон на «Охране» в пределах d блоков. */
     public static boolean near(ServerPlayer p, double d) {
-        for (CloneEntity c : CloneEntity.of(p)) if (c.shadow() && c.distanceToSqr(p) <= d * d) return true;
+        for (CloneEntity c : CloneEntity.of(p)) if (c.shadow() && c.order() == Order.GUARD && c.distanceToSqr(p) <= d * d) return true;
         return false;
+    }
+
+    public static void forget(UUID id) {
+        LOCKED.remove(id);
+        SPAWN_ORDER.remove(id);
+        SPAWN_JUTSU.remove(id);
     }
 
     private ShadowClones() {}

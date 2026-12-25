@@ -21,6 +21,7 @@ public final class YinYang {
     /** Доля инь при впуске чакры в технику. */
     public static float jutsu(Jutsu j) {
         return switch (j) {
+            case SHADOW_CLONE -> 1f; // теневой клон: платишь инь, клону она делится на ян (здоровье) и инь (хозяин 25.12)
             default -> 0.5f;
         };
     }

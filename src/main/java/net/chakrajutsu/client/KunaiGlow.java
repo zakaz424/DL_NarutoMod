@@ -36,9 +36,12 @@ public final class KunaiGlow {
 
     @SubscribeEvent
     public static void onBake(ModelEvent.ModifyBakingResult event) {
-        ModelResourceLocation id = ModelResourceLocation.inventory(ChakraJutsuMod.id("kunai"));
-        BakedModel base = event.getModels().get(id);
-        if (base != null) event.getModels().put(id, new Holder(base));
+        // Кунай, а с 0.9.1.3 и катаны: покров идёт по их собственному клинку (маска металла с рисунка, увеличение — из json модели).
+        for (String name : new String[]{"kunai", "kiriko_kunai", "katana", "netherite_katana"}) {
+            ModelResourceLocation id = ModelResourceLocation.inventory(ChakraJutsuMod.id(name));
+            BakedModel base = event.getModels().get(id);
+            if (base != null) event.getModels().put(id, new Holder(base));
+        }
     }
 
     /** Модель куная с подменой: смотрит, чей кунай и есть ли заряд. */

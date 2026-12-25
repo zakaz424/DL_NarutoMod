@@ -129,6 +129,7 @@ public final class ClientEvents {
         while (ClientSetup.DISPEL.consumeClick()) {
             PacketDistributor.sendToServer(new DispelPayload(false));
         }
+        while (ClientSetup.DROP_WEIGHTS.consumeClick()) PacketDistributor.sendToServer(net.chakrajutsu.network.WeightDropPayload.request());
         while (ClientSetup.DISPEL_CLONES.consumeClick()) {
             PacketDistributor.sendToServer(new DispelPayload(true));
         }
@@ -302,6 +303,10 @@ public final class ClientEvents {
                 SealWheel.cancel();
                 ClientState.handFocusing = true;
                 ClientState.handByUse = true;
+            } else if (event.isUseItem() && !ClientState.concentration && SealWheel.zone() == 1) {
+                SealWheel.cross(); // ПКМ по кольцу — печать Креста (теневой клон)
+            } else if (event.isUseItem() && !ClientState.concentration && SealWheel.zone() == -1) {
+                // зазор между центром, кольцом и печатями: промах ничего не меняет
             } else if (event.isUseItem() && !ClientState.concentration) {
                 // ПКМ: колесо закрывается, руки складывают печать концентрации.
                 SealWheel.finish();

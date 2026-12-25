@@ -192,7 +192,22 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.anvil_per_block").defineInRange("anvilPerBlock", 2.0, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue ANVIL_MAX = BUILDER.comment("Snake + Ox landing right on someone: most damage.")
             .translation("config.chakrajutsu.anvil_max").defineInRange("anvilMax", 40.0, 0.0, 200.0);
+    private static final ModConfigSpec.DoubleValue WEIGHTS_BOOST = BUILDER.comment("Leg weights dropped (B): extra speed afterwards, share (0.3 = +30%). 0 turns it off.")
+            .translation("config.chakrajutsu.weights_boost").defineInRange("weightsBoost", 0.3, 0.0, 2.0);
+    private static final ModConfigSpec.IntValue WEIGHTS_BOOST_SECONDS = BUILDER.comment("Leg weights dropped: how long the extra speed lasts (seconds).")
+            .translation("config.chakrajutsu.weights_boost_seconds").defineInRange("weightsBoostSeconds", 10, 0, 120);
+    private static final ModConfigSpec.IntValue WEIGHTS_WORN_MINUTES = BUILDER.comment("Leg weights dropped: the speed boost only comes if they were worn this many minutes in a row.")
+            .translation("config.chakrajutsu.weights_worn_minutes").defineInRange("weightsWornMinutes", 5, 0, 120);
+    private static final ModConfigSpec.IntValue WEIGHTS_SHAKE_COOLDOWN = BUILDER.comment("Leg weights dropped: seconds before the next drop can shake the ground again.")
+            .translation("config.chakrajutsu.weights_shake_cooldown").defineInRange("weightsShakeCooldown", 10, 0, 600);
+    private static final ModConfigSpec.IntValue KUNAI_FAN_TICKS = BUILDER.comment("Kunai: Shift pressed less than this many ticks before the throw = a fan; held longer = aiming at targets (20 ticks = 1 s).")
+            .translation("config.chakrajutsu.kunai_fan_ticks").defineInRange("kunaiFanTicks", 8, 0, 40);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static int kunaiFanTicks() { return SPEC.isLoaded() ? KUNAI_FAN_TICKS.get() : 8; }
+    public static float weightsBoost() { return SPEC.isLoaded() ? (float) (double) WEIGHTS_BOOST.get() : 0.3f; }
+    public static int weightsBoostSeconds() { return SPEC.isLoaded() ? WEIGHTS_BOOST_SECONDS.get() : 10; }
+    public static int weightsWornMinutes() { return SPEC.isLoaded() ? WEIGHTS_WORN_MINUTES.get() : 5; }
+    public static int weightsShakeCooldown() { return SPEC.isLoaded() ? WEIGHTS_SHAKE_COOLDOWN.get() : 10; }
     public static float yangRegenSeal() { return num(YANG_REGEN_SEAL); }
     public static float yangRegenSealCost() { return num(YANG_REGEN_SEAL_COST); }
     public static float quakeMinFall() { return num(QUAKE_MIN_FALL); }

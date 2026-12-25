@@ -63,6 +63,7 @@ public final class HandAnimation {
             {0.060f, -0.19f, -0.46f, 85f, -10f},  // чакра в руке: одна ладонь ребром перед грудью, пальцы вверх
             {0.200f, 0.16f, -0.50f, 0f, 0f},      // зацеп: рука вверху справа держится за стену
             {0.045f, -0.17f, -0.48f, 0f, -14f},   // Конфронтация: обе кисти перед грудью, чуть врозь, пальцы вверх
+            {0.012f, -0.16f, -0.47f, 38f, -8f},   // Крест (теневой клон): кисти скрещены перед грудью, указательные и средние вверх крест-накрест
     };
     private static final int RAISED = 12, CONCENTRATION = 13, HAND_FOCUS = 14, GRAB = 15;
     /** Печать Конфронтации (режим стойки, SealWheel.lastSeal): её номер как у печати, после 12 обычных и особых поз. */
@@ -90,6 +91,7 @@ public final class HandAnimation {
             {-65f, 0f, 0f},    // чакра в руке: кисть вверх
             {0f, 0f, 0f},      // зацеп
             {-55f, 0f, 0f},    // Конфронтация: кисти вверх
+            {-58f, 12f, -32f}, // Крест: кисти вверх и навстречу друг другу, пальцы перекрещены
     };
     private static final float[] shownWrist = new float[3];
 
@@ -142,7 +144,7 @@ public final class HandAnimation {
     static int[] localPose() {
         if (SealWheel.handsShownSelf()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSealSelf()};
         if (ClientMovement.climb() > 0f) return new int[]{HandPosePayload.GRAB, -1}; // выжимается на уступ обеими руками
-        if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, -1};
+        if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, ClientState.prepared == net.chakrajutsu.jutsu.Jutsu.SHADOW_CLONE ? HandPosePayload.CROSS : -1};
         if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};
         if (ClientState.handFocusing && !charges(Minecraft.getInstance().player)) return new int[]{HandPosePayload.HAND_FOCUS, -1};
         return new int[]{ClientMovement.grabSide() >= 0 ? HandPosePayload.GRAB : HandPosePayload.NONE, -1};

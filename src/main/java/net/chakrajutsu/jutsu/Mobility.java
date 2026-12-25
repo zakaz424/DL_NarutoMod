@@ -359,7 +359,7 @@ public final class Mobility {
         WindBlade.tick(p, chakra, st, weapon, arms, cap); // полный кунай с ветром и ПКМ держат дальше — растёт клинок
         float held = Math.max(st.hand, st.weapon);
         long now = p.level().getGameTime();
-        boolean kunai = st.weaponStack.getItem() instanceof net.chakrajutsu.item.KunaiItem;
+        boolean kunai = st.weaponStack.getItem() instanceof net.chakrajutsu.item.KunaiItem || st.weaponStack.getItem() instanceof net.chakrajutsu.item.KatanaItem;
         // Свечение заряженного куная рисуется на самой модели (client.KunaiGlow): сюда — только его заряд, наблюдателям и себе.
         int glow = kunai && st.weapon > 0.5f ? net.chakrajutsu.chakra.KunaiGlowPack.pack(st.weaponNature.ordinal(), st.weapon / Math.max(1f, cap), st.windBlade) : 0;
         if (glow != st.sentGlow && (glow == 0 || st.sentGlow == 0 || now % 2 == 0)) {
@@ -565,6 +565,7 @@ public final class Mobility {
     }
 
     private static int poseSeal(CastState st) {
+        if (st.infusing && st.prepared == Jutsu.SHADOW_CLONE) return HandPosePayload.CROSS; // печать Креста
         if (st.infusing && !st.preparedSeals.isEmpty()) return st.preparedSeals.get(st.preparedSeals.size() - 1).ordinal();
         return st.handSeal;
     }
@@ -1052,7 +1053,7 @@ public final class Mobility {
 
     /** Клавиша «рассеять клонов»: свои двойники, где бы в этом мире ни были, исчезают в дыму. Чакра в теле и печати остаются. */
     public static void dispelClones(ServerPlayer p) {
-        for (CloneEntity clone : CloneEntity.of(p)) clone.hurt(p.damageSources().generic(), 1f);
+        for (CloneEntity clone : CloneEntity.of(p)) clone.dispel(); // сам рассеял — остаток чакры возвращается (удар у теневого только списал бы ян)
     }
 
     /** Кнопка рассеивания: свои клоны исчезают, туман рассеивается, своя земляная стена рядом осыпается, печати распадаются. */

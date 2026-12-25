@@ -32,6 +32,7 @@ public final class Overfill {
     /** Предел влива игрока в эту технику сейчас. */
     public static float limit(Jutsu j, ServerPlayer p) {
         float base = j.maxFor(p.getData(ModAttachments.SKILL));
+        if (j == Jutsu.SHADOW_CLONE) return Math.min(base, ShadowClones.limit(p)); // клонов не больше предела — и чакры не больше
         return grows(j) ? base * growth(p.getData(ModAttachments.CHAKRA).control()) : base;
     }
 

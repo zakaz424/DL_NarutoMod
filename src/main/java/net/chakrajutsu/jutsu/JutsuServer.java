@@ -149,14 +149,31 @@ public final class JutsuServer {
     public static void onSeals(ServerPlayer player, List<HandSeal> seals, boolean cross) {
         CastState st = player.getData(ModAttachments.CAST);
         st.reset();
-        if (seals.isEmpty() || st.faint) return;
+        if (st.faint) return;
+        if (seals.isEmpty()) {
+            // Печать Креста (0.9.1.3, хозяин 25.12: «в оригинале там своя печать»): одна — теневой клон. Обеими руками: в висе не сложить.
+            if (!cross) return;
+            if (st.grabSide > 0) {
+                player.displayClientMessage(Component.translatable("msg.chakrajutsu.cross_two_hands"), true);
+                return;
+            }
+            if (!player.getData(ModAttachments.SKILL).isUnlocked(Jutsu.SHADOW_CLONE)) {
+                player.displayClientMessage(Component.translatable("msg.chakrajutsu.cross_unknown"), true);
+                return;
+            }
+            st.prepared = Jutsu.SHADOW_CLONE;
+            st.preparedSeals = List.of();
+            st.preparedAt = player.level().getGameTime();
+            if (st.techniqueKey) st.infusing = true;
+            st.anyAt = -1000;
+            player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.6f, 1.4f);
+            return;
+        }
 
         // Складывание печатей чакру не тратит: печати только формируют технику. Проведённые в стойке печати можно пропустить (SealSkip).
         JutsuSkill known = player.getData(ModAttachments.SKILL);
         Jutsu jutsu = SealSkip.choose(seals, conducted(player), SealSkip.skips(player.getData(ModAttachments.CHAKRA).control()), known::isUnlocked, known::count);
         if (jutsu == null) jutsu = Jutsu.match(seals); // полная цепочка неизвестной — «нужен свиток»
-        if (jutsu == Jutsu.CLONE && cross) jutsu = Jutsu.SHADOW_CLONE;
-        else if (jutsu == Jutsu.SHADOW_CLONE && !cross) jutsu = Jutsu.CLONE;
         ServerLevel level = player.serverLevel();
         if (jutsu == null) {
             player.displayClientMessage(Component.translatable("msg.chakrajutsu.seals_wrong"), true);
@@ -392,13 +409,17 @@ public final class JutsuServer {
         float wasInfused = st.infused;
         // costFactor < 1 — техника дешевле (молния в грозу): из запаса уходит меньше, в технику идёт столько же.
         float k = st.prepared.costFactor(player);
-        float flow = Math.min(net.chakrajutsu.chakra.Limbs.fillRate(chakra.controlNow()) * st.prepared.fillMult(), room);
+        // Ползунок порции — и в технику (0.9.1.3, хозяин 25.12): тем же множителем, что в точки; больше — быстрее, меньше — точнее. Предел и урон те же.
+        float pace = net.chakrajutsu.chakra.Access.fillPace(st.portion, chakra.controlNow(), StanceServer.stance(player).contains(HandSeal.TIGER));
+        if (st.prepared == Jutsu.SHADOW_CLONE && wasInfused <= 0f) ShadowClones.lock(player, st); // порция клона — на весь впуск
+        float flow = Math.min(net.chakrajutsu.chakra.Limbs.fillRate(chakra.controlNow()) * st.prepared.fillMult() * pace, room);
         float need = flow * k;
         float got = chakra.drainChakra(need, net.chakrajutsu.chakra.YinYang.jutsu(st.prepared)); // чакра — инь и ян (YinYang)
         if (got < need && need > 0) {
             got += overflow(player, chakra, st, need - got);
         }
         st.infused += k > 0f ? got / k : flow; // сервер сделал техники бесплатными — вливается само
+        if (st.prepared == Jutsu.SHADOW_CLONE) ShadowClones.onInfuse(player, wasInfused, st.infused);
         boolean forming = !st.formed && st.infused >= st.prepared.minChakra * 0.5f;
         if (forming) st.formed = true;
         if (forming && player.getRandom().nextFloat()

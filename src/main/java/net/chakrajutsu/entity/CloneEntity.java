@@ -57,9 +57,22 @@ public class CloneEntity extends PathfinderMob {
     private static final Map<UUID, List<CloneEntity>> BY_OWNER = new HashMap<>();
 
     private int lifetime = 400;
-    /** Теневой клон (Кагэ Бушин): плотный, бьёт, несёт свою долю чакры хозяина; при рассеивании остаток возвращается. */
+    /**
+     * Теневой клон (Кагэ Бушин, 0.9.1.3, хозяин 25.12: «в клона можно запихнуть больше чакры и он выдерживал больше ударов»).
+     * Несёт свою долю влитой в технику чакры: пополам ян (здоровье: удар списывает CHAKRA_PER_DAMAGE за единицу урона, кончилась — рассеялся)
+     * и инь (техники и движение на чакре: кончилась — жив, но без чакры);
+     * рассеялся сам (H, G, время) — остаток возвращается хозяину. У каждого свой приказ (Order), флаг техник и поведение — решает мозг (Brain).
+     */
     private boolean shadow;
-    private float share;
+    /** Ян — здоровье клона (удары списывают её), инь — его чакра на техники и движение. */
+    private float yang, yin;
+    private boolean jutsuAllowed;
+    /** Своя стойка клона (печати по порядку, -1 — нет); настройка — позже. */
+    private int[] stance = new int[0];
+    private net.chakrajutsu.brain.Order order = net.chakrajutsu.brain.Order.GUARD;
+    private final net.chakrajutsu.brain.Brain brain = new net.chakrajutsu.brain.Brain();
+    /** Удар в 1 урона списывает столько чакры клона. */
+    public static final float CHAKRA_PER_DAMAGE = 2f;
 
     private static final EntityDataAccessor<Boolean> SHADOW = SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.BOOLEAN);
 
@@ -67,44 +80,165 @@ public class CloneEntity extends PathfinderMob {
         return entityData.get(SHADOW);
     }
 
+    /** Сколько чакры ещё в клоне (ян + инь). */
     public float share() {
-        return share;
+        return yang + yin;
     }
 
-    /** Сделать теневым: удар damage, доля чакры share (уже снята с хозяина). */
-    public void makeShadow(float damage, float share) {
+    public float yang() {
+        return yang;
+    }
+
+    public float yin() {
+        return yin;
+    }
+
+    /** Потратить инь клона (техники, движение на чакре): нет — false, клон жив, но без чакры. */
+    public boolean spendYin(float v) {
+        if (yin < v) return false;
+        yin -= v;
+        return true;
+    }
+
+    public int[] stance() {
+        return stance;
+    }
+
+    public void stance(int[] seals) {
+        stance = seals.clone();
+    }
+
+    public net.chakrajutsu.brain.Order order() {
+        return order;
+    }
+
+    /** Приказ этому клону (не всем). */
+    public void order(net.chakrajutsu.brain.Order o) {
+        order = o;
+        getNavigation().stop();
+    }
+
+    public boolean jutsuAllowed() {
+        return jutsuAllowed;
+    }
+
+    public void jutsuAllowed(boolean v) {
+        jutsuAllowed = v;
+    }
+
+    public net.chakrajutsu.brain.Brain brain() {
+        return brain;
+    }
+
+    /** Сделать теневым: удар damage, чакра (уже влита хозяином в технику), приказ и флаг техник сразу после появления. */
+    public void makeShadow(float damage, float yang, float yin, net.chakrajutsu.brain.Order order, boolean jutsu) {
         shadow = true;
-        this.share = share;
+        this.yang = yang;
+        this.yin = yin;
+        this.order = order;
+        this.jutsuAllowed = jutsu;
         entityData.set(SHADOW, true);
         var a = getAttribute(Attributes.ATTACK_DAMAGE);
         if (a != null) a.setBaseValue(damage);
-        goalSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(this, 1.25, true));
-        targetSelector.addGoal(1, new ShadowTargetGoal());
+        goalSelector.addGoal(1, new BrainGoal());
     }
 
-    /** Цель теневого клона: тот, кто бил хозяина, или кого бил хозяин; не хозяин и не его клоны. */
-    private final class ShadowTargetGoal extends Goal {
+    /** Мозгу — тело: этот клон. */
+    private final class BrainGoal extends Goal implements net.chakrajutsu.brain.Body {
+        private int attackCooldown;
+
+        BrainGoal() {
+            setFlags(EnumSet.of(Flag.MOVE, Flag.LOOK));
+        }
+
         @Override
         public boolean canUse() {
-            if (!(ownerId().map(level()::getPlayerByUUID).orElse(null) instanceof Player owner)) return false;
-            net.minecraft.world.entity.LivingEntity t = owner.getLastHurtByMob();
-            if (!fits(owner, t)) t = owner.getLastHurtMob();
-            if (!fits(owner, t)) return false;
-            setTarget(t);
+            return shadow;
+        }
+
+        @Override
+        public boolean requiresUpdateEveryTick() {
             return true;
         }
 
-        private boolean fits(Player owner, net.minecraft.world.entity.LivingEntity t) {
-            return t != null && t.isAlive() && t != owner && !(t instanceof CloneEntity c && c.ownerId().equals(ownerId())) && t.distanceToSqr(CloneEntity.this) < 24 * 24;
+        @Override
+        public void tick() {
+            if (attackCooldown > 0) attackCooldown--;
+            brain.tick(this);
+            setTarget(brain.target());
         }
 
-        @Override
-        public boolean canContinueToUse() {
-            var t = getTarget();
-            return t != null && t.isAlive() && t.distanceToSqr(CloneEntity.this) < 32 * 32;
+        @Override public net.minecraft.world.entity.LivingEntity self() { return CloneEntity.this; }
+
+        @Override public net.minecraft.world.entity.LivingEntity leader() {
+            return ownerId().map(level()::getPlayerByUUID).orElse(null);
+        }
+
+        @Override public int slot() {
+            if (!(leader() instanceof ServerPlayer o)) return 0;
+            int i = 0;
+            for (CloneEntity c : of(o)) {
+                if (c == CloneEntity.this) return i;
+                if (c.shadow) i++;
+            }
+            return i;
+        }
+
+        @Override public int slots() {
+            if (!(leader() instanceof ServerPlayer o)) return 1;
+            int n = 0;
+            for (CloneEntity c : of(o)) if (c.shadow) n++;
+            return Math.max(1, n);
+        }
+
+        @Override public net.chakrajutsu.brain.Order order() { return order; }
+
+        @Override public boolean jutsuAllowed() { return jutsuAllowed; }
+
+        @Override public void moveTo(net.minecraft.world.phys.Vec3 to, double speed) {
+            getNavigation().moveTo(to.x, to.y, to.z, speed);
+        }
+
+        @Override public void stop() {
+            getNavigation().stop();
+        }
+
+        @Override public void attack(net.minecraft.world.entity.LivingEntity t) {
+            double reach = getBbWidth() * 2f * getBbWidth() * 2f + t.getBbWidth() + 0.6;
+            if (distanceToSqr(t) > reach) getNavigation().moveTo(t, 1.3);
+            else {
+                getNavigation().stop();
+                if (attackCooldown <= 0) {
+                    attackCooldown = 12;
+                    swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                    doHurtTarget(t);
+                }
+            }
+        }
+
+        @Override public void lookAt(net.minecraft.world.entity.LivingEntity t) {
+            getLookControl().setLookAt(t, 30f, 30f);
         }
     }
 
+    @Override
+    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.addAdditionalSaveData(tag);
+        tag.putBoolean("Shadow", shadow);
+        tag.putFloat("Yang", yang);
+        tag.putFloat("Yin", yin);
+        tag.putIntArray("Stance", stance);
+        tag.putBoolean("Jutsu", jutsuAllowed);
+        tag.putInt("Order", order.ordinal());
+    }
+
+    @Override
+    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+        super.readAdditionalSaveData(tag);
+        if (tag.getBoolean("Shadow")) makeShadow((float) getAttributeValue(Attributes.ATTACK_DAMAGE), tag.getFloat("Yang"), tag.getFloat("Yin"),
+                net.chakrajutsu.brain.Order.byId(tag.getInt("Order")), tag.getBoolean("Jutsu"));
+        stance = tag.getIntArray("Stance");
+    }
     public CloneEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
     }
@@ -270,8 +404,24 @@ public class CloneEntity extends PathfinderMob {
         if (level().isClientSide || isRemoved()) return false;
         // Теневой клон приземляется, как хозяин: падение его не рассеивает.
         if (shadow && source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) return false;
+        if (shadow) {
+            // Удар списывает ян клона; кончилась — рассеялся (его инь вернётся хозяину).
+            if (source.getEntity() instanceof net.minecraft.world.entity.LivingEntity by) brain.hurtBy(by);
+            yang -= Math.max(1f, amount) * CHAKRA_PER_DAMAGE;
+            if (yang > 0f) {
+                playSound(SoundEvents.PLAYER_HURT, 0.6f, 1.2f);
+                if (source.getEntity() != null) knockback(0.3, source.getEntity().getX() - getX(), source.getEntity().getZ() - getZ());
+                return true;
+            }
+            yang = 0f;
+        }
         poof();
         return true;
+    }
+
+    /** Рассеять по воле хозяина (H, G): остаток чакры возвращается. */
+    public void dispel() {
+        if (!level().isClientSide && !isRemoved()) poof();
     }
 
     private void poof() {
@@ -285,12 +435,12 @@ public class CloneEntity extends PathfinderMob {
 
     /** Остаток чакры теневого клона возвращается хозяину (один раз). */
     private void giveBack() {
-        if (!shadow || share <= 0f || level().isClientSide) return;
+        if (!shadow || yang + yin <= 0f || level().isClientSide) return;
         if (ownerId().map(level()::getPlayerByUUID).orElse(null) instanceof ServerPlayer owner) {
-            var c = owner.getData(ModAttachments.CHAKRA);
-            c.setBody(c.body() + share);
+            owner.getData(ModAttachments.CHAKRA).regenSpirit(yang + yin); // платил инь — инь и возвращается
         }
-        share = 0f;
+        yang = 0f;
+        yin = 0f;
     }
 
     @Override

@@ -33,6 +33,12 @@ public final class SealWheel {
     private static final int SEALS = HandSeal.values().length;
     /** Сектор печати: от внутреннего круга до внешнего края (в долях радиуса). Что нарисовано — то и нажимается. */
     private static final float INNER = 0.30f, OUTER = 1.22f, LABEL = 0.80f;
+    /**
+     * Кольцо печати Креста внутри колеса (0.9.1.3, хозяин 25.12: «внутри пусто… небольшое кольцо… по ней нужно нажать ПКМ»): между пустым
+     * центром (до CENTER) и 12 печатями. Только ПКМ по кольцу складывает Крест; курсор мимо — ничего, без подсветки и звука.
+     * Между центром и кольцом и между кольцом и печатями — зазор: ПКМ там не делает ничего.
+     */
+    static final float CENTER = 0.13f, RING_IN = 0.165f, RING_OUT = 0.265f;
     /** Картинка печати — не больше этой доли радиуса колеса по высоте. */
     private static final float ICON = 0.31f;
     /** Фон сектора плавно сходит на нет за краем колеса, чтобы не было резкого обода. */
@@ -99,14 +105,6 @@ public final class SealWheel {
     /** ЛКМ в колесе: печать Конфронтации — в режим стойки и обратно. Набранные печати сбрасываются. */
     static void toggleStance() {
         if (!active) return;
-        // Крест клонирования: Баран → Змея → Тигр, затем ЛКМ — теневой клон (0.9.1). Без печатей ЛКМ — Конфронтация, как раньше.
-        if (!stance && Jutsu.SHADOW_CLONE.matches(sequence)) {
-            active = false;
-            PacketDistributor.sendToServer(SealSequencePayload.of(sequence, true));
-            sequence.clear();
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.3f));
-            return;
-        }
         stance = !stance;
         sequence.clear();
         hovered = locked = errorSeal = -1;
@@ -192,6 +190,34 @@ public final class SealWheel {
         return (int) (angle / step) % SEALS;
     }
 
+    /** Где курсор: 0 — пустой центр, 1 — кольцо Креста, -1 — зазор, 2 — печати. */
+    static int zone() {
+        double r = Math.sqrt(vx * vx + vy * vy);
+        if (r < CENTER) return 0;
+        if (r >= RING_IN && r <= RING_OUT) return 1;
+        if (r < INNER) return -1;
+        return 2;
+    }
+
+    /** ПКМ по кольцу: печать Креста — теневой клон. Неизвестна — подсказка, колесо остаётся. */
+    static void cross() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!active || mc.player == null) return;
+        if (!ClientState.isUnlocked(Jutsu.SHADOW_CLONE)) {
+            mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.cross_unknown"), true);
+            return;
+        }
+        if (ClientMovement.grabSide() >= 0) {
+            mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.cross_two_hands"), true);
+            return;
+        }
+        active = false;
+        stance = false;
+        sequence.clear();
+        PacketDistributor.sendToServer(SealSequencePayload.of(List.of(), true));
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.3f));
+    }
+
     private static int keyboardSeal() {
         for (int i = 0; i < SEALS; i++) {
             if (ClientSetup.isHeld(ClientSetup.SEAL_KEYS[i])) return i;
@@ -261,6 +287,11 @@ public final class SealWheel {
 
         // Манга-штрихи — по краю экрана, в колесе остаются только разделители.
         TensionVignette.strokes(g, 0.4f * speedLines.appear(time), 0f);
+
+        // Кольцо Креста — тихое: тонкое, бледное, без подсветки при наведении; внизу кольца — маленькая поза рук.
+        for (int i = 0; i < SEALS; i++) sector(g, cx, cy, rx, ry, -Math.PI / 2 + i * Math.PI * 2 / SEALS, RING_IN, RING_OUT, 0x30080A10);
+        for (int i = 0; i < SEALS; i++) sector(g, cx, cy, rx, ry, -Math.PI / 2 + i * Math.PI * 2 / SEALS, RING_OUT - 0.008f, RING_OUT, 0x40FFFFFF);
+        if (!ClientState.concentration) SealIcons.draw(g, net.chakrajutsu.network.HandPosePayload.CROSS, cx, cy + ry * (RING_IN + RING_OUT) / 2f, ry * (RING_OUT - RING_IN) * 1.25f);
 
         for (int i = 0; i < SEALS; i++) {
             HandSeal seal = HandSeal.values()[i];

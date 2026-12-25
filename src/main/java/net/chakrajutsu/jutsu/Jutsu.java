@@ -57,9 +57,9 @@ public enum Jutsu {
             70f, 250f, 4, 35, net.chakrajutsu.chakra.Rank.CHUNIN, GreatJutsu::waterDragon),
     /**
      * 14. Теневое клонирование (Кагэ Бушин, 0.9.1): те же печати, что у клонирования, и крест в конце (ЛКМ в колесе после Тигра). Клоны плотные,
-     * бьют по-настоящему, но слабее хозяина, рассеиваются от удара; чакра тела делится поровну, остаток возвращается (ShadowClones). 60–150; 3; N30.
+     * бьют по-настоящему, но слабее хозяина. Одна печать Креста (ПКМ по кольцу в колесе, 0.9.1.3); порция — на клона, время впуска — сколько их (ShadowClones). 12–200; 3; N30.
      */
-    SHADOW_CLONE("shadow_clone", seq(HandSeal.RAM, HandSeal.SNAKE, HandSeal.TIGER), 60f, 150f, 3, 30, net.chakrajutsu.chakra.Rank.GENIN, ShadowClones::cast),
+    SHADOW_CLONE("shadow_clone", List.of(), 12f, 200f, 3, 30, net.chakrajutsu.chakra.Rank.GENIN, ShadowClones::cast),
     /**
      * 15–16. Расенган и Чидори (0.9.1): без печатей — ПКМ на Обезьяне с пустой рукой, растёт, пока держишь, удар ЛКМ (PalmJutsu).
      * Расенган — без стихии, контроль Саннина (ниже Джонина — с теневым клоном); Чидори — молния, контроль Джонина.
@@ -180,6 +180,7 @@ public enum Jutsu {
     }
 
     public void cast(ServerPlayer player, float infused) {
+        if (this == SHADOW_CLONE) ShadowClones.infusedNow = infused;
         Overfill.during(Overfill.ratioOf(this, infused), () -> effect.cast(player, power(infused)));
     }
 
@@ -189,6 +190,7 @@ public enum Jutsu {
 
     /** «Тигр/Змея → Баран → …» — как записано в свитке. */
     public Component sealsText() {
+        if (this == SHADOW_CLONE) return Component.translatable("seal.chakrajutsu.cross_only"); // одна печать Креста — ПКМ по кольцу в колесе
         if (sequence.isEmpty()) return Component.translatable("jutsu.chakrajutsu.palm_seals");
         MutableComponent line = Component.empty();
         for (int i = 0; i < sequence.size(); i++) {
@@ -200,7 +202,6 @@ public enum Jutsu {
                 first = false;
             }
         }
-        if (this == SHADOW_CLONE) line.append(" + ").append(Component.translatable("seal.chakrajutsu.cross"));
         return line;
     }
 

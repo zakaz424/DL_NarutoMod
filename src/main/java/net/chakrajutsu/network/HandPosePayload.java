@@ -13,7 +13,10 @@ import net.chakrajutsu.ChakraJutsuMod;
  * 4 — печать концентрации чакры в руке.
  * seal — последняя сложенная печать (порядковый номер) или -1.
  */
+// CROSS — номер позы печати Креста (после 12 печатей и особых поз, HandAnimation.POSES[17]).
 public record HandPosePayload(int entityId, int mode, int seal) implements CustomPacketPayload {
+    /** Печать Креста (теневой клон): её номер позы рук. */
+    public static final int CROSS = 17;
     public static final int NONE = 0, SEALING = 1, INFUSING = 2, CONCENTRATION = 3, HAND_FOCUS = 4,
             /** Только локально: зацеп за стену (другим — через BodyStatePayload). */
             GRAB = 5;

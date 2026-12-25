@@ -32,6 +32,37 @@ public final class KunaiThrow {
     /** Нажатый раньше времени бросок ждёт не дольше стольких тиков. */
     private static final int NEXT_TICKS = 12;
 
+    /**
+     * Веер кунаев по Shift (0.9.1.3, хозяин 25.12: «если ты только нажал шифт… должно срабатывать. Если держишь долго то сведение»).
+     * Shift нажат меньше ServerConfig.kunaiFanTicks назад, когда начался замах, — веер, даже если смотришь на врага; держишь дольше — сведение.
+     */
+    private static final java.util.Map<java.util.UUID, Long> SHIFT_SINCE = new java.util.HashMap<>();
+    private static final java.util.Map<java.util.UUID, Boolean> FAN = new java.util.HashMap<>();
+
+    /** Только что нажатый Shift: веер этого броска. */
+    public static boolean fanNow(ServerPlayer p, long now) {
+        Long since = SHIFT_SINCE.get(p.getUUID());
+        return p.isShiftKeyDown() && since != null && now - since < net.chakrajutsu.chakra.ServerConfig.kunaiFanTicks();
+    }
+
+    /** Сколько кунаев в веере по сюрикендзюцу: как у сюрикенов — 1 у академии и по одному за ранг, до 5. */
+    public static int fanCount(float shuriken) {
+        return ShurikenItem.fan(shuriken);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Pre event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        if (!p.isShiftKeyDown()) SHIFT_SINCE.remove(p.getUUID());
+        else SHIFT_SINCE.putIfAbsent(p.getUUID(), p.level().getGameTime());
+    }
+
+    @SubscribeEvent
+    public static void onLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        SHIFT_SINCE.remove(event.getEntity().getUUID());
+        FAN.remove(event.getEntity().getUUID());
+    }
+
     /** Кунай в руках: первым идёт тот, что во второй руке. */
     private static ItemStack inHands(ServerPlayer p) {
         return p.getOffhandItem().getItem() instanceof KunaiItem ? p.getOffhandItem() : p.getMainHandItem();
@@ -58,6 +89,7 @@ public final class KunaiThrow {
         }
         st.throwNext = -1;
         st.throwAt = now + kunai.windup();
+        FAN.put(p.getUUID(), fanNow(p, now));
 
         st.throwHand = stack == p.getMainHandItem() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         st.throwCharged = charged;
@@ -103,6 +135,17 @@ public final class KunaiThrow {
         var chakra = p.getData(ModAttachments.CHAKRA);
         float speed = ((KunaiItem) stack.getItem()).throwSpeed() * Access.throwSpeed(chakra.shuriken()) * net.chakrajutsu.jutsu.StanceEffects.throwBoost(p, !charged), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
         var used = stack.getItem();
+        boolean fan = Boolean.TRUE.equals(FAN.remove(p.getUUID())) && !(used instanceof ShurikenItem)
+                && !(styleMost(chakra.shuriken()) >= 2 && (st.throwAir || !net.chakrajutsu.chakra.WallState.stands(p))); // веер Санина в прыжке — свой
+        if (fan && KunaiVolley.fan(p, stack, fanCount(chakra.shuriken()), speed, spread) > 1) { // веер кунаев по только что нажатому Shift
+            st.locks.clear();
+            p.awardStat(Stats.ITEM_USED.get(used));
+            chakra.trainShuriken(LEARN * 2);
+            p.level().playSound(null, p, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.8f, 1.5f);
+            draw(p, st.throwHand);
+            if (stance) keepStance(p);
+            return;
+        }
         if (KunaiVolley.release(p, stack, speed, spread)) {
             p.awardStat(Stats.ITEM_USED.get(used));
             chakra.trainShuriken(LEARN * 2);
