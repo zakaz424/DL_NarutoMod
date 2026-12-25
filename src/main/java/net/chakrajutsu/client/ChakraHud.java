@@ -80,7 +80,7 @@ public final class ChakraHud {
         shownArms += (ClientState.hand / Limbs.hold(ClientState.control) - shownArms) * 0.2f;
 
         shownWeapon += (ClientState.weapon / Limbs.hold(ClientState.control) - shownWeapon) * 0.2f;
-        shownEyes += (ClientState.eyes / Limbs.eyeCapacity(ClientState.control, ClientState.art(net.chakrajutsu.chakra.Art.SENSING)) - shownEyes) * 0.2f;
+        shownEyes += (ClientState.eyes / (Limbs.eyeCapacity(ClientState.control, ClientState.art(net.chakrajutsu.chakra.Art.SENSING)) * Limbs.eyeBoost(EyeGlow.selfKind())) - shownEyes) * 0.2f;
 
         int hotbarLeft = w / 2 - 91;
         boolean old = ClientConfig.Switch.OLD_FIGURE.on(); // прежний человечек вместо схемы 12 точек

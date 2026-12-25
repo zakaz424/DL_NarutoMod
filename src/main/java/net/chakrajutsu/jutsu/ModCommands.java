@@ -278,7 +278,7 @@ public final class ModCommands {
             arts.append(a.title()).append(String.format(": %.3f ", c.art(a))).append(rank(Rank.forControl(c.art(a)))).append("   ");
         }
         src.sendSuccess(() -> arts.withStyle(ChatFormatting.AQUA), false);
-        line(src, String.format("Глаза: %.1f / %.1f", st.eyes, net.chakrajutsu.chakra.Limbs.eyeCapacity(c.control(), c.art(net.chakrajutsu.chakra.Art.SENSING))), ChatFormatting.AQUA);
+        line(src, String.format("Глаза: %.1f / %.1f", st.eyes, net.chakrajutsu.chakra.Limbs.eyeCapacity(c)), ChatFormatting.AQUA);
         line(src, String.format("Ноги: %.1f   туловище: %.1f   ладонь: %.1f   оружие: %.1f   концентрация: %s   вода: %s   стена: %s",
                 st.legs, st.torso, st.hand, st.weapon, yes(st.concentration), yes(st.waterWalking), yes(st.wallWalking)), ChatFormatting.AQUA);
         line(src, String.format("Напряжение: %.2f   ужас: %s", st.tension, yes(p.level().getGameTime() < st.horrorUntil)), ChatFormatting.AQUA);

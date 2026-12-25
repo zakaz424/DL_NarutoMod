@@ -52,6 +52,22 @@ public final class Limbs {
         return hold(control) * (1f + EYES_SENSING * Math.max(0f, Math.min(1f, sensing)));
     }
 
+    /** Вместимость глаз (точки Птицы) с додзюцу: всё, что считает её (заряд, vessel, схема тела, перегруз), идёт сюда или в Stance.capacity. */
+    public static float eyeCapacity(ChakraData c) {
+        return eyeCapacity(c.control(), c.art(Art.SENSING)) * eyeBoost(c.dojutsu());
+    }
+
+    /** Во сколько раз глаза додзюцу (jutsu.Dojutsu) раздвигают точку Птицы (0.9.0.17): Шаринган 1/2/3 томоэ, Бьякуган; остальные — как без глаз. */
+    public static float eyeBoost(int kind) {
+        return switch (kind) {
+            case 2 -> ServerConfig.sharinganBird(1);
+            case 3 -> ServerConfig.sharinganBird(2);
+            case 1 -> ServerConfig.sharinganBird(3);
+            case 5 -> ServerConfig.byakuganBird();
+            default -> 1f;
+        };
+    }
+
     public static float legCapacity(float control) {
         return hold(control) * LEG_MOVES;
     }

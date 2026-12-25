@@ -158,7 +158,8 @@ public final class Mobility {
             st.handShroud = net.chakrajutsu.chakra.Access.handShroud(handCap > 0f ? st.hand / handCap : 0f, st.handShroud,
                     net.chakrajutsu.chakra.Access.handShroudOpen(chakra.control(), held));
         }
-        tickEyes(chakra, st, vessel(chakra, held, HandSeal.BIRD, Limbs.eyeCapacity(chakra.control(), chakra.art(net.chakrajutsu.chakra.Art.SENSING))));
+        chakra.setDojutsu(Dojutsu.of(p));
+        tickEyes(chakra, st, vessel(chakra, held, HandSeal.BIRD, Limbs.eyeCapacity(chakra)));
         // В творческом режиме события падения нет (урона нет) — волну ловим по приземлению сами.
         if (p.getAbilities().mayfly && !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
             if (!p.onGround()) st.airFall = p.fallDistance;

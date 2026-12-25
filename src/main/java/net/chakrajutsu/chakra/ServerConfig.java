@@ -124,6 +124,14 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.fill_pace_most").defineInRange("fillPaceMost", 2.0, 1.0, 10.0);
     private static final ModConfigSpec.DoubleValue MONKEY_HANG_COST = BUILDER.comment("Monkey: share of the usual palm cost while hanging on a wall or ceiling on Shift (1 = as before 0.9.0.7, smaller = hangs longer).")
             .translation("config.chakrajutsu.monkey_hang_cost").defineInRange("monkeyHangCost", 0.2, 0.01, 1.0);
+    private static final ModConfigSpec.DoubleValue SHARINGAN_1_BIRD = BUILDER.comment("Sharingan with 1 tomoe: how many times more chakra the Bird point (the eyes) holds.")
+            .translation("config.chakrajutsu.sharingan_1_bird").defineInRange("sharingan1Bird", 1.2, 1.0, 5.0);
+    private static final ModConfigSpec.DoubleValue SHARINGAN_2_BIRD = BUILDER.comment("Sharingan with 2 tomoe: how many times more chakra the Bird point holds.")
+            .translation("config.chakrajutsu.sharingan_2_bird").defineInRange("sharingan2Bird", 1.35, 1.0, 5.0);
+    private static final ModConfigSpec.DoubleValue SHARINGAN_3_BIRD = BUILDER.comment("Sharingan with 3 tomoe: how many times more chakra the Bird point holds.")
+            .translation("config.chakrajutsu.sharingan_3_bird").defineInRange("sharingan3Bird", 1.5, 1.0, 5.0);
+    private static final ModConfigSpec.DoubleValue BYAKUGAN_BIRD = BUILDER.comment("Byakugan: how many times more chakra the Bird point holds.")
+            .translation("config.chakrajutsu.byakugan_bird").defineInRange("byakuganBird", 2.0, 1.0, 5.0);
     private static final ModConfigSpec.DoubleValue ELEMENT_PIERCE = BUILDER.comment("An attack whose element beats the element of the defence (fire > wind > lightning > earth > water > fire) ignores this share of the Dog shield and of the Ox shroud hearts.")
             .translation("config.chakrajutsu.element_pierce").defineInRange("elementPierce", 0.3, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue SENSE_BASE_LEAST = BUILDER.comment("Chakra sense range without the Hare, for a beginner in sensing (blocks).")
@@ -199,6 +207,11 @@ public final class ServerConfig {
     public static double slideJumpHigher() { return SPEC.isLoaded() ? SLIDE_JUMP_HIGHER.get() : 0.25; }
     public static double slideJumpFarther() { return SPEC.isLoaded() ? SLIDE_JUMP_FARTHER.get() : 0.35; }
     public static int slideJumpTicks() { return SPEC.isLoaded() ? SLIDE_JUMP_TICKS.get() : 6; }
+    public static float sharinganBird(int tomoe) {
+        var v = tomoe <= 1 ? SHARINGAN_1_BIRD : tomoe == 2 ? SHARINGAN_2_BIRD : SHARINGAN_3_BIRD;
+        return SPEC.isLoaded() ? (float) (double) v.get() : tomoe <= 1 ? 1.2f : tomoe == 2 ? 1.35f : 1.5f;
+    }
+    public static float byakuganBird() { return SPEC.isLoaded() ? (float) (double) BYAKUGAN_BIRD.get() : 2f; }
     public static float elementPierce() { return SPEC.isLoaded() ? (float) (double) ELEMENT_PIERCE.get() : 0.3f; }
     public static double senseBaseLeast() { return SPEC.isLoaded() ? SENSE_BASE_LEAST.get() : 16.0; }
     public static double senseBaseMost() { return SPEC.isLoaded() ? SENSE_BASE_MOST.get() : 32.0; }

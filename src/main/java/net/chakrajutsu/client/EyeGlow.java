@@ -90,6 +90,10 @@ public final class EyeGlow {
         int kind;
         /** Когда включил и когда применил технику (мс). */
         long on = -100_000, used = -100_000;
+        /** Горят ли глаза от Птицы (0…1), когда считали в прошлый раз и были ли включены. */
+        float lit;
+        long litAt;
+        boolean wasOn;
         /** Куда была повёрнута голова: {мс, градусы}, новое — в начале. */
         final ArrayDeque<double[]> turns = new ArrayDeque<>();
 
@@ -115,6 +119,50 @@ public final class EyeGlow {
     }
 
     private static final Map<Integer, Eyes> EYES = new HashMap<>();
+
+    /** Глаза додзюцу у этого игрока (номер jutsu.Dojutsu), 0 — нет. */
+    public static int kindOf(int entityId) {
+        Eyes e = EYES.get(entityId);
+        return e == null ? 0 : e.kind;
+    }
+
+    public static int selfKind() {
+        var me = Minecraft.getInstance().player;
+        return me == null ? 0 : kindOf(me.getId());
+    }
+
+    /** Шаринган (1–3 томоэ) и Бьякуган с 0.9.0.17 горят, только пока в точке Птицы есть чакра; остальные — как раньше, всегда. */
+    public static boolean fromBird(int kind) {
+        return kind == Dojutsu.SHARINGAN || kind == Dojutsu.SHARINGAN_1 || kind == Dojutsu.SHARINGAN_2 || kind == Dojutsu.BYAKUGAN;
+    }
+
+    /** Чакра в глазах (точка Птицы) у этого игрока: свой заряд или флаг HEAD от сервера. */
+    public static boolean eyesLit(AbstractClientPlayer p) {
+        if (p == Minecraft.getInstance().player) return ClientState.eyes >= net.chakrajutsu.jutsu.Mobility.EYES_MIN;
+        return (ClientState.body(p.getId()) & net.chakrajutsu.network.BodyStatePayload.HEAD) != 0;
+    }
+
+    /** Насколько горят глаза сейчас (0…1): за ~0,25 с разгораются, за ~0,5 с гаснут. Включились — заново играет почерк. */
+    static float lit(AbstractClientPlayer p, Eyes e, long now) {
+        if (!fromBird(e.kind)) return 1f;
+        boolean on = eyesLit(p);
+        float dt = Math.min(0.25f, (now - e.litAt) / 1000f);
+        e.litAt = now;
+        if (on && e.lit < 0.05f && !e.wasOn) e.on = now;
+        e.wasOn = on;
+        e.lit = on ? Math.min(1f, e.lit + dt * 4f) : Math.max(0f, e.lit - dt * 2f);
+        return e.lit;
+    }
+
+    /** Тот же рисунок, только прозрачнее: глаза плавно гаснут без своего пути для каждого слоя. */
+    private record Faded(VertexConsumer to, float k) implements VertexConsumer {
+        @Override public VertexConsumer addVertex(float x, float y, float z) { to.addVertex(x, y, z); return this; }
+        @Override public VertexConsumer setColor(int r, int g, int b, int a) { to.setColor(r, g, b, Math.round(a * k)); return this; }
+        @Override public VertexConsumer setUv(float u, float v) { to.setUv(u, v); return this; }
+        @Override public VertexConsumer setUv1(int u, int v) { to.setUv1(u, v); return this; }
+        @Override public VertexConsumer setUv2(int u, int v) { to.setUv2(u, v); return this; }
+        @Override public VertexConsumer setNormal(float x, float y, float z) { to.setNormal(x, y, z); return this; }
+    }
     /** Повороты головы тех, у кого глаза светятся от Птицы (BirdEyes). */
     private static final Map<Integer, Eyes> BIRDS = new HashMap<>();
 
@@ -176,11 +224,16 @@ public final class EyeGlow {
                         bird, now % 3_600_000L / 1000.0, p == whose && world ? turned::past : ago -> 0f);
                 return;
             }
+            float shown = world ? lit(whose, e, now) : 1f;
+            if (shown < 0.02f) return;
             if (p == whose && world) e.turn(now, Mth.rotLerp(partialTick, p.yHeadRotO, p.yHeadRot));
             Matrix3f view = new Matrix3f(RenderSystem.getModelViewMatrix()).transpose(); // оси камеры: вправо, вверх, к камере
             Painter painter = new Painter(e.kind, head, view, dist, now % 3_600_000L / 1000f, (now - e.on) / 1000f, (now - e.used) / 1000f,
                     p == whose && world ? e::past : ago -> 0f);
-            for (int pass = LIGHT; pass <= DRAWING; pass++) painter.paint(buffers.getBuffer(TYPES[pass]), pass);
+            for (int pass = LIGHT; pass <= DRAWING; pass++) {
+                VertexConsumer vc = buffers.getBuffer(TYPES[pass]);
+                painter.paint(shown < 0.999f ? new Faded(vc, shown) : vc, pass);
+            }
         }
     }
 

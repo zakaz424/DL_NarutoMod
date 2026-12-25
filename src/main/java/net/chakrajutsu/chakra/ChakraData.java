@@ -198,6 +198,11 @@ public class ChakraData {
 
     public float control() { return control; }
 
+    /** Глаза додзюцу (jutsu.Dojutsu), не сохраняется: сервер ставит каждый тик из ModAttachments.EYES, клиент — из EyesPayload. */
+    private int dojutsu;
+    public int dojutsu() { return dojutsu; }
+    public void setDojutsu(int kind) { dojutsu = kind; }
+
     /** Контроль с учётом состояния тела: ранен, измотан (телесной меньше половины) — чакра слушается хуже. */
     public float controlNow() { return Math.min(1f, Limbs.conditioned(control, bodyShare()) + controlBonus); }
 

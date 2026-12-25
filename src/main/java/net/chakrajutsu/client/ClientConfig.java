@@ -59,11 +59,17 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.aim_range").defineInRange("aimRange", 48.0, 8.0, 64.0);
     private static final ModConfigSpec.DoubleValue SPOT_ALPHA = BUILDER.comment("Chakra spots inside the body (seen with the Bird): how opaque, 1 = as drawn by the artist (0.9.0.14 default: half).")
             .translation("config.chakrajutsu.spot_alpha").defineInRange("spotAlpha", 0.5, 0.1, 1.0);
+    private static final ModConfigSpec.BooleanValue DOJUTSU_VIEW = BUILDER.comment("Byakugan from first person: the world turns black and white while there is chakra in your eyes (the Bird point).")
+            .translation("config.chakrajutsu.dojutsu_view").define("dojutsuView", true);
+    private static final ModConfigSpec.DoubleValue DOJUTSU_VIEW_STRENGTH = BUILDER.comment("How black and white the Byakugan makes the world, 1 = fully.")
+            .translation("config.chakrajutsu.dojutsu_view_strength").defineInRange("dojutsuViewStrength", 0.9, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue SPOT_WALL_ALPHA = BUILDER.comment("Chakra spots seen through walls (Bird): how opaque, 1 = as drawn by the artist (0.9.0.16 default: 0.40; it was 0.25 in 0.9.0.14-15).")
             .translation("config.chakrajutsu.spot_wall_alpha").defineInRange("spotWallAlpha", 0.4, 0.05, 1.0);
     private static final ModConfigSpec SPEC = BUILDER.build();
     public static double aimRange() { return SPEC.isLoaded() ? AIM_RANGE.get() : 48.0; }
     public static double spotAlpha() { return SPEC.isLoaded() ? SPOT_ALPHA.get() : 0.5; }
+    public static boolean dojutsuView() { return !SPEC.isLoaded() || DOJUTSU_VIEW.get(); }
+    public static double dojutsuViewStrength() { return SPEC.isLoaded() ? DOJUTSU_VIEW_STRENGTH.get() : 0.9; }
     public static double spotWallAlpha() { return SPEC.isLoaded() ? SPOT_WALL_ALPHA.get() : 0.4; }
     public static double kunaiMarkFar() { return SPEC.isLoaded() ? KUNAI_MARK_FAR.get() : 128.0; }
 

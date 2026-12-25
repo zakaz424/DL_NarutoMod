@@ -212,7 +212,7 @@ public final class Stance {
 
     public static float capacity(ChakraData c, List<HandSeal> stance, HandSeal s) {
         float base = switch (s) {
-            case BIRD -> Limbs.eyeCapacity(c.control(), c.art(Art.SENSING));
+            case BIRD -> Limbs.eyeCapacity(c);
             case TIGER, HORSE -> Limbs.legCapacity(c.control());
             case SNAKE -> Limbs.legCapacity(c.control()) / 2f;
             default -> Limbs.hold(c.control());
