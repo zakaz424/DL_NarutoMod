@@ -314,7 +314,7 @@ final class BijuGait {
     }
 
     /** Плечо и локоть (бедро и колено) по точке, куда достаёт конечность; pole — куда смотрит сустав. */
-    private static void limb(Part part, Quaternionf all, Vector3f from, Vector3f to, Vector3f pole, boolean arm, float wrist, float flat) {
+    static void limb(Part part, Quaternionf all, Vector3f from, Vector3f to, Vector3f pole, boolean arm, float wrist, float flat) {
         float l1 = arm ? ELBOW : KNEE, l2 = 6f;
         Vector3f d = new Vector3f(to).sub(from);
         float len = Math.max(d.length(), .001f);
@@ -341,14 +341,14 @@ final class BijuGait {
     }
 
     /** Общий наклон тела и перевод в оси модели: y вниз от 24, z назад. */
-    private static void put(Part part, Quaternionf all, Vector3f at, Quaternionf q) {
+    static void put(Part part, Quaternionf all, Vector3f at, Quaternionf q) {
         all.transform(at.sub(0f, 8f, 0f)).add(0f, 8f, 0f);
         q.premul(all);
         part.at.set(at.x, 24f - at.y, -at.z);
         part.turn.set(q.x, -q.y, -q.z, q.w);
     }
 
-    private static Quaternionf euler(float x, float y, float z) {
+    static Quaternionf euler(float x, float y, float z) {
         return new Quaternionf().rotationYXZ(y, x, z);
     }
 
