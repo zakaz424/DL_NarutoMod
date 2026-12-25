@@ -639,7 +639,7 @@ public final class Duel {
     private static boolean lineBlocks(Incoming i, LocalPlayer p) {
         // Подсечку — только навстречу: от её конца к началу (зелёная стрелка над ней).
         if (i.special() == Taijutsu.SWEEP) return dist(guardFrom, i.u1(), i.v1()) < LINE_TOL && dist(guardNow, i.u0(), i.v0()) < LINE_TOL;
-        boolean kunai = p.getMainHandItem().getItem() instanceof KunaiItem;
+        boolean kunai = net.chakrajutsu.item.Blades.armed(p); // кунай или катана
         if (kunai && crosses(guardFrom, guardNow, i)) return true;
         boolean same = dist(guardFrom, i.u0(), i.v0()) < LINE_TOL && dist(guardNow, i.u1(), i.v1()) < LINE_TOL;
         boolean back = dist(guardFrom, i.u1(), i.v1()) < LINE_TOL && dist(guardNow, i.u0(), i.v0()) < LINE_TOL;

@@ -38,6 +38,13 @@ public final class ModItems {
     /** Кунай Кирико: тот же кунай, другие имя и вид. */
     public static final DeferredItem<KunaiItem> KIRIKO_KUNAI = ITEMS.register("kiriko_kunai", () -> new KunaiItem(new Item.Properties()));
 
+    /** Сюрикен: бросок веером, легче и быстрее куная (0.9.1). */
+    public static final DeferredItem<ShurikenItem> SHURIKEN = ITEMS.register("shuriken", () -> new ShurikenItem(new Item.Properties()));
+
+    /** Катана: между мечом и топором, растёт с кендзюцу; незеритовая — из железной на столе кузнеца (0.9.1). */
+    public static final DeferredItem<KatanaItem> KATANA = ITEMS.register("katana", () -> KatanaItem.iron(new Item.Properties()));
+    public static final DeferredItem<KatanaItem> NETHERITE_KATANA = ITEMS.register("netherite_katana", () -> KatanaItem.netherite(new Item.Properties()));
+
     /** Утяжелители для ног: медленнее, но ловкость и скорость растут быстрее. */
     public static final DeferredItem<LegWeights> LEG_WEIGHTS = ITEMS.register("leg_weights", () -> new LegWeights(new Item.Properties()));
 
@@ -51,6 +58,9 @@ public final class ModItems {
                 output.accept(JOURNAL.get());
                 output.accept(KUNAI.get());
                 output.accept(KIRIKO_KUNAI.get());
+                output.accept(SHURIKEN.get());
+                output.accept(KATANA.get());
+                output.accept(NETHERITE_KATANA.get());
                 output.accept(LEG_WEIGHTS.get());
                 output.accept(DUMMY.get());
                 output.accept(net.chakrajutsu.course.ModBlocks.COURSE_START_ITEM.get());

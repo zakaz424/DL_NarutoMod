@@ -1,0 +1,7 @@
+{
+  "type": "minecraft:smithing_transform",
+  "template": { "item": "minecraft:netherite_upgrade_smithing_template" },
+  "base": { "item": "chakrajutsu:katana" },
+  "addition": { "tag": "c:ingots/netherite" },
+  "result": { "id": "chakrajutsu:netherite_katana", "count": 1 }
+}

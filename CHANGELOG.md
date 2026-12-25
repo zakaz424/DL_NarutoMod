@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.9.1.1-alpha — Weapons and higher-rank techniques / Оружие и техники рангом выше
+
+_0.9.1: techniques, tailed-beast cloaks and weapons. The first build: shuriken, katana and two stronger techniques. / 0.9.1: техники, покровы хвостатых и оружие. Первая сборка: сюрикен, катана и две техники посильнее._
+
+**EN**
+- Shuriken: crafted from 4 iron ingots in a diamond, 8 at a time, stacks to 16. It does what the kunai does: the stance, parrying, chakra and element charge, lock-on volleys and ricochets. It is lighter: a shorter wind-up, flies 30% faster and barely drops, but hits for 3.5 instead of 6. A normal throw is a fan from the fingers: 1 shuriken at Academy rank, then one more per rank of shurikenjutsu, up to 5 for a Sannin. The fan only takes shuriken; kunai fly with kunai. In flight it spins flat. Its look (texture, flight) is a placeholder: textures/item/shuriken.png, katana.png and netherite_katana.png get replaced by the artist without code changes.
+- The fan is a shared mechanism for any thrown weapon. For the kunai it waits for a decision on how to switch it on (the "shotgun" idea).
+- Katana: crafted like a sword with an iron blade on a stick (diagonal); netherite katana on the smithing table from the iron one. Damage and speed are between a sword and an axe: iron 7 at 1.3 hits a second (sword 6 at 1.6, axe 9 at 0.9), netherite 9. Kenjutsu makes it stronger, up to +30% for a God of Shinobi, and every hit trains kenjutsu. It is charged with chakra and an element like any sword (Monkey, RMB). In taijutsu it is a blade: a line attack is a slash, and you can parry slashes with it like with a kunai. No new keys.
+- Great Fire Annihilation (Fire, Jonin control, 75–400 chakra). Seals: Tiger → Ram → Monkey → Boar → Horse → Horse (in canon it is a single Horse). A wall of fire 9–15 blocks wide and 3–4 high rolls 14–22 blocks forward and burns everyone it covers for 30–90 in total, setting grass and wood alight.
+- Water Dragon (Water, Chunin control, 70–250 chakra). Seals: Ox → Monkey → Hare → Rat → Boar → Bird → Dragon (the first six of the canon 44, plus the Dragon). A snake of water flies along your view and turns to the enemy under your crosshair: 20–45 damage, a strong knockback, puts out fire on its way.
+- Both can be overpoured like the others, but they beat an overpoured lower technique on the same chakra: the Annihilation deals 0.225 damage per chakra to each target, a Fireball poured to 400 only 0.09; the Dragon 0.18 against 0.11. Their look is temporary (particles); the artist will draw them.
+- Help for the Boar fixed: it is the piercing strike (Tiger + Boar, LMB during a dash at an enemy): +30% damage, up to +50% on the run, knocks back. Ordinary hits get nothing from the Boar since 0.9.0.8. The Bird's line mentions the dash cost and the eyes. In the 2x2 and Ancord translations the Horse and Tiger lines matched the main Russian ones.
+
+**RU**
+- Сюрикен: крафт из 4 железных слитков ромбом, 8 штук, стопка 16. Умеет всё, что кунай: стойка, отбивание, заряд чакрой и стихией, залп по целям, рикошет. Легче: замах короче, летит на 30% быстрее и почти не падает, бьёт на 3,5 вместо 6. Обычный бросок — веер из пальцев: 1 у академии и ещё по одному за ранг сюрикендзюцу, до 5 у Санина. Веер берёт только сюрикены, кунаи летят с кунаями. В полёте крутится плашмя. Вид временный: textures/item/shuriken.png, katana.png и netherite_katana.png художник заменит без правки кода.
+- Веер — общий механизм для любого метательного. Для куная ждёт решения, как его включать (идея «дробовик»).
+- Катана: крафт как меч, железное лезвие на палке по диагонали; незеритовая — на столе кузнеца из железной. Урон и скорость между мечом и топором: железная 7 и 1,3 удара в секунду (меч 6 и 1,6, топор 9 и 0,9), незеритовая 9. Кендзюцу усиливает её до +30% у Бога шиноби, каждое попадание его растит. Заряжается чакрой и стихией, как любой меч (Обезьяна, ПКМ). В тайдзюцу это клинок: удар линией — разрез, и разрезы ею можно отбивать, как кунаем. Новых клавиш нет.
+- Великое огненное уничтожение (огонь, контроль Джонина, 75–400 чакры). Печати: Тигр → Баран → Обезьяна → Кабан → Лошадь → Лошадь (в каноне — одна Лошадь). Стена огня шириной 9–15 и высотой 3–4 катится вперёд на 14–22 блока и жжёт каждого, кого накрыла, всего на 30–90, поджигает траву и дерево.
+- Водяной дракон (вода, контроль Чунина, 70–250 чакры). Печати: Бык → Обезьяна → Заяц → Крыса → Кабан → Птица → Дракон (первые шесть из 44 канонических и Дракон). Поток воды змеёй летит по взгляду и доворачивает к врагу под прицелом: 20–45 урона, сильный отброс, по пути тушит огонь.
+- Обе переливаются, как остальные, но на ту же чакру выгоднее перелитой техники ниже: Уничтожение — 0,225 урона за единицу чакры каждому, огненный шар, перелитый до 400, — 0,09; Дракон — 0,18 против 0,11. Вид временный (частицы), нарисует художник.
+- Справка Кабана исправлена: это удар насквозь (Тигр + Кабан, ЛКМ во время рывка к врагу): урон +30%, на бегу до +50%, отбрасывает. Обычным ударам Кабан с 0.9.0.8 ничего не даёт. У Птицы добавлены цена рывка и глаза. В переводах 2x2 и Анкорд строки Лошади и Тигра теперь как в основном русском.
+
+**Что проверить / What to check**
+- Сюрикены в руке, ПКМ-бросок: веер растёт с /level shuriken; кунай в руке сюрикены из хотбара не берёт.
+- Катана: удар медленнее меча, сильнее; заряд Обезьяной; в тайдзюцу разрез и отбивание.
+- Свитки двух новых техник из творческой вкладки; Уничтожение по толпе мобов, Дракон в моба за огнём.
+- FPS при Уничтожении, перелитом до предела.
 ## 0.9.0.18-alpha — Twelve Points / Двенадцать точек
 
 **EN**
