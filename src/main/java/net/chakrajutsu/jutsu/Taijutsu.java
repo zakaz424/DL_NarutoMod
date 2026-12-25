@@ -590,7 +590,8 @@ public final class Taijutsu {
         stun(d, STUN);
     }
 
-    private static void stun(LivingEntity d, int ticks) {
+    /** Оглушение на ticks (как от апперкота): и для тарана Кабана о стену (SoloSeals). */
+    public static void stun(LivingEntity d, int ticks) {
         d.getData(ModAttachments.CAST).stunUntil = d.level().getGameTime() + ticks;
         d.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, ticks, 9, false, false, false));
         send(d, DuelPayload.of(DuelPayload.STUN, d.getId(), ticks * 50));

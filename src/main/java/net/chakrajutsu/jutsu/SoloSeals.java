@@ -37,6 +37,10 @@ public final class SoloSeals {
         long oxKnockAt = -10;
         boolean ratSilenced, wasSilent;
         double oxX, oxY, oxZ;
+        /** Таран Кабана: кого отбросил, куда, до какого тика следить за ударом о стену, где он был тиком раньше. */
+        int boarTarget = -1;
+        long boarWatch;
+        double boarDirX, boarDirZ, boarLastX, boarLastZ;
     }
 
     private static final Map<UUID, Active> ACTIVE = new ConcurrentHashMap<>();
@@ -134,6 +138,13 @@ public final class SoloSeals {
                 if (first != null) {
                     first.hurt(p.damageSources().playerAttack(p), ServerConfig.soloBoarDamage());
                     first.knockback(ServerConfig.soloBoarKnock(), -dir.x, -dir.z);
+                    // Врежется в стену в полёте — оглушён (хозяин 25.12). Следим, пока летит.
+                    double flat = Math.hypot(dir.x, dir.z);
+                    if (flat > 1.0E-3) {
+                        a.boarTarget = first.getId(); a.boarWatch = now + BOAR_WATCH;
+                        a.boarDirX = dir.x / flat; a.boarDirZ = dir.z / flat;
+                        a.boarLastX = first.getX(); a.boarLastZ = first.getZ();
+                    }
                     p.level().playSound(null, first.getX(), first.getY(), first.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1f, 0.7f);
                 }
                 a.until[HandSeal.BOAR.ordinal()] = now + 30;
@@ -190,7 +201,41 @@ public final class SoloSeals {
         tick(p, a, now);
     }
 
+    /** Сколько тиков после тарана следить, не врезался ли отброшенный в стену. */
+    static final int BOAR_WATCH = 15;
+
+    /**
+     * Отброшенный тараном врезался боком в стену на заметной скорости — оглушён, как от апперкота (один раз за таран). Пол и потолок не в счёт:
+     * стена — только твёрдое на пути отброса по горизонтали.
+     */
+    private static void boarWall(ServerPlayer p, Active a, long now) {
+        if (a.boarTarget < 0) return;
+        if (now > a.boarWatch || !(p.level().getEntity(a.boarTarget) instanceof net.minecraft.world.entity.LivingEntity t) || !t.isAlive()) { a.boarTarget = -1; return; }
+        double speed = Math.hypot(t.getX() - a.boarLastX, t.getZ() - a.boarLastZ);
+        boolean fresh = now - (a.boarWatch - BOAR_WATCH) <= 2; // отбросило прямо у стены: удар сразу
+        a.boarLastX = t.getX(); a.boarLastZ = t.getZ();
+        var ahead = t.getBoundingBox().deflate(0.02, 0.1, 0.02).move(a.boarDirX * 0.3, 0.05, a.boarDirZ * 0.3);
+        if (p.level().noCollision(t, ahead)) return;
+        if (speed < ServerConfig.soloBoarWallSpeed() && !fresh) return;
+        a.boarTarget = -1;
+        int ticks = Math.round(ServerConfig.soloBoarWallStun() * 20);
+        if (ticks <= 0) return;
+        Taijutsu.stun(t, ticks);
+        if (p.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+            var wall = net.minecraft.core.BlockPos.containing(t.getX() + a.boarDirX * (t.getBbWidth() / 2 + 0.3), t.getY() + 0.5, t.getZ() + a.boarDirZ * (t.getBbWidth() / 2 + 0.3));
+            sl.sendParticles(new net.minecraft.core.particles.BlockParticleOption(net.minecraft.core.particles.ParticleTypes.BLOCK, sl.getBlockState(wall)),
+                    t.getX() + a.boarDirX * t.getBbWidth() / 2, t.getY() + t.getBbHeight() * 0.5, t.getZ() + a.boarDirZ * t.getBbWidth() / 2, 24, 0.3, 0.5, 0.3, 0.1);
+            sl.playSound(null, t.getX(), t.getY(), t.getZ(), SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 1f, 0.6f);
+        }
+        t.hurtMarked = true;
+        stunned++;
+    }
+
+    /** Сколько раз таран оглушил о стену (для проверки). */
+    static int stunned;
+
     private static void tick(ServerPlayer p, Active a, long now) {
+        boarWall(p, a, now);
         if (now < a.until[HandSeal.TIGER.ordinal()] || now < a.until[HandSeal.BOAR.ordinal()]) p.resetFallDistance();
         if (now < a.until[HandSeal.RAM.ordinal()]) {
             if (Math.abs(p.getX() - a.ramX) > 0.15 || Math.abs(p.getZ() - a.ramZ) > 0.15) a.until[HandSeal.RAM.ordinal()] = 0; // пошёл — сбилось

@@ -221,6 +221,8 @@ public final class ServerConfig {
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DISTANCE = BUILDER.comment("Single seal boar: ram length, blocks.").defineInRange("boarDistance", 4.0, 0.0, 32.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DAMAGE = BUILDER.comment("Single seal boar: damage to the first one rammed.").defineInRange("boarDamage", 4.0, 0.0, 100.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_KNOCK = BUILDER.comment("Single seal boar: knockback.").defineInRange("boarKnock", 1.2, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue SOLO_BOAR_WALL_STUN = BUILDER.comment("Single seal boar: the rammed one hits a wall sideways in flight - stunned this many seconds (0 = off).").defineInRange("boarWallStun", 1.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue SOLO_BOAR_WALL_SPEED = BUILDER.comment("Single seal boar: least speed into the wall for the stun, blocks per tick.").defineInRange("boarWallSpeed", 0.2, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue SOLO_RAM_RATE = BUILDER.comment("Single seal ram: extra chakra regained per second while standing still.").defineInRange("ramRate", 6.0, 0.0, 1000.0);
     private static final ModConfigSpec.DoubleValue SOLO_DOG_RADIUS = BUILDER.comment("Single seal dog: push radius, blocks.").defineInRange("dogRadius", 3.0, 0.0, 16.0);
     private static final ModConfigSpec.DoubleValue SOLO_DOG_KNOCK = BUILDER.comment("Single seal dog: push strength.").defineInRange("dogKnock", 1.2, 0.0, 10.0);
@@ -239,6 +241,8 @@ public final class ServerConfig {
     public static float soloBoarDistance() { return d(SOLO_BOAR_DISTANCE, 4); }
     public static float soloBoarDamage() { return d(SOLO_BOAR_DAMAGE, 4); }
     public static float soloBoarKnock() { return d(SOLO_BOAR_KNOCK, 1.2); }
+    public static float soloBoarWallStun() { return d(SOLO_BOAR_WALL_STUN, 1); }
+    public static float soloBoarWallSpeed() { return d(SOLO_BOAR_WALL_SPEED, 0.2); }
     public static float soloRamRate() { return d(SOLO_RAM_RATE, 6); }
     public static float soloDogRadius() { return d(SOLO_DOG_RADIUS, 3); }
     public static float soloDogKnock() { return d(SOLO_DOG_KNOCK, 1.2); }
