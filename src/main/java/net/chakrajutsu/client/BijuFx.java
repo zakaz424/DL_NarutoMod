@@ -61,6 +61,13 @@ public final class BijuFx {
         return Mth.clamp(0.3f + 0.7f * Math.max(sky, LightTexture.block(light) / 15f), 0f, 1f);
     }
 
+    /** Сгиб части в локте, колене, поясе и запястье; null — прямая. */
+    private static BijuShapes.Joint joint(ModelPart part) {
+        BendPart b = (BendPart) (Object) part;
+        if (b.chakrajutsu$bendAngle() == 0f && b.chakrajutsu$wrist() == 0f) return null;
+        return new BijuShapes.Joint(b.chakrajutsu$bendAt(), b.chakrajutsu$bendAngle(), b.chakrajutsu$over(), b.chakrajutsu$wristAt(), b.chakrajutsu$wrist());
+    }
+
     static final class Layer<T extends LivingEntity, M extends PlayerModel<T>> extends RenderLayer<T, M> {
         private final Function<T, AbstractClientPlayer> owner;
 
@@ -81,12 +88,14 @@ public final class BijuFx {
             ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
             Matrix4f[] parts = new Matrix4f[6];
             boolean[] shown = new boolean[6];
+            BijuShapes.Joint[] joints = new BijuShapes.Joint[6];
             for (int i = 0; i < 6; i++) {
                 ps.pushPose();
                 model[i].translateAndRotate(ps);
                 parts[i] = new Matrix4f(ps.last().pose());
                 ps.popPose();
                 shown[i] = model[i].visible;
+                joints[i] = joint(model[i]);
             }
             float far = parts[1].getTranslation(new Vector3f()).length();
             if (far > GONE) return;
@@ -97,7 +106,7 @@ public final class BijuFx {
             Matrix3f view = new Matrix3f(RenderSystem.getModelViewMatrix()).transpose(); // оси камеры: вправо, вверх, к камере
             BijuShapes.Body body = new BijuShapes.Body(parts, whose.getSkin().model() == PlayerSkin.Model.SLIM, armor,
                     view.transform(new Vector3f(1, 0, 0)).normalize(), view.transform(new Vector3f(0, 1, 0)).normalize(), view.transform(new Vector3f(0, 0, 1)).normalize(),
-                    new Vector3f((float) (at.x - cam.x), (float) (at.y - cam.y), (float) (at.z - cam.z)), new Vector3f(-Mth.sin(yaw), 0, Mth.cos(yaw)), sun(light, partialTick), shown);
+                    new Vector3f((float) (at.x - cam.x), (float) (at.y - cam.y), (float) (at.z - cam.z)), new Vector3f(-Mth.sin(yaw), 0, Mth.cos(yaw)), sun(light, partialTick), shown, joints);
             double t = ShieldAura.clock(whose.getId());
             // Сначала общий буфер, потом свой постоянный: наоборот первый успел бы закрыться.
             var solid = buffers.getBuffer(SOLID);

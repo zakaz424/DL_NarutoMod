@@ -42,13 +42,59 @@ final class BijuShapes {
     private BijuShapes() {}
 
     /**
-     * Чьё тело: parts — матрицы частей (как у модели после позы); right, up, toward — оси экрана; feet — ступни, ahead — куда повёрнуто тело (по земле);
-     * sun — свет места 0…1; armor — сверху броня, корка должна лечь поверх; shown — какие части видны (от первого лица не все).
+     * Сгиб части, как его рисует BendDraw.cubes: at и wristAt — сустав и запястье вниз от шарнира в пикселях (wristAt = 0 — запястья нет), bend и wrist —
+     * углы, over — насколько половины заходят друг за друга в суставе.
      */
-    record Body(Matrix4f[] parts, boolean slim, boolean armor, Vector3f right, Vector3f up, Vector3f toward, Vector3f feet, Vector3f ahead, double sun, boolean[] shown) {
+    record Joint(float at, float bend, float over, float wristAt, float wrist) {
+        int pieces() {
+            return wristAt > 0 ? 3 : 2;
+        }
+
+        int piece(double down) {
+            return wristAt > 0 && down > wristAt ? 2 : down > at ? 1 : 0;
+        }
+
+        void move(Vector3f p, int piece) {
+            if (piece == 2) p.sub(0, wristAt, 0).rotateX(wrist).add(0, wristAt, 0);
+            p.sub(0, at, 0).rotateX(bend).add(0, at, 0);
+        }
+
+        /** Откуда и докуда идёт кусок вниз от шарнира; pad — запас, чтобы срез лёг поверх среза скина. */
+        double from(int piece, double pad) {
+            return piece == 0 ? -100 : piece == 1 ? at - over - pad : wristAt - pad;
+        }
+
+        double to(int piece, double pad) {
+            return piece == 0 ? at + over + pad : piece == 1 && wristAt > 0 ? wristAt + pad : 100;
+        }
+    }
+
+    /**
+     * Чьё тело: parts — матрицы частей (как у модели после позы); right, up, toward — оси экрана; feet — ступни, ahead — куда повёрнуто тело (по земле);
+     * sun — свет места 0…1; armor — сверху броня, корка должна лечь поверх; shown — какие части видны (от первого лица не все); joints — сгибы
+     * частей: null — все прямые, null у части — прямая она.
+     */
+    record Body(Matrix4f[] parts, boolean slim, boolean armor, Vector3f right, Vector3f up, Vector3f toward, Vector3f feet, Vector3f ahead, double sun, boolean[] shown, Joint[] joints) {
+        /** Все части прямые. */
+        Body(Matrix4f[] parts, boolean slim, boolean armor, Vector3f right, Vector3f up, Vector3f toward, Vector3f feet, Vector3f ahead, double sun, boolean[] shown) {
+            this(parts, slim, armor, right, up, toward, feet, ahead, sun, shown, null);
+        }
+
+        Joint joint(int part) {
+            return joints == null ? null : joints[part];
+        }
+
         Vector3f at(int part, double x, double y, double z) {
+            Joint j = joint(part);
+            return at(part, x, y, z, j == null ? 0 : j.piece(24 - y - PIVOT[part][1]));
+        }
+
+        /** Точка куска части: 0 — до сустава, 1 — за ним, 2 — за запястьем. */
+        Vector3f at(int part, double x, double y, double z, int piece) {
             float[] p = PIVOT[part];
-            return parts[part].transformPosition(new Vector3f((float) (x - p[0]) / 16f, (float) (24 - y - p[1]) / 16f, (float) -z / 16f));
+            Vector3f v = new Vector3f((float) (x - p[0]), (float) (24 - y - p[1]), (float) -z);
+            if (piece > 0) joints[part].move(v, piece);
+            return parts[part].transformPosition(v.div(16f));
         }
 
         /** Пиксель скина в блоках. */
@@ -97,31 +143,72 @@ final class BijuShapes {
 
     /** Клетки w × h на четырёхугольнике (верх-лево, верх-право, низ-право, низ-лево); одинаковые соседи — одним куском. */
     private static void cells(VertexConsumer vc, Vector3f[] k, int w, int h, double alpha, Paint paint) {
-        for (int y = 0; y < h; y++) {
+        cells(vc, k, w, 0, h, alpha, paint);
+    }
+
+    /** То же, но на четырёхугольнике только ряды от top до bottom, крайние могут быть неполными. */
+    private static void cells(VertexConsumer vc, Vector3f[] k, int w, double top, double bottom, double alpha, Paint paint) {
+        for (int y = floor(top); y < bottom; y++) {
+            double v0 = (Math.max(y, top) - top) / (bottom - top), v1 = (Math.min(y + 1, bottom) - top) / (bottom - top);
             for (int x = 0; x < w; ) {
                 int c = paint.at(x, y), from = x++;
                 if (c < 0) continue;
                 while (x < w && paint.at(x, y) == c) x++;
-                quad(vc, on(k, from / (double) w, y / (double) h), on(k, x / (double) w, y / (double) h), on(k, x / (double) w, (y + 1) / (double) h),
-                        on(k, from / (double) w, (y + 1) / (double) h), argb(alpha, c));
+                quad(vc, on(k, from / (double) w, v0), on(k, x / (double) w, v0), on(k, x / (double) w, v1), on(k, from / (double) w, v1), argb(alpha, c));
             }
         }
     }
 
-    /** Углы грани side части тела, раздутой на g. */
-    private static Vector3f[] corners(Body b, int part, int side, double g) {
+    /** На сколько срез покрова в суставе дальше среза скина. */
+    private static final double CUT = .05;
+
+    /** Грань части тела или её куска: углы и какие ряды пикселей (сверху вниз, из h) на ней лежат. */
+    private record Face(Vector3f[] k, double top, double bottom) {}
+
+    private static int pieces(Body b, int part) {
+        Joint j = b.joint(part);
+        return j == null ? 1 : j.pieces();
+    }
+
+    /** Грань side куска piece части, раздутой на g; null — на этот кусок ничего не пришлось. */
+    private static Face face(Body b, int part, int side, double g, int piece) {
         double[] q = BOX[part];
-        double x = q[0] - g, X = q[0] + q[3] + g, y = q[1] - g, Y = q[1] + q[4] + g, z = q[2] - g, Z = q[2] + q[5] + g;
+        double x = q[0] - g, X = q[0] + q[3] + g, y = q[1] - g, Y = q[1] + q[4] + g, z = q[2] - g, Z = q[2] + q[5] + g, h = side > 3 ? q[5] : q[4], top = 0, bottom = h;
         if (b.slim && part == RIGHT_ARM) x++;
         if (b.slim && part == LEFT_ARM) X--;
-        return switch (side) {
-            case 0 -> new Vector3f[] {b.at(part, x, Y, Z), b.at(part, X, Y, Z), b.at(part, X, y, Z), b.at(part, x, y, Z)};
-            case 1 -> new Vector3f[] {b.at(part, x, Y, z), b.at(part, x, Y, Z), b.at(part, x, y, Z), b.at(part, x, y, z)};
-            case 2 -> new Vector3f[] {b.at(part, X, Y, Z), b.at(part, X, Y, z), b.at(part, X, y, z), b.at(part, X, y, Z)};
-            case 3 -> new Vector3f[] {b.at(part, X, Y, z), b.at(part, x, Y, z), b.at(part, x, y, z), b.at(part, X, y, z)};
-            case 4 -> new Vector3f[] {b.at(part, x, Y, z), b.at(part, X, Y, z), b.at(part, X, Y, Z), b.at(part, x, Y, Z)};
-            default -> new Vector3f[] {b.at(part, x, y, Z), b.at(part, X, y, Z), b.at(part, X, y, z), b.at(part, x, y, z)};
+        Joint j = b.joint(part);
+        if (j != null) {
+            double zero = 24 - PIVOT[part][1], high = Math.min(Y, zero - j.from(piece, CUT)), low = Math.max(y, zero - j.to(piece, CUT));
+            if (high - low < 1.0E-3) return null;
+            if (side < 4) {
+                top = (Y - high) / (Y - y) * h;
+                bottom = (Y - low) / (Y - y) * h;
+            }
+            y = low;
+            Y = high;
+            // Куски чуть тоньше один другого, как в BendDraw: бока у них в одной плоскости и мерцали бы.
+            double thin = 1 - .015 * piece, mid = (x + X) / 2;
+            x = mid + (x - mid) * thin;
+            X = mid + (X - mid) * thin;
+            z *= thin;
+            Z *= thin;
+        }
+        double[][] c = switch (side) {
+            case 0 -> new double[][] {{x, Y, Z}, {X, Y, Z}, {X, y, Z}, {x, y, Z}};
+            case 1 -> new double[][] {{x, Y, z}, {x, Y, Z}, {x, y, Z}, {x, y, z}};
+            case 2 -> new double[][] {{X, Y, Z}, {X, Y, z}, {X, y, z}, {X, y, Z}};
+            case 3 -> new double[][] {{X, Y, z}, {x, Y, z}, {x, y, z}, {X, y, z}};
+            case 4 -> new double[][] {{x, Y, z}, {X, Y, z}, {X, Y, Z}, {x, Y, Z}};
+            default -> new double[][] {{x, y, Z}, {X, y, Z}, {X, y, z}, {x, y, z}};
         };
+        Vector3f[] k = new Vector3f[4];
+        for (int i = 0; i < 4; i++) k[i] = b.at(part, c[i][0], c[i][1], c[i][2], piece);
+        return new Face(k, top, bottom);
+    }
+
+    /** Углы грани side прямой части тела, раздутой на g. */
+    private static Vector3f[] corners(Body b, int part, int side, double g) {
+        return face(b, part, side, g, 0).k;
     }
 
     private static boolean facing(Vector3f[] k) {
@@ -140,12 +227,12 @@ final class BijuShapes {
     private static void crust(VertexConsumer vc, Body b, int part, boolean gold, double t) {
         double[] q = BOX[part];
         boolean head = part == HEAD, arm = part == RIGHT_ARM || part == LEFT_ARM;
-        for (int side = 0; side < 6; side++) {
-            Vector3f[] k = corners(b, part, side, wide(b, part, .12));
-            if (!facing(k)) continue;
-            int i = side, w = (int) (side == 1 || side == 2 ? q[5] : q[3]) - (b.slim && arm && side != 1 && side != 2 ? 1 : 0), h = (int) (side > 3 ? q[5] : q[4]);
+        for (int piece = 0; piece < pieces(b, part); piece++) for (int side = 0; side < 6; side++) {
+            Face f = face(b, part, side, wide(b, part, .12), piece);
+            if (f == null || !facing(f.k)) continue;
+            int i = side, w = (int) (side == 1 || side == 2 ? q[5] : q[3]) - (b.slim && arm && side != 1 && side != 2 ? 1 : 0);
             double shade = Math.max(.6, SIDE_LIGHT[side] * b.sun);
-            cells(vc, k, w, h, 1, (x, y) -> {
+            cells(vc, f.k, w, f.top, f.bottom, 1, (x, y) -> {
                 double r = hash(x + i * 13, y + part * 31, part), v = hash(x + i * 7, floor(y + t * 5 + hash(x, i, part) * 9), part);
                 if (!gold) {
                     int c = v > .95 && !head ? 0xFF6834 : v > (head ? .93 : .86) ? 0x96120E : r > .55 ? 0x34040A : 0x1E0208;
@@ -179,9 +266,10 @@ final class BijuShapes {
     /** Отсвет чакры на теле: ярче к краям частей. */
     private static void light(VertexConsumer vc, Body b, int part, int rgb, double al) {
         if (!b.shown[part]) return;
-        for (int side = 0; side < 6; side++) {
-            Vector3f[] k = corners(b, part, side, OVER[part] + .05);
-            if (!facing(k)) continue;
+        for (int piece = 0; piece < pieces(b, part); piece++) for (int side = 0; side < 6; side++) {
+            Face f = face(b, part, side, OVER[part] + .05, piece);
+            if (f == null || !facing(f.k)) continue;
+            Vector3f[] k = f.k;
             for (int q = 0; q < 8; q++) {
                 double u = q / 8.0, v = u + 1 / 8.0;
                 int e = Math.min(q, 7 - q);
@@ -561,7 +649,14 @@ final class BijuShapes {
         path(4 * z, 2 * z, back, b.at(HEAD, 0, 27, 3), b.at(HEAD, 0, 25.8, 9.5));
         for (int part = RIGHT_ARM; part <= LEFT_LEG; part++) {
             double c = BOX[part][0] + 2, lo = BOX[part][1];
-            path(4 * z, 2.9 * z, back, b.at(part, c, lo + 11, 0), b.at(part, c, lo + 1, 0));
+            Joint j = b.joint(part);
+            if (j == null) path(4 * z, 2.9 * z, back, b.at(part, c, lo + 11, 0), b.at(part, c, lo + 1, 0));
+            else {
+                double zero = 24 - PIVOT[part][1];
+                Vector3f from = b.at(part, c, lo + 11, 0), bend = b.at(part, c, zero - j.at, 0), to = b.at(part, c, lo + 1, 0);
+                if (j.wristAt > 0) path(4 * z, 2.9 * z, back, from, bend, b.at(part, c, zero - j.wristAt, 0), to);
+                else path(4 * z, 2.9 * z, back, from, bend, to);
+            }
             path(3 * z, 1.9 * z, back, b.at(part, c, lo + 1, 0), b.at(part, c, lo + .6, 3));
         }
         double flap = 1.2 * (1 + .3 * Math.sin(t * 10)) / 8;
