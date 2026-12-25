@@ -1,0 +1,104 @@
+# Uploads a version to CurseForge. Only versions with their own notes file go out:
+# adding .github/curseforge/<version>.md to main uploads that version, built from its tag v<version>.
+# Tags alone upload nothing, so in-between builds (0.9.0.1 and so on) stay off CurseForge.
+#
+# To release: push the tag v<version>, then push the notes file to main.
+# Editing an existing notes file uploads nothing.
+#
+# "Run workflow" on the Actions tab checks (dry run) or repeats an upload by hand.
+# Pushes to claude/** branches that touch these files are always dry runs.
+#
+# Setup: repository secret CURSEFORGE_TOKEN and repository variable CURSEFORGE_PROJECT_ID.
+name: CurseForge release
+
+on:
+  push:
+    branches: [main, 'claude/**']
+    paths:
+      - '.github/curseforge/*.md'
+      - '.github/workflows/curseforge-release.yml'
+      - '.github/scripts/curseforge_upload.py'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version with a notes file, e.g. 0.8.8-alpha'
+        required: true
+      dry_run:
+        description: 'Only check, upload nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency: curseforge-release
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Pick version
+        id: pick
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_DRY: ${{ inputs.dry_run }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          dry=true
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            version="$INPUT_VERSION"
+            dry="$INPUT_DRY"
+          else
+            base=origin/main
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then base="$BEFORE"; dry=false; fi
+            files=$(git diff --name-only --no-renames --diff-filter=A "$base" HEAD -- '.github/curseforge/*.md')
+            if [ -z "$files" ]; then echo "No new notes file: nothing to upload"; exit 0; fi
+            if [ "$(echo "$files" | wc -l)" -ne 1 ]; then echo "::error::More than one new notes file"; exit 1; fi
+            version=$(basename "$files" .md)
+          fi
+          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+)+(-[a-z0-9.]+)?$ ]]; then echo "::error::Bad version"; exit 1; fi
+          if [ ! -f ".github/curseforge/$version.md" ]; then echo "::error::No .github/curseforge/$version.md"; exit 1; fi
+          ref="refs/tags/v$version"
+          if ! git rev-parse -q --verify "$ref" > /dev/null; then
+            if [ "$dry" = "false" ]; then echo "::error::Push the tag v$version first"; exit 1; fi
+            echo "::notice::No tag v$version on GitHub yet, checking this branch instead"
+            ref="$GITHUB_SHA"
+          fi
+          { echo "version=$version"; echo "dry=$dry"; echo "ref=$ref"; } >> "$GITHUB_OUTPUT"
+          echo "Version $version from $ref, dry run: $dry"
+
+      - uses: actions/checkout@v4
+        if: steps.pick.outputs.version
+        with:
+          ref: ${{ steps.pick.outputs.ref }}
+          path: mod
+
+      - uses: actions/setup-java@v4
+        if: steps.pick.outputs.version
+        with:
+          distribution: microsoft
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+        if: steps.pick.outputs.version
+
+      - name: Build jar
+        if: steps.pick.outputs.version
+        working-directory: mod
+        run: ./gradlew build --no-daemon
+
+      - name: Upload to CurseForge
+        if: steps.pick.outputs.version
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          DRY_RUN: ${{ steps.pick.outputs.dry }}
+          VERSION: ${{ steps.pick.outputs.version }}
+        run: |
+          mc=$(grep -E '^minecraft_version=' mod/gradle.properties | cut -d= -f2 | tr -d '\r ')
+          python3 .github/scripts/curseforge_upload.py "$VERSION" "mod/build/libs/chakrajutsu-$VERSION.jar" \
+            ".github/curseforge/$VERSION.md" "$mc"
