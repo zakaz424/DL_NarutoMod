@@ -68,6 +68,12 @@ public final class BijuFx {
         return new BijuShapes.Joint(b.chakrajutsu$bendAt(), b.chakrajutsu$bendAngle(), b.chakrajutsu$over(), b.chakrajutsu$wristAt(), b.chakrajutsu$wrist());
     }
 
+    /** Куда бег ставит костяные лапы (BijuRun); null — бега сейчас нет. */
+    private static BijuShapes.Reach reach(LivingEntity e, int stage) {
+        float[] at = stage == 6 ? BijuRun.bones(e) : null;
+        return at == null ? null : new BijuShapes.Reach(at, BijuRun.weight(e));
+    }
+
     static final class Layer<T extends LivingEntity, M extends PlayerModel<T>> extends RenderLayer<T, M> {
         private final Function<T, AbstractClientPlayer> owner;
 
@@ -106,7 +112,7 @@ public final class BijuFx {
             Matrix3f view = new Matrix3f(RenderSystem.getModelViewMatrix()).transpose(); // оси камеры: вправо, вверх, к камере
             BijuShapes.Body body = new BijuShapes.Body(parts, whose.getSkin().model() == PlayerSkin.Model.SLIM, armor,
                     view.transform(new Vector3f(1, 0, 0)).normalize(), view.transform(new Vector3f(0, 1, 0)).normalize(), view.transform(new Vector3f(0, 0, 1)).normalize(),
-                    new Vector3f((float) (at.x - cam.x), (float) (at.y - cam.y), (float) (at.z - cam.z)), new Vector3f(-Mth.sin(yaw), 0, Mth.cos(yaw)), sun(light, partialTick), shown, joints);
+                    new Vector3f((float) (at.x - cam.x), (float) (at.y - cam.y), (float) (at.z - cam.z)), new Vector3f(-Mth.sin(yaw), 0, Mth.cos(yaw)), sun(light, partialTick), shown, joints, reach(p, stage));
             double t = ShieldAura.clock(whose.getId());
             // Сначала общий буфер, потом свой постоянный: наоборот первый успел бы закрыться.
             var solid = buffers.getBuffer(SOLID);

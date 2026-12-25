@@ -70,14 +70,30 @@ final class BijuShapes {
     }
 
     /**
+     * Скелет на бегу: куда упираются костяные лапы, правая и левая, — x (влево), y (вверх), z (вперёд) от ступней в пикселях и насколько лапа в воздухе 0…1;
+     * последнее — насколько открыта пасть 0…1 (BijuRun.bones). weight — насколько поза встала 0…1, остальное — прежний вид.
+     */
+    record Reach(float[] at, double weight) {}
+
+    /**
      * Чьё тело: parts — матрицы частей (как у модели после позы); right, up, toward — оси экрана; feet — ступни, ahead — куда повёрнуто тело (по земле);
      * sun — свет места 0…1; armor — сверху броня, корка должна лечь поверх; shown — какие части видны (от первого лица не все); joints — сгибы
-     * частей: null — все прямые, null у части — прямая она.
+     * частей: null — все прямые, null у части — прямая она; reach — опоры костяных лап, null — лапы сами по себе.
      */
-    record Body(Matrix4f[] parts, boolean slim, boolean armor, Vector3f right, Vector3f up, Vector3f toward, Vector3f feet, Vector3f ahead, double sun, boolean[] shown, Joint[] joints) {
+    record Body(Matrix4f[] parts, boolean slim, boolean armor, Vector3f right, Vector3f up, Vector3f toward, Vector3f feet, Vector3f ahead, double sun, boolean[] shown, Joint[] joints, Reach reach) {
+        /** Лапы скелета сами по себе. */
+        Body(Matrix4f[] parts, boolean slim, boolean armor, Vector3f right, Vector3f up, Vector3f toward, Vector3f feet, Vector3f ahead, double sun, boolean[] shown, Joint[] joints) {
+            this(parts, slim, armor, right, up, toward, feet, ahead, sun, shown, joints, null);
+        }
+
         /** Все части прямые. */
         Body(Matrix4f[] parts, boolean slim, boolean armor, Vector3f right, Vector3f up, Vector3f toward, Vector3f feet, Vector3f ahead, double sun, boolean[] shown) {
-            this(parts, slim, armor, right, up, toward, feet, ahead, sun, shown, null);
+            this(parts, slim, armor, right, up, toward, feet, ahead, sun, shown, null, null);
+        }
+
+        /** Насколько открыта пасть скелета. */
+        double open() {
+            return reach == null ? 0 : reach.at[8] * reach.weight;
         }
 
         Joint joint(int part) {
@@ -331,9 +347,9 @@ final class BijuShapes {
 
     // ------------------------------------------------------------------ скелет
 
-    /** Место на черепе: он сидит на голове как шлем и чуть покачивается. */
+    /** Место на черепе: он сидит на голове как шлем и чуть покачивается, с открытой пастью запрокинут. */
     private static Vector3f skull(Body b, double t, double x, double y, double z) {
-        double p = -.02 + .02 * Math.sin(t * 2.2), c = Math.cos(p), s = Math.sin(p), k = 1.14;
+        double p = -.02 + .02 * Math.sin(t * 2.2) - .35 * b.open(), c = Math.cos(p), s = Math.sin(p), k = 1.14;
         return b.at(HEAD, x * k, 32 + (y * c - z * s) * k, (z * c + y * s) * k);
     }
 
@@ -404,18 +420,29 @@ final class BijuShapes {
     }
 
     private static Vector3f jaw(Body b, double t, double x, double y, double z) {
-        double open = .14 + .04 * Math.sin(t * 2.6), roll = .17 + .04 * Math.sin(t * 1.9), c = Math.cos(open), s = Math.sin(open), Y = y * c - z * s, Z = z * c + y * s;
+        double wide = b.open(), open = .14 + .04 * Math.sin(t * 2.6) + .6 * wide, roll = .17 + .04 * Math.sin(t * 1.9), c = Math.cos(open), s = Math.sin(open), Y = y * c - z * s, Z = z * c + y * s;
         c = Math.cos(roll);
         s = Math.sin(roll);
-        return b.at(HEAD, .6 + x * c - Y * s, 24.2 + x * s + Y * c, 1.2 + Z);
+        return b.at(HEAD, .6 + x * c - Y * s, 24.2 - 1.5 * wide + x * s + Y * c, 1.2 + Z);
     }
 
-    /** Рука скелета: плечо вбок и вверх, предплечье из двух костей до земли. */
+    /** Рука скелета: плечо вбок и вверх, предплечье из двух костей до земли; на бегу кисть стоит там, куда её ставит reach. */
     private static void boneArm(VertexConsumer vc, Body b, int side, double run, double t) {
         double w = t * 12 + (side > 0 ? .7 : 0), u = b.unit();
         Vector3f s = b.at(BODY, side * 4.6, 22, -3), e = b.shift(s, side * lerp(run, 12, 10), lerp(run, 1.5, 2.5), lerp(run, 1, 2 + 3 * Math.sin(w)));
         Vector3f h = b.shift(s, side * lerp(run, 16, 11), 0, lerp(run, 7, 6 + 9 * Math.sin(w)));
         h.y = (float) (b.feet.y + (.6 + run * Math.max(0, Math.cos(w)) * 4) * u);
+        double air = 0;
+        if (b.reach != null) {
+            float[] r = b.reach.at;
+            int i = side > 0 ? 4 : 0;
+            double k = b.reach.weight;
+            Vector3f to = b.shift(b.feet, r[i], r[i + 1], r[i + 2]);
+            double dz = new Vector3f(to).sub(s).dot(b.ahead) / u;
+            e.lerp(b.shift(s, side * (11 - Math.min(3, Math.abs(dz) * .1)), 2.2 + 2 * r[i + 3], 1 + .3 * dz), (float) k);
+            h.lerp(to, (float) k);
+            air = r[i + 3] * k;
+        }
         beam(vc, b, s, e, 2.2, 1.8, OLD);
         beam(vc, b, b.shift(e, 0, 1.2, 0), b.shift(e, 0, -1.2, 0), 2.8, 2.8, OLD);
         beam(vc, b, b.shift(e, side * .9, 0, .6), b.shift(h, side * .9, 0, .6), 1.5, 1.1, OLD);
@@ -424,7 +451,8 @@ final class BijuShapes {
         beam(vc, b, b.shift(e, side * .6, -3, 0), b.shift(e, side * 4.4, -1, -1), 1.1, .3, OLD);
         Vector3f m = between(s, e, .45);
         beam(vc, b, m, b.shift(m, side * .8, 4.4, -1.6), 1.2, .3, OLD);
-        for (double a = -.7; a < 1; a += .7) beam(vc, b, h, b.shift(h, side * (1.4 + 2.6 * Math.cos(a)), -.1, 3.4 + 2.6 * Math.sin(a)), 1, .35, OLD);
+        // Пальцы: на опоре лежат, в воздухе свисают.
+        for (double a = -.7; a < 1; a += .7) beam(vc, b, h, b.shift(h, side * (1.4 + 2.6 * Math.cos(a)) * (1 - .4 * air), -.1 - 3.2 * air, (3.4 + 2.6 * Math.sin(a)) * (1 - .55 * air)), 1, .35, OLD);
     }
 
     /** Грива из рёбер вдоль спины. */

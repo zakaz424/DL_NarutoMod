@@ -4,12 +4,15 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Бег под покровом хвостатого: галоп (1–3 хвоста) и низкая дикая рысь (4 хвоста). Где в этот миг таз, корпус, ладони и ступни и под какими углами встают части модели.
+ * Бег под покровом хвостатого: галоп (1–3 хвоста) низкая дикая рысь (4 хвоста) и бег скелета (6 хвостов),
+ * который несут костяные лапы и ноги, а свои руки просто висят. Где в этот миг таз, корпус, ладони и ступни и под какими углами встают части модели.
  * Чистая математика без игры. Свой счёт в пикселях: x — влево, y — вверх от земли, z — вперёд; наружу отдаётся уже в осях модели.
  * Таз ведёт, корпус и кисти догоняют его на пружинах. Опорные ладони и ступни стоят на земле: фаза идёт от пройденного пути.
  */
 final class BijuGait {
     static final int RIGHT = 0, LEFT = 1;
+    /** Какой бег: галоп, рысь, скелет. */
+    static final int GALLOP = 0, TROT = 1, BONES = 2;
     /** Сустав от шарнира части: локоть, колено, пояс, запястье. */
     static final float ELBOW = 4f, KNEE = 6f, WAIST = 7f, WRIST = 7f;
 
@@ -21,10 +24,16 @@ final class BijuGait {
     }
 
     final Part body = new Part();
+    /**
+     * Скелет: куда упираются костяные лапы, правая и левая — x (влево), y (вверх), z (вперёд) от ступней игрока в пикселях и насколько лапа
+     * в воздухе (0…1); последнее — насколько открыта пасть (0…1).
+     */
+    final float[] bones = new float[9];
     final Part[] arms = {new Part(), new Part()}, legs = {new Part(), new Part()};
 
-    /** Скорость (пиксели в секунду) и длина цикла, для которых поставлены галоп и рысь. */
-    private static final float SPEED = 178f, STRIDE = 67.6f, WILD_SPEED = 214f, WILD_STRIDE = 64.2f, STEP = 1f / 120f, PI2 = (float) (Math.PI * 2);
+    /** Скорость (пиксели в секунду) и длина цикла, для которых поставлены галоп, рысь и бег скелета. */
+    private static final float[] SPEED = {178f, 214f, 156f}, STRIDE = {67.6f, 64.2f, 96.7f};
+    private static final float STEP = 1f / 120f, PI2 = (float) (Math.PI * 2);
     /** Каналы позы: таз, наклоны таза и корпуса, левая и правая ладонь, ступни, кисти, опора ладоней. */
     private static final int HIP = 0, PEL = 3, TORSO = 6, HL = 9, HR = 12, FL = 15, FR = 18, WL = 21, WR = 22, FLAT_L = 23, FLAT_R = 24, SIZE = 25;
     /** Пружина канала: частота, затухание, отклик; ступни и опора идут без пружин. */
@@ -35,43 +44,62 @@ final class BijuGait {
             {0, 10.5f, -4, .95f, 0, 0, .95f, 0, 0, 5, 17, 14, -5, 14, 16, 2.6f, 0, -14, -2.6f, 0, -13},
             {0, 11, -2, 1f, .1f, 0, 1.55f, 0, 0, 5, 9, 15, -5, 7, 13, 4.5f, 5.5f, 4, -4.5f, 4, 1},
             {0, 13, -5, 1.75f, 0, 0, 1.85f, 0, 0, 5, -.5f, 13, -5, .5f, 11, 3.5f, 8, -8, -3.5f, 8.5f, -10}};
-    private static final float[][] WILD_LEAP = {
+    private static final float[][] TROT_LEAP = {
             {0, 9, -3, 1f, 0, 0, 1.05f, 0, 0, 9, 19, 9, -9, 19, 9, 3, 0, -14, -3, 0, -13},
             {0, 12, -4, 1f, 0, 0, .8f, 0, 0, 9.5f, 27, 2, -9.5f, 27, 1, 4, 7, 0, -4, 6, -4},
             {0, 12, -6, 1.7f, 0, 0, 1.9f, 0, 0, 6.5f, 1, 13, -6.5f, 1, 12, 4, 9, -6, -4, 9, -9}};
+    /** Скелет в прыжке: руки не ставятся, они висят. */
+    private static final float[][] BONES_LEAP = {
+            {0, 11, -4, .9f, 0, 0, 1f, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, -13, -4, 1, -14},
+            {0, 12, -5, .9f, 0, 0, 1.1f, 0, 0, 0, 0, 0, 0, 0, 0, 4, 2, -9, -4, 1.5f, -11},
+            {0, 12, -6, .8f, 0, 0, 1f, 0, 0, 0, 0, 0, 0, 0, 0, 4.4f, .5f, -3, -4.4f, .5f, -6}};
+    private static final float[][][] LEAPS = {LEAP, TROT_LEAP, BONES_LEAP};
+    /** Висящая рука: длина, тяжесть, как быстро успокаивается, встречный воздух, чуть в сторону от тела. */
+    private static final float HANG = 9.8f, PULL = 560f, CALM = 7f, WIND = .25f, ASIDE = 70f;
 
     private final float[] x = new float[SIZE], y = new float[SIZE], v = new float[SIZE], old = new float[SIZE], goal = new float[SIZE];
-    private float phase, speed, air, rise, lean, spare, plantL, plantR;
-    private boolean fresh = true, wild;
+    private float phase, speed, air, rise, lean, spare, plantL, plantR, stride, going, time, rush, climb;
+    private int kind;
+    private boolean fresh = true;
+    private final Vector3f[] tip = {new Vector3f(), new Vector3f()}, swing = {new Vector3f(), new Vector3f()}, root = {new Vector3f(), new Vector3f()};
 
     void reset() {
         fresh = true;
     }
 
-    /** wild — рысь четырёх хвостов вместо галопа; dt — секунды с прошлого кадра, forward — скорость (пиксели в секунду), side — ускорение влево в повороте, up — вертикальная скорость. */
-    void step(boolean wild, float dt, float forward, float side, float up, boolean ground) {
-        this.wild = wild;
+    /** kind — какой бег; dt — секунды с прошлого кадра, forward — скорость (пиксели в секунду), side — ускорение влево в повороте, up — вертикальная скорость. */
+    void step(int kind, float dt, float forward, float side, float up, boolean ground) {
+        if (kind != this.kind) fresh = true;
+        this.kind = kind;
         if (fresh) {
             speed = forward;
             air = ground ? 0f : 1f;
             rise = up;
-            lean = phase = spare = 0f;
+            lean = phase = spare = time = 0f;
+            going = kind == BONES ? 0f : 1f;
         }
         spare += Math.min(dt, .1f);
         while (spare >= STEP || fresh) {
             if (!fresh) spare -= STEP;
+            float ran = speed, rose = rise;
             speed += (forward - speed) * STEP * 8f;
             rise += (up - rise) * STEP * 14f;
+            rush = fresh ? 0f : (speed - ran) / STEP;
+            climb = fresh ? 0f : (rise - rose) / STEP;
+            time = (time + STEP) % 1000f;
+            if (kind == BONES) going = clamp(going + (speed > 12f ? STEP : -STEP) * 5f, 0f, 1f);
             lean += (side - lean) * STEP * 6f;
             float was = air;
             air = clamp(air + (ground ? STEP : -STEP) * -9f, 0f, 1f);
             // Приземлился: шаг продолжается с касания ладоней.
             if (was > .5f && air <= .5f) phase = (float) Math.floor(phase) + .45f;
-            phase += speed * STEP / ((wild ? WILD_STRIDE : STRIDE) * reach());
+            stride = speed * STEP / (STRIDE[kind] * reach());
+            phase += stride;
             if (phase > 1000f) phase -= 1000f;
             target();
             System.arraycopy(y, 0, old, 0, SIZE);
             spring();
+            if (kind == BONES) hang();
             if (fresh) System.arraycopy(y, 0, old, 0, SIZE);
             fresh = false;
         }
@@ -80,7 +108,7 @@ final class BijuGait {
 
     /** Медленнее бежит — короче прыжок галопа, а не только реже. */
     private float reach() {
-        return clamp((float) Math.sqrt(Math.max(speed, 0f) / (wild ? WILD_SPEED : SPEED)), .55f, 1.25f);
+        return clamp((float) Math.sqrt(Math.max(speed, 0f) / SPEED[kind]), .55f, 1.25f);
     }
 
     /** Галоп: задние лапы вместе, передние вместе, тело сжимается и вытягивается. */
@@ -116,14 +144,75 @@ final class BijuGait {
         goal[WL] = goal[WR] = -.8f;
     }
 
+    /** Скелет: несут костяные лапы, ноги толкаются вместе; стоит — дышит. */
+    private void carried() {
+        float ph = phase, c = PI2 * ph, r = reach(), w = ease(going), g = .5f + .5f * cos(c - .35f), sin = sin(c), breath = sin(time * 4.5f);
+        float sd = Math.floorMod((int) Math.floor(ph - .1f), 2) == 1 ? 1f : -1f;
+        foot(FL, 4.4f, ph + .03f, .21f, -5f, 10f * r, 4.5f);
+        foot(FR, -4.4f, ph - .05f, .21f, -5f, 10f * r, 4.5f);
+        float[] stand = {4.5f, 0f, -1f, -4.5f, 0f, -6f};
+        for (int i = 0; i < 6; i++) goal[FL + i] = lerp(stand[i], goal[FL + i], w);
+        set(HIP, 0f, lerp(10f + .35f * sin(time * 4.5f - .7f), 9.6f + 2.4f * sin(c - .9f) * Math.min(1f, r + .1f), w), -5f + 1.6f * (1f - g) * w);
+        set(PEL, lerp(.95f, lerp(1.18f, .62f, g), w), .06f * sd * sin * w, .06f * sd * sin * w);
+        set(TORSO, lerp(1.12f + .04f * breath, lerp(1.12f, 1.42f, g), w), 0f, .05f * sd * sin * w);
+        goal[WL] = goal[WR] = -.12f;
+        goal[FLAT_L] = goal[FLAT_R] = plantL = plantR = 0f;
+    }
+
+    /** Свои руки скелета: груз на верёвке от плеча, качается слабо и быстро успокаивается. */
+    private void hang() {
+        Quaternionf pq = euler(y[PEL], y[PEL + 1], y[PEL + 2]), tq = euler(y[TORSO], y[TORSO + 1], y[TORSO + 2]);
+        Vector3f waist = pq.transform(new Vector3f(0f, 5f, 0f)).add(y[HIP], y[HIP + 1], y[HIP + 2]);
+        for (int i = 0; i < 2; i++) {
+            float s = i == LEFT ? 1f : -1f;
+            Vector3f from = tq.transform(new Vector3f(5f * s, 5f, 0f)).add(waist), q = tip[i], v = swing[i];
+            if (fresh) {
+                q.set(from).add(1.2f * s, -HANG * .98f, 0f);
+                v.zero();
+                root[i].set(from);
+            }
+            Vector3f moved = new Vector3f(from).sub(root[i]).div(STEP), was = new Vector3f(q);
+            root[i].set(from);
+            // Тело разгоняется — руки отстают, тормозит — уходят вперёд.
+            v.add((ASIDE * s - CALM * (v.x - moved.x)) * STEP, (-PULL - climb - CALM * (v.y - moved.y) - WIND * rise) * STEP, (-rush - CALM * (v.z - moved.z) - WIND * speed) * STEP);
+            q.fma(STEP, v);
+            Vector3f d = new Vector3f(q).sub(from);
+            float len = Math.max(d.length(), .001f);
+            q.set(from).fma(clamp(len, HANG * .96f, HANG) / len, d);
+            q.y = Math.max(q.y, .4f);
+            v.set(q).sub(was).div(STEP);
+            int ch = i == LEFT ? HL : HR;
+            x[ch] = y[ch] = goal[ch] = q.x;
+            x[ch + 1] = y[ch + 1] = goal[ch + 1] = q.y;
+            x[ch + 2] = y[ch + 2] = goal[ch + 2] = q.z;
+        }
+    }
+
+    /** Костяные лапы: на опоре стоят на месте, потом далеко выносятся; k — доля шага счёта. */
+    private void reachOut(float k) {
+        float r = reach(), w = ease(going), a = ease(air), hip = now(HIP + 2, k);
+        for (int i = 0; i < 2; i++) {
+            float s = i == LEFT ? 1f : -1f, ph = phase - stride * (1f - k) - .46f - (i == LEFT ? .1f : 0f);
+            ph -= (float) Math.floor(ph);
+            float up = ph < .3f ? 0f : sin((float) (Math.PI * Math.pow((ph - .3f) / .7f, .8)));
+            float z = 11f + 14f * r * (ph < .3f ? 1f - 2f * ph / .3f : 2f * ease((ph - .3f) / .7f) - 1f);
+            bones[i * 4] = s * lerp(lerp(17f, 15.5f + 2.5f * up, w), 15f, a);
+            bones[i * 4 + 1] = lerp(.6f + 9.5f * up * w, 4f, a);
+            bones[i * 4 + 2] = lerp(lerp(hip + 16f + 2.5f * s, z, w), 9f, a);
+            bones[i * 4 + 3] = lerp(up * w, 1f, a);
+        }
+        bones[8] = clamp(.12f + .35f * w * Math.max(0f, sin(PI2 * phase + .4f)), 0f, 1f);
+    }
+
     private void target() {
-        if (wild) trot();
+        if (kind == TROT) trot();
+        else if (kind == BONES) carried();
         else gallop();
         float a = ease(air);
         if (a > 0f) {
             // Вверх — вытянулся в толчке, в верхней точке подобрался, вниз — лапами вперёд.
             float k = clamp(rise / 110f, -1f, 1f);
-            float[][] leap = wild ? WILD_LEAP : LEAP;
+            float[][] leap = LEAPS[kind];
             float[] to = k > 0f ? leap[0] : leap[2];
             k = ease(Math.abs(k));
             for (int i = 0; i < WL; i++) goal[i] = lerp(goal[i], lerp(leap[1][i], to[i], k), a);
@@ -189,13 +278,14 @@ final class BijuGait {
     }
 
     private void solve(float k) {
+        if (kind == BONES) reachOut(k);
         Vector3f hip = vec(HIP, k), pel = vec(PEL, k), tor = vec(TORSO, k);
         Vector3f[] hands = {vec(HR, k), vec(HL, k)}, feet = {vec(FR, k), vec(FL, k)};
         Quaternionf pq = euler(pel.x, pel.y, pel.z), tq = euler(tor.x, tor.y, tor.z), legs = euler(0f, pel.y, pel.z);
         Vector3f waist = pq.transform(new Vector3f(0f, 5f, 0f)).add(hip);
-        for (int i = 0; i < 2; i++) limit(hands[i], i == LEFT ? 1f : -1f, waist, tq, 1f - ease(air));
+        for (int i = 0; i < 2; i++) limit(hands[i], i == LEFT ? 1f : -1f, waist, tq, kind == BONES ? 0f : 1f - ease(air));
         // В прыжке всё тело клонится вокруг середины: вверх грудью, вниз лапами.
-        float tip = wild ? 0f : -.42f * clamp(rise / 110f, -1f, 1f) * ease(air);
+        float tip = kind != GALLOP ? 0f : -.42f * clamp(rise / 110f, -1f, 1f) * ease(air);
         Quaternionf all = new Quaternionf().rotationX(tip);
         body.bend = pel.x - tor.x;
         body.wrist = 0f;
@@ -203,8 +293,8 @@ final class BijuGait {
         for (int i = 0; i < 2; i++) {
             float s = i == LEFT ? 1f : -1f;
             Vector3f shoulder = tq.transform(new Vector3f(5f * s, 5f, 0f)).add(waist), thigh = legs.transform(new Vector3f(1.9f * s, 0f, 0f)).add(hip);
-            limb(arms[i], all, shoulder, hands[i], wild ? new Vector3f(.9f * s, .35f, -.4f) : new Vector3f(.8f * s, .25f, -.6f), true, now(i == LEFT ? WL : WR, k), now(i == LEFT ? FLAT_L : FLAT_R, k));
-            limb(this.legs[i], all, thigh, feet[i], wild ? new Vector3f(.9f * s, .1f, .8f) : new Vector3f(.6f * s, .1f, 1f), false, 0f, 0f);
+            limb(arms[i], all, shoulder, hands[i], kind != GALLOP ? new Vector3f(.9f * s, .35f, -.4f) : new Vector3f(.8f * s, .25f, -.6f), true, now(i == LEFT ? WL : WR, k), now(i == LEFT ? FLAT_L : FLAT_R, k));
+            limb(this.legs[i], all, thigh, feet[i], kind != GALLOP ? new Vector3f(.9f * s, .1f, .8f) : new Vector3f(.6f * s, .1f, 1f), false, 0f, 0f);
         }
     }
 

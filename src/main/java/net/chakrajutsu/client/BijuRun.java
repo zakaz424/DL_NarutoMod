@@ -13,15 +13,15 @@ import net.minecraft.world.entity.LivingEntity;
 import net.chakrajutsu.entity.CloneEntity;
 
 /**
- * Бег под красным покровом и второй стадией (1–4 хвоста): ставит на модель бег из BijuGait. Когда вставать на четвереньки, решает BijuPose;
- * здесь только сама поза, поверх его. У скелета (6 хвостов) поза пока прежняя.
+ * Бег под красным покровом второй стадией и скелетом (1–4 и 6 хвостов): ставит на модель бег из BijuGait. Когда вставать на четвереньки, решает BijuPose;
+ * здесь только сама поза, поверх его.
  */
 public final class BijuRun {
-    private static final int LAST = 4;
+    private static final int LAST = 6;
 
     private static final class State {
         final BijuGait gait = new BijuGait();
-        float now, yaw, turn;
+        float now, yaw, turn, weight;
     }
 
     private static final Map<LivingEntity, State> STATES = new WeakHashMap<>();
@@ -39,13 +39,26 @@ public final class BijuRun {
         State s = STATES.computeIfAbsent(e, x -> new State());
         if (k <= 0.001f) {
             s.gait.reset();
+            s.weight = 0f;
             return;
         }
-        place(m, k, step(s, e, stage >= 4));
+        s.weight = k;
+        place(m, k, step(s, e, stage >= 6 ? BijuGait.BONES : stage >= 4 ? BijuGait.TROT : BijuGait.GALLOP));
     }
 
-    private static BijuGait step(State s, LivingEntity e, boolean wild) {
-        float now = (Util.getMillis() % 3_600_000L) / 1000f, dt = now - s.now;
+    /** Скелет: точки опоры костяных лап и пасть (BijuGait.bones); null — поза сейчас не стоит. */
+    static float[] bones(LivingEntity e) {
+        return weight(e) <= 0f ? null : STATES.get(e).gait.bones;
+    }
+
+    /** Насколько поза встала, 0…1. Давно не ставилась (стена, другая стадия) — 0: старые точки опоры не годятся. */
+    static float weight(LivingEntity e) {
+        State s = STATES.get(e);
+        return s == null || Math.abs(clock() - s.now) > 0.25f ? 0f : s.weight;
+    }
+
+    private static BijuGait step(State s, LivingEntity e, int kind) {
+        float now = clock(), dt = now - s.now;
         if (dt < 0f || dt > 1f) {
             s.gait.reset();
             s.yaw = e.yBodyRot;
@@ -60,7 +73,7 @@ public final class BijuRun {
             s.turn += (Mth.clamp(rate, -6f, 6f) - s.turn) * Math.min(1f, dt * 8f);
             s.yaw = e.yBodyRot;
         }
-        s.gait.step(wild, dt, speed, -speed * s.turn, up, e.onGround());
+        s.gait.step(kind, dt, speed, -speed * s.turn, up, e.onGround());
         return s.gait;
     }
 
@@ -84,5 +97,9 @@ public final class BijuRun {
         part.setPos(Mth.lerp(k, part.x, to.at.x), Mth.lerp(k, part.y, to.at.y), Mth.lerp(k, part.z, to.at.z));
         BijuPose.turn(part, k, to.turn);
         ((BendPart) (Object) part).chakrajutsu$cubes(to.bend * k, joint, over, to.wrist * k, wristAt);
+    }
+
+    private static float clock() {
+        return (Util.getMillis() % 3_600_000L) / 1000f;
     }
 }
