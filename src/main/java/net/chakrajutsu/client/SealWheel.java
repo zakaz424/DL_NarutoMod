@@ -147,6 +147,15 @@ public final class SealWheel {
     }
 
     /** Закрыть без отправки (выход из мира). */
+    /** Сюрикен оборвал складывание (ShurikenBreak): незаконченная цепочка рассыпается, колесо закрывается; стойку и точки не трогает. */
+    public static void breakChain() {
+        brokenAt = net.minecraft.Util.getMillis();
+        cancel();
+    }
+
+    /** Когда сюрикен последний раз оборвал цепочку (мс). */
+    public static long brokenAt;
+
     public static void cancel() {
         active = false;
         stance = false;

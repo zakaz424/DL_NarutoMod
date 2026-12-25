@@ -16,7 +16,12 @@
 - Several kunai at once fly in a random spread in the field of view, around the enemy under the aim, instead of an even fan; one goes exactly at the aim.
 - Shuriken: thrown straight with LMB, no RMB stance needed; a click throws one, held LMB throws a stream (pause in the config). No more shuriken fan. RMB stance and parrying stay.
 - Aim lock (Shift) starts only on targets the aim has passed over; sweep the aim over each to lock several.
-- Animator: tailed-beast run (1–3, 4 and 6 tails), ninja run, chakra jump, landing and roll.
+- Animator: tailed-beast run (1–3, 4 and 6 tails), ninja run, chakra jump, landing and roll; dash from the ground and five air dashes.
+- Chakra spots of mobs and players stay visible far away (they no longer shrink to a dot); of 32 spots per frame the nearest are drawn.
+- Kunai crosshair: with a kunai or shuriken in hand a dot and a ghost frame of corners as wide as the real spread of the next throw; a volley opens it around the target with pale dots, one per kunai; aim lock pulls it into the target mark. Switch in the Screen settings.
+- Shuriken stream loses accuracy: the first flies straight, each next one in a row wider; after a 0.6 s pause straight again.
+- Projectiles knock each other out of the air: kunai and shuriken against kunai, shuriken, arrows, bolts and tridents. Both fly apart, fall and can be picked up, and barely hurt after that. A charged kunai knocks a plain projectile away and flies on slightly off course with less charge; two charged both fall. Your own and your clan's projectiles pass each other. Switch and distance in the server config.
+- A shuriken hit breaks the seal chain the enemy is weaving: the unfinished chain falls apart, no chakra is spent; a ready technique and charged points stay. Not through a full block, not from your own or your clan; then 1.5 s of protection (config). Kunai do not break seals.
 
 ### Русский
 - Одиночные печати: ЛКМ по печати закрывает колесо сразу, в момент нажатия. Печать складывается сама и срабатывает при любой длине клика, держишь ли клавишу колеса или уже отпустил; колесо откроется снова только новым нажатием клавиши. На откате, без чакры и на Обезьяне колесо тоже закрывается, с понятным знаком.
@@ -32,7 +37,12 @@
 - Несколько кунаев разом летят случайной россыпью в поле зрения, вокруг врага под прицелом, а не ровным веером; один — точно в прицел.
 - Сюрикены: бросок прямо на ЛКМ, без стойки ПКМ; клик — один, зажатая ЛКМ — поток (пауза в конфиге). Веера сюрикенов больше нет. Стойка ПКМ и отбивание остаются.
 - Сведение (Shift) начинается только на тех, по кому прошёл прицел; несколько целей — провести прицелом по каждой.
-- От аниматора: бег хвостатого (1–3, 4 и 6 хвостов), бег ниндзя, прыжок на чакре, приземление и перекат.
+- От аниматора: бег хвостатого (1–3, 4 и 6 хвостов), бег ниндзя, прыжок на чакре, приземление и перекат; рывок с земли и пять рывков в воздухе.
+- Пятна чакры мобов и игроков видно и вдали (больше не сжимаются в точку); из 32 пятен за кадр рисуются ближайшие.
+- Прицел куная: с кунаем или сюрикеном в руке точка и призрачная рамка из уголков размером с настоящий разброс следующего броска; пачка раскрывает её вокруг цели с бледными точками по числу кунаев; сведение стягивает в метку цели. Выключатель в настройках «Экран».
+- Поток сюрикенов теряет точность: первый летит ровно, каждый следующий подряд шире; после паузы 0,6 с снова ровно.
+- Снаряды сбивают друг друга в воздухе: кунаи и сюрикены против кунаев, сюрикенов, стрел, болтов и трезубцев. Оба разлетаются, падают, их можно подобрать, ранят после этого едва-едва. Заряженный кунай отбрасывает простой снаряд и летит дальше, чуть сбитый с курса и с меньшим зарядом; два заряженных падают оба. Свои и соклановцев не сталкиваются. Выключатель и дальность в конфиге сервера.
+- Попадание сюрикена обрывает врагу складывание печатей: незаконченная цепочка рассыпается, чакра не тратится; готовая техника и заряженные точки целы. Не сквозь полный блок урона, не от своих и соклана; потом 1,5 с защиты (конфиг). Кунай печати не обрывает.
 ## 0.9.1.5-alpha — the hang on entering a world fixed; kunai looks Minato, Asuma's knife and senbon / Исправлено зависание при входе в мир; виды куная Минато, нож Асумы и сенбоны
 
 _0.9.1.4 could hang on entering a world, please update. / 0.9.1.4 могла зависнуть при входе в мир, обновитесь._
