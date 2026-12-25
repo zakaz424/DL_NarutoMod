@@ -1,4 +1,9 @@
 {
+  "config.chakrajutsu.projectile_clash": "Снаряды сбивают друг друга",
+  "config.chakrajutsu.clash_radius": "Дальность встречи снарядов",
+  "config.chakrajutsu.seal_break_guard": "Обрыв печатей сюрикеном: защита после обрыва (тики)",
+  "config.chakrajutsu.kunai_sight": "Прицел куная",
+  "config.chakrajutsu.kunai_sight.tooltip": "С кунаем или сюрикеном в руке: точка и призрачная рамка размером с настоящий разброс следующего броска.",
   "config.chakrajutsu.seal_style": "Вид печатей",
   "config.chakrajutsu.seal_style.tooltip": "Животные, твои собственные руки в твоём скине или пиксельные руки.",
   "config.chakrajutsu.seal_style.animals": "Животные",

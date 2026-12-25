@@ -1,4 +1,7 @@
 {
+  "config.chakrajutsu.projectile_clash": "Снаряды сбивают друг друга",
+  "config.chakrajutsu.clash_radius": "Дальность встречи снарядов",
+  "config.chakrajutsu.seal_break_guard": "Обрыв печатей сюрикеном: защита после обрыва (тики)",
   "msg.chakrajutsu.solo_no_chakra": "Не хватает чакры на печать",
   "config.chakrajutsu.point_charge.tooltip": "Пробно: пока держишь ПКМ по печати стойки в колесе, чакра идёт только в её точку. Работает, если в цепочке не больше этой одной печати.",
   "msg.chakrajutsu.point_not_in_stance": "Этой печати нет в стойке",

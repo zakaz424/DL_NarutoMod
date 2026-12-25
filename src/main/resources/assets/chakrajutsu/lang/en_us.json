@@ -1,4 +1,7 @@
 {
+  "config.chakrajutsu.projectile_clash": "Projectiles clash in the air",
+  "config.chakrajutsu.clash_radius": "Projectile clash distance",
+  "config.chakrajutsu.seal_break_guard": "Shuriken seal break: protection after a break (ticks)",
   "msg.chakrajutsu.solo_no_chakra": "Not enough chakra for the seal",
   "config.chakrajutsu.point_charge.tooltip": "Trial: while RMB on a seal of your stance is held in the wheel, chakra flows only into that point. Works when the chain has at most that one seal.",
   "msg.chakrajutsu.point_not_in_stance": "This seal is not in your stance",
