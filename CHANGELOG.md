@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.9.1.5-alpha — the hang on entering a world fixed; kunai looks Minato, Asuma's knife and senbon / Исправлено зависание при входе в мир; виды куная Минато, нож Асумы и сенбоны
+
+_0.9.1.4 could hang on entering a world, please update. / 0.9.1.4 могла зависнуть при входе в мир, обновитесь._
+
+### English
+- 0.9.1.4 could hang on entering a world, please update. The hang was "Preparing spawn area: 0%" forever. Cause: converting old Kiriko kunai into the new look happened while the world was still loading, and opening an untouched loot chest (or waking comparators next to a container) at that moment waits for chunks that wait for it. Now nothing is converted while chunks load: it is queued and done a moment later in the server tick, a few at a time, and chests with unrolled loot are not touched at all (a Kiriko cannot be there; when you open one, it is converted as before). Your worlds lost nothing: 0.9.1.4 never got past loading, so they are as 0.9.1.3 left them.
+- Three new kunai looks (approved pictures), next to Standard and Kiriko in the look choice in meditation, for the chakra steel and iron kunai:
+  - Minato: one picture for the slot, hand and flight.
+  - Asuma's knife: held in a reverse grip, blade down, by the rings.
+  - Senbon: a bundle in the slot, one needle in the hand, on the ground, in a frame, in flight and stuck.
+  - Only the look: damage and behaviour are a kunai's. These looks do not show the wrap dye, but the colour stays and comes back when you switch to Standard. The chakra glow follows each shape.
+
+### Русский
+- 0.9.1.4 могла зависнуть при входе в мир, обновитесь. Висело на «Подготовка области спавна: 0%». Причина: перевод старых кунаев Кирико в новый вид шёл, пока мир ещё грузился, а заглянуть в нетронутый сундук с добычей (или разбудить компаратор рядом с контейнером) в этот момент — значит ждать куски мира, которые ждут нас. Теперь во время загрузки ничего не переделывается: всё встаёт в очередь и делается чуть позже, в тике сервера, по нескольку штук; сундуки с неразыгранной добычей не трогаются вовсе (Кирико там быть не может, а при открытии сундук переделается как раньше). Миры ничего не потеряли: 0.9.1.4 не прошла загрузку, они остались такими, как их оставила 0.9.1.3.
+- Три новых вида куная (утверждённые картинки), рядом с обычным и Кирико в выборе вида в медитации, для куная из чакростали и железного:
+  - Минато: одна картинка на слот, руку и полёт.
+  - Нож Асумы: обратный хват, лезвие вниз, держат за кольца.
+  - Сенбоны: пучок в слоте, одна игла в руке, на земле, в рамке, в полёте и воткнутая.
+  - Только вид: урон и поведение как у куная. Краску обмотки эти виды не показывают, но цвет сохраняется и вернётся, если переключить на обычный. Свечение чакры идёт по форме каждого вида.
+
+### Что проверить
+- Вход в мир, где играли на 0.9.1.3 (и где были кунаи Кирико): загрузка не виснет, Кирико в сундуке, рамке, на земле и в инвентаре стали кунаем с видом Кирико.
+- Новые земли: деревня, корабль, клад — сундуки при открытии с обычной добычей.
+- Выбор вида в медитации: Минато, нож Асумы, сенбоны на кунае из чакростали и железном; в слоте, в руке от первого и третьего лица, бросок, воткнутый, в рамке; заряд — свечение по форме.
+- Покрашенный кунай: в новых видах краски не видно, на обычном цвет вернулся.
+- Не проверено в живой игре: вид у другого игрока по сети.
 ## 0.9.1.4-alpha — chakra steel, kunai looks, the Cross seal, single seals by LMB, charging one point, pixel hands, new katanas / Чакросталь, вид куная, печать Креста, одиночные печати по ЛКМ, заряд одной точки, пиксельные руки, новые катаны
 
 _The fourth 0.9.1 build (everything gathered after 0.9.1.3). / Четвёртая сборка 0.9.1 (всё, что накоплено после 0.9.1.3)._
