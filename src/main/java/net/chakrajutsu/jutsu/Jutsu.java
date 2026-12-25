@@ -180,6 +180,7 @@ public enum Jutsu {
     }
 
     public void cast(ServerPlayer player, float infused) {
+        SoloSeals.onTechnique(player);
         if (this == SHADOW_CLONE) ShadowClones.infusedNow = infused;
         Overfill.during(Overfill.ratioOf(this, infused), () -> effect.cast(player, power(infused)));
     }

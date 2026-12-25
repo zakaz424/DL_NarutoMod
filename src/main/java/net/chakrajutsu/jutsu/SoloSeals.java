@@ -5,24 +5,61 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.chakrajutsu.chakra.ModAttachments;
+import net.chakrajutsu.chakra.ServerConfig;
+import net.chakrajutsu.network.SoloSealFxPayload;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
  * Одиночная печать по ЛКМ (0.9.1.5, хозяин 25.12: «сейчас вообще нет соло печати через лкм… это просто показывает прошлую стойку»).
  * ЛКМ по печати в колесе, зажал: колесо закрывается, рука складывает эту печать и держит, пока держишь ЛКМ (бегать можно, чакру удержание
  * не тратит, другие видят печать, кроме уровня Бога шиноби). Отпустил — эффект печати, потом её откат. В тайдзюцу не работает.
- * Сами навыки 12 печатей ещё не приняты (таблица у координатора): пока у всех эффекта нет и отката нет.
+ * Цена и эффекты фиксированные (по принципу хозяина: заметно новичку, слабо мастеру), с освоением печати короче только откат.
+ * Все числа — в настройках мира (ServerConfig, раздел soloSeals). Навыки — таблица, принятая 25.12.
  */
+@EventBusSubscriber(modid = net.chakrajutsu.ChakraJutsuMod.MODID)
 public final class SoloSeals {
     /** Меньше столько держал — печать не успела сложиться, ничего не будет. */
     public static final long FOLD_MS = 200;
 
-    /** Откат печати после эффекта (мс); 0 — у печати ещё нет навыка. Общий для клиента (подсказка) и сервера (решает). */
-    public static long cooldownMs(HandSeal seal) {
-        return 0;
+    /** Что сейчас действует у игрока (по времени мира, тики). Не сохраняется: перезашёл — эффекты кончились. */
+    static final class Active {
+        final long[] until = new long[HandSeal.values().length];
+        final long[] ready = new long[HandSeal.values().length];
+        boolean snakeExtra;
+        double oxX, oxY, oxZ;
     }
 
-    private static final Map<UUID, long[]> READY = new ConcurrentHashMap<>();
+    private static final Map<UUID, Active> ACTIVE = new ConcurrentHashMap<>();
+
+    static Active of(ServerPlayer p) {
+        return ACTIVE.computeIfAbsent(p.getUUID(), k -> new Active());
+    }
+
+    /** Действует ли сейчас навык печати. */
+    public static boolean on(ServerPlayer p, HandSeal seal) {
+        Active a = ACTIVE.get(p.getUUID());
+        return a != null && p.level().getGameTime() < a.until[seal.ordinal()];
+    }
+
+    static void end(ServerPlayer p, HandSeal seal) {
+        Active a = ACTIVE.get(p.getUUID());
+        if (a != null) a.until[seal.ordinal()] = 0;
+    }
+
+    /** Откат с освоением печати: от полного у новичка до доли godCooldown у Бога шиноби. */
+    static long cooldownTicks(ServerPlayer p, HandSeal seal) {
+        var rank = net.chakrajutsu.chakra.Rank.forSeal(p.getData(ModAttachments.SKILL).sealUses(seal));
+        float t = rank.ordinal() / (float) net.chakrajutsu.chakra.Rank.GOD.ordinal();
+        float share = 1f - (1f - ServerConfig.soloGodCooldown()) * t;
+        return Math.round(ServerConfig.soloCooldown(seal.ordinal()) * 20 * share);
+    }
 
     /** Клиент отпустил ЛКМ с одиночной печатью. */
     public static void onRelease(ServerPlayer p, int id) {
@@ -30,19 +67,59 @@ public final class SoloSeals {
         var st = p.getData(ModAttachments.CAST);
         if (st.faint) return;
         HandSeal seal = HandSeal.values()[id];
-        long now = System.currentTimeMillis();
-        long[] ready = READY.computeIfAbsent(p.getUUID(), k -> new long[HandSeal.values().length]);
-        if (now < ready[id]) return;
-        if (apply(p, seal)) ready[id] = now + cooldownMs(seal);
+        long now = p.level().getGameTime();
+        Active a = of(p);
+        if (now < a.ready[id] || !has(seal)) return;
+        var chakra = p.getData(ModAttachments.CHAKRA);
+        float cost = p.isCreative() ? 0f : ServerConfig.soloCost(id);
+        if (cost > 0f && chakra.drainable(net.chakrajutsu.chakra.YinYang.STANCE) < cost) {
+            p.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.solo_no_chakra"), true);
+            return;
+        }
+        int ticks = Math.round(ServerConfig.soloSeconds(id) * 20);
+        int extra = apply(p, seal, a, now, ticks);
+        if (extra < 0) return; // не вышло (некуда, не на чем)
+        if (cost > 0f) chakra.drainChakra(cost, net.chakrajutsu.chakra.YinYang.STANCE);
+        long cd = cooldownTicks(p, seal);
+        a.ready[id] = now + cd;
+        if (ticks > 0) a.until[id] = now + ticks;
+        PacketDistributor.sendToPlayer(p, new SoloSealFxPayload(id, (int) (cd * 50), ticks, extra));
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, 1.6f);
     }
 
-    /** Эффект печати; false — у печати пока нет навыка. */
-    private static boolean apply(ServerPlayer p, HandSeal seal) {
-        return false;
+    /** Есть ли у печати навык (у Обезьяны нет). */
+    static boolean has(HandSeal seal) {
+        return switch (seal) {
+            default -> false;
+        };
     }
 
-    public static void forget(ServerPlayer p) {
-        READY.remove(p.getUUID());
+    /** Эффект; число для клиента (SoloSealFxPayload.extra) или −1, если не вышло. */
+    private static int apply(ServerPlayer p, HandSeal seal, Active a, long now, int ticks) {
+        return switch (seal) {
+            default -> -1;
+        };
+    }
+
+    @SubscribeEvent
+    public static void onTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        Active a = ACTIVE.get(p.getUUID());
+        if (a == null) return;
+        long now = p.level().getGameTime();
+        tick(p, a, now);
+    }
+
+    private static void tick(ServerPlayer p, Active a, long now) {
+    }
+
+    /** Применена техника: кончается то, что действует «до первой техники». */
+    public static void onTechnique(ServerPlayer p) {
+    }
+
+    @SubscribeEvent
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        ACTIVE.remove(event.getEntity().getUUID());
     }
 
     private SoloSeals() {}

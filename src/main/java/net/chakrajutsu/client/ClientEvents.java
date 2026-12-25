@@ -54,6 +54,7 @@ public final class ClientEvents {
         KunaiStance.onClientTickPre(mc);
         Rhythm.onClientTickPre(mc);
         SoloSeal.tick(mc);
+        SoloSkills.tick(mc);
         PointCharge.tick(mc);
         if (mc.player == null || !SealWheel.active()) {
             lmbArmed = false;

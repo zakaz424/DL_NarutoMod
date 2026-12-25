@@ -11,7 +11,7 @@ import net.chakrajutsu.network.SoloSealPayload;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /** Одиночная печать по ЛКМ, сторона клиента: удержание и поза (SoloSeals — сервер). */
-final class SoloSeal {
+public final class SoloSeal {
     private static int seal = -1;
     private static long since;
     private static final long[] readyAt = new long[HandSeal.values().length];
@@ -57,13 +57,35 @@ final class SoloSeal {
         long now = Util.getMillis();
         if (now - since >= SoloSeals.FOLD_MS) {
             PacketDistributor.sendToServer(new SoloSealPayload(seal));
-            long cd = SoloSeals.cooldownMs(HandSeal.values()[seal]);
-            if (cd > 0) readyAt[seal] = now + cd;
         }
         seal = -1;
     }
 
+    /** До какого времени (мс) действует навык печати у себя. */
+    private static final long[] until = new long[HandSeal.values().length];
+    private static final int[] extra = new int[HandSeal.values().length];
+
+    /** Сервер: печать сработала. */
+    public static void onFx(net.chakrajutsu.network.SoloSealFxPayload fx) {
+        if (fx.seal() < 0 || fx.seal() >= until.length) return;
+        long now = Util.getMillis();
+        readyAt[fx.seal()] = now + fx.cooldownMs();
+        until[fx.seal()] = now + fx.ticks() * 50L;
+        extra[fx.seal()] = fx.extra();
+        SoloSkills.start(Minecraft.getInstance(), HandSeal.values()[fx.seal()], fx.extra());
+    }
+
+    /** Действует ли навык печати у себя (по сообщению сервера). */
+    static boolean on(HandSeal s) {
+        return Util.getMillis() < until[s.ordinal()];
+    }
+
+    static int extra(HandSeal s) {
+        return extra[s.ordinal()];
+    }
+
     static void reset() {
+        java.util.Arrays.fill(until, 0);
         seal = -1;
         java.util.Arrays.fill(readyAt, 0);
     }

@@ -52,6 +52,7 @@ public final class ModNetwork {
                         && net.chakrajutsu.jutsu.StanceServer.stance(player).contains(net.chakrajutsu.jutsu.HandSeal.values()[s]) ? s : -1;
             }
         }));
+        registrar.playToClient(SoloSealFxPayload.TYPE, SoloSealFxPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.SoloSeal.onFx(payload)));
         registrar.playToServer(SoloSealPayload.TYPE, SoloSealPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.SoloSeals.onRelease(player, payload.seal());
         }));

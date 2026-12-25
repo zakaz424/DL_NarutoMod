@@ -1,4 +1,5 @@
 {
+  "msg.chakrajutsu.solo_no_chakra": "Not enough chakra for the seal",
   "config.chakrajutsu.point_charge.tooltip": "Trial: while RMB on a seal of your stance is held in the wheel, chakra flows only into that point. Works when the chain has at most that one seal.",
   "msg.chakrajutsu.point_not_in_stance": "This seal is not in your stance",
   "config.chakrajutsu.point_charge": "RMB on a seal charges its point",

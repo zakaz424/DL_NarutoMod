@@ -1,4 +1,5 @@
 {
+  "msg.chakrajutsu.solo_no_chakra": "Не хватает чакры на печать",
   "config.chakrajutsu.point_charge.tooltip": "Пробно: пока держишь ПКМ по печати стойки в колесе, чакра идёт только в её точку. Работает, если в цепочке не больше этой одной печати.",
   "msg.chakrajutsu.point_not_in_stance": "Этой печати нет в стойке",
   "config.chakrajutsu.point_charge": "ПКМ по печати заряжает её точку",

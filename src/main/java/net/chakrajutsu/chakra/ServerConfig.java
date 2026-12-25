@@ -202,7 +202,50 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.weights_shake_cooldown").defineInRange("weightsShakeCooldown", 10, 0, 600);
     private static final ModConfigSpec.IntValue KUNAI_FAN_TICKS = BUILDER.comment("Kunai: Shift pressed less than this many ticks before the throw = a fan; held longer = aiming at targets (20 ticks = 1 s).")
             .translation("config.chakrajutsu.kunai_fan_ticks").defineInRange("kunaiFanTicks", 8, 0, 40);
+    // Одиночные печати по ЛКМ (0.9.1.5, SoloSeals). Цена — в единицах чакры (у новичка запас около 100), с рангом не растёт.
+    private static final ModConfigSpec.DoubleValue[] SOLO_COST = new ModConfigSpec.DoubleValue[12], SOLO_COOLDOWN = new ModConfigSpec.DoubleValue[12], SOLO_SECONDS = new ModConfigSpec.DoubleValue[12];
+    private static final String[] SOLO_NAMES = {"rat", "ox", "tiger", "hare", "dragon", "snake", "horse", "ram", "monkey", "bird", "dog", "boar"};
+    private static final double[][] SOLO_DEFAULTS = { // цена, откат (с), длительность (с)
+            {3, 20, 2}, {5, 20, 4}, {4, 4, 0}, {2, 15, 6}, {5, 30, 10}, {4, 25, 10}, {3, 15, 8}, {0, 20, 3}, {0, 0, 0}, {3, 15, 2}, {4, 12, 1}, {5, 8, 0}};
+    static {
+        BUILDER.push("soloSeals");
+        for (int i = 0; i < 12; i++) {
+            String n = SOLO_NAMES[i];
+            SOLO_COST[i] = BUILDER.comment("Single seal (LMB) " + n + ": chakra it costs (a novice has about 100).").defineInRange(n + "Cost", SOLO_DEFAULTS[i][0], 0.0, 1000.0);
+            SOLO_COOLDOWN[i] = BUILDER.comment("Single seal " + n + ": cooldown, seconds (less with the seal's mastery, see godCooldown).").defineInRange(n + "Cooldown", SOLO_DEFAULTS[i][1], 0.0, 3600.0);
+            SOLO_SECONDS[i] = BUILDER.comment("Single seal " + n + ": how long the effect lasts, seconds.").defineInRange(n + "Seconds", SOLO_DEFAULTS[i][2], 0.0, 600.0);
+        }
+    }
+    private static final ModConfigSpec.DoubleValue SOLO_GOD_COOLDOWN = BUILDER.comment("Single seals: share of the cooldown left at the Shinobi God level of the seal (lerps from 1 at the start).").defineInRange("godCooldown", 0.5, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue SOLO_TIGER_DISTANCE = BUILDER.comment("Single seal tiger: dash length, blocks.").defineInRange("tigerDistance", 6.0, 0.0, 32.0);
+    private static final ModConfigSpec.DoubleValue SOLO_BOAR_DISTANCE = BUILDER.comment("Single seal boar: ram length, blocks.").defineInRange("boarDistance", 4.0, 0.0, 32.0);
+    private static final ModConfigSpec.DoubleValue SOLO_BOAR_DAMAGE = BUILDER.comment("Single seal boar: damage to the first one rammed.").defineInRange("boarDamage", 4.0, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue SOLO_BOAR_KNOCK = BUILDER.comment("Single seal boar: knockback.").defineInRange("boarKnock", 1.2, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue SOLO_RAM_RATE = BUILDER.comment("Single seal ram: extra chakra regained per second while standing still.").defineInRange("ramRate", 6.0, 0.0, 1000.0);
+    private static final ModConfigSpec.DoubleValue SOLO_DOG_RADIUS = BUILDER.comment("Single seal dog: push radius, blocks.").defineInRange("dogRadius", 3.0, 0.0, 16.0);
+    private static final ModConfigSpec.DoubleValue SOLO_DOG_KNOCK = BUILDER.comment("Single seal dog: push strength.").defineInRange("dogKnock", 1.2, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue SOLO_DOG_GUARD = BUILDER.comment("Single seal dog: share of damage taken away while it lasts.").defineInRange("dogGuard", 0.5, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue SOLO_BIRD_RADIUS = BUILDER.comment("Single seal bird: everyone alive this near shows through walls, blocks.").defineInRange("birdRadius", 24.0, 0.0, 128.0);
+    private static final ModConfigSpec.DoubleValue SOLO_HARE_RANGE = BUILDER.comment("Single seal hare: how far steps are heard ahead, blocks.").defineInRange("hareRange", 48.0, 0.0, 256.0);
+    private static final ModConfigSpec.DoubleValue SOLO_HARE_CONE = BUILDER.comment("Single seal hare: cone ahead, degrees.").defineInRange("hareCone", 40.0, 1.0, 180.0);
+    static { BUILDER.pop(); }
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static float soloCost(int seal) { return SPEC.isLoaded() ? (float) (double) SOLO_COST[seal].get() : (float) SOLO_DEFAULTS[seal][0]; }
+    public static float soloCooldown(int seal) { return SPEC.isLoaded() ? (float) (double) SOLO_COOLDOWN[seal].get() : (float) SOLO_DEFAULTS[seal][1]; }
+    public static float soloSeconds(int seal) { return SPEC.isLoaded() ? (float) (double) SOLO_SECONDS[seal].get() : (float) SOLO_DEFAULTS[seal][2]; }
+    private static float d(ModConfigSpec.DoubleValue v, double def) { return SPEC.isLoaded() ? (float) (double) v.get() : (float) def; }
+    public static float soloGodCooldown() { return d(SOLO_GOD_COOLDOWN, 0.5); }
+    public static float soloTigerDistance() { return d(SOLO_TIGER_DISTANCE, 6); }
+    public static float soloBoarDistance() { return d(SOLO_BOAR_DISTANCE, 4); }
+    public static float soloBoarDamage() { return d(SOLO_BOAR_DAMAGE, 4); }
+    public static float soloBoarKnock() { return d(SOLO_BOAR_KNOCK, 1.2); }
+    public static float soloRamRate() { return d(SOLO_RAM_RATE, 6); }
+    public static float soloDogRadius() { return d(SOLO_DOG_RADIUS, 3); }
+    public static float soloDogKnock() { return d(SOLO_DOG_KNOCK, 1.2); }
+    public static float soloDogGuard() { return d(SOLO_DOG_GUARD, 0.5); }
+    public static float soloBirdRadius() { return d(SOLO_BIRD_RADIUS, 24); }
+    public static float soloHareRange() { return d(SOLO_HARE_RANGE, 48); }
+    public static float soloHareCone() { return d(SOLO_HARE_CONE, 40); }
     public static int kunaiFanTicks() { return SPEC.isLoaded() ? KUNAI_FAN_TICKS.get() : 8; }
     public static float weightsBoost() { return SPEC.isLoaded() ? (float) (double) WEIGHTS_BOOST.get() : 0.3f; }
     public static int weightsBoostSeconds() { return SPEC.isLoaded() ? WEIGHTS_BOOST_SECONDS.get() : 10; }
