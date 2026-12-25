@@ -227,6 +227,9 @@ public final class ModNetwork {
         registrar.playToClient(MistPayload.TYPE, MistPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.MistClient.set(payload.clouds()));
         });
+        registrar.playToClient(DevAuraPayload.TYPE, DevAuraPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.DevSense.self(payload.aura(), payload.charged()));
+        });
         registrar.playToClient(DevChakraPayload.TYPE, DevChakraPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.DevChakraHud.set(payload.lines()));
         });

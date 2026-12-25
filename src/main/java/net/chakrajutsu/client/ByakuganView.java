@@ -30,6 +30,14 @@ public final class ByakuganView {
     /** Сколько сейчас от мира чёрно-белого (0…1) и как далеко дошёл круг (0…1,1): для тестов и кадров. */
     public static float amount() { return amount; }
     public static float spread() { return spread; }
+    /** Цена фильтра на процессоре, мс за кадр (сглажено). */
+    private static double cost;
+    public static double cost() { return cost; }
+
+    /** Этот кадр будет обесцвечен: слои чакры надо метить (ByakuganMask). */
+    static boolean wants() {
+        return !broken && (amount > 0.005f || active());
+    }
 
     /** Включён ли сейчас Бьякуган от первого лица. */
     public static boolean active() {
@@ -66,7 +74,20 @@ public final class ByakuganView {
             }
             chain.setUniform("Spread", spread);
             chain.setUniform("Amount", amount);
+            long t0 = System.nanoTime();
+            // Цепочка пишет только в свой кадр (swap): проход в главный кадр очищает его целиком, а очистку трафарет не останавливает —
+            // и огонь с частицами под маской становился чёрным. Обратно в главный кадр переносим сами, с тестом трафарета.
             chain.process(event.getPartialTick().getGameTimeDeltaTicks());
+            var swap = chain.getTempTarget("swap");
+            boolean mask = ByakuganMask.ready();
+            main.bindWrite(true);
+            if (mask) ByakuganMask.filterOn();
+            try {
+                swap.blitToScreen(w, h);
+            } finally {
+                if (mask) ByakuganMask.filterOff();
+            }
+            cost = cost * 0.95 + (System.nanoTime() - t0) / 1.0e6 * 0.05;
             main.bindWrite(false);
         } catch (Exception e) {
             broken = true; // шейдерпак или драйвер не дал эффект — без него, игра идёт

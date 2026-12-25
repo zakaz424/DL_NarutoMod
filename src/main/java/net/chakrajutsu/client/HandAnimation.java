@@ -149,12 +149,12 @@ public final class HandAnimation {
     }
 
     /**
-     * Какой рукой складывает печать на стене, потолке и в зацепе: 1 — правой, −1 — левой, 0 — стоит на земле, обеими. Ведущей, а если в зацепе
+     * Какой рукой складывает печать в зацепе: 1 — правой, −1 — левой, 0 — обеими (на земле, на стене и на потолке). Ведущей, а если в зацепе
      * отвернулся от стены — той, что свободна: другая держится.
      */
     static int oneHand(AbstractClientPlayer p) {
         int grab = grabSide(p);
-        if (grab < 0 && net.chakrajutsu.chakra.WallState.side(p) < 0) return 0;
+        if (grab < 0) return 0; // по стене и потолку идёт — обе руки свободны (хозяин 25.12); одной рукой только в висе
         float turn = grab >= 0 && grab != net.chakrajutsu.chakra.WallState.CEILING ? turned(p) : 0f;
         if (Math.abs(turn) > 0.5f) return turn > 0f ? 1 : -1;
         return p.getMainArm() == net.minecraft.world.entity.HumanoidArm.RIGHT ? 1 : -1;
@@ -537,7 +537,8 @@ public final class HandAnimation {
      * и берут руку с модели — иначе они остаются там, где рука была бы у ванильного бегуна.
      */
     public static void arms(PlayerModel<?> m, net.minecraft.world.entity.player.Player player) {
-        if (!(player instanceof AbstractClientPlayer p) || !MoveAnim.drawing(p)) return;
+        // На стене MoveAnim.begin не зовётся — и руки бега там не вставали никогда (хозяин 25.12: «нету анимации бега»).
+        if (!(player instanceof AbstractClientPlayer p) || !MoveAnim.drawing(p) && !BodyPose.wallDrawn(p)) return;
         int[] pose = poseOf(p);
         int mode = pose[0], grab = mode == HandPosePayload.NONE ? -1 : grabSide(p);
         boolean seals = mode != HandPosePayload.NONE && mode != HandPosePayload.GRAB;

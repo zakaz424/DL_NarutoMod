@@ -143,8 +143,14 @@ public final class ClientMovement {
     }
 
     /** Стоит на стене или потолке либо держится за край: для печатей свободна одна рука. */
+    /** Висит на зацепе: печати одной рукой и вдвое дольше. Идёт по стене или потолку — обеими, как на земле (хозяин 25.12). */
     static boolean clings() {
-        return wallSide >= 0 || grabSide >= 0;
+        return grabSide >= 0;
+    }
+
+    /** Идёт по стене или потолку с зажатым Shift: присед, камера ближе к поверхности (хозяин 25.12). */
+    static boolean wallCrouch() {
+        return wallSide >= 0 && grabSide < 0 && inShift;
     }
 
     /** Доля взбирания на уступ 0…1, −1 — не взбирается. */
@@ -2182,12 +2188,13 @@ public final class ClientMovement {
      * Shift + ПКМ — зацеп за него, как обычный зацеп Shift (хозяин 25.12). null — не выйдет.
      */
     static BlockPos wallGrabTarget(LocalPlayer p) {
-        if (wallSide < 0 || wallSide > 3 || !inShift || held() || SealWheel.active() || TargetDash.active() || AimJump.active()) return null;
+        // Не held(): он правда и тогда, когда стоишь на стене, — из-за этого в 0.9.0.17 зацеп со стены не срабатывал никогда.
+        if (wallSide < 0 || !inShift || grabSide >= 0 || reachTarget != null || SealWheel.active() || TargetDash.active() || AimJump.active()) return null;
         if (!(Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.BlockHitResult hit) || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
-        Direction in = WallState.into(wallSide);
-        if (hit.getDirection() != in.getOpposite()) return null; // грань этой стены, наружу
+        Direction in = wallSide == WallState.CEILING ? Direction.UP : WallState.into(wallSide);
+        if (hit.getDirection() != in.getOpposite()) return null; // грань этой стены (потолка), наружу
         BlockPos at = hit.getBlockPos(), under = BlockPos.containing(p.position().add(in.getStepX() * 0.5, in.getStepY() * 0.5, in.getStepZ() * 0.5));
-        boolean samePlane = in.getAxis() == Direction.Axis.X ? at.getX() == under.getX() : at.getZ() == under.getZ();
+        boolean samePlane = in.getAxis() == Direction.Axis.X ? at.getX() == under.getX() : in.getAxis() == Direction.Axis.Z ? at.getZ() == under.getZ() : at.getY() == under.getY();
         return samePlane && Vec3.atCenterOf(at).distanceTo(p.position()) <= WALL_GRAB_REACH ? at : null;
     }
 
@@ -2196,6 +2203,7 @@ public final class ClientMovement {
     /** Shift + ПКМ на стене: сойти со стены и зацепиться за неё; true — зацепился (ПКМ больше ничего не делает). */
     static boolean wallGrab(LocalPlayer p) {
         if (wallGrabTarget(p) == null) return false;
+        if (wallSide == WallState.CEILING) return ceilingGrab(p);
         Direction in = WallState.into(wallSide);
         // Сначала примерить: встав со стены (то же место, что даст detach), найдут ли руки грань. Не нашли — стоит на стене, как стоял.
         Vec3 was = p.position(), off = WallState.transition(p, was, wallSide, -1);
@@ -2211,6 +2219,23 @@ public final class ClientMovement {
         if (g == null) return false;
         detach(p, Vec3.ZERO);
         return grabToward(p, in);
+    }
+
+    /** Shift + ПКМ на потолке: повиснуть на руках под ним, как обычный вис (startHang). */
+    private static boolean ceilingGrab(LocalPlayer p) {
+        Vec3 was = p.position(), off = WallState.transition(p, was, WallState.CEILING, -1);
+        AABB box = p.getBoundingBox();
+        p.setPos(off.x, off.y, off.z);
+        Grip g;
+        try {
+            g = hangOn(p);
+        } finally {
+            p.setPos(was.x, was.y, was.z);
+            p.setBoundingBox(box);
+        }
+        if (g == null) return false;
+        detach(p, Vec3.ZERO);
+        return startHang(p);
     }
 
     /** Столько тиков в воздухе — уже полёт, а не шаг со ступеньки. */

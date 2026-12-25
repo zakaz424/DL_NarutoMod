@@ -387,6 +387,12 @@ public final class BodyPose {
                 : WallState.eye(show == side ? feet : feet.add(WallState.out(side).scale(LEAN_OUT)), show);
         long now = Util.getMillis();
         if (side >= 0) eye = steady(eye, show, now, eyeId != e.getId() || show != steadySide);
+        if (e == Minecraft.getInstance().player) { // присед на стене и потолке с Shift: глаза ближе к поверхности, плавно, как ванильный присед
+            float want = side >= 0 && ClientMovement.wallCrouch() ? 1f : 0f, dt = Math.min(0.1f, (now - crouchAt) / 1000f);
+            crouchAt = now;
+            wallCrouch += (want - wallCrouch) * Math.min(1f, dt * CROUCH_PACE);
+            if (side >= 0 && wallCrouch > 0.001f) eye = eye.subtract(WallState.out(show).scale(CROUCH_DROP * wallCrouch));
+        }
         else steadySide = -1;
         if (eyeId != e.getId() || lastEye == null) {
             eyeId = e.getId();
@@ -405,6 +411,17 @@ public final class BodyPose {
         if (left <= 0) eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
         lastEye = eye.add(eyeDelta.scale(left));
         return side < 0 && left <= 0 && sit <= 0f ? null : lastEye;
+    }
+
+    /** Насколько ниже глаза в приседе (как у ванили: 1,62 → 1,27) и как быстро опускаются. */
+    private static final double CROUCH_DROP = 0.35;
+    private static final float CROUCH_PACE = 12f;
+    private static float wallCrouch;
+    private static long crouchAt;
+
+    /** Доля приседа на стене (0…1) — для позы тела. */
+    static float wallCrouch() {
+        return wallCrouch;
     }
 
     /** Высота глаз над стеной на выступах и ямках: догоняет за STEADY секунд, отстаёт не больше STEADY_MOST блоков. На ровной стене не меняется ничего. */
@@ -570,6 +587,13 @@ public final class BodyPose {
 
     // ------------------------------------------------------------------ модель
 
+    /** Модель этого игрока сейчас рисуется на стене или потолке. */
+    private static Player wallDrawn;
+
+    static boolean wallDrawn(Player p) {
+        return wallDrawn == p;
+    }
+
     /** Что подменили на время отрисовки модели: {yBodyRot, yBodyRotO, yHeadRot, yHeadRotO, xRot, xRotO}. */
     private static final Map<Integer, float[]> SAVED = new HashMap<>();
 
@@ -578,6 +602,7 @@ public final class BodyPose {
         if (event.isCanceled() || !(event.getEntity() instanceof AbstractClientPlayer p)) return;
         Blend b = update(p);
         boolean wall = !b.upright();
+        wallDrawn = wall ? p : null; // на стене поза рук бега тоже ставится (HandAnimation.arms), хотя поза движения — нет
         boolean moves = !wall && b.sit <= 0f && MoveAnim.begin(p);
         if (!wall && b.run <= 0f && b.sit <= 0f && !moves) return;
         PoseStack ps = event.getPoseStack();
@@ -622,6 +647,7 @@ public final class BodyPose {
     @SubscribeEvent
     public static void onRenderPost(RenderPlayerEvent.Post event) {
         MoveAnim.end();
+        wallDrawn = null;
         float[] s = SAVED.remove(event.getEntity().getId());
         if (s == null) return;
         Player p = event.getEntity();

@@ -257,6 +257,13 @@ public final class ModCommands {
     /** Кто сейчас видит сферы чутья (/dev sense — вкл/выкл). */
     private static final java.util.Set<java.util.UUID> DEV_SENSE = new java.util.HashSet<>();
 
+    /** Дев-сферы: раз в 10 тиков своя аура (как видят другие) — для надписи «меня видно с». */
+    static void tickSense(ServerPlayer p, long now) {
+        if (now % 10 != 0 || DEV_SENSE.isEmpty() || !DEV_SENSE.contains(p.getUUID())) return;
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new net.chakrajutsu.network.DevAuraPayload(
+                (float) Math.min(net.chakrajutsu.network.BodyStatePayload.AURA_MASK, Math.round(Mobility.auraOf(p))), !JutsuServer.conducted(p).isEmpty()));
+    }
+
     private static int devSense(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer p = ctx.getSource().getPlayerOrException();
         boolean on = DEV_SENSE.add(p.getUUID()) || !DEV_SENSE.remove(p.getUUID());

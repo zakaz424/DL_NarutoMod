@@ -6,7 +6,12 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
 import net.chakrajutsu.jutsu.Dojutsu;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -23,6 +28,40 @@ import org.joml.Vector3f;
 final class DojutsuSight {
     /** Какой взгляд: 0 — обычная Птица (ChakraSpots), 1 — Шаринган, 2 — Бьякуган. */
     static final int BIRD = 0, SHARINGAN = 1, BYAKUGAN = 2;
+    /** Тёмная заливка тела у Бьякугана: тип без метки ByakuganMask (имя chakrajutsu_hud…) — тело под ней остаётся чёрно-белым, цветные только каналы и точки. */
+    private static final int BODY_FILL = 0x0A1020;
+    private static final RenderType FILL = fillType("chakrajutsu_hud_sight_fill", RenderStateShard.LEQUAL_DEPTH_TEST), FILL_WALL = fillType("chakrajutsu_hud_sight_fill_wall", RenderStateShard.GREATER_DEPTH_TEST);
+    /** Заливку тела отложить до drawFill (свой буфер нельзя брать посреди чужого: MultiBufferSource закрывает прежний). */
+    private static boolean split, drawn;
+    private static float lastNear;
+    private static double lastSee;
+
+    private static RenderType fillType(String name, RenderStateShard.DepthTestStateShard depth) {
+        return RenderType.create(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1 << 14,
+                false, true, RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
+                        .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY).setCullState(RenderStateShard.NO_CULL)
+                        .setDepthTestState(depth).setWriteMaskState(RenderStateShard.COLOR_WRITE).createCompositeState(false));
+    }
+
+    /** Следующий draw оставит заливку тела на потом: её дорисует fillAfter своим типом. */
+    static void splitFill() {
+        split = true;
+        drawn = false;
+    }
+
+    /** Дорисовать отложенную заливку тела прошлого draw (тип без метки Бьякугана). */
+    static void fillAfter(MultiBufferSource buffers, boolean wall) {
+        boolean was = drawn;
+        split = drawn = false;
+        if (!was) return;
+        VertexConsumer vc = buffers.getBuffer(wall ? FILL_WALL : FILL);
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; ) {
+            int i = y * W + x, from = x++;
+            if (alpha[i] <= .02 || rgb[i] != BODY_FILL) continue;
+            while (x < W && alpha[y * W + x] == alpha[i] && rgb[y * W + x] == rgb[i]) x++;
+            plate(vc, lastNear, from, x, y, argb(Math.min(1, alpha[i]) * lastSee, rgb[i]));
+        }
+    }
     private static final float PX = .9375f / 16;
     private static final int W = 112, H = 112;
     /** {часть, x, y, z}: где чакра печати (порядок HandSeal), из превью. */
@@ -116,7 +155,7 @@ final class DojutsuSight {
                 }
             }
         } else {
-            for (int i = 0; i < W * H; i++) if (body[i] != 0) put(i, .74, 0x0A1020);
+            for (int i = 0; i < W * H; i++) if (body[i] != 0) put(i, .74, BODY_FILL);
             int dim = mix(DEEP, 0x0A1430, .35);
             for (float[][] b : TREE) for (int i = 0; i + 1 < b.length; i++) line(proj(parts, b[i]), proj(parts, b[i + 1]), .62, dim);
             if (feeding) for (int n = 0; n < TREE.length; n++) { // сгустки бегут по каналу от сплетения
@@ -138,8 +177,12 @@ final class DojutsuSight {
             int i = y * W + x, from = x++;
             if (alpha[i] <= .02) continue;
             while (x < W && alpha[y * W + x] == alpha[i] && rgb[y * W + x] == rgb[i]) x++;
+            if (split && rgb[i] == BODY_FILL) continue;
             plate(vc, near, from, x, y, argb(Math.min(1, alpha[i]) * see, rgb[i]));
         }
+        lastNear = near;
+        lastSee = see;
+        drawn = split;
     }
 
     /** Точка печати (из превью): пустая — чёрное гнездо (только Бьякуган); с чакрой голубеет и разгорается; полная светится ореолом. */

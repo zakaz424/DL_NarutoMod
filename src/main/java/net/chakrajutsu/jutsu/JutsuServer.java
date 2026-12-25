@@ -367,6 +367,7 @@ public final class JutsuServer {
 
         Mobility.tick(player, chakra, st, moving);
         DevChakra.tick(player, now);
+        ModCommands.tickSense(player, now);
         markMax(player, chakra, st, level, now);
         if (now % 10 == 0) tickTraining(player, st);
         if (now % 20 == 0) Interruption.tick(player, chakra, st);

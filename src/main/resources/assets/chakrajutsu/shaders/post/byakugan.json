@@ -1,7 +1,6 @@
 {
     "targets": [ "swap" ],
     "passes": [
-        { "name": "chakrajutsu:byakugan", "intarget": "minecraft:main", "outtarget": "swap" },
-        { "name": "blit", "intarget": "swap", "outtarget": "minecraft:main" }
+        { "name": "chakrajutsu:byakugan", "intarget": "minecraft:main", "outtarget": "swap" }
     ]
 }

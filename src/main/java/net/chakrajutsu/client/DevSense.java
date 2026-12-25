@@ -68,7 +68,21 @@ public final class DevSense {
         sphere(vc, m, me.subtract(c), ClientState.sense, SENSE, 0.55f);
         double wall = MobSense.wallRange();
         if (wall > 0) sphere(vc, m, me.subtract(c), wall, WALL, 0.45f);
-        label(ps, buffers, me.add(0, 0.6, 0).add(look.scale(2)).subtract(c), String.format("чутьё %.0f   сквозь стену (мобы) %.0f", (double) ClientState.sense, wall), SENSE);
+        // О себе — в мире ровно над головой, выше глаз (хозяин 25.12): от первого лица видно, только подняв взгляд; на стене и потолке — над «верхом» тела.
+        // Две строки (хозяин 25.12: «как далеко я вижу чакру и как далеко видно меня»). «Меня видно» — для такого же наблюдателя с Птицей:
+        // его чутьё (как моё) + моя аура, тем же счётом, что ShieldAura.playerRange; без заряженных точек видно только спокойное тело вблизи.
+        org.joml.Vector3f up = BodyPose.selfUp();
+        Vec3 head = me.add(up.x * 0.95, up.y * 0.95, up.z * 0.95);
+        boolean en = !mc.options.languageCode.startsWith("ru");
+        boolean eyes = ClientState.eyes >= net.chakrajutsu.jutsu.Mobility.EYES_MIN;
+        String see = en ? String.format("I see chakra: %.0f bl. + target's aura, through walls: %s", (double) ClientState.sense, eyes ? "same" : "no (Bird empty)")
+                : String.format("я вижу чакру: %.0f бл. + аура цели, сквозь стены: %s", (double) ClientState.sense, eyes ? "так же" : "нет (Птица пуста)");
+        String seen = selfAura < 0 ? (en ? "seen from: ..." : "меня видно с: …")
+                : selfCharged ? String.format(en ? "seen from: %.0f bl. (my aura %.0f)" : "меня видно с: %.0f бл. (моя аура %.0f)", ClientState.sense + selfAura, selfAura)
+                : String.format(en ? "seen from: no charged points, calm body only closer than %.0f bl." : "меня видно: точки пусты, только спокойное тело ближе %.0f бл.", ShieldAura.calmWallRange());
+        WorldLabels.add(head, see, 0xFF000000 | SENSE, 0.8f, 0);
+        WorldLabels.add(head, seen, 0xFF000000 | AURA, 0.8f, 1);
+        if (wall > 0) WorldLabels.add(head, String.format(en ? "mobs through walls: %.0f" : "мобы сквозь стены: %.0f", wall), 0xFF000000 | WALL, 0.8f, 2);
         Vec3 eye = c;
         AABB near = mc.player.getBoundingBox().inflate(LABEL_FAR);
         for (AbstractClientPlayer p : mc.level.players()) {
@@ -77,11 +91,11 @@ public final class DevSense {
             if (i.dist > LABEL_FAR) continue;
             Vec3 at = p.getBoundingBox().getCenter();
             ring(vc, m, at.subtract(c), i.seen - ClientState.sense, AURA, 0.5f);
-            label(ps, buffers, at.add(0, p.getBbHeight() * 0.5 + 0.6, 0).subtract(c), text(i), i.visible ? SEEN : HIDDEN);
+            label(at.add(0, p.getBbHeight() * 0.5 + 0.9, 0), text(i), i.visible ? SEEN : HIDDEN);
         }
         for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, near, e -> !(e instanceof AbstractClientPlayer) && MobChakra.of(e) > 0f)) {
             Info i = mob(e, eye, look);
-            label(ps, buffers, e.position().add(0, e.getBbHeight() + 0.5, 0).subtract(c), text(i), i.visible ? SEEN : HIDDEN);
+            label(e.position().add(0, e.getBbHeight() + 0.5, 0), text(i), i.visible ? SEEN : HIDDEN);
         }
         buffers.endBatch(LINES);
         buffers.endBatch();
@@ -124,20 +138,23 @@ public final class DevSense {
         vc.addVertex(m, (float) b.x, (float) b.y, (float) b.z).setColor(c);
     }
 
-    private static void label(PoseStack ps, MultiBufferSource buffers, Vec3 at, String s, int rgb) {
-        Minecraft mc = Minecraft.getInstance();
-        Font font = mc.font;
-        ps.pushPose();
-        ps.translate(at.x, at.y, at.z);
-        ps.mulPose(mc.gameRenderer.getMainCamera().rotation());
-        float k = 0.025f * (float) Math.max(1.0, at.length() / 8.0);
-        ps.scale(k, -k, k);
-        font.drawInBatch(s, -font.width(s) / 2f, 0, 0xFF000000 | rgb, false, ps.last().pose(), buffers, Font.DisplayMode.SEE_THROUGH, 0x60000000, LightTexture.FULL_BRIGHT);
-        ps.popPose();
+    /** Подпись в мире: рисуется на экране поверх виньеток (WorldLabels). */
+    private static void label(Vec3 at, String s, int rgb) {
+        WorldLabels.add(at, s, 0xFF000000 | rgb, 0.8f);
+    }
+
+    /** Своя аура с сервера (/dev sense): −1 — ещё не пришла. */
+    private static float selfAura = -1f;
+    private static boolean selfCharged;
+
+    public static void self(float aura, boolean charged) {
+        selfAura = aura;
+        selfCharged = charged;
     }
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        selfAura = -1f;
         on = false;
         DevChakraHud.clear();
     }

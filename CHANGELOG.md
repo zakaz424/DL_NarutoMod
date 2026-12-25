@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.9.0.18-alpha — Twelve Points / Двенадцать точек
+
+**EN**
+- Byakugan: the world stays black and white, but chakra and techniques keep their colour: fire, lightning, wind, mist and technique particles, chakra scraps and points, the shroud, the glove, a charged kunai, the Snake's water. Another body is dark with coloured channels and points. Behind a wall only what is visible anyway is coloured. The filter costs about 0.1 ms a frame.
+- The /dev sense label about yourself now hangs in the world above your head: in first person you see it only by looking up; on walls and ceilings it follows the body's "up"; from behind it is above the head. Two lines: "I see chakra: N bl., through walls: …" and "seen from: N bl." (for an observer with the Bird and the same sense; with empty points it says so and gives the calm-body range). The lines no longer overlap.
+- Vignettes (fast run, tension, infuse, rhythm) no longer darken text: /dev sense labels, player names, /dev chakra and HUD text draw on top.
+- The wall grab Shift + RMB never worked in 0.9.0.17 (the "already holding" check was true on any wall). Fixed and checked in a real client: empty hand, kunai, a block in hand, with and without the Monkey, side and front walls, middle and edge. No block is placed and no kunai thrown.
+- Shift + RMB on a ceiling hangs you under it like an ordinary grab; without the Monkey you slide off.
+- Walking on walls and ceilings: Shift smoothly lowers the camera towards the surface like a crouch, and the body crouches.
+- On walls and ceilings the body now has running arms (the run pose was never applied there).
+- Seals while walking on walls and ceilings use two hands at normal speed. One hand and half speed only while hanging.
+
+**RU**
+- Бьякуган: мир чёрно-белый, но чакра и техники остаются цветными (огонь, молния, ветер, туман, частицы техник, клочья и точки, покров, перчатка, заряженный кунай, вода Змеи). Чужое тело тёмное, каналы и точки цветные.
+- Надпись /dev sense о себе висит над головой в мире, двумя строками: как далеко я вижу чакру и с какого расстояния видно меня.
+- Виньетки больше не затемняют надписи, ники и текст HUD.
+- Зацеп со стены Shift + ПКМ починен (в 0.9.0.17 не работал никогда), проверен в настоящем клиенте; на потолке Shift + ПКМ даёт вис.
+- На стене и потолке: Shift опускает камеру, у тела есть руки бега, печати двумя руками с обычной скоростью (одной рукой — только в висе).
+
+**Что проверить / What to check**
+- Бьякуган у огня и игрока с покровом: мир серый, чакра и огонь цветные.
+- /dev sense: надпись над головой, видна при взгляде вверх; быстрый бег не темнит надписи.
+- Стена: Shift — камера ниже; Shift + ПКМ по блоку под ногами — зацеп; потолок — вис.
+- Бег по стене, вид сзади: руки бегут. Печати на стене — двумя руками.
 ## 0.9.0.17-alpha — Twelve Points / Двенадцать точек
 
 _0.9.0 «Twelve Points»: the stance of 12 seals charges 12 points of the body, and running, the shield, the eyes and strikes all hang on them. / 0.9.0 «Двенадцать точек»: стойка из 12 печатей заряжает 12 точек тела, а от них зависят бег, щит, глаза и удары._
