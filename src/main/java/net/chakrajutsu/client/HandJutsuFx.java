@@ -86,7 +86,8 @@ public final class HandJutsuFx {
         if (l == null || side != (p.getMainArm() == HumanoidArm.RIGHT ? 1 : -1)) return false;
         double now = now(), dt = Mth.clamp(now - l.seen, 0, 0.1);
         l.seen = now;
-        l.shown += (float) ((l.power - l.shown) * (1 - Math.exp(-dt * (l.power > l.shown ? 6 : 14))));
+        // Механика гасит технику сразу после удара: пока видно попадание, она ещё в руке целиком.
+        if (l.power > 0f || now - l.hit > HIT) l.shown += (float) ((l.power - l.shown) * (1 - Math.exp(-dt * (l.power > l.shown ? 6 : 14))));
         double hit = (now - l.hit) / HIT;
         if (hit > 1) hit = -1;
         Minecraft mc = Minecraft.getInstance();
