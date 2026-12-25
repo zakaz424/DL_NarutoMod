@@ -34,6 +34,7 @@ public final class SoloSeals {
         final long[] ready = new long[HandSeal.values().length];
         boolean snakeExtra;
         double ramX, ramZ;
+        long oxKnockAt = -10;
         double oxX, oxY, oxZ;
     }
 
@@ -95,6 +96,7 @@ public final class SoloSeals {
             case BOAR -> true;
             case RAM -> true;
             case HORSE -> true;
+            case OX -> true;
             // has+
             default -> false;
         };
@@ -133,11 +135,16 @@ public final class SoloSeals {
                 yield (int) Math.round((first != null ? Math.max(0.5, best - 1.0) : dist) * 100);
             }
             case RAM -> {
-                a.oxX = p.getX(); a.oxZ = p.getZ(); // где стоял (Баран и Бык не действуют вместе: у каждого свой откат, место — последнего)
-                a.ramX = p.getX(); a.ramZ = p.getZ();
+                            a.ramX = p.getX(); a.ramZ = p.getZ();
                 yield 0;
             }
             case HORSE -> 0;
+            case OX -> {
+                a.oxX = p.getX(); a.oxY = p.getY(); a.oxZ = p.getZ();
+                net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.minecraft.core.particles.ParticleTypes.ASH, p.getX(), p.getY() + 1.0, p.getZ(), 30, 0.35, 0.6, 0.35, 0.01);
+                p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.STONE_PLACE, SoundSource.PLAYERS, 1f, 0.6f);
+                yield 0;
+            }
             // apply+
             default -> -1;
         };
@@ -161,6 +168,7 @@ public final class SoloSeals {
                 if (now % 5 == 0) net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.4, 0.4, 0.4, 0.01);
             }
         }
+        if (now < a.until[HandSeal.OX.ordinal()] && p.distanceToSqr(a.oxX, a.oxY, a.oxZ) > 0.3 * 0.3) a.until[HandSeal.OX.ordinal()] = 0; // сдвинулся — окаменение спало
         // tick+
     }
 
@@ -173,7 +181,24 @@ public final class SoloSeals {
         if (!(event.getEntity() instanceof ServerPlayer p) || !ACTIVE.containsKey(p.getUUID())) return;
         Active a = ACTIVE.get(p.getUUID());
         a.until[HandSeal.RAM.ordinal()] = 0; // удар сбивает набор Барана
+        if (p.level().getGameTime() < a.until[HandSeal.OX.ordinal()] && src.getEntity() != null) {
+            event.setCanceled(true); // окаменевший держит один удар целиком
+            a.until[HandSeal.OX.ordinal()] = 0;
+            a.oxKnockAt = p.level().getGameTime();
+            p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.STONE_BREAK, SoundSource.PLAYERS, 1f, 0.8f);
+            return;
+        }
         // hurt+
+    }
+
+    /** Окаменевший не отлетает (и от того удара, что принял). */
+    @SubscribeEvent
+    public static void onKnock(net.neoforged.neoforge.event.entity.living.LivingKnockBackEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        Active a = ACTIVE.get(p.getUUID());
+        if (a == null) return;
+        long now = p.level().getGameTime();
+        if (now < a.until[HandSeal.OX.ordinal()] || now - a.oxKnockAt <= 1) event.setCanceled(true);
     }
 
     /** Игрок ударил кого-то. */
