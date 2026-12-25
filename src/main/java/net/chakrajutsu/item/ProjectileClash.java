@@ -70,8 +70,19 @@ public final class ProjectileClash {
         run(level, noted, ServerConfig.clashRadius());
     }
 
+    /**
+     * Только что брошенный кунай сразу ищет встречный на своём первом отрезке пути. Бросок приходит пакетом до тика мира, а встречный
+     * снаряд старше и в тике идёт первым: долетев до бросающего, он попадал раньше, чем новый кунай успевал сдвинуться.
+     */
+    @SubscribeEvent
+    public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ThrownKunai k) || !ServerConfig.projectileClash() || !k.flying()) return;
+        Set<Projectile> used = new HashSet<>();
+        for (Meet m : ahead(level, Set.of(k), ServerConfig.clashRadius(), used)) take(level, m, used);
+    }
+
     /** Встреча двух снарядов в момент at (0…1 от начала тика). */
-    record Meet(Projectile a, Projectile b, double at) {}
+    record Meet(Projectile a, Projectile b, double at, Vec3 pa, Vec3 pb) {}
 
     static List<Meet> find(ServerLevel level, Set<ThrownKunai> noted, double radius) {
         List<Meet> meets = new ArrayList<>();
@@ -85,7 +96,7 @@ public final class ProjectileClash {
                 Vec3 b0 = old(o), b1 = o.position();
                 Vec3 d0 = a0.subtract(b0), dv = a1.subtract(a0).subtract(b1.subtract(b0));
                 double vv = dv.lengthSqr(), at = vv < 1e-9 ? 0 : Math.max(0, Math.min(1, -d0.dot(dv) / vv));
-                if (d0.add(dv.scale(at)).length() <= radius) meets.add(new Meet(k, o, at));
+                if (d0.add(dv.scale(at)).length() <= radius) meets.add(new Meet(k, o, at, a0.lerp(a1, at), b0.lerp(b1, at)));
             }
         }
         meets.sort((x, y) -> Double.compare(x.at, y.at));
@@ -97,22 +108,63 @@ public final class ProjectileClash {
         return find(level, noted, radius).size();
     }
 
+    /**
+     * Встречи в СЛЕДУЮЩЕМ тике, по прямой от нынешнего места на нынешней скорости (тяжесть и сопротивление за тик сдвигают меньше
+     * 0,05 блока). Без этого встреча у самого бросающего терялась: встречный кунай в своём тике долетал до него и попадал раньше, чем
+     * мир доходил до проверки. Встреча засчитывается, только если до её точки обоим ничего не мешает: ни блок, ни чьё-то тело (кроме
+     * хозяина самого снаряда — из его рук он только что вылетел).
+     */
+    static List<Meet> ahead(ServerLevel level, Set<ThrownKunai> noted, double radius, Set<Projectile> used) {
+        List<Meet> meets = new ArrayList<>();
+        for (ThrownKunai k : noted) {
+            if (!k.flying() || used.contains(k)) continue;
+            Vec3 a0 = k.position(), a1 = a0.add(k.getDeltaMovement());
+            AABB box = new AABB(a0, a1).inflate(radius + 4.5); // встречный пролетает за тик до ~4 блоков
+            for (Projectile o : level.getEntitiesOfClass(Projectile.class, box, e -> e != k && flying(e) && !used.contains(e))) {
+                if (o instanceof ThrownKunai ok && noted.contains(ok) && ok.getId() < k.getId()) continue;
+                if (friends(k, o)) continue;
+                Vec3 b0 = o.position(), b1 = b0.add(o.getDeltaMovement());
+                Vec3 d0 = a0.subtract(b0), dv = a1.subtract(a0).subtract(b1.subtract(b0));
+                double vv = dv.lengthSqr(), at = vv < 1e-9 ? 0 : Math.max(0, Math.min(1, -d0.dot(dv) / vv));
+                if (d0.add(dv.scale(at)).length() > radius) continue;
+                Vec3 pa = a0.lerp(a1, at), pb = b0.lerp(b1, at);
+                if (clear(level, k, a0, pa) && clear(level, o, b0, pb)) meets.add(new Meet(k, o, at, pa, pb));
+            }
+        }
+        meets.sort((x, y) -> Double.compare(x.at, y.at));
+        return meets;
+    }
+
+    /** Путь from → to свободен: ни блока, ни чужого тела (хозяин снаряда не в счёт). */
+    static boolean clear(ServerLevel level, Projectile e, Vec3 from, Vec3 to) {
+        if (from.distanceToSqr(to) < 1e-8) return true;
+        if (level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, e)).getType()
+                != net.minecraft.world.phys.HitResult.Type.MISS) return false;
+        Entity owner = e.getOwner();
+        for (Entity t : level.getEntities(e, new AABB(from, to).inflate(0.5), x -> x instanceof net.minecraft.world.entity.LivingEntity && x != owner && x.isPickable() && !x.isSpectator()))
+            if (t.getBoundingBox().inflate(0.3).clip(from, to).isPresent() || t.getBoundingBox().contains(from)) return false;
+        return true;
+    }
+
     static int run(ServerLevel level, Set<ThrownKunai> noted, double radius) {
         Set<Projectile> used = new HashSet<>();
         int n = 0;
-        for (Meet m : find(level, noted, radius)) {
-            if (used.contains(m.a) || used.contains(m.b)) continue; // каждый сбивает один встречный
-            used.add(m.a);
-            used.add(m.b);
-            meet(level, m);
-            n++;
-        }
+        for (Meet m : find(level, noted, radius)) n += take(level, m, used);
+        for (Meet m : ahead(level, noted, radius, used)) n += take(level, m, used);
         return n;
+    }
+
+    private static int take(ServerLevel level, Meet m, Set<Projectile> used) {
+        if (used.contains(m.a) || used.contains(m.b)) return 0; // каждый сбивает один встречный
+        used.add(m.a);
+        used.add(m.b);
+        meet(level, m);
+        return 1;
     }
 
     private static void meet(ServerLevel level, Meet m) {
         RandomSource r = level.random;
-        Vec3 pa = at(m.a, m.at), pb = at(m.b, m.at), mid = pa.add(pb).scale(0.5);
+        Vec3 pa = m.pa, pb = m.pb, mid = pa.add(pb).scale(0.5);
         boolean ca = m.a instanceof ThrownKunai k && k.charged(), cb = m.b instanceof ThrownKunai k && k.charged();
         if (ca && !cb) { sap((ThrownKunai) m.a, pa, r); fall(m.b, pb, mid, r); }
         else if (cb && !ca) { sap((ThrownKunai) m.b, pb, r); fall(m.a, pa, mid, r); }
@@ -169,9 +221,6 @@ public final class ProjectileClash {
         return new Vec3(e.xo, e.yo, e.zo);
     }
 
-    private static Vec3 at(Entity e, double t) {
-        return old(e).lerp(e.position(), t);
-    }
 
     /** Сбитая стрела или трезубец почти не ранят (у кунаев и сюрикенов это решает сам ThrownKunai). */
     @SubscribeEvent
