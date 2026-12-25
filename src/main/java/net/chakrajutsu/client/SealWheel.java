@@ -195,7 +195,10 @@ public final class SealWheel {
         return (int) (angle / step) % SEALS;
     }
 
-    private static final net.minecraft.resources.ResourceLocation CROSS_PIC = net.chakrajutsu.ChakraJutsuMod.id("textures/gui/seal/hands_clone.png");
+    private static final net.minecraft.resources.ResourceLocation CROSS_PIC = net.chakrajutsu.ChakraJutsuMod.id("textures/gui/seal/hands_clone.png"),
+            CROSS_PIC_SMALL = net.chakrajutsu.ChakraJutsuMod.id("textures/gui/seal/hands_clone_32.png");
+    /** Точек в картинках печати клонов: большая и малая (малая — когда большая не влезает в кольцо целым масштабом, напр. 1280×720). */
+    private static final int CROSS_BIG = 48, CROSS_SMALL = 32;
     /** Когда ПКМ по кольцу не сработала (техника неизвестна, рука занята): кольцо вздрагивает. */
     private static long crossRefusedAt;
 
@@ -212,14 +215,16 @@ public final class SealWheel {
     /** Картинка печати клонов: ровно по точкам экрана (целое число точек на точку рисунка), без дробного сжатия. */
     static void crossIcon(GuiGraphics g, float x, float y, float most, boolean known, boolean hover, float flash, long now) {
         double gui = Minecraft.getInstance().getWindow().getGuiScale();
-        float side = SealIcons.side(most, gui);
+        boolean small = most * gui < CROSS_BIG;
+        int px = small ? CROSS_SMALL : CROSS_BIG;
+        float side = (float) (Math.max(1, (int) (most * gui / px)) * px / gui);
         long rAge = now - crossRefusedAt;
         if (rAge >= 0 && rAge < HudStyle.REFUSE_MS) x += (float) Math.sin(rAge / 18.0) * 2f * (1f - rAge / (float) HudStyle.REFUSE_MS);
         if (hover && known) HudStyle.sprite(g, HudStyle.GLOW, x, y, side * 1.9f, side * 1.9f, 0f, HudStyle.rgb(HudStyle.CHAKRA), 0.5f);
         if (flash > 0f) HudStyle.sprite(g, HudStyle.GLOW, x, y, side * 2.2f, side * 2.2f, 0f, HudStyle.WHITE, 0.8f * flash);
         if (rAge >= 0 && rAge < HudStyle.REFUSE_MS && HudStyle.refusing(crossRefusedAt + HudStyle.REFUSE_MS, now)) HudStyle.sprite(g, HudStyle.GLOW, x, y, side * 1.8f, side * 1.8f, 0f, HudStyle.rgb(HudStyle.RED), 0.6f);
         g.flush();
-        HudStyle.image(g, CROSS_PIC, (float) (Math.round((x - side / 2) * gui) / gui), (float) (Math.round((y - side / 2) * gui) / gui), side, side, !known ? 0.3f : hover ? 1f : 0.75f, false);
+        HudStyle.image(g, small ? CROSS_PIC_SMALL : CROSS_PIC, (float) (Math.round((x - side / 2) * gui) / gui), (float) (Math.round((y - side / 2) * gui) / gui), side, side, !known ? 0.3f : hover ? 1f : 0.75f, false);
         g.flush();
     }
 
