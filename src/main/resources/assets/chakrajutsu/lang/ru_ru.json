@@ -4,6 +4,7 @@
   "msg.chakrajutsu.point_not_in_stance": "Этой печати нет в стойке",
   "config.chakrajutsu.point_charge": "ПКМ по печати заряжает её точку",
   "msg.chakrajutsu.solo_taijutsu": "В тайдзюцу одиночная печать не складывается",
+  "msg.chakrajutsu.solo_monkey": "У Обезьяны нет навыка на ЛКМ: её заряд — на ПКМ",
   "msg.chakrajutsu.solo_cooldown": "Печать ещё не готова",
   "skin.chakrajutsu.kunai.standard": "Обычный",
   "skin.chakrajutsu.kunai.kiriko": "Кирико",

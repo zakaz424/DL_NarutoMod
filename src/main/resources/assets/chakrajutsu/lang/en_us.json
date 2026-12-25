@@ -4,6 +4,7 @@
   "msg.chakrajutsu.point_not_in_stance": "This seal is not in your stance",
   "config.chakrajutsu.point_charge": "RMB on a seal charges its point",
   "msg.chakrajutsu.solo_taijutsu": "No single seal during taijutsu",
+  "msg.chakrajutsu.solo_monkey": "Monkey has nothing on LMB: its charge is on RMB",
   "msg.chakrajutsu.solo_cooldown": "The seal is not ready yet",
   "skin.chakrajutsu.kunai.standard": "Standard",
   "skin.chakrajutsu.kunai.kiriko": "Kiriko",

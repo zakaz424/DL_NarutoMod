@@ -53,15 +53,26 @@ final class SealIcons {
 
     /** Печать с серединой в (cx, cy), не больше most. Возвращает её высоту. */
     static float draw(GuiGraphics g, int seal, float cx, float cy, float most) {
+        return draw(g, seal, cx, cy, most, 1f);
+    }
+
+    /** То же с прозрачностью alpha (печать на откате в колесе притушена). */
+    static float draw(GuiGraphics g, int seal, float cx, float cy, float most, float alpha) {
         Style style = ClientConfig.sealStyle();
         AbstractClientPlayer p = Minecraft.getInstance().player;
         if ((style == Style.HANDS_3D || seal >= SEALS) && p != null) { // у Креста нет ни животного, ни пиксельной картинки — всегда руки
             hands(g, p, seal, cx, cy, most);
+            if (alpha < 1f) g.fill(Math.round(cx - most / 2), Math.round(cy - most / 2), Math.round(cx + most / 2), Math.round(cy + most / 2), SpeedLines.argb(0.7f * (1f - alpha), 0x05070C));
             return most;
         }
+        return flat(g, seal, cx, cy, most, alpha);
+    }
+
+    /** Плоская картинка печати (животное или пиксельные руки; вместо объёмных рук — животное): для мелких значков HUD. */
+    static float flat(GuiGraphics g, int seal, float cx, float cy, float most, float alpha) {
         double gui = Minecraft.getInstance().getWindow().getGuiScale();
         float side = side(most, gui);
-        HudStyle.image(g, style == Style.PIXEL_HANDS ? PIXEL_HANDS[seal] : TEXTURES[seal], (float) (Math.round((cx - side / 2) * gui) / gui), (float) (Math.round((cy - side / 2) * gui) / gui), side, side, 1f, false);
+        HudStyle.image(g, ClientConfig.sealStyle() == Style.PIXEL_HANDS ? PIXEL_HANDS[seal] : TEXTURES[seal], (float) (Math.round((cx - side / 2) * gui) / gui), (float) (Math.round((cy - side / 2) * gui) / gui), side, side, alpha, false);
         return side;
     }
 

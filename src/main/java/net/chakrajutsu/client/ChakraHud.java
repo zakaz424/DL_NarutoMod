@@ -64,6 +64,7 @@ public final class ChakraHud {
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("duel"), Duel::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("eyes_hint"), EnemyGlow::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ChakraJutsuMod.id("chakra"), ChakraHud::render);
+        event.registerAbove(ChakraJutsuMod.id("chakra"), ChakraJutsuMod.id("solo_seals"), SoloHud::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ChakraJutsuMod.id("teeth"), TeethSlot::renderHotbar);
         event.registerAboveAll(ChakraJutsuMod.id("lotus"), Lotus::render);
         event.registerAboveAll(ChakraJutsuMod.id("seal_wheel"), SealWheel::render);

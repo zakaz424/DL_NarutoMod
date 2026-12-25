@@ -361,7 +361,7 @@ public final class SealWheel {
                         0.45f * (1f - Math.min(1f, (time - hoverStart) / (float) ClientState.holdMs(HandSeal.values()[i]))), 0.9f);
                 g.flush();
             }
-            float side = SealIcons.draw(g, i, x, y - lines * 5f, most);
+            float side = SealIcons.draw(g, i, x, y - lines * 5f, most, SoloSeal.cooling(i) > 0f ? 0.5f : 1f); // на откате одиночной печати — притушена
             if (!stance && !ClientState.concentration && conducted.contains(HandSeal.values()[i])) { // проведена в стойке — можно пропустить
                 HudStyle.ring(HudStyle.on(g), x + most * 0.42f, y - lines * 5f - most * 0.42f, 6f, HudStyle.rgb(HudStyle.CHAKRA), 0.55f);
                 g.flush();
