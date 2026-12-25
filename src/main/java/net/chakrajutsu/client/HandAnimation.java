@@ -143,6 +143,7 @@ public final class HandAnimation {
     /** Поза своего игрока: {режим, печать}. */
     static int[] localPose() {
         if (SealWheel.handsShownSelf()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSealSelf()};
+        if (SoloSeal.holding()) return new int[]{HandPosePayload.SEALING, SoloSeal.seal()}; // одиночная печать по ЛКМ: держит, пока зажата
         if (ClientMovement.climb() > 0f) return new int[]{HandPosePayload.GRAB, -1}; // выжимается на уступ обеими руками
         if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, ClientState.prepared == net.chakrajutsu.jutsu.Jutsu.SHADOW_CLONE ? HandPosePayload.CROSS : -1};
         if (SealWheel.crossHeld()) return new int[]{HandPosePayload.SEALING, HandPosePayload.CROSS}; // Крест сложен, ждёт впуска

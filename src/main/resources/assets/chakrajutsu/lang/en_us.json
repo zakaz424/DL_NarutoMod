@@ -1,4 +1,6 @@
 {
+  "msg.chakrajutsu.solo_taijutsu": "No single seal during taijutsu",
+  "msg.chakrajutsu.solo_cooldown": "The seal is not ready yet",
   "skin.chakrajutsu.kunai.standard": "Standard",
   "skin.chakrajutsu.kunai.kiriko": "Kiriko",
   "hint.chakrajutsu.kunai_skin": "Kunai look",

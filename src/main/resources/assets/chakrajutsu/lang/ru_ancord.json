@@ -1,4 +1,6 @@
 {
+  "msg.chakrajutsu.solo_taijutsu": "В тайдзюцу одиночная печать не складывается",
+  "msg.chakrajutsu.solo_cooldown": "Печать ещё не готова",
   "skin.chakrajutsu.kunai.standard": "Обычный",
   "skin.chakrajutsu.kunai.kiriko": "Кирико",
   "hint.chakrajutsu.kunai_skin": "Вид куная",

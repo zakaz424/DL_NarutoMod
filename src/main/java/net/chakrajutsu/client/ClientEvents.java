@@ -53,6 +53,7 @@ public final class ClientEvents {
         Duel.onClientTickPre(mc);
         KunaiStance.onClientTickPre(mc);
         Rhythm.onClientTickPre(mc);
+        SoloSeal.tick(mc);
         if (mc.player == null || !SealWheel.active()) {
             lmbArmed = false;
             if (!mc.options.keyAttack.isDown()) lmbUsed = false;
@@ -67,8 +68,16 @@ public final class ClientEvents {
         long now = net.minecraft.Util.getMillis();
         if (!mc.options.keyAttack.isDown() && !attack) lmbUsed = false;
         if (attack && !lmbArmed && !lmbUsed && !ClientState.concentration && !ClientState.handFocusing) {
-            lmbArmed = true;
-            lmbAt = now;
+            // Где нажата ЛКМ (0.9.1.5): по печати — одиночная печать (SoloSeal), в пустом центре — Конфронтация и печать руки, как раньше;
+            // на кольце Креста и в зазорах — ничего.
+            int zone = SealWheel.zone(), seal = SealWheel.hovered();
+            if (zone == 2 && seal >= 0) {
+                lmbUsed = true;
+                SoloSeal.begin(mc, seal);
+            } else if (zone == 0) {
+                lmbArmed = true;
+                lmbAt = now;
+            } else lmbUsed = true;
         }
         if (lmbArmed) {
             if (!mc.options.keyAttack.isDown()) {
@@ -170,10 +179,10 @@ public final class ClientEvents {
         }
 
         // Поза рук для других игроков.
-        boolean solo = false, cross = SealWheel.crossHeld();
+        boolean solo = SoloSeal.shownToOthers(), cross = SealWheel.crossHeld();
         int mode = SealWheel.handsShown() || solo || cross ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION
                 : ClientState.handFocusing ? HandPosePayload.HAND_FOCUS : HandPosePayload.NONE;
-        int seal = SealWheel.handsShown() ? SealWheel.lastSeal() : cross ? HandPosePayload.CROSS : SealWheel.lastSeal();
+        int seal = SealWheel.handsShown() ? SealWheel.lastSeal() : solo ? SoloSeal.seal() : cross ? HandPosePayload.CROSS : SealWheel.lastSeal();
         int packed = (mode << 8) | (seal + 1);
         if (packed != sentPose) {
             sentPose = packed;
@@ -279,6 +288,12 @@ public final class ClientEvents {
             return;
         }
         if (NatureWheel.active()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (SoloSeal.holding() && event.isAttack()) {
+            // Держит одиночную печать: ЛКМ не бьёт и не копает.
             event.setCanceled(true);
             event.setSwingHand(false);
             return;

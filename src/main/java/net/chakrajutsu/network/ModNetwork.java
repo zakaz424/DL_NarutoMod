@@ -44,6 +44,9 @@ public final class ModNetwork {
         registrar.playToClient(CoursePayloads.Info.TYPE, CoursePayloads.Info.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.CourseScreen.open(payload));
         });
+        registrar.playToServer(SoloSealPayload.TYPE, SoloSealPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.SoloSeals.onRelease(player, payload.seal());
+        }));
         registrar.playToServer(KunaiSkinPayload.TYPE, KunaiSkinPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.item.KunaiLook.set(player.getMainHandItem(), payload.skin());
         }));
