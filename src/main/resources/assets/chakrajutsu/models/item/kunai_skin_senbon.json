@@ -1,5 +1,5 @@
 {
-  "loader": "neoforge:separate_transforms",
+  "loader": "neoforge:separate_transforms", "gui_light": "front",
   "base": { "parent": "minecraft:item/generated", "textures": { "layer0": "chakrajutsu:item/kunai_skin_senbon_slot" } },
   "perspectives": {
     "firstperson_righthand": { "parent": "chakrajutsu:item/kunai_skin_senbon_hand" },
