@@ -283,7 +283,13 @@ public final class ClientEvents {
         }
         if (SealWheel.active()) {
             // Если ПКМ уже держит печать концентрации (колесо открыто поверх неё — медитация), колесо не закрываем.
-            if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal()
+            boolean emptyHand = net.chakrajutsu.jutsu.HandStrike.weapon(Minecraft.getInstance().player).isEmpty() && Minecraft.getInstance().player.getMainHandItem().isEmpty();
+            if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal() && emptyHand && !ClientState.legacyKeys) {
+                // ПКМ на Обезьяне с пустой рукой: Расенган, Чидори или заряд ладони, пока держишь ПКМ (сервер решает, PalmJutsu, 0.9.1).
+                SealWheel.cancel();
+                ClientState.handFocusing = true;
+                ClientState.handByUse = true;
+            } else if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal()
                     && !net.chakrajutsu.jutsu.HandStrike.weapon(Minecraft.getInstance().player).isEmpty()) {
                 if (!ClientState.legacyKeys && !StanceMove.has(net.chakrajutsu.jutsu.HandSeal.MONKEY)) {
                     // Оружие заряжает только Обезьяна в стойке: без неё — подсказка, а колесо остаётся открытым.

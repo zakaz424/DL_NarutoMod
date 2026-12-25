@@ -24,6 +24,19 @@ public record SealSequencePayload(List<Integer> seals) implements CustomPacketPa
         return new SealSequencePayload(ids);
     }
 
+    /** Не печать, а метка: после печатей сложен крест клонирования (ЛКМ в колесе) — теневой клон вместо обычного (0.9.1). */
+    public static final int CROSS = 99;
+
+    public static SealSequencePayload of(List<HandSeal> seals, boolean cross) {
+        SealSequencePayload p = of(seals);
+        if (cross) p.seals().add(CROSS);
+        return p;
+    }
+
+    public boolean cross() {
+        return seals.contains(CROSS);
+    }
+
     public List<HandSeal> toSeals() {
         List<HandSeal> out = new ArrayList<>(seals.size());
         for (int id : seals) {

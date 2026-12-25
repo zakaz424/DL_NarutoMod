@@ -99,6 +99,14 @@ public final class SealWheel {
     /** ЛКМ в колесе: печать Конфронтации — в режим стойки и обратно. Набранные печати сбрасываются. */
     static void toggleStance() {
         if (!active) return;
+        // Крест клонирования: Баран → Змея → Тигр, затем ЛКМ — теневой клон (0.9.1). Без печатей ЛКМ — Конфронтация, как раньше.
+        if (!stance && Jutsu.SHADOW_CLONE.matches(sequence)) {
+            active = false;
+            PacketDistributor.sendToServer(SealSequencePayload.of(sequence, true));
+            sequence.clear();
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.3f));
+            return;
+        }
         stance = !stance;
         sequence.clear();
         hovered = locked = errorSeal = -1;

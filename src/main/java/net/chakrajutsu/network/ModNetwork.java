@@ -56,7 +56,7 @@ public final class ModNetwork {
         });
         registrar.playToServer(SealSequencePayload.TYPE, SealSequencePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals());
+                if (ctx.player() instanceof ServerPlayer player) JutsuServer.onSeals(player, payload.toSeals(), payload.cross());
             });
         });
         registrar.playToServer(ChakraInfusePayload.TYPE, ChakraInfusePayload.STREAM_CODEC, (payload, ctx) -> {

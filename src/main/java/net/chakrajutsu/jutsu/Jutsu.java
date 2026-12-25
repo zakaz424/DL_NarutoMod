@@ -54,7 +54,18 @@ public enum Jutsu {
      * (Бык → Обезьяна → Заяц → Крыса → Кабан → Птица) и Дракон в конце. 70–250 (ниже Чунина срывается); 4; N35.
      */
     WATER_DRAGON("water_dragon", seq(HandSeal.OX, HandSeal.MONKEY, HandSeal.HARE, HandSeal.RAT, HandSeal.BOAR, HandSeal.BIRD, HandSeal.DRAGON),
-            70f, 250f, 4, 35, net.chakrajutsu.chakra.Rank.CHUNIN, GreatJutsu::waterDragon);
+            70f, 250f, 4, 35, net.chakrajutsu.chakra.Rank.CHUNIN, GreatJutsu::waterDragon),
+    /**
+     * 14. Теневое клонирование (Кагэ Бушин, 0.9.1): те же печати, что у клонирования, и крест в конце (ЛКМ в колесе после Тигра). Клоны плотные,
+     * бьют по-настоящему, но слабее хозяина, рассеиваются от удара; чакра тела делится поровну, остаток возвращается (ShadowClones). 60–150; 3; N30.
+     */
+    SHADOW_CLONE("shadow_clone", seq(HandSeal.RAM, HandSeal.SNAKE, HandSeal.TIGER), 60f, 150f, 3, 30, net.chakrajutsu.chakra.Rank.GENIN, ShadowClones::cast),
+    /**
+     * 15–16. Расенган и Чидори (0.9.1): без печатей — ПКМ на Обезьяне с пустой рукой, растёт, пока держишь, удар ЛКМ (PalmJutsu).
+     * Расенган — без стихии, контроль Саннина (ниже Джонина — с теневым клоном); Чидори — молния, контроль Джонина.
+     */
+    RASENGAN("rasengan", List.of(), 40f, 200f, 5, 40, net.chakrajutsu.chakra.Rank.SANNIN, PalmJutsu::castRasengan),
+    CHIDORI("chidori", List.of(), 45f, 220f, 5, 40, net.chakrajutsu.chakra.Rank.JONIN, PalmJutsu::castChidori);
 
     /** Печати подмены — менять здесь (шаг — печать или EnumSet нескольких допустимых). */
     private static final class Seals {
@@ -68,7 +79,7 @@ public enum Jutsu {
             case WATER_DRAGON -> net.chakrajutsu.chakra.Nature.WATER;
             case GREAT_BREAKTHROUGH -> net.chakrajutsu.chakra.Nature.WIND;
             case EARTH_WALL -> net.chakrajutsu.chakra.Nature.EARTH;
-            case LIGHTNING_STRIKE -> net.chakrajutsu.chakra.Nature.LIGHTNING;
+            case LIGHTNING_STRIKE, CHIDORI -> net.chakrajutsu.chakra.Nature.LIGHTNING;
             case HIDING_MIST -> net.chakrajutsu.chakra.Nature.WATER;
             default -> net.chakrajutsu.chakra.Nature.NONE;
         };
@@ -178,6 +189,7 @@ public enum Jutsu {
 
     /** «Тигр/Змея → Баран → …» — как записано в свитке. */
     public Component sealsText() {
+        if (sequence.isEmpty()) return Component.translatable("jutsu.chakrajutsu.palm_seals");
         MutableComponent line = Component.empty();
         for (int i = 0; i < sequence.size(); i++) {
             if (i > 0) line.append(" → ");
@@ -188,6 +200,7 @@ public enum Jutsu {
                 first = false;
             }
         }
+        if (this == SHADOW_CLONE) line.append(" + ").append(Component.translatable("seal.chakrajutsu.cross"));
         return line;
     }
 

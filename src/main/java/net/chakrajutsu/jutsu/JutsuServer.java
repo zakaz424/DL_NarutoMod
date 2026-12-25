@@ -142,6 +142,11 @@ public final class JutsuServer {
     public static final int EARLY = 8;
 
     public static void onSeals(ServerPlayer player, List<HandSeal> seals) {
+        onSeals(player, seals, false);
+    }
+
+    /** cross — после печатей сложен крест клонирования: Баран → Змея → Тигр + крест = теневой клон (0.9.1). */
+    public static void onSeals(ServerPlayer player, List<HandSeal> seals, boolean cross) {
         CastState st = player.getData(ModAttachments.CAST);
         st.reset();
         if (seals.isEmpty() || st.faint) return;
@@ -150,6 +155,8 @@ public final class JutsuServer {
         JutsuSkill known = player.getData(ModAttachments.SKILL);
         Jutsu jutsu = SealSkip.choose(seals, conducted(player), SealSkip.skips(player.getData(ModAttachments.CHAKRA).control()), known::isUnlocked, known::count);
         if (jutsu == null) jutsu = Jutsu.match(seals); // полная цепочка неизвестной — «нужен свиток»
+        if (jutsu == Jutsu.CLONE && cross) jutsu = Jutsu.SHADOW_CLONE;
+        else if (jutsu == Jutsu.SHADOW_CLONE && !cross) jutsu = Jutsu.CLONE;
         ServerLevel level = player.serverLevel();
         if (jutsu == null) {
             player.displayClientMessage(Component.translatable("msg.chakrajutsu.seals_wrong"), true);
@@ -296,6 +303,11 @@ public final class JutsuServer {
         st.castReach = 0f;
         if (forward < 0 && strafe == 0 && !up) Taijutsu.cancelSweep(player); // двойное S: только что начатая подсечка отменяется
         succeed(player, st, jutsu, List.of());
+    }
+
+    /** Техника без печатей удалась (Расенган, Чидори): то же, что после печатей. */
+    public static void succeeded(ServerPlayer player, Jutsu jutsu) {
+        succeed(player, player.getData(ModAttachments.CAST), jutsu, List.of());
     }
 
     /** Техника удалась: растут контроль, объём и владение ею. */

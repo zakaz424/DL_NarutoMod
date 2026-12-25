@@ -82,6 +82,7 @@ public final class SealSkip {
         java.util.Map<List<HandSeal>, Jutsu> seen = new java.util.HashMap<>();
         List<String> out = new java.util.ArrayList<>();
         for (Jutsu j : Jutsu.values()) {
+            if (j == Jutsu.SHADOW_CLONE || j.sequence().isEmpty()) continue; // печати клонирования + крест: различает крест, а не печати (JutsuServer.onSeals)
             for (List<HandSeal> in : inputs(j)) {
                 Jutsu was = seen.putIfAbsent(in, j);
                 if (was != null && was != j) out.add(in + ": " + was + " / " + j);

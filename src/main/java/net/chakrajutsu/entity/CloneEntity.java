@@ -57,6 +57,53 @@ public class CloneEntity extends PathfinderMob {
     private static final Map<UUID, List<CloneEntity>> BY_OWNER = new HashMap<>();
 
     private int lifetime = 400;
+    /** Теневой клон (Кагэ Бушин): плотный, бьёт, несёт свою долю чакры хозяина; при рассеивании остаток возвращается. */
+    private boolean shadow;
+    private float share;
+
+    private static final EntityDataAccessor<Boolean> SHADOW = SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.BOOLEAN);
+
+    public boolean shadow() {
+        return entityData.get(SHADOW);
+    }
+
+    public float share() {
+        return share;
+    }
+
+    /** Сделать теневым: удар damage, доля чакры share (уже снята с хозяина). */
+    public void makeShadow(float damage, float share) {
+        shadow = true;
+        this.share = share;
+        entityData.set(SHADOW, true);
+        var a = getAttribute(Attributes.ATTACK_DAMAGE);
+        if (a != null) a.setBaseValue(damage);
+        goalSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(this, 1.25, true));
+        targetSelector.addGoal(1, new ShadowTargetGoal());
+    }
+
+    /** Цель теневого клона: тот, кто бил хозяина, или кого бил хозяин; не хозяин и не его клоны. */
+    private final class ShadowTargetGoal extends Goal {
+        @Override
+        public boolean canUse() {
+            if (!(ownerId().map(level()::getPlayerByUUID).orElse(null) instanceof Player owner)) return false;
+            net.minecraft.world.entity.LivingEntity t = owner.getLastHurtByMob();
+            if (!fits(owner, t)) t = owner.getLastHurtMob();
+            if (!fits(owner, t)) return false;
+            setTarget(t);
+            return true;
+        }
+
+        private boolean fits(Player owner, net.minecraft.world.entity.LivingEntity t) {
+            return t != null && t.isAlive() && t != owner && !(t instanceof CloneEntity c && c.ownerId().equals(ownerId())) && t.distanceToSqr(CloneEntity.this) < 24 * 24;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            var t = getTarget();
+            return t != null && t.isAlive() && t.distanceToSqr(CloneEntity.this) < 32 * 32;
+        }
+    }
 
     public CloneEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -65,7 +112,9 @@ public class CloneEntity extends PathfinderMob {
     public static AttributeSupplier.Builder createAttributes() {
         return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 1.0)
-                .add(Attributes.MOVEMENT_SPEED, 0.3);
+                .add(Attributes.MOVEMENT_SPEED, 0.3)
+                .add(Attributes.ATTACK_DAMAGE, 1.0)
+                .add(Attributes.FOLLOW_RANGE, 24.0);
     }
 
     @Override
@@ -73,6 +122,7 @@ public class CloneEntity extends PathfinderMob {
         super.defineSynchedData(builder);
         builder.define(OWNER, Optional.empty());
         builder.define(SITS, false);
+        builder.define(SHADOW, false);
     }
 
     public void setup(Player owner, int lifetime) {
@@ -218,16 +268,35 @@ public class CloneEntity extends PathfinderMob {
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide || isRemoved()) return false;
+        // Теневой клон приземляется, как хозяин: падение его не рассеивает.
+        if (shadow && source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) return false;
         poof();
         return true;
     }
 
     private void poof() {
+        giveBack();
         if (level() instanceof ServerLevel server) {
             server.sendParticles(ParticleTypes.CLOUD, getX(), getY() + 1.0, getZ(), 20, 0.3, 0.6, 0.3, 0.02);
         }
         playSound(SoundEvents.PUFFER_FISH_BLOW_OUT, 1.0f, 1.2f);
         discard();
+    }
+
+    /** Остаток чакры теневого клона возвращается хозяину (один раз). */
+    private void giveBack() {
+        if (!shadow || share <= 0f || level().isClientSide) return;
+        if (ownerId().map(level()::getPlayerByUUID).orElse(null) instanceof ServerPlayer owner) {
+            var c = owner.getData(ModAttachments.CHAKRA);
+            c.setBody(c.body() + share);
+        }
+        share = 0f;
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        giveBack();
+        super.remove(reason);
     }
 
     @Override

@@ -21,7 +21,7 @@ public final class Overfill {
 
     public static boolean grows(Jutsu j) {
         return j == Jutsu.FIRE_FIREBALL || j == Jutsu.GREAT_BREAKTHROUGH || j == Jutsu.EARTH_WALL || j == Jutsu.LIGHTNING_STRIKE || j == Jutsu.HIDING_MIST
-                || j == Jutsu.FIRE_ANNIHILATION || j == Jutsu.WATER_DRAGON;
+                || j == Jutsu.FIRE_ANNIHILATION || j == Jutsu.RASENGAN || j == Jutsu.CHIDORI || j == Jutsu.WATER_DRAGON;
     }
 
     /** Рост предела по контролю: та же кривая, что у запаса и вместимости точек. */

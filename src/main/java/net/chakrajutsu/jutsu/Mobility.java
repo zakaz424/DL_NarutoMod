@@ -327,7 +327,7 @@ public final class Mobility {
         // ПКМ на Обезьяне в колесе с оружием в руке (этап 4) льёт в оружие и без старых клавиш; в голую ладонь — только старые клавиши.
         boolean legacy = net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys();
         // ПКМ на Обезьяне льёт в оружие, только если Обезьяна в стойке (без старых клавиш); иначе клиент показывает «нет Обезьяны в стойке».
-        boolean pours = st.handCharging && !st.infusing && !st.charging && (legacy || !weapon.isEmpty() && monkeyStance(p)), arms = pours && !weapon.isEmpty();
+        boolean pours = st.handCharging && !st.infusing && !st.charging && (legacy || !weapon.isEmpty() && monkeyStance(p) || weapon.isEmpty() && PalmJutsu.palm(p)), arms = pours && !weapon.isEmpty();
         // Обезьяна в стойке держит заряд оружия, пока оно в руке: кунай не гаснет сразу, а утекает, как ладонь.
         boolean monkey = !weapon.isEmpty() && st.weaponStack == weapon && !defaultStance(p) && StanceServer.stance(p).contains(HandSeal.MONKEY);
         // Обезьяна держит на Shift за стену и потолок, пока в ладони есть чакра: полной хватает на два обычных зацепа (ловкость и сила продлевают).
@@ -464,7 +464,7 @@ public final class Mobility {
     }
 
     /** То же, будто он стоит на полу: на стену это место поворачивает CloneEcho. */
-    private static Vec3 hand(ServerPlayer p, boolean raised) {
+    static Vec3 hand(ServerPlayer p, boolean raised) {
         double yaw = Math.toRadians(net.chakrajutsu.chakra.WallState.bodyYaw(p));
         Vec3 fwd = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
         Vec3 right = new Vec3(-Math.cos(yaw), 0, -Math.sin(yaw));
@@ -534,6 +534,8 @@ public final class Mobility {
         st.handSeal = seal;
         boolean was = st.handCharging;
         st.handCharging = mode == HandPosePayload.HAND_FOCUS;
+        // ПКМ на Обезьяне с пустой рукой: Расенган, Чидори или заряд ладони (PalmJutsu, 0.9.1). Со старыми клавишами — как раньше.
+        if (st.handCharging && !was && p.getMainHandItem().isEmpty() && !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) PalmJutsu.begin(p);
         // Зарядка куная чакрой — та же стойка для броска: с её начала открывается окно отбивания, как от нажатия ПКМ.
         if (st.handCharging && !was && HandStrike.weapon(p).getItem() instanceof net.chakrajutsu.item.KunaiItem kunai && !p.getCooldowns().isOnCooldown(kunai)) {
             st.parryFrom = p.level().getGameTime();
@@ -1058,6 +1060,7 @@ public final class Mobility {
         ServerLevel level = p.serverLevel();
         UUID id = p.getUUID();
         dispelClones(p);
+        PalmJutsu.cancel(p);
         WorldEffects.removeMists(level, id);
         WorldEffects.dispelWalls(p);
         FireBreath.stop(p);
