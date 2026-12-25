@@ -35,6 +35,7 @@ public final class SoloSeals {
         boolean snakeExtra;
         double ramX, ramZ;
         long oxKnockAt = -10;
+        boolean ratSilenced, wasSilent;
         double oxX, oxY, oxZ;
     }
 
@@ -101,6 +102,7 @@ public final class SoloSeals {
             case SNAKE -> true;
             case BIRD -> true;
             case HARE -> true;
+            case RAT -> true;
             // has+
             default -> false;
         };
@@ -166,6 +168,12 @@ public final class SoloSeals {
             }
             case BIRD -> Math.round(ServerConfig.soloBirdRadius());
             case HARE -> Math.round(ServerConfig.soloHareRange()) * 1000 + Math.round(ServerConfig.soloHareCone());
+            case RAT -> {
+                if (!a.ratSilenced) a.wasSilent = p.isSilent();
+                a.ratSilenced = true;
+                p.setSilent(true); // шагов не слышно ни игрокам, ни мобам
+                yield 0;
+            }
             // apply+
             default -> -1;
         };
@@ -190,6 +198,10 @@ public final class SoloSeals {
             }
         }
         if (now < a.until[HandSeal.OX.ordinal()] && p.distanceToSqr(a.oxX, a.oxY, a.oxZ) > 0.3 * 0.3) a.until[HandSeal.OX.ordinal()] = 0; // сдвинулся — окаменение спало
+        if (a.ratSilenced && now >= a.until[HandSeal.RAT.ordinal()]) {
+            a.ratSilenced = false;
+            p.setSilent(a.wasSilent);
+        }
         // tick+
     }
 
@@ -234,13 +246,21 @@ public final class SoloSeals {
         if (now < a.until[HandSeal.OX.ordinal()] || now - a.oxKnockAt <= 1) event.setCanceled(true);
     }
 
+    /** Мобы не замечают спрятанного Крысой, если он их сам не трогал. */
+    @SubscribeEvent
+    public static void onTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer p && on(p, HandSeal.RAT) && event.getEntity().getLastHurtByMob() != p) event.setCanceled(true);
+    }
+
     /** Игрок ударил кого-то. */
     private static void onHit(ServerPlayer p) {
+        end(p, HandSeal.RAT); // ударил — Крыса спала
         // hit+
     }
 
     /** Применена техника: кончается то, что действует «до первой техники». */
     public static void onTechnique(ServerPlayer p) {
+        end(p, HandSeal.RAT); // применил технику — Крыса спала
         // tech+
     }
 

@@ -27,7 +27,9 @@ public record BodyStatePayload(int entityId, int flags) implements CustomPacketP
             /** Бит 9: горит покров на руке (Access.handShroud); биты 10–11: его яркость от мастерства, 0…3. */
             SHROUD = 1 << 9, SHROUD_LEVEL_SHIFT = 10,
             /** Биты 25–30: аура чакры, в блоках (Mobility.auraOf) — с какого расстояния его чувствуют вместе с чужим чутьём. */
-            AURA_SHIFT = 25, AURA_MASK = 63;
+            AURA_SHIFT = 25, AURA_MASK = 63,
+            /** Спрятан одиночной Крысой: ни следов, ни импульса Птицы. */
+            HIDDEN = 1 << 31;
     public static final Type<BodyStatePayload> TYPE = new Type<>(ChakraJutsuMod.id("body_state"));
     public static final StreamCodec<ByteBuf, BodyStatePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, BodyStatePayload::entityId,

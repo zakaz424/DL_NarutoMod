@@ -506,7 +506,8 @@ public final class Mobility {
                 | (st.hand >= 1f ? BodyStatePayload.HAND : 0) | (st.legs >= Limbs.WALL_MIN ? BodyStatePayload.LEGS : 0)
                 | (st.eyes >= EYES_MIN ? BodyStatePayload.HEAD : 0)
                 | (st.handShroud ? BodyStatePayload.SHROUD | Math.round(3f * net.chakrajutsu.chakra.Access.shroudMastery(p.getData(ModAttachments.CHAKRA).control())) << BodyStatePayload.SHROUD_LEVEL_SHIFT : 0)
-                | (int) Math.min(BodyStatePayload.AURA_MASK, Math.round(auraOf(p))) << BodyStatePayload.AURA_SHIFT;
+                | (int) Math.min(BodyStatePayload.AURA_MASK, Math.round(auraOf(p))) << BodyStatePayload.AURA_SHIFT
+                | (SoloSeals.on(p, HandSeal.RAT) ? BodyStatePayload.HIDDEN : 0);
     }
 
     /** Две ауры (План 0.9.0, этап 6): чувствуешь, если расстояние меньше суммы своего чутья и чужой ауры чакры. */

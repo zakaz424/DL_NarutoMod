@@ -197,6 +197,7 @@ public final class StanceEffects {
 
     /** Насколько заметна чужая чакра (Крыса прячет). */
     static float auraMult(ServerPlayer other) {
+        if (SoloSeals.on(other, HandSeal.RAT)) return 0f; // одиночная Крыса: ауры нет совсем
         return 1f - RAT_HIDE * power(other, HandSeal.RAT);
     }
 

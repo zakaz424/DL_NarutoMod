@@ -80,7 +80,8 @@ public final class ChakraFlash {
 
     /** Кто не оставляет следов: невидимый, наблюдатель и тот, у кого в стойке заряжена Крыса (0.9.0.10; заряды чужой стойки приходят в ShroudPayload). */
     private static boolean hidden(AbstractClientPlayer p) {
-        return p.isInvisible() || p.isSpectator() || net.chakrajutsu.jutsu.BodyNature.charged(ClientState.points(p.getId()), net.chakrajutsu.jutsu.HandSeal.RAT);
+        return p.isInvisible() || p.isSpectator() || net.chakrajutsu.jutsu.BodyNature.charged(ClientState.points(p.getId()), net.chakrajutsu.jutsu.HandSeal.RAT)
+                || (ClientState.body(p.getId()) & net.chakrajutsu.network.BodyStatePayload.HIDDEN) != 0;
     }
 
     @SubscribeEvent

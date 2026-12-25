@@ -38,7 +38,7 @@ final class SoloSkills {
 
     /** Спрятан ли от импульса Птицы (одиночная Крыса). */
     static boolean hiddenFromPulse(net.minecraft.world.entity.LivingEntity e) {
-        return false;
+        return e instanceof net.minecraft.world.entity.player.Player pl && (ClientState.body(pl.getId()) & net.chakrajutsu.network.BodyStatePayload.HIDDEN) != 0;
     }
 
     /** Ближе этого шаги и так слышны: Заяц добавляет только дальние. */
