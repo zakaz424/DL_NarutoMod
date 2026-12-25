@@ -66,7 +66,7 @@ public final class NinjaRun {
     public static void pose(PlayerModel<?> m, Player p) {
         if (elsewhere() || !MoveAnim.drawing(p) && !BodyPose.wallDrawn(p)) return;
         State s = STATES.get(p);
-        float k = s == null ? 0f : BodyPose.run(p) * s.own * (1f - MoveAnim.weight(p)) * (1f - BijuPose.four(p));
+        float k = s == null ? 0f : BodyPose.run(p) * s.own * (1f - MoveAnim.weight(p) * (1f - NinjaLeaps.share(p))) * (1f - BijuPose.four(p)); // поверх бега прыжок ложится сам
         if (k <= 0.001f) return;
         NinjaGait g = s.gait;
         put(m.body, k, 1f, g.body, BijuGait.WAIST, 0.8f, 0f);
