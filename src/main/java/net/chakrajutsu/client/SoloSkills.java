@@ -52,7 +52,11 @@ final class SoloSkills {
     private static final double HARE_NEAR = 14;
 
     /** Слух одиночного Зайца: шаги идущих впереди (в конусе) слышны издалека, с их стороны, тише с расстоянием. */
+    /** Чьи шаги Заяц сделал слышными в последний раз (для проверки). */
+    static final java.util.List<Integer> heard = new java.util.ArrayList<>();
+
     private static void hear(Minecraft mc, int range, int cone) {
+        heard.clear();
         var eye = mc.player.getEyePosition();
         var look = mc.player.getLookAngle();
         double cos = Math.cos(Math.toRadians(cone / 2.0));
@@ -60,7 +64,12 @@ final class SoloSkills {
             var to = e.position().subtract(eye);
             double dist = to.length();
             if (dist < HARE_NEAR || dist > range || to.normalize().dot(look) < cos) continue;
-            if (!e.onGround() || e.getDeltaMovement().horizontalDistanceSqr() < 0.0004 || hiddenFromPulse(e)) continue;
+            // Чужие сущности на клиенте двигаются интерполяцией, их скорость почти всегда ноль: идёт ли — по сдвигу за тик.
+            double moved = (e.getX() - e.xo) * (e.getX() - e.xo) + (e.getZ() - e.zo) * (e.getZ() - e.zo);
+            // onGround у чужих на клиенте приходит не всегда — стоит ли на опоре, смотрим по блоку под ногами.
+            boolean standing = !e.level().getBlockState(net.minecraft.core.BlockPos.containing(e.getX(), e.getY() - 0.1, e.getZ())).getCollisionShape(e.level(), e.blockPosition().below()).isEmpty();
+            if (!standing || moved < 0.0004 || hiddenFromPulse(e)) continue;
+            heard.add(e.getId());
             var below = e.level().getBlockState(e.blockPosition().below());
             var at = eye.add(to.normalize().scale(6)); // звук со стороны идущего
             float vol = (float) (0.12 + 0.4 * (1 - dist / range));
