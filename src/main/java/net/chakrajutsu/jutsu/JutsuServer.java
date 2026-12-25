@@ -366,6 +366,7 @@ public final class JutsuServer {
         }
 
         Mobility.tick(player, chakra, st, moving);
+        DevChakra.tick(player, now);
         markMax(player, chakra, st, level, now);
         if (now % 10 == 0) tickTraining(player, st);
         if (now % 20 == 0) Interruption.tick(player, chakra, st);
@@ -374,7 +375,8 @@ public final class JutsuServer {
     }
 
     private static void infuse(ServerPlayer player, ChakraData chakra, CastState st, ServerLevel level) {
-        float room = Math.max(0f, st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - st.infused);
+        float room = Math.max(0f, Overfill.limit(st.prepared, player) - st.infused); // сверх max — перелив по умению (Overfill)
+        float wasInfused = st.infused;
         // costFactor < 1 — техника дешевле (молния в грозу): из запаса уходит меньше, в технику идёт столько же.
         float k = st.prepared.costFactor(player);
         float flow = Math.min(net.chakrajutsu.chakra.Limbs.fillRate(chakra.controlNow()) * st.prepared.fillMult(), room);
@@ -397,6 +399,10 @@ public final class JutsuServer {
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.8f);
             return;
+        }
+        if (Overfill.grows(st.prepared) && wasInfused < st.prepared.maxChakra && st.infused >= st.prepared.maxChakra) {
+            // Пошло сверх обычного предела техники: глухой отклик (слышен и рядом); дальше каждая капля даёт меньше.
+            level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.PLAYERS, 0.9f, 0.7f);
         }
         if (!st.thresholdMarked && st.infused >= st.prepared.minChakra) {
             // Порог пройден — техника сработает: звонкий отклик (слышен и рядом), у себя — лёгкая виньетка.
@@ -446,7 +452,7 @@ public final class JutsuServer {
         float legCap = Mobility.vessel(chakra, StanceServer.stance(player), HandSeal.TIGER, net.chakrajutsu.chakra.Limbs.legCapacity(chakra.control()));
         boolean full = false;
         if (st.infusing && st.prepared != null) {
-            full = st.infused >= st.prepared.maxFor(player.getData(ModAttachments.SKILL)) - 0.01f;
+            full = st.infused >= Overfill.limit(st.prepared, player) - 0.01f;
         } else if (st.charging) {
             full = Mobility.fillsTorso(player, st) ? st.torso >= cap - 0.01f : st.legs >= legCap - 0.01f;
         } else if (st.handCharging) {

@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.9.0.17-alpha
+## 0.9.0.17-alpha — Twelve Points / Двенадцать точек
+
+_0.9.0 «Twelve Points»: the stance of 12 seals charges 12 points of the body, and running, the shield, the eyes and strikes all hang on them. / 0.9.0 «Двенадцать точек»: стойка из 12 печатей заряжает 12 точек тела, а от них зависят бег, щит, глаза и удары._
 
 **EN**
 - Chakra sense reaches further with skill in sensing, without the Hare too: 16 blocks for a beginner (as before), then 18 for Genin, 21 Chunin, 24 Jonin, 28 Sannin and 32 for a God of Shinobi, growing smoothly between ranks. The Hare still widens it up to 64. With the Bird, a God sees chakra twice as far, and mobs behind walls up to 16 blocks instead of 8. Server config: senseBaseLeast, senseBaseMost.
@@ -11,6 +13,10 @@
 - Elements: an attack with the element that beats the defence's element goes past 30% of that defence (fire > wind > lightning > earth > water > fire). For example a water kunai against a fire Dog shield, or lightning against an earth Ox shroud. Works for charged weapons, the hand and techniques. The reverse, the same element and plain chakra are unchanged. Server config elementPierce.
 - Techniques cost ×1.3 chakra, shrouds (Ox, hand) and weapon charging ×1.5. A beginner can still cast every technique. Server config: jutsuCostMult, shroudCostMult, weaponCostMult.
 - For development: /dev sense (on/off) draws thin spheres for your sense range and the through-walls boundary, and above players and mobs how far their chakra is seen by you in view and through walls, how far they are and whether you see it now.
+- A technique can be poured past its normal maximum, as far as your skill allows: the limit is the usual one times the control growth (×1 for a beginner, ×2 for a Sannin, ×10 for a God of Shinobi, smoothly in between). Past the maximum each drop gives less: damage grows as the square root of the overpour, size as its power 0.3 (×10 chakra ≈ ×3.2 damage and ×2 size), never past ×2.5 size. A higher-rank technique is still the better use of the same chakra. Fireball, Great Breakthrough, Earth Wall, Lightning Strike and Hiding Mist; Body Flicker, Substitution and clones do not grow. A low sound marks the moment the pour goes past the usual maximum. Server config: overfillDamageExp, overfillSizeExp.
+- Lit Sharingan and Byakugan burn the Bird point: a full point lasts 3 minutes for a beginner, 5 Genin, 8 Chunin, 12 Jonin, 18 Sannin, 30 for a God, whatever the number of seals. Server config: eyesMinutesLeast, eyesMinutesMost.
+- A dash to a highlighted target in front of it now costs Bird chakra (6), like the dash behind its back, when the Bird holds any. Without chakra in the Bird it works as before, for free.
+- For development: /dev chakra (on/off) shows live yin and yang with limits, every stance point (charge / capacity / %), palm and weapon, what is poured into the technique (poured / normal max / current limit / damage and size multipliers) and spending per second. Works together with /dev sense.
 
 **RU**
 - Чутьё чакры растёт с искусством сенсорики и без Зайца: у новичка 16 блоков (как было), у Генина 18, Чунина 21, Джонина 24, Санина 28, у Бога шиноби 32, между рангами плавно. Заяц по-прежнему раздвигает его до 64. С Птицей Бог видит чакру вдвое дальше, а мобов за стенами — до 16 блоков вместо 8. Серверный конфиг: senseBaseLeast, senseBaseMost.
@@ -21,7 +27,10 @@
 - Стихии: атака стихией, которая сильнее стихии защиты, проходит мимо 30% этой защиты (огонь > ветер > молния > земля > вода > огонь). Например, водный кунай против огненного щита Собаки или молния против земляного покрова Быка. Работает для заряженного оружия, руки и техник. Обратный случай, одинаковые стихии и обычная чакра — как раньше. Серверный конфиг elementPierce.
 - Техники стоят ×1,3 чакры, покровы (Бык, рука) и зарядка оружия ×1,5. Каждую технику новичок по-прежнему может выпустить. Серверный конфиг: jutsuCostMult, shroudCostMult, weaponCostMult.
 - Для разработки: /dev sense (вкл/выкл) показывает тонкими сферами твоё чутьё и границу «сквозь стены», а над игроками и мобами — с какого расстояния их чакру видно тебе на виду и сквозь стену, сколько до них и видно ли сейчас.
-## 0.9.0.16-alpha
+- Технику можно напитать сверх обычного максимума — насколько хватает умения: предел — обычный × рост по контролю (×1 у новичка, ×2 у Санина, ×10 у Бога шиноби, между ними плавно). Сверх максимума каждая капля даёт меньше: урон растёт как корень из перелива, размер — в степени 0,3 (×10 чакры ≈ ×3,2 урона и ×2 размера), размер не больше ×2,5. Техника рангом выше на ту же чакру по-прежнему выгоднее. Огненный шар, Великий порыв, Земляная стена, Удар молнии и Туман; мерцание, подмена и клоны не растут. Глухой звук отмечает миг, когда влив пошёл сверх обычного максимума. Серверный конфиг: overfillDamageExp, overfillSizeExp.
+- Горящие Шаринган и Бьякуган жгут Птицу: полной точки хватает на 3 минуты у новичка, 5 у Генина, 8 у Чунина, 12 у Джонина, 18 у Санина, 30 у Бога, сколько бы печатей ни было. Серверный конфиг: eyesMinutesLeast, eyesMinutesMost.
+- Рывок к подсвеченной цели (встать перед ней) теперь тратит чакру Птицы (6), как рывок за спину, если в Птице она есть. Без чакры в Птице — как раньше, бесплатно.
+- Для разработки: /dev chakra (вкл/выкл) показывает вживую инь и ян с пределами, каждую точку стойки (заряд / вместимость / %), ладонь и оружие, влив в технику (влито / обычный max / нынешний предел / множители урона и размера) и расход в секунду. Работает вместе с /dev sense.## 0.9.0.16-alpha
 **EN**
 - The Tiger is for movement only now: it no longer adds to melee damage, alone or together with other seals (it used to give up to +20%), and a strike no longer spends leg chakra on that bonus. Dashes, R in the air and full speed at once are unchanged. The Boar's piercing strike, the hand shroud and the strike from a leap work as before. The Tiger description in the guide no longer promises a stronger strike.
 - Chakra seen through walls with the Bird is easier to see: 0.40 of the drawing instead of 0.25 (0.9.0.14 halved it twice). Players and mobs alike. Chakra in plain view stays as it was. Client config spotWallAlpha.

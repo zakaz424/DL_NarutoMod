@@ -50,6 +50,8 @@ public final class FireBreath {
         ServerLevel level;
         final float power, scale, chaos;
         final float totalDamage;
+        /** Перелив (Overfill): во сколько раз больше шар. */
+        final float grow;
         int age;
         Vec3 lastCenter;
         double lastRadius, lastDistance;
@@ -63,7 +65,8 @@ public final class FireBreath {
             this.power = power;
             this.scale = scale;
             this.chaos = chaos;
-            this.totalDamage = 6f + 10f * power;
+            this.totalDamage = (6f + 10f * power) * Overfill.damage();
+            this.grow = Overfill.size();
         }
     }
 
@@ -113,7 +116,7 @@ public final class FireBreath {
         Vec3 mouth = mouth(p, dir);
 
         // Шар разрастается перед игроком: радиус и дальность растут с выдохом и чакрой.
-        double maxRadius = (1.2 + 1.8 * b.power) * b.scale;
+        double maxRadius = (1.2 + 1.8 * b.power) * b.scale * b.grow;
         double radius = maxRadius * (0.25 + 0.75 * Math.sqrt(progress));
         if (b.chaos > 0) radius *= 1.0 + (rnd.nextDouble() - 0.5) * 0.5 * b.chaos;
         double distance = 1.0 + radius + (1.0 + 2.0 * b.power) * progress;

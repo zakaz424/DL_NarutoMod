@@ -156,7 +156,7 @@ public enum Jutsu {
     }
 
     public void cast(ServerPlayer player, float infused) {
-        effect.cast(player, power(infused));
+        Overfill.during(Overfill.ratioOf(this, infused), () -> effect.cast(player, power(infused)));
     }
 
     public Component displayName() {

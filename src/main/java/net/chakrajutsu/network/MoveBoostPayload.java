@@ -41,7 +41,9 @@ public record MoveBoostPayload(int kind, float used) implements CustomPacketPayl
             /** Резко встал на воде на предельной скорости: волна отталкивает тех, кто впереди (BrakeWave); used — направление бега, угол atan2(z, x). */
             BRAKE_WAVE = 20,
             /** Начал удар насквозь с Кабаном: клин перед плечом видят и другие (FlashPayload.WEDGE); used — тики рывка. */
-            BOAR_RUSH = 21;
+            BOAR_RUSH = 21,
+            /** Рывок к цели перед ней с чакрой в Птице: она платит EYES_ATTACK (0.9.0.17). */
+            TARGET = 22;
     public static final Type<MoveBoostPayload> TYPE = new Type<>(ChakraJutsuMod.id("move_boost"));
     public static final StreamCodec<ByteBuf, MoveBoostPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, MoveBoostPayload::kind,

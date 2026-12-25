@@ -438,8 +438,24 @@ public final class Mobility {
             chakra.trainArt(net.chakrajutsu.chakra.Art.SENSING, got * SENSING_FILL);
         } else if (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()) {
             st.eyes -= EYES_FADE; // новые точки: глаза — Птица, её слабая утечка в StanceEffects.tick
+        } else if (Limbs.eyeBoost(chakra.dojutsu()) > 1f && st.eyes >= EYES_MIN) {
+            st.eyes -= eyesBurn(chakra, cap); // горящие Шаринган и Бьякуган жгут Птицу (0.9.0.17)
         }
         st.eyes = Math.max(0f, Math.min(cap, st.eyes));
+    }
+
+    /** Доли пути «на сколько минут хватает полной Птицы с горящими глазами» от новичка к Богу: 3, 5, 8, 12, 18, 30 при настройках по умолчанию. */
+    private static final float[] EYES_STEPS = {0f, 2f / 27, 5f / 27, 9f / 27, 15f / 27, 1f};
+
+    /** Минуты, на которые хватает полной точки Птицы с горящими глазами, на месте scale шкалы контроля. */
+    public static double eyesMinutes(float scale) {
+        double least = net.chakrajutsu.chakra.ServerConfig.eyesMinutesLeast(), most = net.chakrajutsu.chakra.ServerConfig.eyesMinutesMost();
+        return least + (most - least) * net.chakrajutsu.chakra.Rank.along(scale, EYES_STEPS);
+    }
+
+    /** Сколько Птицы в тик жгут горящие глаза: полная точка (cap — с глазами и местами стойки) за eyesMinutes, сколько бы печатей ни было. */
+    public static float eyesBurn(ChakraData chakra, float cap) {
+        return (float) (cap / (eyesMinutes(net.chakrajutsu.chakra.Rank.controlScale(chakra.control())) * 1200.0));
     }
 
     /** Где ведущая (правая) рука: поднята перед грудью при печати, иначе опущена сбоку. */
@@ -852,6 +868,10 @@ public final class Mobility {
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.BEHIND) {
             spendEyes(st);
+            return;
+        }
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.TARGET) { // рывок к подсвеченной цели: глаза с чакрой ведут его и платят (0.9.0.17); без чакры — бесплатно, как раньше
+            st.eyes = Math.max(0f, st.eyes - Math.min(st.eyes, EYES_ATTACK));
             return;
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.SLAM || kind == net.chakrajutsu.network.MoveBoostPayload.STOMP) {

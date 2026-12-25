@@ -139,6 +139,7 @@ public final class DevSense {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         on = false;
+        DevChakraHud.clear();
     }
 
     private DevSense() {}

@@ -195,6 +195,7 @@ final class TargetDash {
         turnTo(p, Targeting.face(plan.spot.add(0, p.getEyeHeight(Pose.STANDING), 0), target));
         MoveAnim.play(MoveAnim.DASH);
         if (plan.behind) PacketDistributor.sendToServer(new net.chakrajutsu.network.MoveBoostPayload(net.chakrajutsu.network.MoveBoostPayload.BEHIND, 0f));
+        else if (ClientState.eyes >= net.chakrajutsu.jutsu.Mobility.EYES_MIN) PacketDistributor.sendToServer(new net.chakrajutsu.network.MoveBoostPayload(net.chakrajutsu.network.MoveBoostPayload.TARGET, 0f));
         step(p);
         return plan.length;
     }

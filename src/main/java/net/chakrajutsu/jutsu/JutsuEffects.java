@@ -277,7 +277,7 @@ public final class JutsuEffects {
     // ---------------------------------------------------------------- Киригакуре
 
     public static void hidingMist(ServerPlayer p, float t) {
-        double radius = lerp(6f, 14f, t);
+        double radius = lerp(6f, 14f, t) * Overfill.size();
         int ticks = Math.round(lerp(400f, 1200f, t));
         WorldEffects.addMist(p.serverLevel(), p.position(), radius, ticks, p.getUUID());
         sound(p, SoundEvents.FIRE_EXTINGUISH, 1.0f, 0.5f);
@@ -287,9 +287,9 @@ public final class JutsuEffects {
 
     public static void greatBreakthrough(ServerPlayer p, float t) {
         ServerLevel level = p.serverLevel();
-        double range = lerp(6f, 14f, t);
+        double range = lerp(6f, 14f, t) * Overfill.size();
         // Отброс 6–14 блоков: начальная скорость ≈ дальность / 6.5 (с учётом сопротивления воздуха).
-        double strength = lerp(6f, 14f, t) / 6.5 * net.chakrajutsu.chakra.Limbs.controlPower(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA).controlNow());
+        double strength = lerp(6f, 14f, t) * Overfill.size() / 6.5 * net.chakrajutsu.chakra.Limbs.controlPower(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA).controlNow());
         double cosHalf = Math.cos(Math.toRadians(35));
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getLookAngle();
@@ -354,6 +354,10 @@ public final class JutsuEffects {
         ServerLevel level = p.serverLevel();
         int width = 5 + 2 * Math.round(2 * t);           // 5, 7 или 9
         int height = 3 + Math.round(2 * t);              // 3…5
+        if (Overfill.size() > 1f) { // перелив: шире и выше, ширина остаётся нечётной (до 21×12)
+            width = Math.min(21, 2 * Math.round(width * Overfill.size() / 2f) + 1);
+            height = Math.min(12, Math.round(height * Overfill.size()));
+        }
         int lifetime = Math.round(lerp(600f, 1800f, t)); // 30–90 с
         Vec3 fwd = flatLook(p);
         Vec3 side = new Vec3(-fwd.z, 0, fwd.x);
@@ -384,7 +388,7 @@ public final class JutsuEffects {
         long now = level.getGameTime();
         // Прочность — от влитой чакры и контроля: 30…90.
         WorldEffects.Wall made = new WorldEffects.Wall(p.getUUID(),
-                lerp(30f, 90f, t) * net.chakrajutsu.chakra.Limbs.controlPower(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA).controlNow()));
+                lerp(30f, 90f, t) * Overfill.damage() * net.chakrajutsu.chakra.Limbs.controlPower(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA).controlNow()));
         for (BlockPos g : grounds) {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, level.getBlockState(g)),
                     g.getX() + 0.5, g.getY() + 1.1, g.getZ() + 0.5, 12, 0.4, 0.1, 0.4, 0.1);
@@ -400,8 +404,8 @@ public final class JutsuEffects {
 
     public static void lightningStrike(ServerPlayer p, float t) {
         ServerLevel level = p.serverLevel();
-        double range = lerp(12f, 24f, t);
-        float damage = lerp(5f, 12f, t) * net.chakrajutsu.chakra.Limbs.controlPower(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA).controlNow());
+        double range = lerp(12f, 24f, t) * Overfill.size();
+        float damage = lerp(5f, 12f, t) * Overfill.damage() * net.chakrajutsu.chakra.Limbs.controlPower(p.getData(net.chakrajutsu.chakra.ModAttachments.CHAKRA).controlNow());
         int stunTicks = Math.round(lerp(20f, 40f, t)); // оглушение 1–2 с
         Vec3 eye = p.getEyePosition();
         Vec3 look = p.getLookAngle();

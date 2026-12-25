@@ -53,7 +53,8 @@ public final class ModCommands {
         d.register(Commands.literal("dev").requires(s -> s.hasPermission(2)).executes(ModCommands::dev)
                 .then(Commands.literal("max").executes(ModCommands::devMax))
                 .then(Commands.literal("reset").executes(ModCommands::devReset))
-                .then(Commands.literal("sense").executes(ModCommands::devSense)));
+                .then(Commands.literal("sense").executes(ModCommands::devSense))
+                .then(Commands.literal("chakra").executes(ModCommands::devChakra)));
         d.register(Commands.literal("control").requires(s -> s.hasPermission(2))
                 .executes(ModCommands::showControl)
                 .then(Commands.literal("set")
@@ -262,6 +263,12 @@ public final class ModCommands {
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new net.chakrajutsu.network.InfuseMarkPayload(
                 on ? net.chakrajutsu.network.InfuseMarkPayload.DEV_SENSE_ON : net.chakrajutsu.network.InfuseMarkPayload.DEV_SENSE_OFF));
         line(ctx.getSource(), on ? "Сферы чутья: вкл" : "Сферы чутья: выкл", ChatFormatting.GOLD);
+        return 1;
+    }
+
+    private static int devChakra(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        boolean on = DevChakra.toggle(ctx.getSource().getPlayerOrException());
+        line(ctx.getSource(), on ? "Показ чакры: вкл" : "Показ чакры: выкл", ChatFormatting.GOLD);
         return 1;
     }
 

@@ -130,6 +130,14 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.shroud_cost_mult").defineInRange("shroudCostMult", 1.5, 0.1, 10.0);
     private static final ModConfigSpec.DoubleValue WEAPON_COST_MULT = BUILDER.comment("Charging a weapon (RMB on Monkey): how many times more chakra it takes from the body.")
             .translation("config.chakrajutsu.weapon_cost_mult").defineInRange("weaponCostMult", 1.5, 0.1, 10.0);
+    private static final ModConfigSpec.DoubleValue OVERFILL_DAMAGE_EXP = BUILDER.comment("Technique poured past its normal maximum (up to maximum x the control growth of chakraCurve): damage grows as (poured / maximum) to this power. Fireball, Great Breakthrough, Earth Wall, Lightning Strike, Hiding Mist.")
+            .translation("config.chakrajutsu.overfill_damage_exp").defineInRange("overfillDamageExp", 0.5, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue OVERFILL_SIZE_EXP = BUILDER.comment("Technique poured past its normal maximum: size and reach grow as (poured / maximum) to this power, never past x2.5.")
+            .translation("config.chakrajutsu.overfill_size_exp").defineInRange("overfillSizeExp", 0.3, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue EYES_MINUTES_LEAST = BUILDER.comment("Sharingan and Byakugan, while lit, burn the Bird point: minutes a full point lasts for a novice (nothing else spent from it).")
+            .translation("config.chakrajutsu.eyes_minutes_least").defineInRange("eyesMinutesLeast", 3.0, 0.1, 600.0);
+    private static final ModConfigSpec.DoubleValue EYES_MINUTES_MOST = BUILDER.comment("The same for a God of Shinobi; between ranks it grows smoothly (3, 5, 8, 12, 18, 30 by default).")
+            .translation("config.chakrajutsu.eyes_minutes_most").defineInRange("eyesMinutesMost", 30.0, 0.1, 600.0);
     private static final ModConfigSpec.DoubleValue SHARINGAN_1_BIRD = BUILDER.comment("Sharingan with 1 tomoe: how many times more chakra the Bird point (the eyes) holds.")
             .translation("config.chakrajutsu.sharingan_1_bird").defineInRange("sharingan1Bird", 1.2, 1.0, 5.0);
     private static final ModConfigSpec.DoubleValue SHARINGAN_2_BIRD = BUILDER.comment("Sharingan with 2 tomoe: how many times more chakra the Bird point holds.")
@@ -216,6 +224,10 @@ public final class ServerConfig {
     public static float jutsuCostMult() { return SPEC.isLoaded() ? (float) (double) JUTSU_COST_MULT.get() : 1.3f; }
     public static float shroudCostMult() { return SPEC.isLoaded() ? (float) (double) SHROUD_COST_MULT.get() : 1.5f; }
     public static float weaponCostMult() { return SPEC.isLoaded() ? (float) (double) WEAPON_COST_MULT.get() : 1.5f; }
+    public static double overfillDamageExp() { return SPEC.isLoaded() ? OVERFILL_DAMAGE_EXP.get() : 0.5; }
+    public static double overfillSizeExp() { return SPEC.isLoaded() ? OVERFILL_SIZE_EXP.get() : 0.3; }
+    public static double eyesMinutesLeast() { return SPEC.isLoaded() ? EYES_MINUTES_LEAST.get() : 3.0; }
+    public static double eyesMinutesMost() { return SPEC.isLoaded() ? EYES_MINUTES_MOST.get() : 30.0; }
     public static float sharinganBird(int tomoe) {
         var v = tomoe <= 1 ? SHARINGAN_1_BIRD : tomoe == 2 ? SHARINGAN_2_BIRD : SHARINGAN_3_BIRD;
         return SPEC.isLoaded() ? (float) (double) v.get() : tomoe <= 1 ? 1.2f : tomoe == 2 ? 1.35f : 1.5f;
