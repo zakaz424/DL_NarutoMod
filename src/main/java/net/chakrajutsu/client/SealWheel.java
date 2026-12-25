@@ -199,6 +199,20 @@ public final class SealWheel {
         return 2;
     }
 
+    /** Когда сложен Крест: до ответа сервера (prepared) руки уже держат печать. */
+    private static long crossAt;
+    /** Подождать ответа сервера столько; не пришёл (отказ) — руки опускаются. */
+    private static final long CROSS_WAIT_MS = 700;
+
+    /**
+     * Руки держат печать Креста: сложил её ПКМ по кольцу — и держит, пока теневой клон подготовлен и чакру ещё не впускают
+     * (при впуске та же поза, HandAnimation), или до отмены. Видно себе от первого и третьего лица и другим (ClientEvents).
+     */
+    public static boolean crossHeld() {
+        if (active || ClientEvents.infusing() || ClientState.faint) return false;
+        return ClientState.prepared == Jutsu.SHADOW_CLONE || Util.getMillis() - crossAt < CROSS_WAIT_MS;
+    }
+
     /** ПКМ по кольцу: печать Креста — теневой клон. Неизвестна — подсказка, колесо остаётся. */
     static void cross() {
         Minecraft mc = Minecraft.getInstance();
@@ -214,6 +228,7 @@ public final class SealWheel {
         active = false;
         stance = false;
         sequence.clear();
+        crossAt = Util.getMillis();
         PacketDistributor.sendToServer(SealSequencePayload.of(List.of(), true));
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.3f));
     }

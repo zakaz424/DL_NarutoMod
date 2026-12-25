@@ -145,6 +145,7 @@ public final class HandAnimation {
         if (SealWheel.handsShownSelf()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSealSelf()};
         if (ClientMovement.climb() > 0f) return new int[]{HandPosePayload.GRAB, -1}; // выжимается на уступ обеими руками
         if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, ClientState.prepared == net.chakrajutsu.jutsu.Jutsu.SHADOW_CLONE ? HandPosePayload.CROSS : -1};
+        if (SealWheel.crossHeld()) return new int[]{HandPosePayload.SEALING, HandPosePayload.CROSS}; // Крест сложен, ждёт впуска
         if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};
         if (ClientState.handFocusing && !charges(Minecraft.getInstance().player)) return new int[]{HandPosePayload.HAND_FOCUS, -1};
         return new int[]{ClientMovement.grabSide() >= 0 ? HandPosePayload.GRAB : HandPosePayload.NONE, -1};

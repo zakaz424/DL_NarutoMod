@@ -170,9 +170,10 @@ public final class ClientEvents {
         }
 
         // Поза рук для других игроков.
-        int mode = SealWheel.handsShown() ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION
+        boolean solo = false, cross = SealWheel.crossHeld();
+        int mode = SealWheel.handsShown() || solo || cross ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION
                 : ClientState.handFocusing ? HandPosePayload.HAND_FOCUS : HandPosePayload.NONE;
-        int seal = SealWheel.lastSeal();
+        int seal = SealWheel.handsShown() ? SealWheel.lastSeal() : cross ? HandPosePayload.CROSS : SealWheel.lastSeal();
         int packed = (mode << 8) | (seal + 1);
         if (packed != sentPose) {
             sentPose = packed;
