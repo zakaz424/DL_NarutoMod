@@ -17,7 +17,7 @@ import net.chakrajutsu.network.HandPosePayload;
 import org.joml.Quaternionf;
 
 /**
- * Ставит на модель позы NinjaLeap: прыжок на чакре, приземление и перекат. Какое движение идёт и насколько оно видно, решает MoveAnim.
+ * Ставит на модель позы NinjaLeap: прыжок на чакре, приземление, перекат и рывки. Какое движение идёт и насколько оно видно, решает MoveAnim.
  * От первого лица, в стойке с кунаем, в тайдзюцу и на портрете в инвентаре остаётся прежняя поза MoveAnim.
  */
 public final class NinjaLeaps {
@@ -40,7 +40,8 @@ public final class NinjaLeaps {
             case MoveAnim.JUMP -> NinjaLeap.AIR;
             case MoveAnim.LAND -> NinjaLeap.LAND;
             case MoveAnim.ROLL -> NinjaLeap.ROLL;
-            default -> 0;
+            case MoveAnim.DASH -> NinjaLeap.DASH;
+            default -> move >= MoveAnim.PUSH && move <= MoveAnim.PUSH_LAST ? NinjaLeap.PUSH + move - MoveAnim.PUSH : 0;
         };
         boolean free = p instanceof AbstractClientPlayer && !KunaiStance.active((AbstractClientPlayer) p) && DuelAnim.weight(p) <= 0f;
         float to = free && kind != 0 ? 1f : free && move == MoveAnim.NONE ? s.own : 0f;
@@ -57,9 +58,12 @@ public final class NinjaLeaps {
         float yaw = p.yBodyRot * Mth.DEG_TO_RAD;
         double flat = dir.horizontalDistance(), ahead = -Math.sin(yaw) * dir.x + Math.cos(yaw) * dir.z, left = Math.cos(yaw) * dir.x + Math.sin(yaw) * dir.z;
         float side = flat < 0.1 ? 0f : (float) Math.atan2(left, ahead);
+        float fast = (float) v.horizontalDistance() * 320f; // пиксели в секунду
         // Прыжок на месте, боком или спиной вперёд: тело прямее.
-        float lean = flat < 0.1 ? 0f : (float) Mth.clamp(ahead / flat, 0.0, 1.0) * Math.min(1f, (float) v.horizontalDistance() * 320f / 90f);
-        s.leap.step(dt, kind, t, (float) v.y * 320f, lean, side, other);
+        float lean = flat < 0.1 ? 0f : (float) Mth.clamp(ahead / flat, 0.0, 1.0) * Math.min(1f, fast / 90f);
+        // 0 — летит вверх, 1 — ровно, 2 — вниз.
+        float steep = dir.lengthSqr() < 0.01 ? 1f : (float) (Math.acos(Mth.clamp(dir.y / dir.length(), -1.0, 1.0)) / (Math.PI / 2));
+        s.leap.step(dt, kind, t, (float) v.y * 320f, fast, steep, lean, side, other);
     }
 
     /** Насколько позу движения рисует этот класс, а не MoveAnim (0…1). */

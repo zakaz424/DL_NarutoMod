@@ -4,18 +4,21 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Прыжок на чакре, приземление пружиной и перекат. Чистая математика без игры, счёт как в BijuGait: x влево, y вверх от земли,
- * z вперёд, пиксели; наружу отдаются готовые части модели. Таз ведёт, корпус и руки догоняют его на пружинах.
+ * Прыжок на чакре, приземление пружиной, перекат и рывки: с земли и пять подряд в воздухе, каждый со своей фигурой. Чистая математика без игры, счёт как в BijuGait: x влево, y вверх от земли,
+ * z вперёд, пиксели; наружу отдаются готовые части модели. Таз ведёт, корпус и руки догоняют его на пружинах. В сальто и перекате тело крутится вокруг своего центра,
+ * а центр летит ровно.
  */
 final class NinjaLeap {
-    static final int AIR = 1, LAND = 2, ROLL = 3;
+    static final int AIR = 1, LAND = 2, ROLL = 3, DASH = 4, PUSH = 5;
+    /** Рывки в воздухе: PUSH — первый, дальше по счёту до пятого. */
+    static final int PUSH_LAST = PUSH + 4;
 
     final BijuGait.Part body = new BijuGait.Part(), head = new BijuGait.Part();
     final BijuGait.Part[] arms = {new BijuGait.Part(), new BijuGait.Part()}, legs = {new BijuGait.Part(), new BijuGait.Part()};
     /** Насколько голова кувыркается вместе с телом (0…1); иначе она смотрит, куда смотрит игрок. */
     float tuck;
 
-    /** Каналы позы: таз, наклоны таза и корпуса, левая и правая рука, левая и правая ступня, кисти, голова (в перекате), наклон всего тела, куда смотрят локти. */
+    /** Каналы позы: таз, наклоны таза и корпуса, левая и правая рука, левая и правая ступня, кисти, голова (в перекате), наклон всего тела по ходу полёта, куда смотрят локти. */
     private static final int HIP = 0, PEL = 3, TORSO = 6, HL = 9, HR = 12, FL = 15, FR = 18, WL = 21, WR = 22, HEAD = 23, TIP = 24, ELBOW = 25, SIZE = 28;
     /** Пружина: частота, затухание, отклик — для таза, его наклона, корпуса, рук. Ступни без пружин. */
     private static final float[][] SPRING = {{7f, .7f, 1f}, {6.5f, .7f, 1f}, {5f, .55f, .8f}, {6f, .55f, .9f}, {6f, .55f, .9f}};
@@ -32,75 +35,170 @@ final class NinjaLeap {
     private static final float[] HIT = {0, 5.4f, -2, .85f, -.25f, -.05f, 1.25f, .12f, -.08f, 10, 15, -3.5f, -5.5f, .4f, 8.5f, 4.4f, 0, -6.5f, -3.8f, 0, 4, -.3f, -1.2f, 0, 0, .8f, .4f, -.3f};
     private static final float[] WAIT = {0, 6.3f, -1.8f, .85f, -.25f, -.05f, 1.12f, .12f, -.06f, 10, 14, -3, -5.5f, .4f, 8.5f, 4.4f, 0, -6.5f, -3.8f, 0, 4, -.3f, -1.2f, 0, 0, .8f, .4f, -.3f};
     /** Перекат: нырнул на руки, свернулся, выходит на одно колено. Наклон всего тела считается отдельно. */
-    private static final float[] TUCK = {0, 8, -1.5f, 1.15f, 0, .1f, 1.75f, .1f, .12f, 4, 1, 11, -5, 2, 9, 3, 0, -1, -3, 0, -5, -.8f, -.8f, 1.7f, 0, .7f, -.2f, -.5f};
+    private static final float[] TUCK = {0, 8, -1.5f, 1.35f, 0, .1f, 2.1f, .1f, .12f, 4, 1, 11, -5, 2, 9, 3, 1.5f, -2.5f, -3, 1, -5, -.8f, -.8f, 2.9f, 0, .7f, -.2f, -.5f};
     private static final float[] BALL = {0, 7, -4.5f, 1.75f, 0, .1f, 2.35f, .1f, .1f, 5.4f, 4.4f, 4.5f, -5.4f, 4.4f, 4.5f, 2.6f, 2.2f, -1.5f, -2.6f, 2.2f, -2.5f, .8f, .8f, 2.75f, 0, 1, .2f, 0};
     private static final float[] OUT = {0, 6.6f, -3, .95f, -.1f, 0, 1.3f, .05f, 0, 8, 10, -6, -8, 10, -6, 2.4f, 0, 3.5f, -2.4f, 1.5f, -6.5f, .3f, .3f, .1f, 0, .5f, -.5f, -.7f};
+    /** Рывок с земли: сжался, потом стелется почти лёжа, толчковая нога вытянута назад. */
+    private static final float[] PRESS = {0, 7.8f, -3, .75f, 0, 0, .8f, 0, 0, 7, 12, -8, -7, 12, -8, 2.2f, 1.5f, -9, -2.2f, 0, 2, 0, 0, 0, 0, .6f, .5f, -.3f};
+    private static final float[] GLIDE = {0, 7.8f, -2, 1.12f, 0, 0, 1.12f, 0, 0, 6.8f, 12.5f, -3.5f, -6.8f, 12.5f, -3.5f, 1.9f, 3.6f, -13, -1.9f, 3.5f, 3.5f, 0, 0, 0, 0, .6f, .5f, -.3f};
+    /** Рывок в воздухе: поджался, вытолкнулся от облачка струной. Дальше фигура: бег, винт, сальто с выносом ноги, крылья, сверло. */
+    private static final float[] GATHER = {0, 12, -1, .5f, 0, 0, .7f, 0, 0, 6.5f, 12, 9, -6.5f, 12, 9, 2.4f, 6.2f, 2.5f, -2.4f, 5.4f, .5f, -.4f, -.4f, .15f, 0, .5f, -.5f, -.7f};
+    private static final float[] SHOT = {0, 12.4f, 0, .05f, 0, 0, .02f, 0, 0, 7.5f, 11.5f, -2, -7.5f, 11.5f, -2, 1.9f, -.3f, -.8f, -1.9f, -.1f, -1.6f, 0, 0, -.5f, 1, .6f, .5f, -.3f};
+    private static final float[] RACE = {0, 12, 0, 0, 0, 0, 0, 0, 0, 7, 11.8f, -3, -7, 11.8f, -3, 1.9f, 0, 0, -1.9f, 0, 0, 0, 0, -.6f, 1, .6f, .5f, -.3f};
+    private static final float[] SCREW = {0, 12, 0, 0, 0, 0, 0, 0, 0, -2.6f, 18.5f, 4.6f, 2.6f, 17, 4.8f, 1.5f, -.2f, -.3f, -1.5f, -.2f, .3f, .2f, .2f, -.15f, 1.38f, 1, -.4f, .1f};
+    private static final float[] ARROW = {0, 12, 0, 0, 0, 0, 0, 0, 0, 9, 13.5f, -3, -9, 13.5f, -3, 2.8f, .2f, -1.5f, -2.8f, .6f, 1, 0, 0, -.55f, 1, .6f, .5f, -.3f};
+    private static final float[] CURL = {0, 9, -3, 1, 0, 0, 1.65f, 0, 0, 4.8f, 6, 5.5f, -4.8f, 6, 5.5f, 2.3f, 3.8f, 0, -2.3f, 3.8f, -.8f, .6f, .6f, 1.9f, .75f, 1, .2f, 0};
+    private static final float[] HURDLE = {0, 12, 0, .3f, .1f, 0, .4f, .15f, 0, 11.5f, 16.5f, 4, -10.5f, 15.5f, -5.5f, 2.2f, 4.5f, -9, -2.2f, 8.2f, 9.5f, 0, 0, -.2f, .25f, .5f, -.5f, -.7f};
+    private static final float[] WINGS = {0, 12, 0, -.12f, 0, 0, -.2f, 0, 0, 15.2f, 22.6f, -1.8f, -15.2f, 22.6f, -1.8f, 2.2f, .6f, -3, -2.2f, 1.6f, -3.8f, .15f, .15f, -.8f, 1.32f, .1f, -.6f, -.6f};
+    private static final float[] COCK = {0, 12, 0, 0, -.25f, 0, .05f, -.6f, 0, 6.5f, 16, 4, -7.5f, 17, -7, 2.2f, 3, -1.5f, -2.2f, 1.5f, 1, 0, 0, -.3f, 0, .8f, -.3f, -.5f};
+    private static final float[] DRILL = {0, 12.2f, 0, 0, .12f, -.14f, 0, .28f, -.4f, 8.2f, 10.6f, -1.6f, -4.4f, 36, 1.2f, 1.6f, -.3f, -.4f, -1.6f, -.1f, .4f, 0, 0, -.2f, 1.46f, .8f, .05f, -.45f};
+    /** Докрутил: раскинул руки и ноги, вращение погасло; дальше падает, как из прыжка. */
+    private static final float[] SPREAD = {0, 12, 0, .15f, 0, 0, .12f, 0, 0, 14.5f, 20.5f, 1, -14.5f, 20.5f, 1, 4.6f, 2.4f, 1.5f, -4.6f, 3.4f, -2.5f, .3f, .3f, .1f, .5f, .3f, -.6f, -.5f};
+    /** Сколько секунд поджат перед толчком. Обороты винта, сальто и сверла: с какой секунды после толчка и сколько длятся. */
+    private static final float TUCKED = .1f, SCREW_AT = .07f, SCREW_TIME = .4f, FLIP_AT = .03f, FLIP_TIME = .47f, DRILL_AT = .05f, DRILL_TIME = .56f;
     /** Перекат по секундам: свернулся, начал раскрываться, раскрылся, встал. */
-    private static final float ROUND = .14f, OPEN = .22f, RISE = .37f, STAND = .49f, DONE = .57f;
+    private static final float ROUND = .1f, OPEN = .22f, RISE = .37f, STAND = .49f, DONE = .57f;
     /** Тело ещё не докрутило столько (радианы), когда начинает раскрываться. */
     private static final float LEFT_OVER = 1.15f;
 
     private final float[] x = new float[SIZE], y = new float[SIZE], v = new float[SIZE], goal = new float[SIZE];
-    private float tilt = 1f, twist, over, ground, from, plant;
+    private float tilt = 1f, twist, face, over, tumble, spin, ground, lift, held, plant, last, falls;
+    private final Vector3f center = new Vector3f(), leaving = new Vector3f();
     private int kind;
-    private boolean fresh = true;
+    private boolean fresh = true, leftLeads;
 
     void reset() {
         fresh = true;
     }
 
     /**
-     * kind — что за движение (0 — закончилось, поза держится, пока её сменяет другая), t — секунды с его начала, rise — вертикальная скорость
-     * (пиксели в секунду), ahead — насколько летит лицом вперёд (0…1: прыжок на месте или спиной — тело прямее), side — куда катится
-     * относительно взгляда тела (радианы, влево), other — ведёт другая нога.
+     * kind — что за движение (0 — закончилось, поза держится, пока её сменяет другая), t — секунды с его начала, rise и fast — скорость вверх и
+     * по горизонтали (пиксели в секунду), steep — куда летит (0 — вверх, 1 — ровно, 2 — вниз), ahead — насколько летит лицом вперёд (0…1:
+     * прыжок на месте или спиной — тело прямее), side — куда летит относительно взгляда тела (радианы, влево), other — ведёт другая нога.
      */
-    void step(float dt, int kind, float t, float rise, float ahead, float side, boolean other) {
-        if (kind != 0 && kind != this.kind || kind == ROLL && t < dt) {
-            if (kind == ROLL) from = fresh ? .3f : tip();
-            else if (this.kind == ROLL) y[TIP] = over = wrap(over);
+    void step(float dt, int kind, float t, float rise, float fast, float steep, float ahead, float side, boolean other) {
+        if (kind != 0 && (kind != this.kind || t < last)) {
             this.kind = kind;
+            tumble = wrap(tumble);
+            spin = wrap(spin);
+            leaving.set(center);
         }
-        boolean ended = kind == 0;
-        if (!ended || this.kind == ROLL) aim(t, rise, other);
-        float turned = this.kind == ROLL ? side : 0f, straight = this.kind == AIR ? ahead : 1f;
+        if (kind != 0) last = t;
+        dt = Math.min(dt, .1f);
+        boolean flies = this.kind >= DASH;
+        float turned = this.kind == ROLL || flies ? side : 0f, straight = this.kind == AIR || this.kind == DASH ? ahead : 1f;
+        // Закончилось движение — поза замирает, только начатый оборот докручивается.
+        if (kind != 0 || this.kind == ROLL) aim(t, rise, fast, steep, ahead, other);
         if (fresh) {
             System.arraycopy(goal, 0, x, 0, SIZE);
             System.arraycopy(goal, 0, y, 0, SIZE);
             java.util.Arrays.fill(v, 0f);
             tilt = straight;
             twist = turned;
-            ground = 0f;
-            fresh = false;
+            face = this.kind == ROLL ? 1f : 0f;
+            tumble = spin = ground = held = lift = 0f;
+            if (this.kind == ROLL) y[TIP] = .3f;
         }
-        int n = Math.max(1, (int) Math.ceil(Math.min(dt, .1f) / STEP));
-        float h = Math.min(dt, .1f) / n;
+        int n = Math.max(1, (int) Math.ceil(dt / STEP));
+        float h = dt / n;
         for (int i = 0; i < n && h > 0f; i++) spring(h);
         tilt += (straight - tilt) * (1f - (float) Math.exp(-dt * 10f));
-        twist += wrap(turned - twist) * (1f - (float) Math.exp(-dt * 14f));
+        twist = wrap(twist + wrap(turned - twist) * (1f - (float) Math.exp(-dt * 14f)));
+        face += ((this.kind == ROLL ? 1f : 0f) - face) * (1f - (float) Math.exp(-dt * 14f));
         ground = clamp(ground + (this.kind == ROLL && t < DONE ? dt : -dt) / .07f, 0f, 1f);
-        if (this.kind == ROLL) {
-            over = lerp(from, PI2 - LEFT_OVER, clamp(t / RISE, 0f, 1f)) + LEFT_OVER * part(t, RISE, DONE);
-            tuck = part(t, 0f, .08f) * (1f - part(t, RISE, STAND));
-        } else {
-            over = y[TIP];
-            tuck = 0f;
-        }
+        turn(dt, t - TUCKED, t, other ? -1f : 1f);
+        over = y[TIP] + tumble;
         solve();
+        if (fresh) leaving.set(middle());
+        fresh = false;
+        settle(dt, t);
     }
 
-    private float tip() {
-        return wrap(kind == ROLL ? over : y[TIP]);
+    /** Обороты тела: сальто и перекат (tumble), винт и сверло (spin); u — секунды после толчка. Прерванный оборот докручивается коротким путём. */
+    private void turn(float dt, float u, float t, float way) {
+        float calm = (float) Math.exp(-dt * 12f);
+        tuck = 0f;
+        if (kind == ROLL) {
+            tumble = (PI2 - LEFT_OVER) * clamp(t / RISE, 0f, 1f) + LEFT_OVER * part(t, RISE, DONE);
+            tuck = part(t, 0f, .06f) * (1f - part(t, RISE, STAND));
+        } else if (kind == PUSH + 2) {
+            // Разгон, ровный ход, торможение — один непрерывный оборот.
+            float k = clamp((u - FLIP_AT) / FLIP_TIME, 0f, 1f);
+            tumble = PI2 / .775f * (k < .2f ? k * k / .4f : k < .75f ? k - .1f : k - .1f - (k - .75f) * (k - .75f) * 2f);
+            tuck = part(u, -.03f, .05f) * (1f - part(u, .4f, .52f));
+        } else tumble = wrap(tumble) * calm;
+        if (kind == PUSH + 1) {
+            float k = clamp((u - SCREW_AT) / SCREW_TIME, 0f, 1f);
+            spin = way * PI2 * (k * .55f + .45f * part(k, 0f, 1f));
+            tuck = part(u, 0f, SCREW_AT) * (1f - part(u, .47f, .6f));
+        } else if (kind == PUSH_LAST) {
+            // Три оборота; дальше вращение погасло, и он готовится к падению.
+            float k = clamp((u - DRILL_AT) / DRILL_TIME, 0f, 1f), left = 1f - (k - .6f) / .4f;
+            spin = -way * 3f * PI2 * (k < .6f ? k / .8f : 1f - .25f * left * left);
+            tuck = part(u, 0f, DRILL_AT) * (1f - part(u, .61f, .72f));
+        } else spin = wrap(spin) * calm;
+        // Летит лёжа: шея выгнута не до конца, голова чуть клонится вместе с телом.
+        if (kind >= PUSH) tuck = Math.max(tuck, .5f * part(u, 0f, .06f) * (1f - falls));
+    }
+
+    /** Сдвигает готовые части: в сальто и перекате центр тела идёт ровно, в перекате тело лежит на земле нижней точкой. */
+    private void settle(float dt, float t) {
+        boolean flips = kind == PUSH + 2 && t > TUCKED && t < TUCKED + .5f, rolls = kind == ROLL && t < DONE;
+        Vector3f now = middle();
+        if (!flips && !rolls && held <= 0f) {
+            center.set(now);
+            ground = lift = 0f;
+            leaving.set(now);
+            return;
+        }
+        held = clamp(held + (flips || rolls ? dt / .03f : -dt / .1f), 0f, 1f);
+        float k = rolls ? part(t, 0f, DONE) : part(t, TUCKED, TUCKED + .5f);
+        Vector3f to = rolls ? new Vector3f((float) Math.sin(twist), 0f, (float) Math.cos(twist)).mul(1.6f) : new Vector3f(0f, 17.5f, 3f);
+        if (flips || rolls) center.set(leaving).lerp(to, k);
+        Vector3f shift = new Vector3f(center).sub(now).mul(held);
+        if (ground > 0f || rolls) {
+            // Опора следует за нижней точкой быстро вверх и мягко вниз: без подскоков.
+            float need = -low();
+            lift = ground <= dt / .07f ? need : lift + (need - lift) * (1f - (float) Math.exp(-dt * (need > lift ? 70f : 38f)));
+            shift.y = lerp(shift.y * (1f - ground), lift, ground);
+        }
+        move(body, shift);
+        move(head, shift);
+        for (int i = 0; i < 2; i++) {
+            move(arms[i], shift);
+            move(legs[i], shift);
+        }
+    }
+
+    private static void move(BijuGait.Part p, Vector3f by) {
+        p.at.add(by.x, -by.y, -by.z);
+    }
+
+    /** Центр тела: середины кусков, вес — их поверхность. */
+    private Vector3f middle() {
+        Vector3f sum = new Vector3f();
+        float all = add(sum, head, 0f, -4f, 0f, 384f) + add(sum, body, 0f, 3.5f, 99f, 200f) + add(sum, body, 0f, 9.5f, BijuGait.WAIST, 152f);
+        for (int i = 0; i < 2; i++) {
+            float in = i == BijuGait.LEFT ? 1f : -1f;
+            all += add(sum, arms[i], in, 1f, 99f, 112f) + add(sum, arms[i], in, 7f, BijuGait.ELBOW, 112f) + add(sum, legs[i], 0f, 3f, 99f, 112f) + add(sum, legs[i], 0f, 9f, BijuGait.KNEE, 112f);
+        }
+        return sum.div(all);
+    }
+
+    private static float add(Vector3f sum, BijuGait.Part p, float x, float y, float joint, float weight) {
+        Vector3f c = new Vector3f(x, y, 0f);
+        if (y > joint) c.sub(0f, joint, 0f).rotateX(p.bend).add(0f, joint, 0f);
+        p.turn.transform(c).add(p.at);
+        sum.add(c.x * weight, (24f - c.y) * weight, -c.z * weight);
+        return weight;
     }
 
     /** К какой позе тянется тело. */
-    private void aim(float t, float rise, boolean other) {
+    private void aim(float t, float rise, float fast, float steep, float ahead, boolean other) {
         plant = 0f;
+        float u = t - TUCKED;
         switch (kind) {
-            case AIR -> {
-                // Первые мгновения виден толчок, дальше поза идёт от скорости: вверх — вытянут, в верхней точке подобран, вниз — тянется к земле.
-                float up = Math.max(part(rise, -15f, 95f), 1f - part(t, .12f, .3f)), down = part(-rise, 85f, 185f) * (1f - up);
-                for (int i = 0; i < SIZE; i++) goal[i] = lerp(lerp(TOP[i], DOWN[i], down), UP[i], up);
-            }
+            case AIR -> air(rise, 1f - part(t, .12f, .3f));
             case LAND -> {
                 mix(HIT, WAIT, part(t, .16f, .4f));
                 float breath = part(t, .35f, .5f);
@@ -108,20 +206,77 @@ final class NinjaLeap {
                 goal[HIP + 1] += .25f * breath * (float) Math.sin(t * 9f - .6f);
                 plant = part(t, .02f, .08f);
             }
-            default -> {
-                if (t < OPEN) mix(TUCK, BALL, part(t, .06f, ROUND));
-                else {
-                    mix(BALL, OUT, part(t, RISE, STAND));
-                    if (t < RISE) goal[HEAD] = lerp(BALL[HEAD], 1.45f, part(t, OPEN, RISE));
+            case ROLL -> {
+                mix(TUCK, BALL, part(t, .035f, ROUND));
+                if (t > OPEN) goal[HEAD] = lerp(BALL[HEAD], 1.45f, part(t, OPEN, RISE));
+                then(OUT, t, RISE, STAND);
+            }
+            case DASH -> {
+                mix(PRESS, GLIDE, part(t, .02f, .07f));
+                goal[TIP] = .8f * (1f - ahead); // боком или спиной: клонится туда, куда летит
+            }
+            case PUSH -> {
+                shot(u);
+                then(RACE, u, .1f, .2f);
+                float w = part(u, .1f, .2f);
+                for (int i = 0; i < 2; i++) {
+                    // Бежит по воздуху.
+                    float c = PI2 * ((u - .1f) * 2.5f + .5f * i), up = (float) Math.cos(c);
+                    int foot = i == 0 ? FL : FR;
+                    goal[foot + 1] = lerp(goal[foot + 1], 2f + 4f * Math.max(0f, (float) Math.sin(c + .5f)) + 3.4f * Math.max(0f, up), w);
+                    goal[foot + 2] = lerp(goal[foot + 2], .5f + 9.6f * up, w);
                 }
             }
+            case PUSH + 1 -> {
+                shot(u);
+                then(SCREW, u, .08f, .16f);
+                then(ARROW, u, .42f, .55f);
+            }
+            case PUSH + 2 -> {
+                shot(u);
+                then(CURL, u, .06f, .13f);
+                then(HURDLE, u, .36f, .5f);
+            }
+            case PUSH + 3 -> {
+                shot(u);
+                then(WINGS, u, .1f, .2f);
+                float w = part(u, .15f, .3f);
+                goal[PEL + 2] += .09f * w * (float) Math.sin(u * 8f);
+                goal[TORSO + 2] += .12f * w * (float) Math.sin(u * 8f - .5f);
+            }
+            default -> {
+                mix(GATHER, COCK, part(t, .05f, .1f));
+                then(DRILL, u, .02f, .09f);
+                then(SPREAD, u, .51f, .71f);
+            }
+        }
+        if (kind >= DASH) {
+            goal[TIP] *= Math.min(steep, 1.8f);
+            // Фигура закончилась и он уже падает — готовится к земле, как из прыжка.
+            falls = kind == PUSH_LAST ? part(u, .71f, .97f) : part(t, .6f, .85f) * part(-rise, 60f, 180f) * (1f - part(fast, 220f, 340f));
+            if (falls > 0f) for (int i = 0; i < SIZE; i++) goal[i] = lerp(goal[i], DOWN[i], falls);
         }
         if (other) mirror();
         if (plant > 0f) goal[(other ? HL : HR) + 1] -= .9f * plant;
-        leftHand = other;
+        leftLeads = other;
     }
 
-    private boolean leftHand;
+    /** Полёт прыжка: поза идёт от скорости: вверх — вытянут, в верхней точке подобран, вниз — тянется к земле; push — ещё виден толчок. */
+    private void air(float rise, float push) {
+        float up = Math.max(part(rise, -15f, 95f), push), down = part(-rise, 85f, 185f) * (1f - up);
+        for (int i = 0; i < SIZE; i++) goal[i] = lerp(lerp(TOP[i], DOWN[i], down), UP[i], up);
+    }
+
+    /** Поджался и вытолкнулся от облачка. */
+    private void shot(float u) {
+        mix(GATHER, SHOT, part(u, 0f, .045f));
+    }
+
+    /** Следующая поза: сменяет прежнюю, пока t идёт от a до b. */
+    private void then(float[] pose, float t, float a, float b) {
+        float k = part(t, a, b);
+        for (int i = 0; i < SIZE; i++) goal[i] = lerp(goal[i], pose[i], k);
+    }
 
     private void mix(float[] a, float[] b, float k) {
         for (int i = 0; i < SIZE; i++) goal[i] = lerp(a[i], b[i], k);
@@ -168,7 +323,8 @@ final class NinjaLeap {
     private void solve() {
         Vector3f hip = vec(HIP);
         Quaternionf pq = BijuGait.euler(y[PEL], y[PEL + 1], y[PEL + 2]), tq = BijuGait.euler(y[TORSO], y[TORSO + 1], y[TORSO + 2]), hips = BijuGait.euler(0f, y[PEL + 1], y[PEL + 2]);
-        Quaternionf all = new Quaternionf().rotationY(twist).rotateX(over - (1f - tilt) * y[TORSO] * .9f);
+        // Клонится и кувыркается туда, куда летит, а смотрит, куда смотрел; в перекате разворачивается по ходу.
+        Quaternionf all = new Quaternionf().rotationY(twist).rotateX(over).rotateY(twist * (face - 1f) + spin).rotateX((tilt - 1f) * y[TORSO] * .9f);
         Vector3f waist = pq.transform(new Vector3f(0f, 5f, 0f)).add(hip);
         body.bend = y[PEL] - y[TORSO];
         body.wrist = head.bend = head.wrist = 0f;
@@ -177,7 +333,7 @@ final class NinjaLeap {
         BijuGait.put(body, all, neck, new Quaternionf(tq));
         for (int i = 0; i < 2; i++) {
             boolean left = i == BijuGait.LEFT;
-            float s = left ? 1f : -1f, flat = left == leftHand ? plant : 0f;
+            float s = left ? 1f : -1f, flat = left == leftLeads ? plant : 0f;
             int hand = left ? HL : HR;
             Vector3f to = vec(hand);
             // Опорная ладонь стоит на земле, а не плавает на пружине.
@@ -186,18 +342,22 @@ final class NinjaLeap {
             BijuGait.limb(arms[i], all, shoulder, to, new Vector3f(y[ELBOW] * s, y[ELBOW + 1], y[ELBOW + 2]), true, y[left ? WL : WR], flat);
             BijuGait.limb(legs[i], all, thigh, vec(left ? FL : FR), new Vector3f(.3f * s, 0f, 1f), false, 0f, 0f);
         }
-        if (ground <= 0f) return;
-        // В перекате тело всё время касается земли самой нижней точкой, какой бы стороной ни повернулось.
-        float low = Math.min(Math.min(lowest(body, -4f, 4f, 0f, 12f, 2f, BijuGait.WAIST), lowest(head, -4f, 4f, -8f, 0f, 4f, 99f)),
-                Math.min(lowest(arms[0], -3f, 1f, -2f, 10f, 2f, BijuGait.ELBOW), lowest(arms[1], -1f, 3f, -2f, 10f, 2f, BijuGait.ELBOW)));
-        for (BijuGait.Part leg : legs) low = Math.min(low, lowest(leg, -2f, 2f, 0f, 12f, 2f, BijuGait.KNEE));
-        float down = low * ground;
-        body.at.y += down;
-        head.at.y += down;
+        // Крутится вокруг середины роста, а не вокруг пояса.
+        Vector3f high = new Vector3f(0f, 4f, 0f).sub(all.transform(new Vector3f(0f, 4f, 0f)));
+        move(body, high);
+        move(head, high);
         for (int i = 0; i < 2; i++) {
-            arms[i].at.y += down;
-            legs[i].at.y += down;
+            move(arms[i], high);
+            move(legs[i], high);
         }
+    }
+
+    /** Самая нижняя точка тела. */
+    private float low() {
+        float low = Math.min(lowest(body, -4f, 4f, 0f, 12f, 2f, BijuGait.WAIST), lowest(head, -4f, 4f, -8f, 0f, 4f, 99f));
+        low = Math.min(low, Math.min(lowest(arms[0], -3f, 1f, -2f, 10f, 2f, BijuGait.ELBOW), lowest(arms[1], -1f, 3f, -2f, 10f, 2f, BijuGait.ELBOW)));
+        for (BijuGait.Part leg : legs) low = Math.min(low, lowest(leg, -2f, 2f, 0f, 12f, 2f, BijuGait.KNEE));
+        return low;
     }
 
     /** На какой высоте над землёй нижний угол части: коробка x0…x1, y0…y1, ±z, согнутая в суставе joint. */
