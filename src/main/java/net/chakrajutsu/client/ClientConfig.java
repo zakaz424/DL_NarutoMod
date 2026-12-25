@@ -33,7 +33,7 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.air_dashes").define("airDashes", true);
     private static final ModConfigSpec.BooleanValue PORTION = BUILDER.comment("Thin scale by the crosshair: the share of chakra one move takes.")
             .translation("config.chakrajutsu.portion").define("portion", true);
-    private static final ModConfigSpec.EnumValue<SealIcons.Style> SEAL_STYLE = BUILDER.comment("Seal pictures in the wheel: animals or your own arms in your skin.")
+    private static final ModConfigSpec.EnumValue<SealIcons.Style> SEAL_STYLE = BUILDER.comment("Seal pictures in the wheel: animals, your own arms in your skin, or pixel hands.")
             .translation("config.chakrajutsu.seal_style").defineEnum("sealStyle", SealIcons.Style.ANIMALS);
     private static final ModConfigSpec.EnumValue<BloodColor.Preset> MY_BLOOD = BUILDER.comment("Colour of your own blood. Others see it if they turned on \"theirBlood\".")
             .translation("config.chakrajutsu.my_blood").defineEnum("myBlood", BloodColor.Preset.DARK_RED);

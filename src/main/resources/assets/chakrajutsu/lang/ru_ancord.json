@@ -1,4 +1,9 @@
 {
+  "config.chakrajutsu.seal_style": "Вид печатей",
+  "config.chakrajutsu.seal_style.tooltip": "Животные, твои собственные руки в твоём скине или пиксельные руки.",
+  "config.chakrajutsu.seal_style.animals": "Животные",
+  "config.chakrajutsu.seal_style.hands_3d": "Свои руки",
+  "config.chakrajutsu.seal_style.pixel_hands": "Пиксельные руки",
   "msg.chakrajutsu.solo_no_chakra": "Не хватает чакры на печать",
   "config.chakrajutsu.point_charge.tooltip": "Пробно: пока держишь ПКМ по печати стойки в колесе, чакра идёт только в её точку. Работает, если в цепочке не больше этой одной печати.",
   "msg.chakrajutsu.point_not_in_stance": "Этой печати нет в стойке",

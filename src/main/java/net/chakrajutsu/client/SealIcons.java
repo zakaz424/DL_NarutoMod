@@ -23,7 +23,7 @@ import net.neoforged.neoforge.common.TranslatableEnum;
 final class SealIcons {
     /** Вид печатей в колесе. */
     public enum Style implements TranslatableEnum {
-        ANIMALS, HANDS_3D;
+        ANIMALS, HANDS_3D, PIXEL_HANDS;
 
         @Override
         public Component getTranslatedName() {
@@ -32,12 +32,14 @@ final class SealIcons {
     }
 
     private static final int SEALS = HandSeal.values().length, PIXELS = 48;
-    private static final ResourceLocation[] TEXTURES = new ResourceLocation[SEALS];
+    private static final ResourceLocation[] TEXTURES = new ResourceLocation[SEALS], PIXEL_HANDS = new ResourceLocation[SEALS];
 
     static {
         for (HandSeal s : HandSeal.values()) {
             String name = s.name().toLowerCase(Locale.ROOT);
             TEXTURES[s.ordinal()] = ChakraJutsuMod.id("textures/gui/seal/animal_" + name + ".png");
+            // Пиксельные руки 48×48, цветные (утверждены хозяином 25.12): тот же размер, что у животных, — рисуются так же, без сглаживания.
+            PIXEL_HANDS[s.ordinal()] = ChakraJutsuMod.id("textures/gui/seal/hands_" + name + ".png");
         }
     }
 
@@ -53,13 +55,13 @@ final class SealIcons {
     static float draw(GuiGraphics g, int seal, float cx, float cy, float most) {
         Style style = ClientConfig.sealStyle();
         AbstractClientPlayer p = Minecraft.getInstance().player;
-        if ((style == Style.HANDS_3D || seal >= SEALS) && p != null) { // у Креста нет животного — всегда руки
+        if ((style == Style.HANDS_3D || seal >= SEALS) && p != null) { // у Креста нет ни животного, ни пиксельной картинки — всегда руки
             hands(g, p, seal, cx, cy, most);
             return most;
         }
         double gui = Minecraft.getInstance().getWindow().getGuiScale();
         float side = side(most, gui);
-        HudStyle.image(g, TEXTURES[seal], (float) (Math.round((cx - side / 2) * gui) / gui), (float) (Math.round((cy - side / 2) * gui) / gui), side, side, 1f, false);
+        HudStyle.image(g, style == Style.PIXEL_HANDS ? PIXEL_HANDS[seal] : TEXTURES[seal], (float) (Math.round((cx - side / 2) * gui) / gui), (float) (Math.round((cy - side / 2) * gui) / gui), side, side, 1f, false);
         return side;
     }
 
