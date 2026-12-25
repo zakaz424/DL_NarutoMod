@@ -33,10 +33,14 @@ public class KunaiItem extends Item {
     /** Радиус разброса одиночного броска в градусах — его рисует прицел (KunaiSight) и проверяет автотест (≥95% бросков внутри). extra — прибавка к inaccuracy (поток сюрикенов). */
     /** На сколько блоков ниже прямой брошенный по dir со скоростью speed окажется, пролетев вдоль dir расстояние dist (сопротивление 0.99, тяжесть gravity). Прицел опускает рамку на это. */
     public static double dropAt(net.minecraft.world.phys.Vec3 dir, double speed, double gravity, double dist) {
-        net.minecraft.world.phys.Vec3 n = dir.normalize(), v = n.scale(speed), at = net.minecraft.world.phys.Vec3.ZERO;
-        for (int i = 0; i < 400 && at.dot(n) < dist; i++) { at = at.add(v); v = v.scale(0.99).add(0, -gravity, 0); }
-        double along = at.dot(n);
-        return along <= 1e-6 ? 0 : -(at.y - n.y * along) * dist / along;
+        net.minecraft.world.phys.Vec3 n = dir.normalize(), v = n.scale(speed), at = net.minecraft.world.phys.Vec3.ZERO, was = at;
+        for (int i = 0; i < 400 && at.dot(n) < dist; i++) { was = at; at = at.add(v); v = v.scale(0.99).add(0, -gravity, 0); }
+        double a0 = was.dot(n), a1 = at.dot(n);
+        if (a1 <= 1e-6) return 0;
+        // Между двумя тиками — ровно на расстоянии dist вдоль взгляда (кунай пролетает за тик до 3 блоков).
+        net.minecraft.world.phys.Vec3 p = a1 - a0 < 1e-9 ? at : was.lerp(at, Math.max(0, Math.min(1, (dist - a0) / (a1 - a0))));
+        double along = p.dot(n);
+        return along <= 1e-6 ? 0 : -(p.y - n.y * along) * dist / along;
     }
 
     public static double spreadDegrees(float shuriken, float extra) {

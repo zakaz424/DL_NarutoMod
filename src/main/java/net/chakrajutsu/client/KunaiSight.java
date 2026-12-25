@@ -44,7 +44,7 @@ public final class KunaiSight {
     static boolean active() {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
-        return p != null && mc.screen == null && !mc.options.hideGui && mc.options.getCameraType().isFirstPerson() && !ClientState.hudOff
+        return p != null && mc.screen == null && !mc.options.hideGui && (mc.options.getCameraType().isFirstPerson() || ShoulderAim.active()) && !ClientState.hudOff
                 && ClientConfig.Switch.KUNAI_SIGHT.on() && p.getMainHandItem().getItem() instanceof KunaiItem && !p.isSpectator();
     }
 
@@ -89,11 +89,17 @@ public final class KunaiSight {
         Vec3 eye = p.getEyePosition(delta.getGameTimeDeltaPartialTick(false)), look = p.getViewVector(delta.getGameTimeDeltaPartialTick(false));
         Vec3 side = look.cross(new Vec3(0, 1, 0)); side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
         Vec3 up = side.cross(look).normalize();
-        float perDeg = pxPerDegree(eye, look, side);
+        // Из-за плеча (0.9.1.6) точка — метка взгляда в мире, а не середина экрана; рамка меряется на настоящей дали.
+        boolean shoulder = ShoulderAim.active();
+        double far = shoulder ? ShoulderAim.point(mc, p, delta.getGameTimeDeltaPartialTick(false)).distanceTo(eye) : aimDistance(mc, p, eye, look);
+        if (shoulder) {
+            float[] m = HudStyle.screen(eye.add(look.scale(far)), 0f);
+            cx = m[0]; cy = m[1];
+        }
+        float perDeg = pxPerDegree(eye, look, side, Math.max(3, Math.min(64, far)));
         double single = singleDegrees(shuriken, isShuriken ? ShurikenItem.streamSpread(nextStreak(p)) : 0f);
         float wantW = (float) (single * perDeg), wantH = wantW, wantX = cx, wantY = cy;
         // Кунай падает по дуге: рамка опускается туда, куда он придёт на расстоянии того, что под прицелом (точка остаётся там, куда смотришь).
-        double far = aimDistance(mc, p, eye, look);
         if (far > 3) {
             double speed = (isShuriken ? KunaiItem.THROW_SPEED * ShurikenItem.SPEED : KunaiItem.THROW_SPEED) * net.chakrajutsu.chakra.Access.throwSpeed(shuriken);
             double gravity = net.chakrajutsu.entity.ThrownKunai.GRAVITY * (isShuriken ? ShurikenItem.GRAVITY_SCALE : 1);
@@ -129,15 +135,15 @@ public final class KunaiSight {
     }
 
     /** Сколько точек интерфейса в одном градусе у центра экрана (через ту же проекцию, что у меток в мире). */
-    private static float pxPerDegree(Vec3 eye, Vec3 look, Vec3 side) {
-        Vec3 c = eye.add(look.scale(10)), r = eye.add(look.scale(10)).add(side.scale(10 * Math.tan(Math.toRadians(5))));
+    private static float pxPerDegree(Vec3 eye, Vec3 look, Vec3 side, double far) {
+        Vec3 c = eye.add(look.scale(far)), r = eye.add(look.scale(far)).add(side.scale(far * Math.tan(Math.toRadians(5))));
         float[] a = HudStyle.screen(c, 0f), b = HudStyle.screen(r, 0f);
         if (a == null || b == null) return 4f;
         return Math.abs(b[0] - a[0]) / 5f;
     }
 
     /** Ванильная полоска отката удара под прицелом — как её рисует сам Minecraft (мы его прицел прячем). */
-    private static void indicator(GuiGraphics g, Minecraft mc, LocalPlayer p, float cx, float cy) {
+    static void indicator(GuiGraphics g, Minecraft mc, LocalPlayer p, float cx, float cy) {
         if (mc.options.attackIndicator().get() != AttackIndicatorStatus.CROSSHAIR) return;
         float s = p.getAttackStrengthScale(0f);
         boolean full = mc.crosshairPickEntity instanceof LivingEntity && s >= 1f && p.getCurrentItemAttackStrengthDelay() > 5f && mc.crosshairPickEntity.isAlive();
@@ -175,7 +181,7 @@ public final class KunaiSight {
         g.fill(ix, Math.min(iy, iy + sy * il), ix + 1, Math.max(iy, iy + sy * il) + 1, light);
     }
 
-    private static int argb(float a, int rgb) {
+    static int argb(float a, int rgb) {
         return ((int) (Mth.clamp(a, 0f, 1f) * 255) << 24) | rgb;
     }
 }
