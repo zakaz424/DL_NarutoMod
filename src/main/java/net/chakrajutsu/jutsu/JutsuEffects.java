@@ -422,7 +422,8 @@ public final class JutsuEffects {
         }
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(target, target).inflate(1.5, 2.0, 1.5))) {
             if (e == p) continue;
-            e.hurt(p.damageSources().indirectMagic(p, p), damage * net.chakrajutsu.ModGameRules.damage(level));
+            float hit = damage * net.chakrajutsu.ModGameRules.damage(level);
+            ElementPierce.asJutsu(net.chakrajutsu.chakra.Nature.LIGHTNING, () -> e.hurt(p.damageSources().indirectMagic(p, p), hit));
             // Оглушение: почти полная остановка и слабость; мобы ещё и сбиваются с пути.
             e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, stunTicks, 9, false, true), p);
             e.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, stunTicks, 4, false, true), p);

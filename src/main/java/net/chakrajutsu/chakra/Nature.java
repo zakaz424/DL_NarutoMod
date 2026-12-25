@@ -7,7 +7,7 @@ import net.minecraft.network.chat.Component;
 /**
  * Природа чакры, которую игрок выбирает в колесе стихий (левый Alt) до того, как вливать чакру. NONE — обычная чакра, в центре колеса.
  * Порядок по кругу колеса — тот же круг, где каждая сильнее следующей: огонь, ветер, молния, земля, вода (План 0.9.0, этап 7).
- * Пока хранится только выбор и какие стихии открыты: что стихия меняет в технике и оружии, будет потом. Реакции jutsu.Elements она не трогает.
+ * Сильная стихия атаки пробивает часть защиты слабой (jutsu.ElementPierce, 0.9.0.17). Реакции jutsu.Elements стихия игрока не трогает.
  *
  * Хранится одним числом (ModAttachments.NATURE): выбранная в младших четырёх битах, открытые — по биту на стихию начиная с OPEN_SHIFT,
  * и метка GIVEN — первая стихия уже выдана.
@@ -17,6 +17,12 @@ public enum Nature {
 
     private static final Nature[] VALUES = values();
     private static final int OPEN_SHIFT = 4, GIVEN = 1 << 12;
+
+    /** Круг (0.9.0.17): огонь > ветер > молния > земля > вода > огонь. Обычная чакра вне круга. */
+    public boolean beats(Nature other) {
+        if (this == NONE || other == NONE) return false;
+        return other == (this == WATER ? FIRE : VALUES[ordinal() + 1]);
+    }
 
     public static Nature byId(int id) {
         return id >= 0 && id < VALUES.length ? VALUES[id] : NONE;

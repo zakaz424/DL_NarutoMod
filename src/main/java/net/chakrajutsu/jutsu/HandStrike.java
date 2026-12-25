@@ -142,6 +142,7 @@ public final class HandStrike {
         // Стихия: заряженного оружия — его (ПКМ на Обезьяне), иначе — точки руки (BodyNature).
         net.chakrajutsu.chakra.Nature hn = isWeapon(p.getMainHandItem()) && st.weaponNature != net.chakrajutsu.chakra.Nature.NONE ? st.weaponNature : StanceEffects.handNature(p);
         StanceEffects.hit(hn, p, target, event, bonus);
+        ElementPierce.melee(target, hn);
         double dx = p.getX() - target.getX(), dz = p.getZ() - target.getZ();
         target.knockback((KNOCKBACK_BASE + chakra * KNOCKBACK_PER_CHAKRA) * k, dx, dz);
         ServerLevel level = p.serverLevel();
@@ -156,6 +157,11 @@ public final class HandStrike {
     private static final String CHARGE = "chakrajutsu_charge";
     /** Стихия, с которой пущен заряженный снаряд. */
     private static final String NATURE = "chakrajutsu_nature";
+
+    /** Стихия заряженного снаряда (NONE — без чакры). */
+    static net.chakrajutsu.chakra.Nature shotNature(AbstractArrow shot) {
+        return shot.getPersistentData().contains(NATURE) ? net.chakrajutsu.chakra.Nature.byId(shot.getPersistentData().getInt(NATURE)) : net.chakrajutsu.chakra.Nature.NONE;
+    }
 
     /** Этим ли оружием пущен снаряд. */
     private static boolean from(ItemStack weapon, AbstractArrow shot) {

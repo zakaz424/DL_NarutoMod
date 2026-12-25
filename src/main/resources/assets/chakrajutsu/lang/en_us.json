@@ -28,6 +28,7 @@
   "config.chakrajutsu.spot_wall_alpha": "Chakra spots through walls: opacity",
   "config.chakrajutsu.spot_alpha": "Chakra spots in the body: opacity",
   "config.chakrajutsu.aim_range": "Jump and dash aim range",
+  "config.chakrajutsu.element_pierce": "Element beats element: share of defence ignored",
   "config.chakrajutsu.sense_base_least": "Sense range of a beginner",
   "config.chakrajutsu.sense_base_most": "Sense range of a God of Shinobi",
   "config.chakrajutsu.shroud_hit_most": "Hand shroud: strike bonus for a God of Shinobi",

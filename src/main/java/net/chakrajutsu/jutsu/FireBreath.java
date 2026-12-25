@@ -204,7 +204,8 @@ public final class FireBreath {
             boolean inStream = along > 0 && along < distance && rel.subtract(dir.scale(along)).length() < 0.6 + along * 0.12;
             if (!inBall && !inStream) continue;
             float k = inBall ? (float) (1.0 - 0.4 * Math.min(1.0, toCenter / Math.max(0.1, radius))) : 0.5f;
-            e.hurt(level.damageSources().inFire(), amount * k * net.chakrajutsu.ModGameRules.damage(level));
+            float hit = amount * k * net.chakrajutsu.ModGameRules.damage(level);
+            ElementPierce.asJutsu(net.chakrajutsu.chakra.Nature.FIRE, () -> e.hurt(level.damageSources().inFire(), hit));
             e.igniteForSeconds(4f + 4f * b.power);
         }
     }

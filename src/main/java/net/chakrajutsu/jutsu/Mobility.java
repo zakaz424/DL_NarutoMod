@@ -906,7 +906,9 @@ public final class Mobility {
         var src = event.getSource();
         if (st.torso <= 0f || event.getNewDamage() <= 0f || src.is(DamageTypeTags.BYPASSES_INVULNERABILITY) || src.is(DamageTypeTags.NO_IMPACT)
                 || src.is(DamageTypes.STARVE) || src.is(DamageTypes.IN_WALL)) return;
-        float absorb = Math.min(event.getNewDamage() * GUARD_SHARE, st.torso / GUARD_COST);
+        // Стихия атаки сильнее стихии щита Собаки — часть урона идёт мимо щита (ElementPierce).
+        float share = GUARD_SHARE * ElementPierce.keep(ElementPierce.attack(src, p), BodyNature.of(st, HandSeal.DOG));
+        float absorb = Math.min(event.getNewDamage() * share, st.torso / GUARD_COST);
         event.setNewDamage(event.getNewDamage() - absorb);
         st.torso = Math.max(0f, st.torso - absorb * GUARD_COST);
         StanceEffects.thorns(p, src, absorb); BodyNature.fireShield(p, st, src, absorb);

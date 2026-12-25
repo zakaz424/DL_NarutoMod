@@ -138,7 +138,9 @@ public final class Elements {
         var source = owner == null ? level.damageSources().magic() : level.damageSources().indirectMagic(owner, owner);
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(z.center, z.center).inflate(z.radius))) {
             if (!e.isAlive() || e.position().distanceTo(z.center) > z.radius || !wet(level, e)) continue;
-            if (e.hurt(source, z.damage * ModGameRules.damage(level))) {
+            boolean[] hurt = {false};
+            ElementPierce.asJutsu(net.chakrajutsu.chakra.Nature.LIGHTNING, () -> hurt[0] = e.hurt(source, z.damage * ModGameRules.damage(level)));
+            if (hurt[0]) {
                 e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, CRAMP_TICKS, 2, false, false));
             }
         }
