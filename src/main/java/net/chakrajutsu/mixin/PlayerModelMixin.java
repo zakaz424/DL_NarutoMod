@@ -39,6 +39,7 @@ public abstract class PlayerModelMixin {
             KunaiStance.pose((PlayerModel<?>) (Object) this, p);
             DuelAnim.pose((PlayerModel<?>) (Object) this, p, limbSwing, limbSwingAmount, headYaw, headPitch);
             net.chakrajutsu.client.HandAnimation.arms((PlayerModel<?>) (Object) this, p);
+            net.chakrajutsu.client.NinjaRun.pose((PlayerModel<?>) (Object) this, p);
             net.chakrajutsu.client.BijuPose.pose((PlayerModel<?>) (Object) this, p, limbSwing, limbSwingAmount);
             net.chakrajutsu.client.BijuRun.pose((PlayerModel<?>) (Object) this, p);
             net.chakrajutsu.client.LimbWounds.pose((PlayerModel<?>) (Object) this, p);

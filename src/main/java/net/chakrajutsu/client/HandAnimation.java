@@ -541,6 +541,7 @@ public final class HandAnimation {
      * и берут руку с модели — иначе они остаются там, где рука была бы у ванильного бегуна.
      */
     public static void arms(PlayerModel<?> m, net.minecraft.world.entity.player.Player player) {
+        busy[0] = busy[1] = 1f;
         // На стене MoveAnim.begin не зовётся — и руки бега там не вставали никогда (хозяин 25.12: «нету анимации бега»).
         if (!(player instanceof AbstractClientPlayer p) || !MoveAnim.drawing(p) && !BodyPose.wallDrawn(p)) return;
         int[] pose = poseOf(p);
@@ -565,13 +566,18 @@ public final class HandAnimation {
             lift[0] += ((eats && right ? 1f : 0f) - lift[0]) * step;
             lift[1] += ((eats && !right ? 1f : 0f) - lift[1]) * step;
             // Лук, арбалет, щит, труба: рука (или обе) остаётся в своей позе, назад не уходит.
-            boolean both = m.rightArmPose.isTwoHanded() || m.leftArmPose.isTwoHanded(), busy = using && !eats;
-            runArms(m, BodyPose.run(p), both || busy && right, both || busy && !right, lift[0], lift[1], (float) Math.sin(now / 45.0));
+            boolean both = m.rightArmPose.isTwoHanded() || m.leftArmPose.isTwoHanded(), aims = using && !eats, rightAims = both || aims && right, leftAims = both || aims && !right;
+            busy[0] = rightAims ? 1f : lift[0];
+            busy[1] = leftAims ? 1f : lift[1];
+            runArms(m, BodyPose.run(p), rightAims, leftAims, lift[0], lift[1], (float) Math.sin(now / 45.0));
         } else if (!seals) return;
         if (seals) SealArmsLayer.sealArms(m, pose, p.tickCount, oneHand(p));
         m.rightSleeve.copyFrom(m.rightArm);
         m.leftSleeve.copyFrom(m.leftArm);
     }
+
+    /** Насколько правая и левая рука модели заняты своим делом (0…1), с последнего вызова arms: такую руку бег (NinjaRun) не отводит назад. */
+    static final float[] busy = {1f, 1f};
 
     /** Бег ниндзя: руки вытянуты назад (~75°) и чуть разведены; переход от ванильной позы. Занятая рука остаётся как есть, жующая — у рта. */
     static void runArms(PlayerModel<?> m, float run, boolean rightBusy, boolean leftBusy, float rightEats, float leftEats, float chew) {

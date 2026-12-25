@@ -602,6 +602,7 @@ public final class BodyPose {
         if (event.isCanceled() || !(event.getEntity() instanceof AbstractClientPlayer p)) return;
         Blend b = update(p);
         boolean wall = !b.upright();
+        float ninja = NinjaRun.share(p);
         wallDrawn = wall ? p : null; // на стене поза рук бега тоже ставится (HandAnimation.arms), хотя поза движения — нет
         boolean moves = !wall && b.sit <= 0f && MoveAnim.begin(p);
         if (!wall && b.run <= 0f && b.sit <= 0f && !moves) return;
@@ -636,10 +637,10 @@ public final class BodyPose {
         } else if (b.sit > 0f) {
             ps.translate(0f, -SIT_DROP * smooth(b.sit), 0f);
         } else {
-            // Бег ниндзя: корпус наклонён вперёд по направлению тела.
+            // Бег ниндзя: корпус наклонён вперёд по направлению тела. Там, где позу ставит NinjaRun, наклон от скорости уже в ней.
             float bodyYaw = (float) Math.toRadians(p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * event.getPartialTick());
             Vector3f axis = new Vector3f((float) Math.cos(bodyYaw), 0, (float) Math.sin(bodyYaw));
-            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run * (1f - MoveAnim.weight(p)) * (1f - BijuPose.four(p)), axis));
+            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run * (1f - MoveAnim.weight(p)) * (1f - BijuPose.four(p)) * (1f - ninja), axis));
             if (moves) MoveAnim.turn(p, ps);
         }
     }
