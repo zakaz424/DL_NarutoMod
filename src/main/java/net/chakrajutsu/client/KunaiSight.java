@@ -1,7 +1,6 @@
 package net.chakrajutsu.client;
 
 import net.chakrajutsu.ChakraJutsuMod;
-import net.chakrajutsu.chakra.Access;
 import net.chakrajutsu.item.KunaiItem;
 import net.chakrajutsu.item.KunaiVolley;
 import net.chakrajutsu.item.ShurikenItem;
@@ -29,12 +28,8 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class KunaiSight {
-    /** Вид: 0 — кольцо, 1 — уголки, 2 — призрачные кунаи. Выбирает автор (картинка preview-0.9.1.6/kunai-crosshair.png). */
-    public static int style = 1;
     /** Только для снимков-сравнений: -1 — по игре, 0 — одиночный, 1 — пачка, 2 — сведение. */
     public static int forceMode = -1;
-    /** Доля разброса, которую охватывает рамка: у треугольного распределения броска (до 0.0172275·inaccuracy по каждой оси) за ней остаётся меньше 5%. */
-    private static final double TRIANGLE = 0.0172275, COVER = 0.82;
     private static final float TRANSITION_MS = 120f;
     private static final ResourceLocation IND_BACK = ResourceLocation.withDefaultNamespace("hud/crosshair_attack_indicator_background"),
             IND_PROGRESS = ResourceLocation.withDefaultNamespace("hud/crosshair_attack_indicator_progress"),
@@ -67,8 +62,7 @@ public final class KunaiSight {
 
     /** Разброс одиночного броска, градусы (радиус рамки). */
     public static double singleDegrees(float shuriken, float extra) {
-        double inacc = KunaiItem.THROW_SPREAD * Access.throwSpread(shuriken) + extra;
-        return Math.toDegrees(TRIANGLE * inacc) * COVER * Math.sqrt(2);
+        return KunaiItem.spreadDegrees(shuriken, extra);
     }
 
     @SubscribeEvent
@@ -112,7 +106,7 @@ public final class KunaiSight {
         shownW += (wantW - shownW) * dt; shownH += (wantH - shownH) * dt; shownX += (wantX - shownX) * dt; shownY += (wantY - shownY) * dt;
         if (Math.abs(shownX - cx) > g.guiWidth()) { shownX = wantX; shownY = wantY; }
         float alpha = locking ? 0.35f * Math.max(0f, Math.min(1f, shownW / 3f)) : 1f;
-        draw(g, cx, cy, shownX, shownY, Math.max(1.5f, shownW), Math.max(1.5f, shownH), dots, style, alpha, now);
+        draw(g, cx, cy, shownX, shownY, Math.max(1.5f, shownW), Math.max(1.5f, shownH), dots, alpha, now);
         indicator(g, mc, p, cx, cy);
         g.flush();
     }
@@ -137,37 +131,23 @@ public final class KunaiSight {
 
     /**
      * Рисует прицел: (cx, cy) — центр экрана (точка), (x, y) — центр рамки, w/h — полуоси рамки в точках интерфейса, dots — сколько бледных
-     * кунаев в пачке (0 — одиночный). Только HudStyle, без своих кругов. Можно снять на картинку без игры.
+     * кунаев в пачке (0 — одиночный). Можно снять на картинку без игры.
      */
-    static void draw(GuiGraphics g, float cx, float cy, float x, float y, float w, float h, int dots, int style, float alpha, long now) {
-        HudStyle.Ink ink = HudStyle.on(g);
-        float[] white = HudStyle.WHITE, chakra = HudStyle.rgb(HudStyle.CHAKRA_LIGHT);
+    static void draw(GuiGraphics g, float cx, float cy, float x, float y, float w, float h, int dots, float alpha, long now) {
         // Точка в центре: светлая с тёмной каймой — видна и на снегу, и ночью.
         g.fill((int) cx - 1, (int) cy - 1, (int) cx + 2, (int) cy + 2, argb(0.55f * alpha, 0x000000));
         g.fill((int) cx, (int) cy, (int) cx + 1, (int) cy + 1, argb(0.9f * alpha, 0xFFFFFF));
-        float ghost = 0.42f * alpha;
-        if (style == 0) { // кольцо (эллипс)
-            if (Math.abs(w - h) < 0.5f) HudStyle.ring(ink, x, y, w * 2f, white, ghost);
-            else ellipse(g, x, y, w, h, ghost);
-        } else if (style == 1) { // уголки
-            float l = Math.max(2f, Math.min(5f, Math.min(w, h) * 0.6f));
-            corner(g, x - w, y - h, l, 1, 1, ghost); corner(g, x + w, y - h, l, -1, 1, ghost);
-            corner(g, x - w, y + h, l, 1, -1, ghost); corner(g, x + w, y + h, l, -1, -1, ghost);
-        } else { // призрачные кунаи по краю
-            for (int i = 0; i < 4; i++) {
-                double a = Math.PI / 4 + i * Math.PI / 2;
-                ink.put(HudStyle.KUNAI, x + (float) Math.cos(a) * w, y + (float) Math.sin(a) * h, 7f, 7f, (float) (a + Math.PI / 2 + Math.PI), white, ghost);
-            }
-        }
+        // Уголки рамки (автор выбрал этот вид из трёх, 25.12).
+        float ghost = 0.42f * alpha, l = Math.max(2f, Math.min(5f, Math.min(w, h) * 0.6f));
+        corner(g, x - w, y - h, l, 1, 1, ghost); corner(g, x + w, y - h, l, -1, 1, ghost);
+        corner(g, x - w, y + h, l, 1, -1, ghost); corner(g, x + w, y + h, l, -1, -1, ghost);
         // Пачка: бледные точки по числу кунаев медленно плавают внутри рамки — места не обещают, только «столько и примерно здесь».
         for (int i = 0; i < dots; i++) {
             double ph = now / 1400.0 + i * 2.399, rr = i == 0 ? 0 : 0.35 + 0.45 * ((i * 0.618) % 1.0);
-            float dx = (float) (Math.cos(ph) * rr * w), dy = (float) (Math.sin(ph * 1.3) * rr * h);
-            if (style == 2) ink.put(HudStyle.KUNAI, x + dx, y + dy, 6f, 6f, (float) Math.PI * 1.25f, chakra, 0.45f * alpha);
-            else { int px = Math.round(x + dx), py = Math.round(y + dy); g.fill(px - 1, py - 1, px + 1, py + 1, argb(0.5f * alpha, 0xA8D8FF)); }
+            int px = Math.round(x + (float) (Math.cos(ph) * rr * w)), py = Math.round(y + (float) (Math.sin(ph * 1.3) * rr * h));
+            g.fill(px - 1, py - 1, px + 1, py + 1, argb(0.5f * alpha, 0xA8D8FF));
         }
     }
-
     private static void corner(GuiGraphics g, float x, float y, float l, int sx, int sy, float a) {
         int ix = Math.round(x), iy = Math.round(y), il = Math.round(l);
         int dark = argb(a * 0.6f, 0x000000), light = argb(a, 0xFFFFFF);
@@ -176,16 +156,6 @@ public final class KunaiSight {
         g.fill(ix - 1, Math.min(iy, iy + sy * il) - 1, ix + 1 + 1, Math.max(iy, iy + sy * il) + 1, dark);
         g.fill(Math.min(ix, ix + sx * il), iy, Math.max(ix, ix + sx * il) + 1, iy + 1, light);
         g.fill(ix, Math.min(iy, iy + sy * il), ix + 1, Math.max(iy, iy + sy * il) + 1, light);
-    }
-
-    private static void ellipse(GuiGraphics g, float x, float y, float w, float h, float a) {
-        int n = (int) Mth.clamp((w + h) * 1.2f, 16, 96);
-        for (int i = 0; i < n; i++) {
-            double t = i * Math.PI * 2 / n;
-            int px = Math.round(x + (float) Math.cos(t) * w), py = Math.round(y + (float) Math.sin(t) * h);
-            g.fill(px - 1, py - 1, px + 2, py + 2, argb(a * 0.35f, 0x000000));
-            g.fill(px, py, px + 1, py + 1, argb(a, 0xFFFFFF));
-        }
     }
 
     private static int argb(float a, int rgb) {

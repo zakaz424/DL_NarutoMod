@@ -27,6 +27,14 @@ public class KunaiItem extends Item {
     /** Скорость броска (блоков в тик) и разброс: быстро и почти точно в прицел. */
     public static final float THROW_SPEED = 3.2f;
     public static final float THROW_SPREAD = 0.3f;
+    /** Треугольный разброс ванильного shoot: до 0.0172275·inaccuracy по каждой оси; рамка охватывает COVER от края по обеим осям. */
+    private static final double TRIANGLE = 0.0172275, COVER = 0.82;
+
+    /** Радиус разброса одиночного броска в градусах — его рисует прицел (KunaiSight) и проверяет автотест (≥95% бросков внутри). extra — прибавка к inaccuracy (поток сюрикенов). */
+    public static double spreadDegrees(float shuriken, float extra) {
+        double inacc = THROW_SPREAD * net.chakrajutsu.chakra.Access.throwSpread(shuriken) + extra;
+        return Math.toDegrees(TRIANGLE * inacc) * COVER * Math.sqrt(2);
+    }
 
     /** Старый кунай Кирико в чьём-то инвентаре — сразу кунай со скином Кирико (KirikoMigration). */
     @Override
