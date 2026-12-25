@@ -489,8 +489,8 @@ public final class ShieldAura {
             if (oxFlat) { /* аурой ниже */ } else if (oxNature <= 0) for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, FirstPersonBody.drawing ? PICK_BODY : PICK, 0f);
             else if (s > 0f) for (int part = 0; part < BOX.length; part++) shape(vc, p.getId(), part, oxNature, t, 0.5f + 0.5f * s);
             // Покров тела даёт только Бык (хозяин 24.12). Остальную чакру показывает Птица (ChakraSpots), а разгон на чакре ног — комета, и без покрова.
-            if (!FirstPersonBody.drawing && (oxFlat || comet > 0f)) bodyAura(buffers.getBuffer(AURA), p, oxFlat ? Math.max(0, oxNature) : cometNature(p), oxFlat ? s : comet, !oxFlat, far, move, clock(p.getId()));
-            if (palm) palm(buffers.getBuffer(AURA), ps, m, p, whose, partialTick); // чакра в ладонях — перчатками вокруг кистей (LimbAura)
+            if (!FirstPersonBody.drawing && (oxFlat || comet > 0f)) bodyAura(LateAura.buffer(buffers, p), p, oxFlat ? Math.max(0, oxNature) : cometNature(p), oxFlat ? s : comet, !oxFlat, far, move, clock(p.getId()));
+            if (palm) palm(LateAura.buffer(buffers, p), ps, m, p, whose, partialTick); // чакра в ладонях — перчатками вокруг кистей (LimbAura)
             vc = buffers.getBuffer(TYPE);
             if (fist) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 3, i, t, LIMB_POWER, FIST, LIMB_FROM);
             if (legs) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 5, i, t, LIMB_POWER, LEGS, LIMB_FROM);

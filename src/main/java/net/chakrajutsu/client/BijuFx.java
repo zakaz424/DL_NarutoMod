@@ -101,7 +101,7 @@ public final class BijuFx {
             double t = ShieldAura.clock(whose.getId());
             // Сначала общий буфер, потом свой постоянный: наоборот первый успел бы закрыться.
             var solid = buffers.getBuffer(SOLID);
-            var glow = buffers.getBuffer(ShieldAura.AURA);
+            var glow = LateAura.buffer(buffers, p);
             if (FirstPersonBody.drawing) { // от первого лица — только на самом теле, иначе покров закроет весь экран
                 BijuShapes.own(solid, glow, body, stage, 1, t);
                 return;
