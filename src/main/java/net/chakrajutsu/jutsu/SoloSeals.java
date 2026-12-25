@@ -33,6 +33,7 @@ public final class SoloSeals {
         final long[] until = new long[HandSeal.values().length];
         final long[] ready = new long[HandSeal.values().length];
         boolean snakeExtra;
+        double ramX, ramZ;
         double oxX, oxY, oxZ;
     }
 
@@ -92,6 +93,7 @@ public final class SoloSeals {
         return switch (seal) {
             case TIGER -> true;
             case BOAR -> true;
+            case RAM -> true;
             // has+
             default -> false;
         };
@@ -129,6 +131,11 @@ public final class SoloSeals {
                 // Добегает до цели, а не сквозь неё.
                 yield (int) Math.round((first != null ? Math.max(0.5, best - 1.0) : dist) * 100);
             }
+            case RAM -> {
+                a.oxX = p.getX(); a.oxZ = p.getZ(); // где стоял (Баран и Бык не действуют вместе: у каждого свой откат, место — последнего)
+                a.ramX = p.getX(); a.ramZ = p.getZ();
+                yield 0;
+            }
             // apply+
             default -> -1;
         };
@@ -145,6 +152,13 @@ public final class SoloSeals {
 
     private static void tick(ServerPlayer p, Active a, long now) {
         if (now < a.until[HandSeal.TIGER.ordinal()] || now < a.until[HandSeal.BOAR.ordinal()]) p.resetFallDistance();
+        if (now < a.until[HandSeal.RAM.ordinal()]) {
+            if (Math.abs(p.getX() - a.ramX) > 0.15 || Math.abs(p.getZ() - a.ramZ) > 0.15) a.until[HandSeal.RAM.ordinal()] = 0; // пошёл — сбилось
+            else {
+                p.getData(ModAttachments.CHAKRA).regenSpirit(ServerConfig.soloRamRate() / 20f);
+                if (now % 5 == 0) net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.4, 0.4, 0.4, 0.01);
+            }
+        }
         // tick+
     }
 
@@ -156,6 +170,7 @@ public final class SoloSeals {
         if (src.getEntity() instanceof ServerPlayer hitter && hitter != event.getEntity()) onHit(hitter);
         if (!(event.getEntity() instanceof ServerPlayer p) || !ACTIVE.containsKey(p.getUUID())) return;
         Active a = ACTIVE.get(p.getUUID());
+        a.until[HandSeal.RAM.ordinal()] = 0; // удар сбивает набор Барана
         // hurt+
     }
 
