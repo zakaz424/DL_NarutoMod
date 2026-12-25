@@ -361,6 +361,11 @@ public final class ShieldAura {
 
     /** Покров на руке (перчатка, HandGlow): горит, только когда точка руки почти полна и ранг позволяет (Access.handShroud, хозяин 24.12). */
     static boolean handCharged(AbstractClientPlayer p) {
+        return HandJutsuFx.active(p) || gloved(p);
+    }
+
+    /** Перчатка чакры, без техник в руке. */
+    static boolean gloved(AbstractClientPlayer p) {
         // Кунай заряжен — светится он сам: перчатку поверх него не рисуем, слои не наслаиваются (хозяин 23.12, 0.9.0.7).
         return shroudLit(p) && ClientState.weaponGlow(p.getId()) == 0;
     }

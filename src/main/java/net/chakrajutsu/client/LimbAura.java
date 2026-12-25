@@ -92,7 +92,7 @@ final class LimbAura {
         double k = d.length();
         if (k < 1.0E-5 || end.lengthSquared() < 1.0E-6f) return;
         d.normalize();
-        light(vc, m, x, tip, half + .3, lit, .55 * (.5 + .5 * s));
+        light(vc, m, x, tip, half + .3, lit, .55 * (.5 + .5 * s), MID);
         Frame f = new Frame(end, d, k, 0, near ? new Vector3f(end).cross(0f, 1f, 0f) : null);
         aura(vc, f, nature, s, t, new Size(-1.7, 9.6 + hit * 4, 4.1, nature == WIND ? s : 0, near ? 2.2 : -2.7, 3.6, 0, true, hit), hit > .3 ? d : null);
         if (hit <= .3) return;
@@ -112,7 +112,7 @@ final class LimbAura {
     private static final int[][] SIDES = {{0, 1, 0, -1}, {1, 0, 0, 1}, {0, -1, 0, 1}, {-1, 0, 0, -1}};
 
     /** Свет чакры на коже: от пальцев к локтю слабеет. */
-    private static void light(VertexConsumer vc, Matrix4f m, double x, double tip, double half, int lit, double alpha) {
+    static void light(VertexConsumer vc, Matrix4f m, double x, double tip, double half, int lit, double alpha, int rgb) {
         double deep = 2.3;
         double[][] c = {{x - half, -deep}, {x + half, -deep}, {x + half, deep}, {x - half, deep}};
         Vector3f[] p = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};
@@ -124,11 +124,11 @@ final class LimbAura {
                 m.transformPosition((float) b[0] * PX, y0, (float) b[1] * PX, p[1]);
                 m.transformPosition((float) b[0] * PX, y1, (float) b[1] * PX, p[2]);
                 m.transformPosition((float) a[0] * PX, y1, (float) a[1] * PX, p[3]);
-                front(vc, p, m, (a[0] + b[0]) / 2 - x, 0, (a[1] + b[1]) / 2, argb(alpha * (1 - y / (double) lit), MID));
+                front(vc, p, m, (a[0] + b[0]) / 2 - x, 0, (a[1] + b[1]) / 2, argb(alpha * (1 - y / (double) lit), rgb));
             }
         }
         for (int i = 0; i < 4; i++) m.transformPosition((float) c[i][0] * PX, (float) (tip + .3) * PX, (float) c[i][1] * PX, p[i]);
-        front(vc, p, m, 0, 1, 0, argb(alpha, MID));
+        front(vc, p, m, 0, 1, 0, argb(alpha, rgb));
     }
 
     /** Грань с нормалью (nx, ny, nz) рисуется, только если смотрит на камеру. */

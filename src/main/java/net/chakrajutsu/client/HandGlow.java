@@ -17,7 +17,7 @@ import org.joml.Matrix4f;
 
 /**
  * Чакра в руке — перчатка из пикселей вокруг кисти (LimbAura, утверждена хозяином 23.12): форма и акцент — от стихии точки Обезьяны. На модели
- * её зовёт ShieldAura, на поднятых в печати руках — HandAnimation, на ванильной руке от первого лица — здесь.
+ * (Расенган и Чидори в руке сменяют её, HandJutsuFx) её зовёт ShieldAura, на поднятых в печати руках — HandAnimation, на ванильной руке от первого лица — здесь.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class HandGlow {
@@ -35,11 +35,13 @@ public final class HandGlow {
         Matrix4f m = new Matrix4f(ps.last().pose());
         double t = ShieldAura.clock(whose.getId());
         if (wrist == null) {
+            if (HandJutsuFx.draw(vc, m, x, 10, half, side, whose, near, t) || !ShieldAura.gloved(whose)) return;
             LimbAura.hand(vc, m, x, 10, half, 7, Math.max(0, v - 1), s, Mth.sin(hit * Mth.PI), near, t);
             return;
         }
         // Кисть — отдельная часть, крепится в запястье (SplitArms).
         m.translate(x / 16f, 6f / 16f, 0f).rotateZYX(side * wrist[2] * Mth.DEG_TO_RAD, side * wrist[1] * Mth.DEG_TO_RAD, wrist[0] * Mth.DEG_TO_RAD);
+        if (HandJutsuFx.draw(vc, m, 0, 4, half, side, whose, near, t) || !ShieldAura.gloved(whose)) return;
         LimbAura.hand(vc, m, 0, 4, half, 4, Math.max(0, v - 1), s, 0, near, t);
     }
 

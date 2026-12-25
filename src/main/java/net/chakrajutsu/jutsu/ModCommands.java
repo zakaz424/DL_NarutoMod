@@ -54,7 +54,11 @@ public final class ModCommands {
                 .then(Commands.literal("max").executes(ModCommands::devMax))
                 .then(Commands.literal("reset").executes(ModCommands::devReset))
                 .then(Commands.literal("sense").executes(ModCommands::devSense))
-                .then(Commands.literal("chakra").executes(ModCommands::devChakra)));
+                .then(Commands.literal("chakra").executes(ModCommands::devChakra))
+                .then(Commands.literal("jutsu")
+                        .then(Commands.literal("rasengan").executes(ctx -> devJutsu(ctx, net.chakrajutsu.network.HandJutsuPayload.RASENGAN)))
+                        .then(Commands.literal("chidori").executes(ctx -> devJutsu(ctx, net.chakrajutsu.network.HandJutsuPayload.CHIDORI)))
+                        .then(Commands.literal("off").executes(ctx -> devJutsu(ctx, net.chakrajutsu.network.HandJutsuPayload.NONE)))));
         d.register(Commands.literal("control").requires(s -> s.hasPermission(2))
                 .executes(ModCommands::showControl)
                 .then(Commands.literal("set")
@@ -276,6 +280,13 @@ public final class ModCommands {
     private static int devChakra(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         boolean on = DevChakra.toggle(ctx.getSource().getPlayerOrException());
         line(ctx.getSource(), on ? "Показ чакры: вкл" : "Показ чакры: выкл", ChatFormatting.GOLD);
+        return 1;
+    }
+
+    /** /dev jutsu: показать технику в руке без самой техники, только вид. */
+    private static int devJutsu(CommandContext<CommandSourceStack> ctx, int kind) throws CommandSyntaxException {
+        HandJutsu.dev(ctx.getSource().getPlayerOrException(), kind);
+        line(ctx.getSource(), kind == 0 ? "Техника в руке: выкл" : "Техника в руке: только вид, урона нет", ChatFormatting.GOLD);
         return 1;
     }
 
