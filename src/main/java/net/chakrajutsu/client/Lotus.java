@@ -14,7 +14,7 @@ import net.chakrajutsu.network.BodyStatePayload;
 
 /**
  * Медитация в позе лотоса. Печать концентрации сложена (ПКМ в колесе) + Shift — персонаж садится и сидит,
- * пока не нажата любая другая кнопка: движение, прыжок, Shift ещё раз, удар, использование, вливание.
+ * пока не нажата клавиша движения: шаг, прыжок или Shift ещё раз (0.9.1.6; прежде сбивали и удар, использование, вливание).
  * Печать при этом держится сама. Из обморока сесть в лотос можно сразу, по Shift. Сидя игрок «смотрит внутрь себя»:
  * проступают его ранги — словами, без чисел. Колесо печатей (V) работает и показывает ранги печатей.
  */
@@ -61,8 +61,9 @@ public final class Lotus {
             return;
         }
         ClientState.concentration = true;
-        boolean wheel = SealWheel.active();
-        if (!can || shiftPress || !wheel && (usePress || attackPress) || ClientSetup.CHAKRA_INFUSE.isDown() || ClientSetup.CHAKRA_TECHNIQUE.isDown()) leave(p);
+        // 0.9.1.6 (хозяин 25.12): встаёт только от клавиш движения — шаг, прыжок, присесть (Shift) — по их привязке. ЛКМ, ПКМ, колесо мыши,
+        // слоты, R, H, клики по меню вида куная и схеме тела медитацию не сбивают; урон и толчок прерывают по-прежнему (ClientEvents.onInterrupted).
+        if (!can || shiftPress) leave(p);
     }
 
     private static void leave(LocalPlayer p) {

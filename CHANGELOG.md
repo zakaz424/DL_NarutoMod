@@ -22,6 +22,10 @@
 - Shuriken stream loses accuracy: the first flies straight, each next one in a row wider; after a 0.6 s pause straight again.
 - Projectiles knock each other out of the air: kunai and shuriken against kunai, shuriken, arrows, bolts and tridents. Both fly apart, fall and can be picked up, and barely hurt after that. A charged kunai knocks a plain projectile away and flies on slightly off course with less charge; two charged both fall. Your own and your clan's projectiles pass each other. Switch and distance in the server config.
 - A shuriken hit breaks the seal chain the enemy is weaving: the unfinished chain falls apart, no chakra is spent; a ready technique and charged points stay. Not through a full block, not from your own or your clan; then 1.5 s of protection (config). Kunai do not break seals.
+- Over-the-shoulder view on its own key, F6 by default (it is no longer a step of F5); press again to return to the view you had. The aim there is a mark in the world where your eyes really look (block, creature or far away), so punches, building, throws, dashes and techniques go exactly into it; dimmed when a wall hides it from the camera. With a kunai the spread frame stands in the same point. Taijutsu keeps its crosshair.
+- Over-the-shoulder camera distance: a slider in the Screen settings, so the cloak tails stay out of the way.
+- Meditation ends only with movement keys (step, jump, crouch). Clicks, the mouse wheel, slots, R, H, the kunai look arrows and the body diagram no longer end it; a hit or a push still does.
+- Animator: dodges forward and sideways, back flip, dash down that turns feet-first just before the ground.
 
 ### Русский
 - Одиночные печати: ЛКМ по печати закрывает колесо сразу, в момент нажатия. Печать складывается сама и срабатывает при любой длине клика, держишь ли клавишу колеса или уже отпустил; колесо откроется снова только новым нажатием клавиши. На откате, без чакры и на Обезьяне колесо тоже закрывается, с понятным знаком.
@@ -43,6 +47,10 @@
 - Поток сюрикенов теряет точность: первый летит ровно, каждый следующий подряд шире; после паузы 0,6 с снова ровно.
 - Снаряды сбивают друг друга в воздухе: кунаи и сюрикены против кунаев, сюрикенов, стрел, болтов и трезубцев. Оба разлетаются, падают, их можно подобрать, ранят после этого едва-едва. Заряженный кунай отбрасывает простой снаряд и летит дальше, чуть сбитый с курса и с меньшим зарядом; два заряженных падают оба. Свои и соклановцев не сталкиваются. Выключатель и дальность в конфиге сервера.
 - Попадание сюрикена обрывает врагу складывание печатей: незаконченная цепочка рассыпается, чакра не тратится; готовая техника и заряженные точки целы. Не сквозь полный блок урона, не от своих и соклана; потом 1,5 с защиты (конфиг). Кунай печати не обрывает.
+- Вид из-за плеча на своей клавише, по умолчанию F6 (в круге F5 его больше нет); ещё раз — прежний вид. Прицел там — метка в мире, куда правда смотрят глаза (блок, существо или даль), поэтому удар, постройка, броски, рывки и техники идут точно в неё; если её закрывает стена от камеры — приглушена. С кунаем рамка разброса стоит в той же точке. У тайдзюцу прицел прежний.
+- Дальность камеры из-за плеча: ползунок в настройках «Экран», чтобы хвосты покрова не мешали.
+- Из медитации выводят только клавиши движения (шаг, прыжок, присесть). Клики, колесо мыши, слоты, R, H, стрелки вида куная и схема тела больше не выводят; удар и толчок — по-прежнему.
+- От аниматора: отскоки вперёд и вбок, сальто назад, рывок вниз с переворотом на ноги у самой земли.
 ## 0.9.1.5-alpha — the hang on entering a world fixed; kunai looks Minato, Asuma's knife and senbon / Исправлено зависание при входе в мир; виды куная Минато, нож Асумы и сенбоны
 
 _0.9.1.4 could hang on entering a world, please update. / 0.9.1.4 могла зависнуть при входе в мир, обновитесь._
