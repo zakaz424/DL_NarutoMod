@@ -174,7 +174,7 @@ public final class KunaiStance {
     static boolean shurikenLmb(Minecraft mc) {
         var p = mc.player;
         return p != null && mc.screen == null && !p.isUsingItem() && p.getMainHandItem().getItem() instanceof net.chakrajutsu.item.ShurikenItem
-                && Rhythm.handsFree() && !Rhythm.running() && !Rhythm.committed() && !SoloSeal.holding() && !SoloSeal.swallowing()
+                && Rhythm.handsFree() && !Rhythm.striking() && !Rhythm.committed() && !SoloSeal.holding() && !SoloSeal.swallowing()
                 && !ClientState.concentration && !p.isSpectator();
     }
     private static int before;
