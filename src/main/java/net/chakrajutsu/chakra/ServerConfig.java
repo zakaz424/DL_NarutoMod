@@ -218,6 +218,9 @@ public final class ServerConfig {
     }
     private static final ModConfigSpec.DoubleValue SOLO_GOD_COOLDOWN = BUILDER.comment("Single seals: share of the cooldown left at the Shinobi God level of the seal (lerps from 1 at the start).").defineInRange("godCooldown", 0.5, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue SOLO_TIGER_DISTANCE = BUILDER.comment("Single seal tiger: dash length, blocks.").defineInRange("tigerDistance", 6.0, 0.0, 32.0);
+    private static final ModConfigSpec.IntValue SOLO_TIGER_TICKS = BUILDER.comment("Single seal tiger: the dash takes this many ticks (fewer = faster over the same length).").defineInRange("tigerDashTicks", 4, 1, 40);
+    private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST = BUILDER.comment("Single seal tiger: after the dash the next jump or chakra dash is this much stronger (0.4 = +40%), no damage added.").defineInRange("tigerJumpBoost", 0.4, 0.0, 4.0);
+    private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST_SECONDS = BUILDER.comment("Single seal tiger: how long the stronger next jump waits, seconds.").defineInRange("tigerBoostSeconds", 5.0, 0.0, 60.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DISTANCE = BUILDER.comment("Single seal boar: ram length, blocks.").defineInRange("boarDistance", 4.0, 0.0, 32.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DAMAGE = BUILDER.comment("Single seal boar: damage to the first one rammed.").defineInRange("boarDamage", 4.0, 0.0, 100.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_KNOCK = BUILDER.comment("Single seal boar: knockback.").defineInRange("boarKnock", 1.2, 0.0, 10.0);
@@ -238,6 +241,9 @@ public final class ServerConfig {
     private static float d(ModConfigSpec.DoubleValue v, double def) { return SPEC.isLoaded() ? (float) (double) v.get() : (float) def; }
     public static float soloGodCooldown() { return d(SOLO_GOD_COOLDOWN, 0.5); }
     public static float soloTigerDistance() { return d(SOLO_TIGER_DISTANCE, 6); }
+    public static int soloTigerTicks() { return SPEC.isLoaded() ? SOLO_TIGER_TICKS.get() : 4; }
+    public static float soloTigerBoost() { return d(SOLO_TIGER_BOOST, 0.4); }
+    public static float soloTigerBoostSeconds() { return d(SOLO_TIGER_BOOST_SECONDS, 5); }
     public static float soloBoarDistance() { return d(SOLO_BOAR_DISTANCE, 4); }
     public static float soloBoarDamage() { return d(SOLO_BOAR_DAMAGE, 4); }
     public static float soloBoarKnock() { return d(SOLO_BOAR_KNOCK, 1.2); }

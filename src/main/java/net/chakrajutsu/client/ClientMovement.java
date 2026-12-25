@@ -1268,6 +1268,7 @@ public final class ClientMovement {
     }
 
     private static void fly(LocalPlayer p, Vec3 d, double distance, int ticks, boolean sameTick) {
+        distance *= SoloSkills.takeTigerBoost(); // после рывка Тигра первый рывок на чакре дальше и быстрее
         if (d.y >= net.chakrajutsu.chakra.Ledge.RISING) clearCorner(p);
         cruiseLeast = 0;
         d = alongWall(p, underRoof(p, d, distance, ticks));
@@ -2853,6 +2854,8 @@ public final class ClientMovement {
         }
         if (!up && !dash || legs < Limbs.BOOST_MIN || !up && KunaiStance.guards(p)) { // в стойке с кунаем Ctrl+прыжок — обычный прыжок
             Rhythm.stop();
+            double k = SoloSkills.takeTigerBoost(); // после рывка Тигра обычный прыжок сильнее
+            if (k > 1.0) p.setDeltaMovement(p.getDeltaMovement().scale(k));
             return;
         }
         if (up) {
