@@ -558,8 +558,9 @@ public final class ShieldAura {
                 float[] all = q != null ? q : new float[ChakraSpots.SEALS];
                 int[] nat = DojutsuSight.natures(ClientState.shroud(whose.getId()));
                 Vector3f camUp = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
-                DojutsuSight.draw(buffers.getBuffer(SPOTS), parts, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), false);
-                if (walls) DojutsuSight.draw(buffers.getBuffer(SPOTS_WALL), parts, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), true);
+                boolean filling = (ClientState.body(whose.getId()) & BodyStatePayload.FILLING) != 0;
+                DojutsuSight.draw(buffers.getBuffer(SPOTS), parts, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), false, filling);
+                if (walls) DojutsuSight.draw(buffers.getBuffer(SPOTS_WALL), parts, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), true, filling);
                 return;
             }
             if (q == null) return;

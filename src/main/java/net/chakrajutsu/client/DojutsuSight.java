@@ -72,6 +72,12 @@ final class DojutsuSight {
      * far — далеко (точки 1×1 пропадают); wall — слой сквозь стены.
      */
     static void draw(VertexConsumer vc, Matrix4f[] parts, float[] q, int[] nat, Vector3f cameraUp, double bright, int look, boolean far, double t, boolean wall) {
+        draw(vc, parts, q, nat, cameraUp, bright, look, far, t, wall, false);
+    }
+
+    /** feeding — копит прямо сейчас: Бьякуган видит сгустки, бегущие по каналам от солнечного сплетения, Шаринган — пиксели, летящие к заряжаемым точкам. */
+    static void draw(VertexConsumer vc, Matrix4f[] parts, float[] q, int[] nat, Vector3f cameraUp, double bright, int look, boolean far, double t, boolean wall,
+                     boolean feeding) {
         mid = parts[1].transformPosition(new Vector3f(0, 6 / 16f, 0));
         dist = mid.length();
         if (dist < .3f || look == BIRD) return;
@@ -100,10 +106,30 @@ final class DojutsuSight {
                 put(i, h > .05 ? .3 + .7 * h : .22, h > .05 ? mix(mix(hue[2], hue[1], h), hue[0], h < 1 ? 0 : .5 * pulse) : hue[2]);
             }
             for (int s = 0; s < q.length; s++) if (q[s] >= .05f) for (float[] g : AT[s]) point(parts, g, s, q[s], HUE[Math.min(HUE.length - 1, nat[s])], pulse, false, many, far);
+            if (feeding && !far) for (int s = 0; s < q.length; s++) if (q[s] >= .05f && q[s] < .99f) for (float[] g : AT[s]) { // пиксели слетаются к точке
+                double[] c = proj(parts, g);
+                if (c == null) continue;
+                int[] h = HUE[Math.min(HUE.length - 1, nat[s])];
+                for (int k = 0; k < 3; k++) {
+                    double ph = (t * 1.6 + k / 3.0 + s * .37) % 1, ang = 6.283 * hash(s, k, floor(t * 1.6 + k / 3.0 + s * .37)), rr = 7 * (1 - ph);
+                    put(floor(c[0] + Math.cos(ang) * rr), floor(c[1] + Math.sin(ang) * rr), .35 + .55 * ph, h[1]);
+                }
+            }
         } else {
             for (int i = 0; i < W * H; i++) if (body[i] != 0) put(i, .74, 0x0A1020);
             int dim = mix(DEEP, 0x0A1430, .35);
             for (float[][] b : TREE) for (int i = 0; i + 1 < b.length; i++) line(proj(parts, b[i]), proj(parts, b[i + 1]), .62, dim);
+            if (feeding) for (int n = 0; n < TREE.length; n++) { // сгустки бегут по каналу от сплетения
+                float[][] b = TREE[n];
+                double ph = (t * 1.2 + n * .23) % 1 * (b.length - 1);
+                int seg = Math.min(b.length - 2, (int) ph);
+                double[] a0 = proj(parts, b[seg]), a1 = proj(parts, b[seg + 1]);
+                if (a0 == null || a1 == null) continue;
+                double k = ph - seg;
+                int x = floor(lerp(k, a0[0], a1[0])), y = floor(lerp(k, a0[1], a1[1]));
+                put(x, y, .95, HOT);
+                put(x + 1, y, .55, MID); put(x - 1, y, .55, MID); put(x, y + 1, .55, MID); put(x, y - 1, .55, MID);
+            }
             for (int s = 0; s < q.length; s++) for (float[] g : AT[s]) point(parts, g, s, q[s], HUE[0], pulse, true, many, far);
         }
         float near = Math.max(.3f, 1 - .75f / dist);

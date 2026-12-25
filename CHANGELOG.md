@@ -4,11 +4,24 @@
 
 **EN**
 - Chakra sense reaches further with skill in sensing, without the Hare too: 16 blocks for a beginner (as before), then 18 for Genin, 21 Chunin, 24 Jonin, 28 Sannin and 32 for a God of Shinobi, growing smoothly between ranks. The Hare still widens it up to 64. With the Bird, a God sees chakra twice as far, and mobs behind walls up to 16 blocks instead of 8. Server config: senseBaseLeast, senseBaseMost.
+- The Sharingan and the Byakugan light up by themselves while the Bird point holds chakra, and fade out smoothly when it runs dry. The outside look fades with them.
+- Byakugan in first person: the world turns black and white in a circle spreading from the centre over a third of a second. Other bodies are dark, with the channels and every point inside, empty ones too. From afar only the channels and the glow of full points show. Client config: dojutsuView, dojutsuViewStrength.
+- Sharingan: the world stays unfiltered; another body shows its outline and its seal points in their element's colour. Empty points and channels are not shown.
+- Eyes enlarge the Bird point: Sharingan with 1, 2 and 3 tomoe ×1.2, ×1.35 and ×1.5, Byakugan ×2. Server config.
+- Elements: an attack with the element that beats the defence's element goes past 30% of that defence (fire > wind > lightning > earth > water > fire). For example a water kunai against a fire Dog shield, or lightning against an earth Ox shroud. Works for charged weapons, the hand and techniques. The reverse, the same element and plain chakra are unchanged. Server config elementPierce.
+- Techniques cost ×1.3 chakra, shrouds (Ox, hand) and weapon charging ×1.5. A beginner can still cast every technique. Server config: jutsuCostMult, shroudCostMult, weaponCostMult.
+- For development: /dev sense (on/off) draws thin spheres for your sense range and the through-walls boundary, and above players and mobs how far their chakra is seen by you in view and through walls, how far they are and whether you see it now.
 
 **RU**
 - Чутьё чакры растёт с искусством сенсорики и без Зайца: у новичка 16 блоков (как было), у Генина 18, Чунина 21, Джонина 24, Санина 28, у Бога шиноби 32, между рангами плавно. Заяц по-прежнему раздвигает его до 64. С Птицей Бог видит чакру вдвое дальше, а мобов за стенами — до 16 блоков вместо 8. Серверный конфиг: senseBaseLeast, senseBaseMost.
+- Шаринган и Бьякуган загораются сами, когда в точке Птицы есть чакра, и плавно гаснут, когда она кончилась. Вид снаружи гаснет вместе с ними.
+- Бьякуган от первого лица: мир становится чёрно-белым, круг расходится от центра за треть секунды. Чужие тела тёмные, внутри видны каналы и все точки, даже пустые. Вдали видны только каналы и свечение полных точек. Настройки клиента: dojutsuView, dojutsuViewStrength.
+- Шаринган: мир без фильтра, у чужого тела контур и точки печатей цвета их стихии. Пустые точки и каналы не видны.
+- Глаза увеличивают точку Птицы: Шаринган с 1, 2 и 3 томоэ — ×1,2, ×1,35 и ×1,5, Бьякуган — ×2. Серверный конфиг.
+- Стихии: атака стихией, которая сильнее стихии защиты, проходит мимо 30% этой защиты (огонь > ветер > молния > земля > вода > огонь). Например, водный кунай против огненного щита Собаки или молния против земляного покрова Быка. Работает для заряженного оружия, руки и техник. Обратный случай, одинаковые стихии и обычная чакра — как раньше. Серверный конфиг elementPierce.
+- Техники стоят ×1,3 чакры, покровы (Бык, рука) и зарядка оружия ×1,5. Каждую технику новичок по-прежнему может выпустить. Серверный конфиг: jutsuCostMult, shroudCostMult, weaponCostMult.
+- Для разработки: /dev sense (вкл/выкл) показывает тонкими сферами твоё чутьё и границу «сквозь стены», а над игроками и мобами — с какого расстояния их чакру видно тебе на виду и сквозь стену, сколько до них и видно ли сейчас.
 ## 0.9.0.16-alpha
-
 **EN**
 - The Tiger is for movement only now: it no longer adds to melee damage, alone or together with other seals (it used to give up to +20%), and a strike no longer spends leg chakra on that bonus. Dashes, R in the air and full speed at once are unchanged. The Boar's piercing strike, the hand shroud and the strike from a leap work as before. The Tiger description in the guide no longer promises a stronger strike.
 - Chakra seen through walls with the Bird is easier to see: 0.40 of the drawing instead of 0.25 (0.9.0.14 halved it twice). Players and mobs alike. Chakra in plain view stays as it was. Client config spotWallAlpha.
