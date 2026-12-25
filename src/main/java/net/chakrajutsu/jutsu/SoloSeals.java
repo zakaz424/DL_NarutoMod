@@ -103,6 +103,7 @@ public final class SoloSeals {
             case BIRD -> true;
             case HARE -> true;
             case RAT -> true;
+            case DRAGON -> true;
             // has+
             default -> false;
         };
@@ -174,6 +175,7 @@ public final class SoloSeals {
                 p.setSilent(true); // шагов не слышно ни игрокам, ни мобам
                 yield 0;
             }
+            case DRAGON -> 0;
             // apply+
             default -> -1;
         };
@@ -261,6 +263,7 @@ public final class SoloSeals {
     /** Применена техника: кончается то, что действует «до первой техники». */
     public static void onTechnique(ServerPlayer p) {
         end(p, HandSeal.RAT); // применил технику — Крыса спала
+        end(p, HandSeal.DRAGON); // идеальный контроль Дракона — на одну технику
         // tech+
     }
 

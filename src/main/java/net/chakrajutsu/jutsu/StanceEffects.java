@@ -125,7 +125,9 @@ public final class StanceEffects {
             else if (!st.charging) v -= Stance.idleLeak(cap, chakra.control()); // в покое — только слабая утечка
             st.points[s.ordinal()] = Math.max(0f, Math.min(cap, v));
         }
-        chakra.controlBonus(DRAGON_CONTROL * Stance.power(st, chakra, stance, HandSeal.DRAGON));
+        // Одиночный Дракон (ЛКМ): идеальный контроль до первой техники. Это только controlNow: скорость впуска, урон и цена от контроля;
+        // открытие техник по рангу, предел вливания (Overfill, от control) и ползунок (у клиента — от control) не растут.
+        chakra.controlBonus(SoloSeals.on(p, HandSeal.DRAGON) ? 1f : DRAGON_CONTROL * Stance.power(st, chakra, stance, HandSeal.DRAGON));
 
         // Бык: удары не отбрасывают; сердца — только из его заряда и не поверх золотого яблока (его часть считаем отдельно).
         float ox = Stance.power(st, chakra, stance, HandSeal.OX);
