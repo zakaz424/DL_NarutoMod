@@ -44,11 +44,17 @@ def main() -> None:
     if not changelog:
         sys.exit(f"{notes} is empty")
 
+    # The first line of the notes ("# ...") may carry a release name; its English half goes into the file title.
+    title = changelog.splitlines()[0].lstrip("# ").split(" / ")[0].strip()
+    prefix = f"{MOD_NAME} {version}"
+    if not title.startswith(prefix) or len(title) > 80:
+        title = prefix
+
     targets = [minecraft, "NeoForge", "Java 21", "Client", "Server"]
     metadata = {
         "changelog": changelog,
         "changelogType": "markdown",
-        "displayName": f"{MOD_NAME} {version}",
+        "displayName": title,
         "gameVersionNames": targets,
         "releaseType": "alpha" if "alpha" in version else "beta" if "beta" in version else "release",
     }
