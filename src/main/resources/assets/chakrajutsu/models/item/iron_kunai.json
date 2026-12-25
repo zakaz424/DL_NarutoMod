@@ -8,6 +8,7 @@
   "overrides": [
     { "predicate": { "chakrajutsu:dyed": 1 }, "model": "chakrajutsu:item/iron_kunai_dyed" },
     { "predicate": { "chakrajutsu:skin": 1 }, "model": "chakrajutsu:item/kunai_skin_kiriko" },
-    { "predicate": { "chakrajutsu:skin": 2 }, "model": "chakrajutsu:item/kunai_skin_minato" }
+    { "predicate": { "chakrajutsu:skin": 2 }, "model": "chakrajutsu:item/kunai_skin_minato" },
+    { "predicate": { "chakrajutsu:skin": 3 }, "model": "chakrajutsu:item/kunai_skin_asuma" }
   ]
 }
