@@ -1,9 +1,9 @@
 {
   "parent": "minecraft:recipes/root",
   "criteria": {
-    "has_iron": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [{ "items": "#c:ingots/iron" }] } },
+    "has_steel": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [{ "items": "chakrajutsu:chakra_steel_ingot" }] } },
     "has_the_recipe": { "trigger": "minecraft:recipe_unlocked", "conditions": { "recipe": "chakrajutsu:kunai" } }
   },
-  "requirements": [["has_the_recipe", "has_iron"]],
+  "requirements": [["has_the_recipe", "has_steel"]],
   "rewards": { "recipes": ["chakrajutsu:kunai"] }
 }

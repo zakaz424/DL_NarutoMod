@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_scrap": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [{ "items": "minecraft:netherite_scrap" }] } },
+    "has_the_recipe": { "trigger": "minecraft:recipe_unlocked", "conditions": { "recipe": "chakrajutsu:chakra_steel_ingot" } }
+  },
+  "requirements": [["has_the_recipe", "has_scrap"]],
+  "rewards": { "recipes": ["chakrajutsu:chakra_steel_ingot"] }
+}

@@ -38,6 +38,13 @@ public final class ModItems {
     /** Кунай Кирико: тот же кунай, другие имя и вид. */
     public static final DeferredItem<KunaiItem> KIRIKO_KUNAI = ITEMS.register("kiriko_kunai", () -> new KunaiItem(new Item.Properties()));
 
+    /** Железные кунай и сюрикен (0.9.1.4): умеют всё, кроме чакры — железо её не держит (хозяин 25.12). */
+    public static final DeferredItem<KunaiItem> IRON_KUNAI = ITEMS.register("iron_kunai", () -> new KunaiItem(new Item.Properties()));
+    public static final DeferredItem<ShurikenItem> IRON_SHURIKEN = ITEMS.register("iron_shuriken", () -> new ShurikenItem(new Item.Properties()));
+    /** Чакросталь: незеритовый лом, сплавленный с железом — кунаи и сюрикены; кованая — для особых мечей. */
+    public static final DeferredItem<ChakraSteel> CHAKRA_STEEL_INGOT = ITEMS.register("chakra_steel_ingot", () -> new ChakraSteel(new Item.Properties()));
+    public static final DeferredItem<ChakraSteel> FORGED_CHAKRA_STEEL_INGOT = ITEMS.register("forged_chakra_steel_ingot", () -> new ChakraSteel(new Item.Properties().fireResistant()));
+
     /** Сюрикен: бросок веером, легче и быстрее куная (0.9.1). */
     public static final DeferredItem<ShurikenItem> SHURIKEN = ITEMS.register("shuriken", () -> new ShurikenItem(new Item.Properties()));
 
@@ -59,6 +66,10 @@ public final class ModItems {
                 output.accept(KUNAI.get());
                 output.accept(KIRIKO_KUNAI.get());
                 output.accept(SHURIKEN.get());
+                output.accept(IRON_KUNAI.get());
+                output.accept(IRON_SHURIKEN.get());
+                output.accept(CHAKRA_STEEL_INGOT.get());
+                output.accept(FORGED_CHAKRA_STEEL_INGOT.get());
                 output.accept(KATANA.get());
                 output.accept(NETHERITE_KATANA.get());
                 output.accept(LEG_WEIGHTS.get());

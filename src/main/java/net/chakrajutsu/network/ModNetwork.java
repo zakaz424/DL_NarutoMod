@@ -240,6 +240,8 @@ public final class ModNetwork {
         registrar.playToClient(DevChakraPayload.TYPE, DevChakraPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.DevChakraHud.set(payload.lines()));
         });
+        registrar.playToClient(CloneCountPayload.TYPE, CloneCountPayload.STREAM_CODEC, (payload, ctx) ->
+                ctx.enqueueWork(() -> net.chakrajutsu.client.CloneIcons.on(payload)));
         registrar.playToClient(InfuseMarkPayload.TYPE, InfuseMarkPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.onInfuseMark(payload.kind()));
         });

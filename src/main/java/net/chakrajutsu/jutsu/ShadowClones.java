@@ -94,10 +94,13 @@ public final class ShadowClones {
         float each = locked(p);
         int cap = cap(p);
         int before = count(was, each, cap), after = count(now, each, cap);
-        if (after > before) {
+        if (after > before)
             p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.NOTE_BLOCK_HAT.value(), SoundSource.PLAYERS, 0.5f, 1.2f + 0.08f * after);
-            p.displayClientMessage(Component.translatable("msg.chakrajutsu.shadow_clone_count", after, Math.round(each)), true);
-        }
+        // Значки над прицелом без цифр (0.9.1.4): силуэт на каждого набранного клона, следующий наполняется.
+        float nextWas = after >= cap ? 1f : (was - before * each) / each, nextNow = after >= cap ? 1f : (now - after * each) / each;
+        if (after != before || (int) (nextNow * 12) != (int) (nextWas * 12) || was <= 0f)
+            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new net.chakrajutsu.network.CloneCountPayload(after, cap,
+                    Mth.clamp(nextNow, 0f, 1f), Mth.clamp(each / (EACH * 2f), 0f, 1f)));
     }
 
     /** Приказ отдельному клону (окно клонов — потом; сейчас — тесты). */

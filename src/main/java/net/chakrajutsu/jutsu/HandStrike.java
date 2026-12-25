@@ -97,6 +97,8 @@ public final class HandStrike {
     /** Заряженного оружия больше нет в руках: чакра рассеивается в воздух. */
     static void checkWeapon(ServerPlayer p, CastState st) {
         if (st.weaponStack.isEmpty() && st.weapon <= 0f) return;
+        // Железо и ванильное оружие чакру не держат (0.9.1.4): заряд, оставшийся со старой версии, просто пропадает.
+        if (!st.weaponStack.isEmpty() && !net.chakrajutsu.item.ChakraSteel.takes(st.weaponStack)) st.weapon = 0f;
         if (!st.weaponStack.isEmpty() && (st.weaponStack == p.getMainHandItem() || st.weaponStack == p.getOffhandItem())) return;
         if (st.weapon >= MIN) {
             net.chakrajutsu.effect.ModParticles.scatter(p.serverLevel(), p.getX(), p.getY() + 0.9, p.getZ(), 6 + (int) st.weapon / 3, 0.2);
@@ -165,9 +167,8 @@ public final class HandStrike {
 
     /** Этим ли оружием пущен снаряд. */
     private static boolean from(ItemStack weapon, AbstractArrow shot) {
-        if (shot instanceof ThrownKunai) return weapon.getItem() instanceof KunaiItem;
-        if (shot instanceof ThrownTrident) return weapon.getItem() instanceof TridentItem;
-        return weapon.getItem() instanceof ProjectileWeaponItem;
+        // Ванильный лук, арбалет и трезубец чакру больше не несут (хозяин 25.12) — только кунай и сюрикен из чакростали.
+        return shot instanceof ThrownKunai && net.chakrajutsu.item.ChakraSteel.takes(weapon);
     }
 
     /** Бросил или выстрелил: вся чакра оружия уходит в снаряд. Залп арбалета — в первую стрелу. */

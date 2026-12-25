@@ -1,5 +1,12 @@
 {
-  "config.chakrajutsu.yang_regen_seal": "Восстановление ян от Лошади",
+  "hint.chakrajutsu.scheme_guide": "ЛКМ: точки и печати",
+  "tooltip.chakrajutsu.takes_chakra": "Принимает чакру и стихию",
+  "tooltip.chakrajutsu.no_chakra": "Железо не держит чакру",
+  "tooltip.chakrajutsu.chakra_steel": "Незеритовый лом, сплавленный с железом: кунаи и сюрикены, принимающие чакру",
+  "tooltip.chakrajutsu.forged_chakra_steel": "Для особых мечей: незеритовая катана на столе кузнеца",
+  "msg.chakrajutsu.weapon_iron": "Железо не держит чакру",
+  "msg.chakrajutsu.weapon_vanilla": "Это оружие не держит чакру",
+    "config.chakrajutsu.yang_regen_seal": "Восстановление ян от Лошади",
   "config.chakrajutsu.yang_regen_seal_cost": "Лошадь: расход заряда за тик",
   "config.chakrajutsu.first_person_body": "Своё тело от первого лица",
   "config.chakrajutsu.quake_min_fall": "Приземление с Быком: волна с такой высоты",

@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.9.1.4-alpha — chakra steel, iron weapons without chakra, clone icons, the guide by LMB / Чакросталь, железо без чакры, значки клонов, справка по ЛКМ
+
+_The fourth 0.9.1 build. / Четвёртая сборка 0.9.1._
+
+### English
+- Chakra steel. Only the mod's chakra steel weapons take chakra and elements now: the kunai, kiriko kunai, shuriken (chakra steel) and the netherite katana (forged chakra steel). The list is the item tag chakrajutsu:chakra_weapons, so other mods' weapons can be added to it.
+  - Chakra steel ingot: 1 netherite scrap + 8 iron ingots = 8 ingots. Kunai: an ingot over a stick (one per ingot: a kunai does not stack). Shuriken: one ingot = 8.
+  - Forged chakra steel ingot: a netherite ingot + 4 chakra steel ingots. The netherite katana is now made from the iron katana with it at the smithing table (instead of a netherite ingot).
+  - Iron kunai and iron shuriken: the old iron recipes. They do everything a kunai does (stance, throw, fan, volley, ricochet, parrying, dash to a stuck kunai at normal range, taijutsu, the course and walls) but take no chakra. The katana is now the iron katana and takes no chakra either.
+  - Vanilla weapons no longer take chakra (owner's decision): swords, axes, mace, trident, bow, crossbow. Arrows and tridents no longer carry chakra or elements. RMB on Monkey with such a weapon shows a short hint "Iron does not hold chakra" / "This weapon does not hold chakra".
+  - Old worlds: your kunai and shuriken became chakra steel and lose nothing. A charge left in an iron or vanilla weapon is simply gone, without errors.
+  - The tooltip of every weapon of the mod says whether it takes chakra.
+- Shadow clone: instead of the line with numbers, small silhouettes above the crosshair: one for each clone gathered, the next one fills while you infuse; the bigger the portion per clone, the taller they are.
+- Meditation: the seal and point guide no longer opens by itself. LMB on the body scheme at the bottom of the screen opens and closes it; on hover the scheme is framed and a hint shows. The click does not hit, does not end the meditation and does not reach the world. The cursor is free in meditation while the guide setting is on; with it off the scheme is not clickable. With the HUD hidden there is no scheme to click.
+- Katanas and scrolls: a 16×16 icon in the inventory, hotbar and HUD, the 32×32 picture in the hand, on the ground and in a frame (separate transforms), so the icons no longer ripple. The katana's curve is fixed in the drawing: the convex edge leads the strike. The chakra glow follows the blade with the new model.
+- Pictures of the iron kunai, iron shuriken and both ingots are final; the new katana and scroll pictures are preliminary (not yet approved).
+
+### Русский
+- Чакросталь. Чакру и стихию теперь принимает только оружие мода из чакростали: кунай, кунай Кирико, сюрикен (чакросталь) и незеритовая катана (кованая чакросталь). Список — тег предметов chakrajutsu:chakra_weapons, в него можно добавить оружие других модов.
+  - Слиток чакростали: 1 незеритовый лом + 8 железных слитков = 8 слитков. Кунай: слиток над палкой (один на слиток: кунаи не складываются в стопку). Сюрикен: из слитка 8 штук.
+  - Слиток кованой чакростали: незеритовый слиток + 4 слитка чакростали. Незеритовая катана теперь делается из железной на столе кузнеца с ним (вместо незеритового слитка).
+  - Железные кунай и сюрикен — по старым железным рецептам. Умеют всё, что кунай (стойка, бросок, веер, залп, рикошет, отбивание, рывок к воткнутому на обычную дальность, тайдзюцу, трасса и стены), но чакру не принимают. Катана теперь железная и чакру тоже не принимает.
+  - Ванильное оружие больше не заряжается (решение автора): мечи, топоры, булава, трезубец, лук, арбалет. Стрелы и трезубец больше не несут чакру и стихию. ПКМ на Обезьяне с таким оружием — короткая подсказка «Железо не держит чакру» / «Это оружие не держит чакру».
+  - Старые миры: твои кунаи и сюрикены стали чакростальными, ничего не теряют. Заряд, оставшийся в железном или ванильном оружии, просто пропадает, без ошибок.
+  - В подсказке на каждом оружии мода написано, принимает ли оно чакру.
+- Теневой клон: вместо строки с цифрами — маленькие силуэты над прицелом: по одному на каждого набранного клона, следующий наполняется по мере впуска; чем больше чакры на клона, тем они выше.
+- Медитация: справка по печатям и точкам больше не открывается сама. Её открывает и закрывает ЛКМ по схеме тела внизу экрана; при наведении схема в рамке и рядом подсказка. Клик не бьёт, не прерывает медитацию и не доходит до мира. Курсор в медитации свободен, пока включена настройка справки; выключена — схема не нажимается. Со скрытым HUD схемы нет, нажимать нечего.
+- Катаны и свитки: в инвентаре, хотбаре и на HUD своя картинка 16×16, в руке, на земле и в рамке — 32×32 (раздельные модели), значки больше не рябят. Изгиб катаны исправлен в рисунке: выпуклая режущая сторона идёт в удар первой. Покров чакры идёт по клинку и с новой моделью.
+- Картинки железных куная и сюрикена и обоих слитков окончательные; новые картинки катан и свитков предварительные (ещё не утверждены).
+
+### Что проверить
+- Крафт: слиток чакростали, кунай и сюрикен из него, кованая чакросталь, незеритовая катана на столе кузнеца; железные кунай и сюрикен.
+- ПКМ на Обезьяне с железным кунаем, железной катаной, ванильным мечом и луком — подсказка, заряда нет; с кунаем из чакростали — как раньше.
+- Старый мир: кунаи и сюрикены на месте и заряжаются.
+- Впуск теневого клона: силуэты над прицелом.
+- Медитация: ЛКМ по схеме тела — справка открывается и закрывается, медитация не прерывается.
+- Катаны и свитки в инвентаре и в руке.
+- Не проверено в живой игре: вис с катаной, рывок и вис в покрове Курамы.
 ## 0.9.1.3-alpha — leg weights drop, kunai fan, the Cross seal and the new shadow clone, katanas / Сброс гирь, веер кунаев, печать Креста и новый теневой клон, катаны
 
 _The third 0.9.1 build. / Третья сборка 0.9.1._

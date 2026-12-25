@@ -81,4 +81,10 @@ public class KunaiItem extends Item {
             player.getData(ModAttachments.CAST).parryRest = level.getGameTime() + PARRY_REST;
         }
     }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
+        super.appendHoverText(stack, context, lines, flag);
+        ChakraSteel.tooltip(stack, lines);
+    }
 }

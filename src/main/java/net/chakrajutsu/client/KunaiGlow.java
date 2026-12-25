@@ -92,7 +92,7 @@ public final class KunaiGlow {
                 com.mojang.blaze3d.vertex.VertexConsumer vc = Minecraft.getInstance().renderBuffers().bufferSource().getBuffer(ShieldAura.AURA);
                 if (id == 0 && strength < THIN) vc = new Faint(vc, strength / THIN); // брошенный тает до конца, а не гаснет разом
                 LimbAura.kunai(vc, m, KunaiGlowPack.nature(glow),
-                        Math.max(THIN, strength), KunaiGlowPack.blade(glow), flies, steel(originalModel.getParticleIcon()), ShieldAura.clock(id));
+                        Math.max(THIN, strength), KunaiGlowPack.blade(glow), flies, steel(plain.getParticleIcon()) /* separate_transforms: маска с картинки в руке, не со значка */, ShieldAura.clock(id));
             }
             return plain;
         }

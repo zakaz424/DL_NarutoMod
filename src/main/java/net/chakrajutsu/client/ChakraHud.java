@@ -60,6 +60,7 @@ public final class ChakraHud {
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("shift_hint"), ShiftHint::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("jump_ghost"), JumpGhost::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("portion"), Portion::render);
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("clone_icons"), CloneIcons::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("duel"), Duel::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("eyes_hint"), EnemyGlow::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ChakraJutsuMod.id("chakra"), ChakraHud::render);
@@ -69,8 +70,21 @@ public final class ChakraHud {
         event.registerAboveAll(ChakraJutsuMod.id("nature_wheel"), NatureWheel::render);
     }
 
+    /** Где схема тела на экране в этом кадре (в медитации ЛКМ по ней открывает справку, Lotus). */
+    static boolean schemeOn;
+    static int schemeX, schemeY, schemeW, schemeH;
+
+    private static void scheme(int x, int y, int w, int h) {
+        schemeOn = true;
+        schemeX = x;
+        schemeY = y;
+        schemeW = w;
+        schemeH = h;
+    }
+
     private static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
+        schemeOn = false;
         if (ClientState.hudOff || mc.options.hideGui || mc.player == null || mc.player.isSpectator()) return;
         int w = g.guiWidth(), h = g.guiHeight();
 
@@ -124,6 +138,7 @@ public final class ChakraHud {
 
         if (old) {
             drawFigure(g, x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, shownLegs, shownTorso, shownArms, shownEyes, QuickFlicker.warning(now));
+            scheme(x + SIZE + GAP + 1, y + SIZE - FIG_H - 2, FIG_W, FIG_H);
             drawWeapon(g, net.chakrajutsu.jutsu.HandStrike.weapon(mc.player), x + SIZE + GAP + FIG_W + 5, y + SIZE - FIG_H + 4);
         } else {
             boolean rising = false;
@@ -147,6 +162,7 @@ public final class ChakraHud {
                 g.pose().pushPose();
                 g.pose().translate((float) Math.sin(now / 23.0) * 1.2f, (float) Math.cos(now / 31.0) * 1.2f, 0f);
             }
+            scheme(x + SIZE + GAP + 1, y + SIZE - SCH_H - 1, SCH_W, SCH_H);
             drawPoints(g, x + SIZE + GAP + 1, y + SIZE - SCH_H - 1, shownPoints, ClientState.pointWounds, stanceMask(), ClientState.dodgeReady, QuickFlicker.warning(now), spend, now);
             if (ClientState.overload) g.pose().popPose();
             drawWeapon(g, net.chakrajutsu.jutsu.HandStrike.weapon(mc.player), x + SIZE + GAP + SCH_W + 4, y + SIZE - SCH_H + 6);

@@ -328,6 +328,11 @@ public final class Mobility {
         boolean legacy = net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys();
         // ПКМ на Обезьяне льёт в оружие, только если Обезьяна в стойке (без старых клавиш); иначе клиент показывает «нет Обезьяны в стойке».
         boolean pours = st.handCharging && !st.infusing && !st.charging && (legacy || !weapon.isEmpty() && monkeyStance(p) || weapon.isEmpty() && PalmJutsu.palm(p)), arms = pours && !weapon.isEmpty();
+        // Железо и ванильное оружие чакру не принимают (0.9.1.4): не льём и коротко говорим почему.
+        if (arms && !net.chakrajutsu.item.ChakraSteel.takes(weapon)) {
+            pours = arms = false;
+            refuseWeapon(p, weapon);
+        }
         // Обезьяна в стойке держит заряд оружия, пока оно в руке: кунай не гаснет сразу, а утекает, как ладонь.
         boolean monkey = !weapon.isEmpty() && st.weaponStack == weapon && !defaultStance(p) && StanceServer.stance(p).contains(HandSeal.MONKEY);
         // Обезьяна держит на Shift за стену и потолок, пока в ладони есть чакра: полной хватает на два обычных зацепа (ловкость и сила продлевают).
@@ -376,6 +381,18 @@ public final class Mobility {
                 NatureAura.hand(p, st.weaponNature, at, st.weapon / Math.max(1f, cap), st.windBlade);
             // чакра в ладони — без частиц: кисть светится сама (client.HandGlow, хозяин 23.12)
         }
+    }
+
+    private static final java.util.Map<java.util.UUID, Long> REFUSED = new java.util.HashMap<>();
+
+    /** «Железо не держит чакру» — не чаще раза в 2 с. */
+    static void refuseWeapon(ServerPlayer p, net.minecraft.world.item.ItemStack weapon) {
+        long now = p.level().getGameTime();
+        Long was = REFUSED.get(p.getUUID());
+        if (was != null && now - was < 40) return;
+        REFUSED.put(p.getUUID(), now);
+        p.displayClientMessage(net.minecraft.network.chat.Component.translatable(net.chakrajutsu.item.ChakraSteel.iron(weapon)
+                ? "msg.chakrajutsu.weapon_iron" : "msg.chakrajutsu.weapon_vanilla"), true);
     }
 
     /** Вместимость старой точки: со стойкой — по её местам (Stance.capacity), не меньше базовой. */

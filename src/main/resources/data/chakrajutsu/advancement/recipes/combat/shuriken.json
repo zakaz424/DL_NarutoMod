@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:recipes/root",
+  "criteria": {
+    "has_steel": { "trigger": "minecraft:inventory_changed", "conditions": { "items": [{ "items": "chakrajutsu:chakra_steel_ingot" }] } },
+    "has_the_recipe": { "trigger": "minecraft:recipe_unlocked", "conditions": { "recipe": "chakrajutsu:shuriken" } }
+  },
+  "requirements": [["has_the_recipe", "has_steel"]],
+  "rewards": { "recipes": ["chakrajutsu:shuriken"] }
+}

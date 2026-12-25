@@ -56,4 +56,10 @@ public class KatanaItem extends SwordItem {
         event.setAmount(event.getAmount() * kenjutsu(chakra.art(Art.KENJUTSU)));
         chakra.trainArt(Art.KENJUTSU, LEARN);
     }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
+        super.appendHoverText(stack, context, lines, flag);
+        ChakraSteel.tooltip(stack, lines);
+    }
 }

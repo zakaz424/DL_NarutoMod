@@ -374,4 +374,10 @@ public final class ClientEvents {
     }
 
     private ClientEvents() {}
+
+    /** ЛКМ по схеме тела в медитации (справка): клик забираем целиком, до мира и до выхода из медитации он не доходит. */
+    @SubscribeEvent
+    public static void onMouseForLotus(net.neoforged.neoforge.client.event.InputEvent.MouseButton.Pre event) {
+        if (Lotus.click(event.getButton(), event.getAction() == org.lwjgl.glfw.GLFW.GLFW_PRESS)) event.setCanceled(true);
+    }
 }

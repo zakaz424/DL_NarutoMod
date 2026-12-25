@@ -50,6 +50,7 @@ public final class Lotus {
             if (shiftPress && can && (ClientState.concentration || ClientState.faint)) {
                 active = true;
                 since = Util.getMillis();
+                guideOpen = false; // справка при новом входе закрыта: открывает ЛКМ по схеме тела (хозяин 25.12)
                 ClientState.concentration = true;
                 p.playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.6f, 0.8f);
                 p.playSound(SoundEvents.BREEZE_INHALE, 0.25f, 0.6f);
@@ -104,7 +105,13 @@ public final class Lotus {
         line(g, mc, x, y, t, 6, "journal.chakrajutsu.speed", Rank.forSpeed(ClientState.speed));
         line(g, mc, x, y, t, 7, "journal.chakrajutsu.strength", Rank.forStrength(ClientState.strength));
         line(g, mc, x, y, t, 8, "journal.chakrajutsu.shuriken", Rank.forShuriken(ClientState.shuriken));
-        if (ClientConfig.Switch.SEAL_GUIDE.on()) guide(g, mc, t);
+        if (ClientConfig.Switch.SEAL_GUIDE.on() && guideOpen) guide(g, mc, t);
+        if (!mc.mouseHandler.isMouseGrabbed() && ChakraHud.schemeOn) { // схема ждёт ЛКМ: при наведении подсвечена, рядом подсказка
+            boolean over = overScheme(mc);
+            HudStyle.frame(g, ChakraHud.schemeX - 2, ChakraHud.schemeY - 2, ChakraHud.schemeW + 4, ChakraHud.schemeH + 4, over ? 0.7f : 0.25f);
+            if (over) HudStyle.label(g, mc.font, Component.translatable("hint.chakrajutsu.scheme_guide"), ChakraHud.schemeX + ChakraHud.schemeW + 6,
+                    ChakraHud.schemeY + ChakraHud.schemeH / 2 - HudStyle.LABEL_H / 2, HudStyle.CHAKRA_LIGHT, 0.9f);
+        }
         if (ClientState.training != null) {
             line(g, mc, x, y, t, 9, ClientState.training.displayName(),
                     Rank.forJutsu(ClientState.count(ClientState.training), ClientState.training.requiredUses()));
@@ -245,7 +252,31 @@ public final class Lotus {
         }
     }
 
-    private static boolean released;
+    private static boolean released, guideOpen;
+
+    /** Курсор над схемой тела. */
+    static boolean overScheme(Minecraft mc) {
+        if (!ChakraHud.schemeOn) return false;
+        var win = mc.getWindow();
+        double mx = mc.mouseHandler.xpos() * win.getGuiScaledWidth() / win.getScreenWidth(), my = mc.mouseHandler.ypos() * win.getGuiScaledHeight() / win.getScreenHeight();
+        return mx >= ChakraHud.schemeX - 2 && mx <= ChakraHud.schemeX + ChakraHud.schemeW + 2 && my >= ChakraHud.schemeY - 2 && my <= ChakraHud.schemeY + ChakraHud.schemeH + 2;
+    }
+
+    /** ЛКМ в медитации со свободным курсором: по схеме — открыть или закрыть справку; клик не бьёт, не прерывает медитацию и не доходит до мира. */
+    public static boolean click(int button, boolean press) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!active || !ClientConfig.Switch.SEAL_GUIDE.on() || mc.mouseHandler.isMouseGrabbed() || mc.screen != null || SealWheel.active() || button != 0 || !overScheme(mc)) return false;
+        if (press) {
+            guideOpen = !guideOpen;
+            mc.player.playSound(SoundEvents.BOOK_PAGE_TURN, 0.5f, guideOpen ? 1.1f : 0.9f);
+        }
+        return true;
+    }
+
+    /** Для проверок без игры. */
+    public static boolean guideOpen() {
+        return guideOpen;
+    }
     private static float seen(float t, int i) {
         return seen(t, (float) i);
     }

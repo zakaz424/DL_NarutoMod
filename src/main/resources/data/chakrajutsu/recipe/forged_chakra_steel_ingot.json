@@ -1,0 +1,1 @@
+{ "type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": [{ "tag": "c:ingots/netherite" }, { "item": "chakrajutsu:chakra_steel_ingot" }, { "item": "chakrajutsu:chakra_steel_ingot" }, { "item": "chakrajutsu:chakra_steel_ingot" }, { "item": "chakrajutsu:chakra_steel_ingot" }], "result": { "id": "chakrajutsu:forged_chakra_steel_ingot", "count": 1 } }
