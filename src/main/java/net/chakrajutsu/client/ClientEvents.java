@@ -299,6 +299,12 @@ public final class ClientEvents {
             event.setSwingHand(false);
             return;
         }
+        if (event.isAttack() && KunaiStance.shurikenLmb(Minecraft.getInstance())) {
+            // Сюрикен в руке: ЛКМ бросает его (KunaiStance), не бьёт рукой и не копает.
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         if ((SoloSeal.holding() || SoloSeal.swallowing()) && event.isAttack()) {
             // Держит одиночную печать: ЛКМ не бьёт и не копает.
             event.setCanceled(true);

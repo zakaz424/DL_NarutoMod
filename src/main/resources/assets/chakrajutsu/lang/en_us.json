@@ -349,6 +349,7 @@
   "config.chakrajutsu.weights_boost_seconds": "Leg weights drop: seconds of extra speed",
   "config.chakrajutsu.weights_worn_minutes": "Leg weights drop: boost only after wearing them this many minutes in a row",
   "config.chakrajutsu.weights_toss_seconds": "Leg weights drop: seconds after taking them off within which throwing them out still counts",
+  "config.chakrajutsu.shuriken_stream_ticks": "Shuriken: ticks between throws while LMB is held",
   "config.chakrajutsu.weights_shake_cooldown": "Leg weights drop: seconds before the next shake",
   "key.chakrajutsu.seal.rat": "Seal: Rat",
   "key.chakrajutsu.seal.ox": "Seal: Ox",

@@ -202,6 +202,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.weights_toss_seconds").defineInRange("weightsTossSeconds", 10, 0, 600);
     private static final ModConfigSpec.IntValue WEIGHTS_SHAKE_COOLDOWN = BUILDER.comment("Leg weights dropped: seconds before the next drop can shake the ground again.")
             .translation("config.chakrajutsu.weights_shake_cooldown").defineInRange("weightsShakeCooldown", 10, 0, 600);
+    private static final ModConfigSpec.IntValue SHURIKEN_STREAM_TICKS = BUILDER.comment("Shuriken: LMB held throws one after another with this many ticks between them (20 ticks = 1 s).")
+            .translation("config.chakrajutsu.shuriken_stream_ticks").defineInRange("shurikenStreamTicks", 5, 2, 40);
     private static final ModConfigSpec.IntValue KUNAI_FAN_TICKS = BUILDER.comment("Kunai: Shift pressed less than this many ticks before the throw = a fan; held longer = aiming at targets (20 ticks = 1 s).")
             .translation("config.chakrajutsu.kunai_fan_ticks").defineInRange("kunaiFanTicks", 8, 0, 40);
     // Одиночные печати по ЛКМ (0.9.1.5, SoloSeals). Цена — в единицах чакры (у новичка запас около 100), с рангом не растёт.
@@ -262,6 +264,7 @@ public final class ServerConfig {
     public static float weightsBoost() { return SPEC.isLoaded() ? (float) (double) WEIGHTS_BOOST.get() : 0.3f; }
     public static int weightsBoostSeconds() { return SPEC.isLoaded() ? WEIGHTS_BOOST_SECONDS.get() : 10; }
     public static int weightsWornMinutes() { return SPEC.isLoaded() ? WEIGHTS_WORN_MINUTES.get() : 5; }
+    public static int shurikenStreamTicks() { return SPEC.isLoaded() ? SHURIKEN_STREAM_TICKS.get() : 5; }
     public static int weightsTossSeconds() { return SPEC.isLoaded() ? WEIGHTS_TOSS_SECONDS.get() : 10; }
     public static int weightsShakeCooldown() { return SPEC.isLoaded() ? WEIGHTS_SHAKE_COOLDOWN.get() : 10; }
     public static float yangRegenSeal() { return num(YANG_REGEN_SEAL); }

@@ -113,6 +113,7 @@
   "config.chakrajutsu.weights_boost_seconds": "Сброс гирь: сколько секунд длится прибавка",
   "config.chakrajutsu.weights_worn_minutes": "Сброс гирь: прибавка, только если гири носили столько минут подряд",
   "config.chakrajutsu.weights_toss_seconds": "Сброс гирь: сколько секунд после снятия выброс ещё считается сбросом",
+  "config.chakrajutsu.shuriken_stream_ticks": "Сюрикены: пауза между бросками при зажатой ЛКМ (тики)",
   "config.chakrajutsu.weights_shake_cooldown": "Сброс гирь: секунд до следующей тряски",
   "jutsu.chakrajutsu.rasengan": "Расенган",
   "jutsu.chakrajutsu.chidori": "Чидори",

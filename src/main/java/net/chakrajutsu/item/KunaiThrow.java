@@ -154,14 +154,7 @@ public final class KunaiThrow {
             if (stance) keepStance(p);
             return;
         }
-        if (used instanceof ShurikenItem && KunaiVolley.fan(p, stack, ShurikenItem.fan(chakra.shuriken()), speed, spread) > 1) { // веер сюрикенов
-            p.awardStat(Stats.ITEM_USED.get(used));
-            chakra.trainShuriken(LEARN);
-            p.level().playSound(null, p, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.6f, 1.9f);
-            draw(p, st.throwHand);
-            if (stance) keepStance(p);
-            return;
-        }
+        // Веера сюрикенов больше нет (0.9.1.6, автор: «их ты просто можешь быстро кидать на лкм (веер им не нужен)»): один клик — один сюрикен.
         ThrownKunai kunai = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
         // Не shootFromRotation: тот добавляет кунаю вертикальную скорость бросающего, если он не на земле. Стоящий на воде на чакре
         // для сервера «не на земле» и всё время падает, и кунай уходил вниз под воду. Скорость бросающего — только по горизонтали.
