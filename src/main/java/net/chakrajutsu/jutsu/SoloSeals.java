@@ -90,6 +90,8 @@ public final class SoloSeals {
     /** Есть ли у печати навык (у Обезьяны нет). */
     static boolean has(HandSeal seal) {
         return switch (seal) {
+            case TIGER -> true;
+            // has+
             default -> false;
         };
     }
@@ -97,6 +99,12 @@ public final class SoloSeals {
     /** Эффект; число для клиента (SoloSealFxPayload.extra) или −1, если не вышло. */
     private static int apply(ServerPlayer p, HandSeal seal, Active a, long now, int ticks) {
         return switch (seal) {
+            case TIGER -> {
+                p.resetFallDistance();
+                a.until[HandSeal.TIGER.ordinal()] = now + 30; // рывок и приземление без урона от падения
+                yield Math.round(ServerConfig.soloTigerDistance() * 100);
+            }
+            // apply+
             default -> -1;
         };
     }
@@ -111,10 +119,29 @@ public final class SoloSeals {
     }
 
     private static void tick(ServerPlayer p, Active a, long now) {
+        if (now < a.until[HandSeal.TIGER.ordinal()] || now < a.until[HandSeal.BOAR.ordinal()]) p.resetFallDistance();
+        // tick+
+    }
+
+    /** Удар по игроку: окаменение Быка, вспышка Собаки, уклонение Змеи; Баран сбивается. После стоячего уклонения Змеи (HIGH). */
+    @SubscribeEvent
+    public static void onHurt(net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent event) {
+        if (event.isCanceled()) return;
+        var src = event.getSource();
+        if (src.getEntity() instanceof ServerPlayer hitter && hitter != event.getEntity()) onHit(hitter);
+        if (!(event.getEntity() instanceof ServerPlayer p) || !ACTIVE.containsKey(p.getUUID())) return;
+        Active a = ACTIVE.get(p.getUUID());
+        // hurt+
+    }
+
+    /** Игрок ударил кого-то. */
+    private static void onHit(ServerPlayer p) {
+        // hit+
     }
 
     /** Применена техника: кончается то, что действует «до первой техники». */
     public static void onTechnique(ServerPlayer p) {
+        // tech+
     }
 
     @SubscribeEvent
