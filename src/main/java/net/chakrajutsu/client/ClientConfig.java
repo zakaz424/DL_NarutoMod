@@ -53,7 +53,7 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.water_splash").define("waterSplash", true);
     private static final ModConfigSpec.BooleanValue FIRST_PERSON_BODY = BUILDER.comment("Your own body (without the head) is visible in first person: look down to see your torso and feet, also on walls and ceilings. Off by itself when First-person Model or Real Camera is installed.")
             .translation("config.chakrajutsu.first_person_body").define("firstPersonBody", true);
-    private static final ModConfigSpec.BooleanValue SHOULDER_CAM = BUILDER.comment("F5 also has an over-the-shoulder view, after the usual view from behind.")
+    private static final ModConfigSpec.BooleanValue SHOULDER_CAM = BUILDER.comment("The over-the-shoulder view on its own key (F6 by default).")
             .translation("config.chakrajutsu.shoulder_cam").define("shoulderCam", true);
     private static final ModConfigSpec.BooleanValue SHOULDER_LEFT = BUILDER.comment("Over-the-shoulder view: over the left shoulder instead of the right.")
             .translation("config.chakrajutsu.shoulder_left").define("shoulderLeft", false);

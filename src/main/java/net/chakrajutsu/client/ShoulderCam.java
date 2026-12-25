@@ -19,7 +19,7 @@ import org.joml.Vector3f;
 
 /**
  * Камера из-за плеча (хозяин 24.12, 0.9.0.11). Minecraft при этом стоит на виде «сзади»; место камеры ставит CameraWallMixin
- * (ShoulderView.place, без захода в блоки), а здесь — порядок F5 и поворот: камера смотрит в точку, куда смотрит сам персонаж,
+ * (ShoulderView.place, без захода в блоки), а здесь — клавиша вида (F6) и поворот: камера смотрит в точку, куда смотрит сам персонаж,
  * поэтому прицел посередине экрана совпадает с тем, куда летят кунаи, рывки и удары. На стене и потолке «верх» — от опоры (BodyPose).
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
@@ -42,18 +42,31 @@ public final class ShoulderCam {
         return ClientConfig.Switch.SHOULDER_LEFT.on() ? -1 : 1;
     }
 
+    /** Какой вид был до включения из-за плеча: туда же вернёт повторное нажатие. */
+    private static CameraType before = CameraType.FIRST_PERSON;
+
+    /**
+     * 0.9.1.6 (хозяин 25.12): вид из-за плеча на своей клавише (F6), а не третьим шагом F5. Нажал — из-за плеча; ещё раз — прежний вид.
+     * F5 из-за плеча идёт дальше по своему кругу, как из обычного вида сзади.
+     */
     @SubscribeEvent
     public static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         int now = mc.options.getCameraType().ordinal();
-        if (last >= 0 && now != last) {
-            ShoulderView.State s = ShoulderView.cycle(new ShoulderView.State(last, shoulder), now, ClientConfig.Switch.SHOULDER_CAM.on());
-            shoulder = s.shoulder();
-            if (s.type() != now) mc.options.setCameraType(CameraType.values()[s.type()]);
-            now = s.type();
+        if (last >= 0 && now != last) shoulder = false; // F5 или кто-то другой сменил вид
+        while (ClientSetup.SHOULDER_VIEW.consumeClick()) {
+            if (!ClientConfig.Switch.SHOULDER_CAM.on() || mc.player == null) continue;
+            if (shoulder) {
+                shoulder = false;
+                mc.options.setCameraType(before == CameraType.THIRD_PERSON_BACK ? CameraType.FIRST_PERSON : before);
+            } else {
+                before = mc.options.getCameraType();
+                shoulder = true;
+                mc.options.setCameraType(CameraType.THIRD_PERSON_BACK);
+            }
         }
         if (!ClientConfig.Switch.SHOULDER_CAM.on()) shoulder = false;
-        last = now;
+        last = mc.options.getCameraType().ordinal();
     }
 
     /** Сколько показано: доля плеча и расстояние назад (сглаживаются, ShoulderView.ease); когда считали. */

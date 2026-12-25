@@ -83,6 +83,10 @@ public final class ClientSetup {
     public static final KeyMapping TEMPO = new KeyMapping("key.chakrajutsu.tempo",
             InputConstants.Type.MOUSE, GLFW.GLFW_MOUSE_BUTTON_LEFT, CATEGORY);
 
+    /** Вид из-за плеча (0.9.1.6, хозяин 25.12): включить и выключить, по умолчанию F6 (в ванили 1.21.1 и у F3+F6 она свободна). Раньше вид был третьим шагом F5. */
+    public static final KeyMapping SHOULDER_VIEW = new KeyMapping("key.chakrajutsu.shoulder_view",
+            InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_F6, CATEGORY);
+
     /** Трасса: сорвался — заново, к последней пройденной отметке или на старт (по умолчанию Backspace). */
     public static final KeyMapping COURSE_RETRY = new KeyMapping("key.chakrajutsu.course_retry",
             InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_BACKSPACE, CATEGORY);
