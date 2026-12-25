@@ -100,6 +100,7 @@ public final class SoloSeals {
             case DOG -> true;
             case SNAKE -> true;
             case BIRD -> true;
+            case HARE -> true;
             // has+
             default -> false;
         };
@@ -164,6 +165,7 @@ public final class SoloSeals {
                 yield 0;
             }
             case BIRD -> Math.round(ServerConfig.soloBirdRadius());
+            case HARE -> Math.round(ServerConfig.soloHareRange()) * 1000 + Math.round(ServerConfig.soloHareCone());
             // apply+
             default -> -1;
         };

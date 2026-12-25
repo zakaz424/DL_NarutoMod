@@ -17,6 +17,7 @@ final class SoloSkills {
             mc.player.setDeltaMovement(dashDir.scale(dashSpeed));
             mc.player.hurtMarked = true;
         }
+        if (SoloSeal.on(HandSeal.HARE) && mc.player.tickCount % 6 == 0) hear(mc, SoloSeal.extra(HandSeal.HARE) / 1000, SoloSeal.extra(HandSeal.HARE) % 1000);
         // ctick+
     }
 
@@ -38,6 +39,26 @@ final class SoloSkills {
     /** Спрятан ли от импульса Птицы (одиночная Крыса). */
     static boolean hiddenFromPulse(net.minecraft.world.entity.LivingEntity e) {
         return false;
+    }
+
+    /** Ближе этого шаги и так слышны: Заяц добавляет только дальние. */
+    private static final double HARE_NEAR = 14;
+
+    /** Слух одиночного Зайца: шаги идущих впереди (в конусе) слышны издалека, с их стороны, тише с расстоянием. */
+    private static void hear(Minecraft mc, int range, int cone) {
+        var eye = mc.player.getEyePosition();
+        var look = mc.player.getLookAngle();
+        double cos = Math.cos(Math.toRadians(cone / 2.0));
+        for (var e : mc.level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, mc.player.getBoundingBox().inflate(range), x -> x != mc.player)) {
+            var to = e.position().subtract(eye);
+            double dist = to.length();
+            if (dist < HARE_NEAR || dist > range || to.normalize().dot(look) < cos) continue;
+            if (!e.onGround() || e.getDeltaMovement().horizontalDistanceSqr() < 0.0004 || hiddenFromPulse(e)) continue;
+            var below = e.level().getBlockState(e.blockPosition().below());
+            var at = eye.add(to.normalize().scale(6)); // звук со стороны идущего
+            float vol = (float) (0.12 + 0.4 * (1 - dist / range));
+            mc.level.playLocalSound(at.x, at.y, at.z, below.getSoundType().getStepSound(), net.minecraft.sounds.SoundSource.NEUTRAL, vol, 0.9f, false);
+        }
     }
 
     private SoloSkills() {}
