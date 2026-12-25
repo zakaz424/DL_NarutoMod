@@ -243,8 +243,17 @@ public class ThrownKunai extends AbstractArrow {
     }
 
     private float damage() {
-        double pace = getDeltaMovement().length() / KunaiItem.THROW_SPEED;
-        return DAMAGE * (float) Math.max(1, pace * pace) + extra;
+        double pace = getDeltaMovement().length() / (shown().getItem() instanceof KunaiItem k ? k.throwSpeed() : KunaiItem.THROW_SPEED);
+        return base() * (float) Math.max(1, pace * pace) + extra;
+    }
+
+    /** Урон броска без разгона: у сюрикена меньше. */
+    private float base() {
+        return shown().getItem() instanceof net.chakrajutsu.item.ShurikenItem ? net.chakrajutsu.item.ShurikenItem.DAMAGE : DAMAGE;
+    }
+
+    public boolean shuriken() {
+        return shown().getItem() instanceof net.chakrajutsu.item.ShurikenItem;
     }
 
     /** Срезает скорость до MAX_SPEED; что срезано от урона (квадрат скорости), уходит в extra. Только на сервере. */
@@ -457,7 +466,7 @@ public class ThrownKunai extends AbstractArrow {
 
     @Override
     protected double getDefaultGravity() {
-        return GRAVITY;
+        return shuriken() ? GRAVITY * net.chakrajutsu.item.ShurikenItem.GRAVITY_SCALE : GRAVITY;
     }
 
     @Override

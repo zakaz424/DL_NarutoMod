@@ -33,6 +33,16 @@ public class KunaiItem extends Item {
         super(properties.stacksTo(1).attributes(SwordItem.createAttributes(Tiers.STONE, 3, -2.0f)));
     }
 
+    /** Для родственного оружия (ShurikenItem): свойства задаёт само. */
+    protected KunaiItem(Properties properties, boolean own) {
+        super(properties);
+    }
+
+    /** Замах, отдых между бросками и скорость полёта этого оружия. */
+    public int windup() { return this instanceof ShurikenItem ? ShurikenItem.WINDUP_TICKS : WINDUP_TICKS; }
+    public int throwRest() { return this instanceof ShurikenItem ? ShurikenItem.THROW_REST : THROW_REST; }
+    public float throwSpeed() { return this instanceof ShurikenItem ? THROW_SPEED * ShurikenItem.SPEED : THROW_SPEED; }
+
     @Override
     public boolean canAttackBlock(BlockState state, Level level, BlockPos pos, Player player) {
         return !player.isCreative();

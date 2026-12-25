@@ -42,7 +42,19 @@ public enum Jutsu {
      * 11. Подмена (Каварими): взвод на 15 с, первый удар уходит в бревно, сам — назад от удара на 3–9 блоков.
      * Баран → Кабан → Бык → Собака → Змея (Seals.SUBSTITUTION); 6–18; 1; N12.
      */
-    SUBSTITUTION("substitution", seq(Seals.SUBSTITUTION), 6f, 18f, 1, 12, Substitution::arm);
+    SUBSTITUTION("substitution", seq(Seals.SUBSTITUTION), 6f, 18f, 1, 12, Substitution::arm),
+    /**
+     * 12. Великое огненное уничтожение (Катон: Гока Мэккяку, 0.9.1): стена огня катится вперёд (GreatJutsu). В каноне — одна печать Лошади;
+     * у нас техника рангом выше просит больше: начало огненного шара, а в конце Лошадь дважды. 75–400 (минимум по силам и новичку, но ниже Джонина срывается); 4; N40.
+     */
+    FIRE_ANNIHILATION("fire_annihilation", seq(HandSeal.TIGER, HandSeal.RAM, HandSeal.MONKEY, HandSeal.BOAR, HandSeal.HORSE, HandSeal.HORSE),
+            75f, 400f, 4, 40, net.chakrajutsu.chakra.Rank.JONIN, GreatJutsu::fireAnnihilation),
+    /**
+     * 13. Водяной дракон (Суитон: Суирюдан, 0.9.1): поток воды змеёй в цель под прицелом (GreatJutsu). В каноне 44 печати; у нас первые шесть
+     * (Бык → Обезьяна → Заяц → Крыса → Кабан → Птица) и Дракон в конце. 70–250 (ниже Чунина срывается); 4; N35.
+     */
+    WATER_DRAGON("water_dragon", seq(HandSeal.OX, HandSeal.MONKEY, HandSeal.HARE, HandSeal.RAT, HandSeal.BOAR, HandSeal.BIRD, HandSeal.DRAGON),
+            70f, 250f, 4, 35, net.chakrajutsu.chakra.Rank.CHUNIN, GreatJutsu::waterDragon);
 
     /** Печати подмены — менять здесь (шаг — печать или EnumSet нескольких допустимых). */
     private static final class Seals {
@@ -52,7 +64,8 @@ public enum Jutsu {
     /** Стихия техники: её надо выбрать на Alt перед впуском чакры (ServerConfig.elementMustMatch). NONE — техника без стихии. */
     public net.chakrajutsu.chakra.Nature nature() {
         return switch (this) {
-            case FIRE_FIREBALL -> net.chakrajutsu.chakra.Nature.FIRE;
+            case FIRE_FIREBALL, FIRE_ANNIHILATION -> net.chakrajutsu.chakra.Nature.FIRE;
+            case WATER_DRAGON -> net.chakrajutsu.chakra.Nature.WATER;
             case GREAT_BREAKTHROUGH -> net.chakrajutsu.chakra.Nature.WIND;
             case EARTH_WALL -> net.chakrajutsu.chakra.Nature.EARTH;
             case LIGHTNING_STRIKE -> net.chakrajutsu.chakra.Nature.LIGHTNING;

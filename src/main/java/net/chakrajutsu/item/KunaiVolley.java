@@ -337,13 +337,43 @@ public final class KunaiVolley {
         if (held.getItem() instanceof KunaiItem) out.add(held);
         var off = p.getOffhandItem();
         var main = p.getMainHandItem();
-        if (off.getItem() instanceof KunaiItem && off != held) out.add(off);
+        if (same(held, off) && off != held) out.add(off);
         for (int i = 0; i < 9; i++) {
             var s = p.getInventory().getItem(i);
-            if (s.getItem() instanceof KunaiItem && s != held && s != main) out.add(s);
+            if (same(held, s) && s != held && s != main) out.add(s);
         }
-        if (main.getItem() instanceof KunaiItem && main != held) out.add(main);
+        if (same(held, main) && main != held) out.add(main);
         return out;
+    }
+
+    /** Того же рода, что брошенное: сюрикены летят с сюрикенами, кунаи с кунаями (кунай Кирико — тоже кунай). */
+    private static boolean same(net.minecraft.world.item.ItemStack held, net.minecraft.world.item.ItemStack s) {
+        if (!(s.getItem() instanceof KunaiItem)) return false;
+        return !(held.getItem() instanceof KunaiItem) || (held.getItem() instanceof ShurikenItem) == (s.getItem() instanceof ShurikenItem);
+    }
+
+    /**
+     * Бросок веером — общий для любого метательного (сюрикен в каждом броске; кунай — когда для него решат, как включать): n штук из того,
+     * что под рукой, расходятся по горизонтали на (n−1)·шаг градусов вокруг взгляда. Возвращает, сколько ушло; меньше двух — ничего не бросает.
+     */
+    public static int fan(ServerPlayer p, net.minecraft.world.item.ItemStack held, int n, float speed, float spread) {
+        List<net.minecraft.world.item.ItemStack> pool = pool(p, held);
+        n = Math.min(n, Math.min(pool.size(), FAN_MOST));
+        if (n < 2) return n;
+        float width = ShurikenItem.FAN_STEP * (n - 1);
+        order = 0;
+        for (int i = 0; i < n; i++) {
+            float yaw = p.getYRot() + (n == 1 ? 0f : width * (i / (float) (n - 1) - 0.5f));
+            ThrownKunai k = new ThrownKunai(p.level(), p, pool.get(i).copyWithCount(1));
+            Vec3 dir = Vec3.directionFromRotation(p.getXRot(), yaw);
+            k.shoot(dir.x, dir.y, dir.z, speed, spread);
+            Vec3 run = p.getKnownMovement();
+            k.setDeltaMovement(k.getDeltaMovement().add(run.x, 0, run.z));
+            k.syncLaunch();
+            p.level().addFreshEntity(k);
+        }
+        take(p, held, n);
+        return n;
     }
 
     /** Сколько кунаев в хотбаре (для веера в руках и проверки броска; не больше FAN_MOST). */

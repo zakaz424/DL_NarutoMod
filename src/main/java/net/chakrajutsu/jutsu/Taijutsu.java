@@ -315,7 +315,7 @@ public final class Taijutsu {
     private static final float THROW_SPEED = 2.2f;
 
     private static boolean HandStrikeKunai(LivingEntity p) {
-        return p.getMainHandItem().getItem() instanceof KunaiItem;
+        return net.chakrajutsu.item.Blades.armed(p);
     }
 
     /** Кто умеет драться тайдзюцу: игрок или тренировочный манекен. Остальные — null. */
@@ -438,7 +438,7 @@ public final class Taijutsu {
         float[] aimed = net.chakrajutsu.chakra.StancePoints.scattered(new float[]{u0, v0, u1, v1}, line,
                 net.chakrajutsu.chakra.StancePoints.scatter(p.getData(ModAttachments.CHAKRA).art(Art.TAIJUTSU)),
                 p.getRandom().nextDouble() * Math.PI * 2, Math.sqrt(p.getRandom().nextDouble()));
-        open(p, t, m.a(), aimed, !line && m.at(4) >= STRONG, p.getMainHandItem().getItem() instanceof KunaiItem);
+        open(p, t, m.a(), aimed, !line && m.at(4) >= STRONG, net.chakrajutsu.item.Blades.armed(p));
         sendState(p, st);
     }
 
@@ -449,7 +449,7 @@ public final class Taijutsu {
     private static int open(LivingEntity a, LivingEntity d, int kind, float[] at, boolean strong, boolean kunai, net.chakrajutsu.entity.ThrownKunai shot, int special) {
         int id = nextId++;
         int zones = kind == DuelPayload.LINE ? zones(at[0], at[1], at[2], at[3]) : 1 << zone(at[0], at[1]);
-        int hold = (strong ? STRONG : 0) + (kunai && !(d.getMainHandItem().getItem() instanceof KunaiItem) ? KUNAI_HOLD : 0);
+        int hold = (strong ? STRONG : 0) + (kunai && !net.chakrajutsu.item.Blades.armed(d) ? KUNAI_HOLD : 0);
         boolean slash = kunai && shot == null;
         int window = Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0) + hold + (slash ? SLASH_TELL : 0);
         ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window, shot, d.level().getGameTime(), special));
@@ -548,14 +548,14 @@ public final class Taijutsu {
         ServerLevel level = ((ServerLevel) p.level());
         Vec3 mid = p.position().add(at.attacker().position()).scale(0.5).add(0, 1.2, 0);
         net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CRIT, mid.x, mid.y, mid.z, 8, 0.15, 0.2, 0.15, 0.2);
-        boolean metal = at.kunai() || p.getMainHandItem().getItem() instanceof KunaiItem;
+        boolean metal = at.kunai() || net.chakrajutsu.item.Blades.armed(p);
         if (metal) net.chakrajutsu.effect.Fx.send(level, ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 8, 0.1, 0.1, 0.1, 0.3);
         level.playSound(null, mid.x, mid.y, mid.z, metal ? SoundEvents.ANVIL_LAND : SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, metal ? 0.3f : 0.7f, metal ? 2f : 1.3f);
         blow(at, 80f);
         anim(p, DuelPayload.ANIM_BLOCK, at.at());
         ChakraData c = p.getData(ModAttachments.CHAKRA);
         train(p, Art.TAIJUTSU, LEARN_DEFEND);
-        if (p.getMainHandItem().getItem() instanceof KunaiItem) train(p, Art.KENJUTSU, LEARN_DEFEND);
+        if (net.chakrajutsu.item.Blades.armed(p)) train(p, Art.KENJUTSU, LEARN_DEFEND);
         if (at.shot() != null) { // отбитый кунай уходит в прицел с разбросом по кендзюцу
             Vec3 aim = net.chakrajutsu.item.KunaiParry.scatter(p.getLookAngle(), net.chakrajutsu.item.KunaiParry.spread(c.art(Art.KENJUTSU)), p.getRandom());
             at.shot().duelRelease(p, aim);
@@ -568,7 +568,7 @@ public final class Taijutsu {
     private static void counter(LivingEntity d, Attack at) {
         LivingEntity a = at.attacker();
         if (!a.isAlive() || d.distanceTo(a) > END) return;
-        Attack back = new Attack(nextId++, d, a, DuelPayload.LINE, at.at().clone(), false, d.getMainHandItem().getItem() instanceof KunaiItem, at.zones(), -1L, null,
+        Attack back = new Attack(nextId++, d, a, DuelPayload.LINE, at.at().clone(), false, net.chakrajutsu.item.Blades.armed(d), at.zones(), -1L, null,
                 d.level().getGameTime(), 0);
         PacketDistributor.sendToPlayersTrackingEntityAndSelf(d, DuelPayload.of(DuelPayload.ANIM, d.getId(), 0, DuelPayload.ANIM_COUNTER, at.at()[0], at.at()[1], at.at()[2], at.at()[3], a.getId(), DuelPayload.LINE));
         ServerLevel level = ((ServerLevel) a.level());

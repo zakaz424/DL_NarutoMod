@@ -57,12 +57,12 @@ public final class KunaiThrow {
             return;
         }
         st.throwNext = -1;
-        st.throwAt = now + KunaiItem.WINDUP_TICKS;
+        st.throwAt = now + kunai.windup();
 
         st.throwHand = stack == p.getMainHandItem() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
         st.throwCharged = charged;
         st.throwAir = !net.chakrajutsu.chakra.WallState.stands(p);
-        p.getCooldowns().addCooldown(kunai, KunaiItem.THROW_REST);
+        p.getCooldowns().addCooldown(kunai, kunai.throwRest());
         PacketDistributor.sendToPlayersTrackingEntity(p, new KunaiThrowPayload(p.getId(),
                 Math.min(Math.max(0, style), styleMost(p.getData(ModAttachments.CHAKRA).shuriken()))));
     }
@@ -101,12 +101,20 @@ public final class KunaiThrow {
         boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
         KunaiVolley.warnThrow(p);
         var chakra = p.getData(ModAttachments.CHAKRA);
-        float speed = KunaiItem.THROW_SPEED * Access.throwSpeed(chakra.shuriken()) * net.chakrajutsu.jutsu.StanceEffects.throwBoost(p, !charged), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
+        float speed = ((KunaiItem) stack.getItem()).throwSpeed() * Access.throwSpeed(chakra.shuriken()) * net.chakrajutsu.jutsu.StanceEffects.throwBoost(p, !charged), spread = KunaiItem.THROW_SPREAD * Access.throwSpread(chakra.shuriken());
         var used = stack.getItem();
         if (KunaiVolley.release(p, stack, speed, spread)) {
             p.awardStat(Stats.ITEM_USED.get(used));
             chakra.trainShuriken(LEARN * 2);
             p.level().playSound(null, p, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.8f, 1.4f);
+            draw(p, st.throwHand);
+            if (stance) keepStance(p);
+            return;
+        }
+        if (used instanceof ShurikenItem && KunaiVolley.fan(p, stack, ShurikenItem.fan(chakra.shuriken()), speed, spread) > 1) { // веер сюрикенов
+            p.awardStat(Stats.ITEM_USED.get(used));
+            chakra.trainShuriken(LEARN);
+            p.level().playSound(null, p, SoundEvents.TRIDENT_THROW.value(), SoundSource.PLAYERS, 0.6f, 1.9f);
             draw(p, st.throwHand);
             if (stance) keepStance(p);
             return;

@@ -48,6 +48,24 @@ final class KunaiRenderer extends EntityRenderer<ThrownKunai> {
             pitch += tilt * Mth.sin(a);
         }
         ps.pushPose();
+        if (kunai.shuriken()) { // сюрикен летит плашмя и крутится; воткнутый торчит ребром, повёрнутый как вошёл
+            ps.mulPose(Axis.YP.rotationDegrees(turn - 90f));
+            ps.mulPose(Axis.ZP.rotationDegrees(pitch));
+            ps.mulPose(Axis.XP.rotationDegrees(kunai.stuck() ? 90f + roll * 0.1f : 90f));
+            float spin = kunai.stuck() ? roll : (kunai.tickCount + partial) * 60f + roll;
+            ps.mulPose(Axis.ZP.rotationDegrees(spin));
+            if (kunai.stuck()) ps.translate(0.18f, 0f, 0f);
+            ShieldAura.kunai(kunai, ps, buffers);
+            ps.scale(0.55f, 0.55f, 0.55f);
+            KunaiGlow.thrown = kunai.glow();
+            KunaiGlow.flying = !kunai.stuck();
+            items.renderStatic(kunai.shown(), ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, ps, buffers, kunai.level(), kunai.getId());
+            KunaiGlow.thrown = 0;
+            KunaiGlow.flying = false;
+            ps.popPose();
+            super.render(kunai, yaw, partial, ps, buffers, light);
+            return;
+        }
         ps.mulPose(Axis.YP.rotationDegrees(turn - 90f));
         ps.mulPose(Axis.ZP.rotationDegrees(pitch));
         float shake = kunai.shakeTime - partial;
