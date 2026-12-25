@@ -111,6 +111,7 @@ public final class Lotus {
             HudStyle.frame(g, ChakraHud.schemeX - 2, ChakraHud.schemeY - 2, ChakraHud.schemeW + 4, ChakraHud.schemeH + 4, over ? 0.7f : 0.25f);
             if (over) HudStyle.label(g, mc.font, Component.translatable("hint.chakrajutsu.scheme_guide"), ChakraHud.schemeX + ChakraHud.schemeW + 6,
                     ChakraHud.schemeY + ChakraHud.schemeH / 2 - HudStyle.LABEL_H / 2, HudStyle.CHAKRA_LIGHT, 0.9f);
+            skins(g, mc);
         }
         if (ClientState.training != null) {
             line(g, mc, x, y, t, 9, ClientState.training.displayName(),
@@ -254,6 +255,40 @@ public final class Lotus {
 
     private static boolean released, guideOpen;
 
+    /** Меню вида куная (0.9.1.5): над схемой тела «‹ имя ›», пока в ведущей руке кунай. Все скины открыты сразу. */
+    private static int[] skinBox(Minecraft mc) {
+        Component name = Component.translatable("skin.chakrajutsu.kunai." + net.chakrajutsu.item.KunaiLook.SKINS.get(net.chakrajutsu.item.KunaiLook.skin(mc.player.getMainHandItem())));
+        int x = ChakraHud.schemeX - 2, y = ChakraHud.schemeY - HudStyle.LABEL_H - 16, mid = mc.font.width(name) + 8;
+        return new int[]{x, y, 10, mid, HudStyle.LABEL_H}; // левая стрелка x..x+10, имя, правая стрелка
+    }
+
+    private static void skins(GuiGraphics g, Minecraft mc) {
+        if (!net.chakrajutsu.item.KunaiLook.skinnable(mc.player.getMainHandItem())) return;
+        int[] b = skinBox(mc);
+        int x = b[0], y = b[1], aw = b[2], mid = b[3], h = b[4];
+        int over = overSkin(mc);
+        Component name = Component.translatable("skin.chakrajutsu.kunai." + net.chakrajutsu.item.KunaiLook.SKINS.get(net.chakrajutsu.item.KunaiLook.skin(mc.player.getMainHandItem())));
+        HudStyle.panel(g, x, y, aw + mid + aw, h, -1, 0.8f);
+        HudStyle.frame(g, x, y, aw, h, over == -1 ? 0.8f : 0.35f);
+        HudStyle.frame(g, x + aw + mid, y, aw, h, over == 1 ? 0.8f : 0.35f);
+        g.drawString(mc.font, "‹", x + 3, y + 2, HudStyle.TEXT, false);
+        g.drawString(mc.font, "›", x + aw + mid + 3, y + 2, HudStyle.TEXT, false);
+        g.drawString(mc.font, name, x + aw + 4, y + 2, HudStyle.TEXT_CHAKRA, false);
+        g.drawString(mc.font, Component.translatable("hint.chakrajutsu.kunai_skin"), x, y - 10, 0xA0C8DCEB, false);
+    }
+
+    /** −1 / 1 — курсор над левой / правой стрелкой меню вида, 0 — нет. */
+    static int overSkin(Minecraft mc) {
+        if (!ChakraHud.schemeOn || mc.player == null || !net.chakrajutsu.item.KunaiLook.skinnable(mc.player.getMainHandItem())) return 0;
+        var win = mc.getWindow();
+        double mx = mc.mouseHandler.xpos() * win.getGuiScaledWidth() / win.getScreenWidth(), my = mc.mouseHandler.ypos() * win.getGuiScaledHeight() / win.getScreenHeight();
+        int[] b = skinBox(mc);
+        if (my < b[1] || my > b[1] + b[4]) return 0;
+        if (mx >= b[0] && mx <= b[0] + b[2]) return -1;
+        if (mx >= b[0] + b[2] + b[3] && mx <= b[0] + b[2] + b[3] + b[2]) return 1;
+        return 0;
+    }
+
     /** Курсор над схемой тела. */
     static boolean overScheme(Minecraft mc) {
         if (!ChakraHud.schemeOn) return false;
@@ -265,7 +300,18 @@ public final class Lotus {
     /** ЛКМ в медитации со свободным курсором: по схеме — открыть или закрыть справку; клик не бьёт, не прерывает медитацию и не доходит до мира. */
     public static boolean click(int button, boolean press) {
         Minecraft mc = Minecraft.getInstance();
-        if (!active || !ClientConfig.Switch.SEAL_GUIDE.on() || mc.mouseHandler.isMouseGrabbed() || mc.screen != null || SealWheel.active() || button != 0 || !overScheme(mc)) return false;
+        if (!active || !ClientConfig.Switch.SEAL_GUIDE.on() || mc.mouseHandler.isMouseGrabbed() || mc.screen != null || SealWheel.active() || button != 0) return false;
+        int arrow = overSkin(mc);
+        if (arrow != 0) { // вид куная: на сервер, он меняет предмет в руке
+            if (press) {
+                int now = net.chakrajutsu.item.KunaiLook.skin(mc.player.getMainHandItem()) + arrow;
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(new net.chakrajutsu.network.KunaiSkinPayload(now));
+                net.chakrajutsu.item.KunaiLook.set(mc.player.getMainHandItem(), now); // сразу и у себя, сервер подтвердит
+                mc.player.playSound(SoundEvents.ARMOR_EQUIP_IRON.value(), 0.4f, 1.4f);
+            }
+            return true;
+        }
+        if (!overScheme(mc)) return false;
         if (press) {
             guideOpen = !guideOpen;
             mc.player.playSound(SoundEvents.BOOK_PAGE_TURN, 0.5f, guideOpen ? 1.1f : 0.9f);

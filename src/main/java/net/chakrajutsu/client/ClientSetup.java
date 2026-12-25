@@ -116,6 +116,22 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         net.chakrajutsu.item.ShinobiJournalItem.openScreen = JournalScreen::open;
+        event.enqueueWork(() -> {
+            // Вид куная (скин) и покраска обмотки: модель выбирается по свойствам предмета (models/item/kunai.json, overrides).
+            for (var item : new net.minecraft.world.item.Item[]{net.chakrajutsu.item.ModItems.KUNAI.get(), net.chakrajutsu.item.ModItems.IRON_KUNAI.get()}) {
+                net.minecraft.client.renderer.item.ItemProperties.register(item, net.chakrajutsu.ChakraJutsuMod.id("skin"),
+                        (stack, level, entity, seed) -> net.chakrajutsu.item.KunaiLook.skin(stack));
+                net.minecraft.client.renderer.item.ItemProperties.register(item, net.chakrajutsu.ChakraJutsuMod.id("dyed"),
+                        (stack, level, entity, seed) -> stack.has(net.minecraft.core.component.DataComponents.DYED_COLOR) ? 1f : 0f);
+            }
+        });
+    }
+
+    /** Обмотка окрашенного куная (слой 1) — цвет красителя; без краски слоя нет (своя картинка). */
+    @SubscribeEvent
+    public static void itemColors(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event) {
+        event.register((stack, layer) -> layer == 1 ? 0xFF000000 | net.minecraft.world.item.component.DyedItemColor.getOrDefault(stack, 0xFFFFFF) : -1,
+                net.chakrajutsu.item.ModItems.KUNAI.get(), net.chakrajutsu.item.ModItems.IRON_KUNAI.get());
     }
 
     @SubscribeEvent
