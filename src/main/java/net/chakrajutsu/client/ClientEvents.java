@@ -54,6 +54,7 @@ public final class ClientEvents {
         KunaiStance.onClientTickPre(mc);
         Rhythm.onClientTickPre(mc);
         SoloSeal.tick(mc);
+        PointCharge.tick(mc);
         if (mc.player == null || !SealWheel.active()) {
             lmbArmed = false;
             if (!mc.options.keyAttack.isDown()) lmbUsed = false;
@@ -292,6 +293,12 @@ public final class ClientEvents {
             event.setSwingHand(false);
             return;
         }
+        if (PointCharge.holding() && event.isUseItem()) {
+            // ПКМ держит заряд точки: не ставит блоки и не ест.
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         if (SoloSeal.holding() && event.isAttack()) {
             // Держит одиночную печать: ЛКМ не бьёт и не копает.
             event.setCanceled(true);
@@ -319,6 +326,8 @@ public final class ClientEvents {
                 SealWheel.cancel();
                 ClientState.handFocusing = true;
                 ClientState.handByUse = true;
+            } else if (event.isUseItem() && !ClientState.concentration && PointCharge.wants()) {
+                PointCharge.begin(Minecraft.getInstance()); // ПКМ по печати стойки: чакра только в эту точку, пока держишь
             } else if (event.isUseItem() && !ClientState.concentration && SealWheel.zone() == 1) {
                 SealWheel.cross(); // ПКМ по кольцу — печать Креста (теневой клон)
             } else if (event.isUseItem() && !ClientState.concentration && SealWheel.zone() == -1) {

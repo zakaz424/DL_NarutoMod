@@ -98,6 +98,11 @@ public final class SealWheel {
         return stance ? HandAnimation.CONFRONT : -1;
     }
 
+    /** Набранная цепочка (только чтение). */
+    static List<HandSeal> chain() {
+        return java.util.Collections.unmodifiableList(sequence);
+    }
+
     public static boolean stance() {
         return active && stance;
     }

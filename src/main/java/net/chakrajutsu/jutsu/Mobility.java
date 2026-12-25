@@ -114,6 +114,10 @@ public final class Mobility {
         }
         // Один Тигр наполняется, как любая стойка (0.9.0.15, хозяин 24.12: «соло Тигр не заряжает ноги на максимум»): прежняя ветка
         // лила только до базовой вместимости ног, а у Тигра на всех местах она больше в slotCap раз. Старая ветка — только для старых клавиш.
+        if (st.focusPoint >= 0 && !st.faint) {
+            // ПКМ по печати стойки (0.9.1.5): чакра идёт только в эту точку, R не нужна.
+            fillStance(p, chakra, st, HandSeal.values()[st.focusPoint]);
+        } else
         if (st.charging && !fillsTorso(p, st) && !(defaultStance(p) && net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys())) {
             fillStance(p, chakra, st);
         } else if (st.charging) {
@@ -222,18 +226,23 @@ public final class Mobility {
      * свою долю остальным. Тигр течёт со скоростью ног (в воздухе медленнее), остальные — как туловище. В воздухе — только Тигр, Лошадь и Змея.
      */
     private static void fillStance(ServerPlayer p, ChakraData chakra, CastState st) {
+        fillStance(p, chakra, st, null);
+    }
+
+    /** only — наполнять только эту точку (ПКМ по печати в колесе), null — всю стойку. */
+    private static void fillStance(ServerPlayer p, ChakraData chakra, CastState st, HandSeal only) {
         java.util.List<HandSeal> stance = StanceServer.stance(p);
         boolean stands = p.onGround() || st.waterWalking || st.wallWalking || st.grabSide > 0 || p.isInWater() || p.onClimbable() || p.isPassenger();
         int total = 0;
-        for (HandSeal s : HandSeal.values()) if (fills(p, chakra, st, stance, s, stands)) total += net.chakrajutsu.chakra.Stance.weight(stance, s);
+        for (HandSeal s : HandSeal.values()) if ((only == null || s == only) && fills(p, chakra, st, stance, s, stands)) total += net.chakrajutsu.chakra.Stance.weight(stance, s);
         // Все точки (почти) полны, а R держат — перегруз (Overload). Пока есть незаполненная, поток идёт в неё, полные не тратят.
-        if (Overload.full(chakra, st, stance)) Overload.push(p, chakra, st, stance);
+        if (only == null && Overload.full(chakra, st, stance)) Overload.push(p, chakra, st, stance);
         if (total == 0) return;
         // Ползунок порции задаёт и скорость вливания в точки (хозяин 23.12, 0.9.0.6): выше обычной — быстрее, ниже — медленнее, ×1 — как было.
         float rate = Limbs.fillRate(chakra.controlNow()) * net.chakrajutsu.chakra.Access.fillPace(st.portion, chakra.controlNow(), stance.contains(HandSeal.TIGER));
         boolean any = false;
         for (HandSeal s : HandSeal.values()) {
-            if (!fills(p, chakra, st, stance, s, stands)) continue;
+            if (only != null && s != only || !fills(p, chakra, st, stance, s, stands)) continue;
             float share = net.chakrajutsu.chakra.Stance.weight(stance, s) / (float) total;
             float r = (s == HandSeal.TIGER || s == HandSeal.HORSE ? legFill(p, chakra, st) : rate * (1f - net.chakrajutsu.chakra.Stance.wound(st, s))) * share;
             // R на Обезьяне наполняет только ладонь, даже с оружием в руке (хозяин 23.12): оружие — только ПКМ на Обезьяне в колесе.

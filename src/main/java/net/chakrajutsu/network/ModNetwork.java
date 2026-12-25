@@ -44,6 +44,14 @@ public final class ModNetwork {
         registrar.playToClient(CoursePayloads.Info.TYPE, CoursePayloads.Info.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.CourseScreen.open(payload));
         });
+        registrar.playToServer(PointChargePayload.TYPE, PointChargePayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> {
+            if (ctx.player() instanceof ServerPlayer player) {
+                var st = player.getData(net.chakrajutsu.chakra.ModAttachments.CAST);
+                int s = payload.seal();
+                st.focusPoint = s >= 0 && s < net.chakrajutsu.jutsu.HandSeal.values().length && s != net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal()
+                        && net.chakrajutsu.jutsu.StanceServer.stance(player).contains(net.chakrajutsu.jutsu.HandSeal.values()[s]) ? s : -1;
+            }
+        }));
         registrar.playToServer(SoloSealPayload.TYPE, SoloSealPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> {
             if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.SoloSeals.onRelease(player, payload.seal());
         }));

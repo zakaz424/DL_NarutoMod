@@ -1,4 +1,7 @@
 {
+  "config.chakrajutsu.point_charge.tooltip": "Пробно: пока держишь ПКМ по печати стойки в колесе, чакра идёт только в её точку. Работает, если в цепочке не больше этой одной печати.",
+  "msg.chakrajutsu.point_not_in_stance": "Этой печати нет в стойке",
+  "config.chakrajutsu.point_charge": "ПКМ по печати заряжает её точку",
   "msg.chakrajutsu.solo_taijutsu": "В тайдзюцу одиночная печать не складывается",
   "msg.chakrajutsu.solo_cooldown": "Печать ещё не готова",
   "skin.chakrajutsu.kunai.standard": "Обычный",

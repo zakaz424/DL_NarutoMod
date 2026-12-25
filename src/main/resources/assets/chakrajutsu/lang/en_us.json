@@ -1,4 +1,7 @@
 {
+  "config.chakrajutsu.point_charge.tooltip": "Trial: while RMB on a seal of your stance is held in the wheel, chakra flows only into that point. Works when the chain has at most that one seal.",
+  "msg.chakrajutsu.point_not_in_stance": "This seal is not in your stance",
+  "config.chakrajutsu.point_charge": "RMB on a seal charges its point",
   "msg.chakrajutsu.solo_taijutsu": "No single seal during taijutsu",
   "msg.chakrajutsu.solo_cooldown": "The seal is not ready yet",
   "skin.chakrajutsu.kunai.standard": "Standard",
