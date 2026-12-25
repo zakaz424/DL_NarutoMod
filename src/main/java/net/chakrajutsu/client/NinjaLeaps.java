@@ -12,17 +12,21 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.chakrajutsu.network.HandPosePayload;
 import org.joml.Quaternionf;
 
 /**
- * Ставит на модель позы NinjaLeap: прыжок на чакре, приземление, перекат и рывки. Какое движение идёт и насколько оно видно, решает MoveAnim.
+ * Ставит на модель позы NinjaLeap: прыжок на чакре, приземление, перекат, рывки, отскоки, сальто назад и рывок вниз. Какое движение идёт и насколько оно видно, решает MoveAnim.
  * От первого лица, в стойке с кунаем, в тайдзюцу и на портрете в инвентаре остаётся прежняя поза MoveAnim.
  */
 public final class NinjaLeaps {
     /** За сколько секунд эта поза сменяет прежнюю и обратно. */
     private static final float SWITCH = 0.08f;
+    /** На сколько тиков вперёд рывок вниз ищет землю. */
+    private static final int LOOK = 8;
 
     private static final class State {
         final NinjaLeap leap = new NinjaLeap();
@@ -41,6 +45,9 @@ public final class NinjaLeaps {
             case MoveAnim.LAND -> NinjaLeap.LAND;
             case MoveAnim.ROLL -> NinjaLeap.ROLL;
             case MoveAnim.DASH -> NinjaLeap.DASH;
+            case MoveAnim.HOP -> NinjaLeap.HOP;
+            case MoveAnim.FLIP -> NinjaLeap.FLIP;
+            case MoveAnim.DIVE -> NinjaLeap.DIVE;
             default -> move >= MoveAnim.PUSH && move <= MoveAnim.PUSH_LAST ? NinjaLeap.PUSH + move - MoveAnim.PUSH : 0;
         };
         boolean free = p instanceof AbstractClientPlayer && !KunaiStance.active((AbstractClientPlayer) p) && DuelAnim.weight(p) <= 0f;
@@ -63,7 +70,15 @@ public final class NinjaLeaps {
         float lean = flat < 0.1 ? 0f : (float) Mth.clamp(ahead / flat, 0.0, 1.0) * Math.min(1f, fast / 90f);
         // 0 — летит вверх, 1 — ровно, 2 — вниз.
         float steep = dir.lengthSqr() < 0.01 ? 1f : (float) (Math.acos(Mth.clamp(dir.y / dir.length(), -1.0, 1.0)) / (Math.PI / 2));
-        s.leap.step(dt, kind, t, (float) v.y * 320f, fast, steep, lean, side, other);
+        s.leap.step(dt, kind, t, (float) v.y * 320f, fast, steep, lean, side, kind == NinjaLeap.DIVE ? landsIn(p, v) : 9f, other);
+    }
+
+    /** Через сколько секунд игрок с этой скоростью (блоки в тик) долетит до опоры; дальше LOOK тиков не смотрит. */
+    private static float landsIn(Player p, Vec3 v) {
+        if (v.lengthSqr() < 1.0E-4) return 9f;
+        Vec3 from = p.position(), to = from.add(v.scale(LOOK));
+        HitResult hit = p.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        return hit.getType() == HitResult.Type.MISS ? 9f : (float) (hit.getLocation().distanceTo(from) / v.length() / 20.0);
     }
 
     /** Насколько позу движения рисует этот класс, а не MoveAnim (0…1). */

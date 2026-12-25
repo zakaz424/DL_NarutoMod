@@ -4,7 +4,8 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Прыжок на чакре, приземление пружиной, перекат и рывки: с земли и пять подряд в воздухе, каждый со своей фигурой. Чистая математика без игры, счёт как в BijuGait: x влево, y вверх от земли,
+ * Прыжок на чакре, приземление пружиной, перекат и рывки: с земли и пять подряд в воздухе, каждый со своей фигурой,
+ * отскоки, сальто назад и рывок вниз. Чистая математика без игры, счёт как в BijuGait: x влево, y вверх от земли,
  * z вперёд, пиксели; наружу отдаются готовые части модели. Таз ведёт, корпус и руки догоняют его на пружинах. В сальто и перекате тело крутится вокруг своего центра,
  * а центр летит ровно.
  */
@@ -12,6 +13,8 @@ final class NinjaLeap {
     static final int AIR = 1, LAND = 2, ROLL = 3, DASH = 4, PUSH = 5;
     /** Рывки в воздухе: PUSH — первый, дальше по счёту до пятого. */
     static final int PUSH_LAST = PUSH + 4;
+    /** Отскок в ритме (вперёд или вбок), сальто назад, рывок вниз. */
+    static final int HOP = 10, FLIP = 11, DIVE = 12;
 
     final BijuGait.Part body = new BijuGait.Part(), head = new BijuGait.Part();
     final BijuGait.Part[] arms = {new BijuGait.Part(), new BijuGait.Part()}, legs = {new BijuGait.Part(), new BijuGait.Part()};
@@ -56,16 +59,34 @@ final class NinjaLeap {
     private static final float[] SPREAD = {0, 12, 0, .15f, 0, 0, .12f, 0, 0, 14.5f, 20.5f, 1, -14.5f, 20.5f, 1, 4.6f, 2.4f, 1.5f, -4.6f, 3.4f, -2.5f, .3f, .3f, .1f, .5f, .3f, -.6f, -.5f};
     /** Сколько секунд поджат перед толчком. Обороты винта, сальто и сверла: с какой секунды после толчка и сколько длятся. */
     private static final float TUCKED = .1f, SCREW_AT = .07f, SCREW_TIME = .4f, FLIP_AT = .03f, FLIP_TIME = .47f, DRILL_AT = .05f, DRILL_TIME = .56f;
+    /** Отскок: толкнулся левой, летит в широком шаге, встаёт на правую. */
+    private static final float[] BOUND = {0, 11.8f, .5f, .62f, -.06f, 0, .66f, .05f, 0, 7, 13, -7.5f, -7, 13, -7.5f, 1.9f, .6f, -9, -2, 8.6f, 7, 0, 0, 0, 0, .6f, .5f, -.3f};
+    private static final float[] STRIDE = {0, 12, 0, .7f, -.05f, 0, .76f, .04f, 0, 7.4f, 14.5f, -8, -7.4f, 14.5f, -8, 1.9f, 6, -12.5f, -2, 7, 10.5f, 0, 0, 0, 0, .6f, .5f, -.3f};
+    private static final float[] REACH = {0, 11.6f, -1, .55f, 0, 0, .62f, 0, 0, 7.6f, 15, -7.5f, -7.6f, 15, -7.5f, 1.9f, 7, -8, -2, .8f, 9.5f, 0, 0, 0, 0, .6f, .5f, -.3f};
+    /** Отскок влево: клонится туда, куда летит, толчковая нога тянется следом. */
+    private static final float[] ASIDE = {.5f, 11.6f, 0, .25f, 0, -.42f, .35f, .05f, -.6f, 11, 12.5f, -4.5f, -6, 20, -5.5f, 8, 6.5f, 1.5f, -9.5f, .8f, -1, 0, 0, 0, 0, .6f, .3f, -.6f};
+    private static final float[] ASIDE_FAR = {0, 12, 0, .3f, 0, -.38f, .4f, .05f, -.5f, 12.5f, 14.5f, -4.5f, -9, 20.5f, -5, 8.5f, 5.5f, 1.5f, -9.5f, 4, -3.5f, 0, 0, 0, 0, .6f, .3f, -.6f};
+    private static final float[] ASIDE_DOWN = {0, 11.6f, 0, .2f, 0, -.05f, .3f, 0, -.1f, 12.5f, 18, -3, -12, 19, -3, 7.5f, .6f, 1.5f, -4.5f, 3, -2, 0, 0, 0, 0, .5f, -.5f, -.7f};
+    /** Сальто назад: взмахнул руками, сжался, раскрылся. */
+    private static final float[] SWING = {0, 12.8f, 0, -.1f, 0, 0, -.28f, 0, 0, 6.5f, 33, 3, -6.5f, 33, 3, 2.2f, -.4f, 3.5f, -2.2f, -.4f, 2.5f, 0, 0, -.25f, 0, .9f, -.1f, .4f};
+    private static final float[] BACK = {0, 9.5f, -3, .8f, 0, 0, 1.4f, 0, 0, 5, 7, 6, -5, 7, 6, 2.4f, 4.4f, 1, -2.4f, 4.4f, .2f, .6f, .6f, 1.1f, 0, 1, .2f, 0};
+    private static final float[] UNFOLD = {0, 12, 0, .1f, 0, 0, .22f, 0, 0, 14, 20, 1.5f, -14, 20, 1.5f, 3.4f, 1.2f, 3.5f, -3.2f, 2, -1.5f, .4f, .4f, .35f, 0, .3f, -.6f, -.5f};
+    /** Рывок вниз: сложился, летит головой вниз стрелой, у самой земли сжимается и переворачивается на ноги. */
+    private static final float[] BOW = {0, 11, -1, .7f, 0, 0, 1.1f, 0, 0, 9, 14, -6, -9, 14, -6, 2.3f, 4.5f, -3, -2.3f, 5.5f, -1.5f, 0, 0, .5f, 0, .6f, .5f, -.3f};
+    private static final float[] PLUNGE = {0, 12, 0, .04f, 0, 0, 0, 0, 0, 7.6f, 12.5f, -3, -7.6f, 12.5f, -3, 2, -.2f, -1.8f, -2, 1.4f, -.2f, 0, 0, -.55f, 0, .6f, .5f, -.3f};
+    private static final float[] OVER = {0, 9.5f, -3, .95f, 0, 0, 1.55f, 0, 0, 5, 7, 5.5f, -5, 7, 5.5f, 2.4f, 4, 0, -2.4f, 4, -.8f, .6f, .6f, 1.6f, 0, 1, .2f, 0};
+    /** Сальто назад: когда начинается и сколько длится. Переворот у земли: сколько длится; если до земли меньше LOW секунд, вниз головой не летит. */
+    private static final float BACK_AT = .07f, BACK_TIME = .47f, UPRIGHT = .16f, LOW = .3f;
     /** Перекат по секундам: свернулся, начал раскрываться, раскрылся, встал. */
     private static final float ROUND = .1f, OPEN = .22f, RISE = .37f, STAND = .49f, DONE = .57f;
     /** Тело ещё не докрутило столько (радианы), когда начинает раскрываться. */
     private static final float LEFT_OVER = 1.15f;
 
     private final float[] x = new float[SIZE], y = new float[SIZE], v = new float[SIZE], goal = new float[SIZE];
-    private float tilt = 1f, twist, face, over, tumble, spin, ground, lift, held, plant, last, falls;
+    private float tilt = 1f, twist, face, over, tumble, spin, ground, lift, held, plant, last, falls, near, turning;
     private final Vector3f center = new Vector3f(), leaving = new Vector3f();
     private int kind;
-    private boolean fresh = true, leftLeads;
+    private boolean fresh = true, leftLeads, aside, feetFirst;
 
     void reset() {
         fresh = true;
@@ -74,21 +95,26 @@ final class NinjaLeap {
     /**
      * kind — что за движение (0 — закончилось, поза держится, пока её сменяет другая), t — секунды с его начала, rise и fast — скорость вверх и
      * по горизонтали (пиксели в секунду), steep — куда летит (0 — вверх, 1 — ровно, 2 — вниз), ahead — насколько летит лицом вперёд (0…1:
-     * прыжок на месте или спиной — тело прямее), side — куда летит относительно взгляда тела (радианы, влево), other — ведёт другая нога.
+     * прыжок на месте или спиной — тело прямее), side — куда летит относительно взгляда тела (радианы, влево), near — через сколько секунд земля,
+     * other — ведёт другая нога.
      */
-    void step(float dt, int kind, float t, float rise, float fast, float steep, float ahead, float side, boolean other) {
+    void step(float dt, int kind, float t, float rise, float fast, float steep, float ahead, float side, float near, boolean other) {
+        this.near = near;
         if (kind != 0 && (kind != this.kind || t < last)) {
             this.kind = kind;
             tumble = wrap(tumble);
             spin = wrap(spin);
             leaving.set(center);
+            aside = kind == HOP && ahead < .5f;
+            feetFirst = near < LOW;
+            turning = 0f;
         }
         if (kind != 0) last = t;
         dt = Math.min(dt, .1f);
-        boolean flies = this.kind >= DASH;
-        float turned = this.kind == ROLL || flies ? side : 0f, straight = this.kind == AIR || this.kind == DASH ? ahead : 1f;
+        boolean flies = this.kind >= DASH && this.kind != HOP && this.kind != FLIP;
+        float turned = this.kind == ROLL || flies ? side : 0f, straight = this.kind == AIR || this.kind == DASH || this.kind == HOP && !aside ? ahead : 1f;
         // Закончилось движение — поза замирает, только начатый оборот докручивается.
-        if (kind != 0 || this.kind == ROLL) aim(t, rise, fast, steep, ahead, other);
+        if (kind != 0 || this.kind == ROLL) aim(t, rise, fast, steep, ahead, side, other);
         if (fresh) {
             System.arraycopy(goal, 0, x, 0, SIZE);
             System.arraycopy(goal, 0, y, 0, SIZE);
@@ -108,10 +134,19 @@ final class NinjaLeap {
         ground = clamp(ground + (this.kind == ROLL && t < DONE ? dt : -dt) / .07f, 0f, 1f);
         turn(dt, t - TUCKED, t, other ? -1f : 1f);
         over = y[TIP] + tumble;
+        boolean flips = this.kind == FLIP && t < BACK_AT + BACK_TIME || this.kind == DIVE && !feetFirst && turning < UPRIGHT;
+        if (flips) {
+            // Где был бы центр тела без оборота: там он и остаётся.
+            float whole = over;
+            over = 0f;
+            solve();
+            center.set(middle());
+            over = whole;
+        }
         solve();
         if (fresh) leaving.set(middle());
         fresh = false;
-        settle(dt, t);
+        settle(dt, t, flips);
     }
 
     /** Обороты тела: сальто и перекат (tumble), винт и сверло (spin); u — секунды после толчка. Прерванный оборот докручивается коротким путём. */
@@ -126,6 +161,14 @@ final class NinjaLeap {
             float k = clamp((u - FLIP_AT) / FLIP_TIME, 0f, 1f);
             tumble = PI2 / .775f * (k < .2f ? k * k / .4f : k < .75f ? k - .1f : k - .1f - (k - .75f) * (k - .75f) * 2f);
             tuck = part(u, -.03f, .05f) * (1f - part(u, .4f, .52f));
+        } else if (kind == FLIP) {
+            float k = clamp((t - BACK_AT) / BACK_TIME, 0f, 1f);
+            tumble = -PI2 / .78125f * (k < .25f ? k * k * 2f : k < .75f ? k - .125f : k - .125f - (k - .75f) * (k - .75f) * 1.5f);
+            tuck = part(t, .05f, .12f) * (1f - part(t, .44f, .6f));
+        } else if (kind == DIVE) {
+            if (turning > 0f || !feetFirst && near < UPRIGHT) turning += dt;
+            tumble = PI2 * clamp(turning / UPRIGHT, 0f, 1f);
+            tuck = feetFirst ? 0f : part(t, 0f, .12f) * (1f - part(turning, .1f, UPRIGHT));
         } else tumble = wrap(tumble) * calm;
         if (kind == PUSH + 1) {
             float k = clamp((u - SCREW_AT) / SCREW_TIME, 0f, 1f);
@@ -138,12 +181,12 @@ final class NinjaLeap {
             tuck = part(u, 0f, DRILL_AT) * (1f - part(u, .61f, .72f));
         } else spin = wrap(spin) * calm;
         // Летит лёжа: шея выгнута не до конца, голова чуть клонится вместе с телом.
-        if (kind >= PUSH) tuck = Math.max(tuck, .5f * part(u, 0f, .06f) * (1f - falls));
+        if (kind >= PUSH && kind <= PUSH_LAST) tuck = Math.max(tuck, .5f * part(u, 0f, .06f) * (1f - falls));
     }
 
     /** Сдвигает готовые части: в сальто и перекате центр тела идёт ровно, в перекате тело лежит на земле нижней точкой. */
-    private void settle(float dt, float t) {
-        boolean flips = kind == PUSH + 2 && t > TUCKED && t < TUCKED + .5f, rolls = kind == ROLL && t < DONE;
+    private void settle(float dt, float t, boolean set) {
+        boolean flips = set || kind == PUSH + 2 && t > TUCKED && t < TUCKED + .5f, rolls = kind == ROLL && t < DONE;
         Vector3f now = middle();
         if (!flips && !rolls && held <= 0f) {
             center.set(now);
@@ -154,7 +197,7 @@ final class NinjaLeap {
         held = clamp(held + (flips || rolls ? dt / .03f : -dt / .1f), 0f, 1f);
         float k = rolls ? part(t, 0f, DONE) : part(t, TUCKED, TUCKED + .5f);
         Vector3f to = rolls ? new Vector3f((float) Math.sin(twist), 0f, (float) Math.cos(twist)).mul(1.6f) : new Vector3f(0f, 17.5f, 3f);
-        if (flips || rolls) center.set(leaving).lerp(to, k);
+        if (!set && (flips || rolls)) center.set(leaving).lerp(to, k);
         Vector3f shift = new Vector3f(center).sub(now).mul(held);
         if (ground > 0f || rolls) {
             // Опора следует за нижней точкой быстро вверх и мягко вниз: без подскоков.
@@ -194,7 +237,7 @@ final class NinjaLeap {
     }
 
     /** К какой позе тянется тело. */
-    private void aim(float t, float rise, float fast, float steep, float ahead, boolean other) {
+    private void aim(float t, float rise, float fast, float steep, float ahead, float side, boolean other) {
         plant = 0f;
         float u = t - TUCKED;
         switch (kind) {
@@ -244,13 +287,41 @@ final class NinjaLeap {
                 goal[PEL + 2] += .09f * w * (float) Math.sin(u * 8f);
                 goal[TORSO + 2] += .12f * w * (float) Math.sin(u * 8f - .5f);
             }
+            case HOP -> {
+                float down = part(-rise, 50f, 130f) * part(t, .15f, .25f);
+                if (aside) {
+                    mix(ASIDE, ASIDE_FAR, part(t, .05f, .18f));
+                    then(ASIDE_DOWN, down, 0f, 1f);
+                    other = side < 0f; // поставлено влево, вправо — зеркально
+                } else {
+                    mix(BOUND, STRIDE, part(t, .05f, .17f));
+                    then(REACH, down, 0f, 1f);
+                }
+            }
+            case FLIP -> {
+                mix(SWING, BACK, part(t, .06f, .18f));
+                then(UNFOLD, t, .42f, .58f);
+            }
+            case DIVE -> {
+                mix(BOW, PLUNGE, part(t, .04f, .14f));
+                goal[TIP] = feetFirst ? .15f : Math.min(2.7f, steep * PI2 / 4f * .9f) * part(t, 0f, .14f);
+                if (feetFirst) then(DOWN, t, .04f, .14f);
+                if (turning > 0f) {
+                    goal[TIP] = 0f;
+                    then(OVER, turning, 0f, .05f);
+                    then(DOWN, turning, UPRIGHT, UPRIGHT + .15f);
+                }
+            }
             default -> {
                 mix(GATHER, COCK, part(t, .05f, .1f));
                 then(DRILL, u, .02f, .09f);
                 then(SPREAD, u, .51f, .71f);
             }
         }
-        if (kind >= DASH) {
+        if (kind == HOP || kind == FLIP) {
+            falls = part(t, .6f, .85f) * part(-rise, 120f, 240f);
+            if (falls > 0f) then(DOWN, falls, 0f, 1f);
+        } else if (kind >= DASH && kind <= PUSH_LAST) {
             goal[TIP] *= Math.min(steep, 1.8f);
             // Фигура закончилась и он уже падает — готовится к земле, как из прыжка.
             falls = kind == PUSH_LAST ? part(u, .71f, .97f) : part(t, .6f, .85f) * part(-rise, 60f, 180f) * (1f - part(fast, 220f, 340f));
