@@ -91,6 +91,7 @@ public final class SoloSeals {
     static boolean has(HandSeal seal) {
         return switch (seal) {
             case TIGER -> true;
+            case BOAR -> true;
             // has+
             default -> false;
         };
@@ -103,6 +104,30 @@ public final class SoloSeals {
                 p.resetFallDistance();
                 a.until[HandSeal.TIGER.ordinal()] = now + 30; // рывок и приземление без урона от падения
                 yield Math.round(ServerConfig.soloTigerDistance() * 100);
+            }
+            case BOAR -> {
+                double dist = ServerConfig.soloBoarDistance();
+                var look = p.getLookAngle();
+                var dir = new net.minecraft.world.phys.Vec3(look.x, Math.max(-0.2, look.y), look.z).normalize();
+                var from = p.position().add(0, p.getBbHeight() * 0.5, 0);
+                var box = p.getBoundingBox().expandTowards(dir.scale(dist)).inflate(0.6);
+                net.minecraft.world.entity.LivingEntity first = null;
+                double best = Double.MAX_VALUE;
+                for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, box, e -> e != p && e.isAlive() && !e.isSpectator())) {
+                    var to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(from);
+                    double along = to.dot(dir);
+                    if (along < 0 || along > dist + 0.8 || to.subtract(dir.scale(along)).length() > 0.6 + e.getBbWidth()) continue;
+                    if (along < best) { best = along; first = e; }
+                }
+                if (first != null) {
+                    first.hurt(p.damageSources().playerAttack(p), ServerConfig.soloBoarDamage());
+                    first.knockback(ServerConfig.soloBoarKnock(), -dir.x, -dir.z);
+                    p.level().playSound(null, first.getX(), first.getY(), first.getZ(), SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, 1f, 0.7f);
+                }
+                a.until[HandSeal.BOAR.ordinal()] = now + 30;
+                p.resetFallDistance();
+                // Добегает до цели, а не сквозь неё.
+                yield (int) Math.round((first != null ? Math.max(0.5, best - 1.0) : dist) * 100);
             }
             // apply+
             default -> -1;
