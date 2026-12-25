@@ -32,6 +32,7 @@ public final class SoloSeal {
     /** ЛКМ по печати в колесе. false — нельзя сейчас (колесо остаётся). */
     static boolean begin(Minecraft mc, int s) {
         if (s < 0 || s >= readyAt.length || mc.player == null) return false;
+        if (s == HandSeal.MONKEY.ordinal()) return false; // у Обезьяны навыка по ЛКМ нет: ничего, без звука
         if (Duel.active()) {
             mc.player.displayClientMessage(Component.translatable("msg.chakrajutsu.solo_taijutsu"), true);
             return false;
