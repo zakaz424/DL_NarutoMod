@@ -111,6 +111,19 @@ final class TargetDash {
 
     // ------------------------------------------------------------------ рывок
 
+    /** Под прицелом враг, а Птицы на рывок не хватает: красное мигание значка Птицы на схеме (как у Тигра), не чаще раза в REFUSE_GAP мс. */
+    private static long refusedAt;
+    private static final long REFUSE_GAP = 600;
+
+    private static void refused(LivingEntity e) {
+        var o = Minecraft.getInstance().options;
+        if (!o.keySprint.isDown() && !ClientEvents.charging()) return; // мигает, только когда правда пытается рвануть
+        long now = Util.getMillis();
+        if (now - refusedAt < REFUSE_GAP) return;
+        refusedAt = now;
+        ChakraHud.refuse(net.chakrajutsu.jutsu.HandSeal.BIRD);
+    }
+
     /** Чакры в глазах хватит на бросок с ударом или за спину. Списывает её сервер. */
     static boolean eyes() {
         return ClientState.eyes >= net.chakrajutsu.jutsu.Mobility.EYES_ATTACK;
@@ -134,8 +147,16 @@ final class TargetDash {
     private static Plan plan;
 
     /** Есть ли противник под прицелом и свободный путь к месту рядом с ним не длиннее range. */
+    /** Последний find упёрся в пустую Птицу: под прицелом враг, но рвануть к нему нельзя. */
+    private static boolean noBird;
+
+    static boolean refusedByBird() {
+        return noBird;
+    }
+
     static boolean find(LocalPlayer p, double range, boolean behind) {
         plan = null;
+        noBird = false;
         if (!StanceMove.tiger()) return false; // рывки к врагу и за спину — от Тигра
         // Глядя вниз, луч длиннее: спуск рывку почти даром (Reach.cost).
         LivingEntity e = Targeting.aimed(p, range * (1 + Math.max(0, -p.getLookAngle().y)) + Targeting.GAP);
@@ -144,7 +165,13 @@ final class TargetDash {
             e = Targeting.towards(p, range + Targeting.GAP);
         }
         boolean known = knows(e);
-        if (behind && !eyes() && !known) return false;
+        // Рывок к врагу и за спину — только с чакрой в Птице на его цену (хозяин 25.12: «если чакры в птице нету, то сделать рывок должно быть нельзя»).
+        // Исключение — только что брошенный захватом: знает, куда кинул (как и раньше).
+        if (e != null && !eyes() && !known) {
+            noBird = true;
+            refused(e);
+            return false;
+        }
         if (e != null && !known && MistClient.hidden(p, e)) e = null;
         Vec3 spot = e == null ? null : Targeting.spot(p, e, behind);
         if (spot == null || behind && !known && MistClient.hinders(p, e)) return false;
@@ -194,8 +221,8 @@ final class TargetDash {
         left = Double.MAX_VALUE;
         turnTo(p, Targeting.face(plan.spot.add(0, p.getEyeHeight(Pose.STANDING), 0), target));
         MoveAnim.play(MoveAnim.DASH);
-        if (plan.behind) PacketDistributor.sendToServer(new net.chakrajutsu.network.MoveBoostPayload(net.chakrajutsu.network.MoveBoostPayload.BEHIND, 0f));
-        else if (ClientState.eyes >= net.chakrajutsu.jutsu.Mobility.EYES_MIN) PacketDistributor.sendToServer(new net.chakrajutsu.network.MoveBoostPayload(net.chakrajutsu.network.MoveBoostPayload.TARGET, 0f));
+        if (!knows(target)) PacketDistributor.sendToServer(new net.chakrajutsu.network.MoveBoostPayload(
+                plan.behind ? net.chakrajutsu.network.MoveBoostPayload.BEHIND : net.chakrajutsu.network.MoveBoostPayload.TARGET, 0f));
         step(p);
         return plan.length;
     }

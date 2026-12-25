@@ -279,6 +279,13 @@ public final class ChakraHud {
      * заряд светит в нём; вне стойки и без заряда — едва видна. Парные (уши, плечи, ладони, бёдра, стопы) — две точки. Бык — позвоночник,
      * он сзади: кольцо вокруг Барана. Уклонение Змеи готово — под стопами светлая черта. refused — Тигру (ногам) не хватает на мерцание: мигает красным.
      */
+    /** Когда Птице последний раз не хватило на рывок к врагу (TargetDash): её значок мигает красным REFUSE_MS. */
+    private static long birdRefusedAt;
+
+    static void refuse(net.chakrajutsu.jutsu.HandSeal s) {
+        if (s == net.chakrajutsu.jutsu.HandSeal.BIRD) birdRefusedAt = net.minecraft.Util.getMillis();
+    }
+
     static void drawPoints(GuiGraphics g, int ox, int oy, float[] fill, float[] wounds, int stance, boolean dodge, float refused) {
         drawPoints(g, ox, oy, fill, wounds, stance, dodge, refused, null, 0L);
     }
@@ -351,6 +358,8 @@ public final class ChakraHud {
                     for (int[] dxy : dirs) g.fill(cx + dxy[0] * out, cy + dxy[1] * out, cx + dxy[0] * out + 1, cy + dxy[1] * out + 1, dot);
                 }
                 if (refused > 0.02f && s == net.chakrajutsu.jutsu.HandSeal.TIGER) g.fill(x0, y0, x0 + SQUARE, y0 + SQUARE, SpeedLines.argb(Math.min(1f, refused), HudStyle.RED));
+                if (s == net.chakrajutsu.jutsu.HandSeal.BIRD && now > 0 && now - birdRefusedAt < HudStyle.REFUSE_MS) // Птице не хватает на рывок к врагу
+                    g.fill(x0, y0, x0 + SQUARE, y0 + SQUARE, SpeedLines.argb((now - birdRefusedAt) / 75 % 2 == 0 ? 0.9f : 0.3f, HudStyle.RED));
                 if (dodge && s == net.chakrajutsu.jutsu.HandSeal.SNAKE) g.fill(x0, y0 + SQUARE + 1, x0 + SQUARE, y0 + SQUARE + 2, SpeedLines.argb(0.85f, HudStyle.CHAKRA_LIGHT));
             }
         }

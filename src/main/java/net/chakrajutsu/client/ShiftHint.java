@@ -25,8 +25,18 @@ final class ShiftHint {
             shown = 0f;
             return;
         }
-        int now = ClientMovement.grabHint();
+        boolean wall = ClientMovement.wallGrabTarget(mc.player) != null; // на стене: Shift + ПКМ по её блоку — зацеп
+        int now = wall ? ClientMovement.wallSide() : ClientMovement.grabHint();
         if (now >= 0) side = now;
+        if (wall) {
+            shown = Mth.clamp(shown + 0.35f * delta.getRealtimeDeltaTicks(), 0f, 1f);
+            int x = g.guiWidth() / 2 + RIGHT, y = g.guiHeight() / 2 - KeyIcon.HEIGHT / 2;
+            KeyIcon.quiet(g, mc.options.keyShift, x, y, shown * QUIET);
+            int x2 = x + KeyIcon.quietWidth(mc.options.keyShift) + 3;
+            KeyIcon.quiet(g, mc.options.keyUse, x2, y, shown * QUIET);
+            wall(g, x2 + KeyIcon.quietWidth(mc.options.keyUse) + 4, y + 2, turn(mc.player.getYRot(), side), shown * QUIET);
+            return;
+        }
         shown = Mth.clamp(shown + (now >= 0 ? 0.35f : -0.25f) * delta.getRealtimeDeltaTicks(), 0f, 1f);
         if (shown < 0.05f) return;
         var key = mc.options.keyShift;

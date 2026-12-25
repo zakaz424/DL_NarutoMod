@@ -248,6 +248,16 @@ public final class ClientMovement {
     /** Потрачено локально, пока сервер не прислал новое значение (чтобы не потратить дважды). */
     private static float spent;
     private static float lastSyncedLegs = -1f;
+    /** Когда последний раз списали чакру ног на клиенте; через столько тиков без подтверждения сервера списанное забывается. */
+    private static long spentAt;
+    private static final int SPENT_TRUST = 40;
+
+    /** Списать на клиенте: столько же, сколько возьмёт сервер (Тигр без Лошади дороже — StanceEffects.tigerCost). */
+    private static void spend(float used) {
+        spent += used * (net.chakrajutsu.chakra.Stance.tigerAlone(net.chakrajutsu.chakra.Stance.seals(ClientState.stance)) ? net.chakrajutsu.jutsu.StanceEffects.TIGER_COST : 1f);
+        var mc = Minecraft.getInstance();
+        if (mc.level != null) spentAt = mc.level.getGameTime();
+    }
     private static long lastHintTick;
 
     /** Стены, потолок, вода, рыхлый снег: держит ТОЛЬКО заряженная Змея (хозяин 23.12), не Тигр и не Лошадь; платит она. Старые клавиши — ноги. */
@@ -257,10 +267,15 @@ public final class ClientMovement {
     }
 
     static float legs() {
+        // Пришло новое значение ног: списанное сервером — то, на сколько оно упало. Раньше любое изменение (утечка, влив) обнуляло
+        // ожидаемый расход, и пустой Тигр на клиенте снова казался полным — отсюда сильный рывок без чакры (хозяин 25.12). Не подтверждённое
+        // сервером за SPENT_TRUST тиков забывается (сервер отказал или пакет потерялся).
         if (ClientState.legs != lastSyncedLegs) {
+            if (lastSyncedLegs >= 0f) spent = Math.max(0f, spent - Math.max(0f, lastSyncedLegs - ClientState.legs));
             lastSyncedLegs = ClientState.legs;
-            spent = 0f;
         }
+        var mc = Minecraft.getInstance();
+        if (spent > 0f && mc.level != null && mc.level.getGameTime() - spentAt > SPENT_TRUST) spent = 0f;
         return Math.max(0f, ClientState.legs - spent);
     }
 
@@ -1191,6 +1206,8 @@ public final class ClientMovement {
     /** Тормозит ногами: немного чакры уходит сразу. */
     static void brake(LocalPlayer p, float cost) {
         spent += cost;
+        var mc = Minecraft.getInstance();
+        if (mc.level != null) spentAt = mc.level.getGameTime();
         PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.BRAKE, cost));
         p.playSound(SoundEvents.BREEZE_SLIDE, 0.5f, 1.1f);
     }
@@ -2160,6 +2177,42 @@ public final class ClientMovement {
         return grabHint;
     }
 
+    /**
+     * Стоит на стене (не на потолке) и смотрит на блок, на грани которого стоит, или на соседний в той же плоскости в пределах руки:
+     * Shift + ПКМ — зацеп за него, как обычный зацеп Shift (хозяин 25.12). null — не выйдет.
+     */
+    static BlockPos wallGrabTarget(LocalPlayer p) {
+        if (wallSide < 0 || wallSide > 3 || !inShift || held() || SealWheel.active() || TargetDash.active() || AimJump.active()) return null;
+        if (!(Minecraft.getInstance().hitResult instanceof net.minecraft.world.phys.BlockHitResult hit) || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK) return null;
+        Direction in = WallState.into(wallSide);
+        if (hit.getDirection() != in.getOpposite()) return null; // грань этой стены, наружу
+        BlockPos at = hit.getBlockPos(), under = BlockPos.containing(p.position().add(in.getStepX() * 0.5, in.getStepY() * 0.5, in.getStepZ() * 0.5));
+        boolean samePlane = in.getAxis() == Direction.Axis.X ? at.getX() == under.getX() : at.getZ() == under.getZ();
+        return samePlane && Vec3.atCenterOf(at).distanceTo(p.position()) <= WALL_GRAB_REACH ? at : null;
+    }
+
+    private static final double WALL_GRAB_REACH = 2.6;
+
+    /** Shift + ПКМ на стене: сойти со стены и зацепиться за неё; true — зацепился (ПКМ больше ничего не делает). */
+    static boolean wallGrab(LocalPlayer p) {
+        if (wallGrabTarget(p) == null) return false;
+        Direction in = WallState.into(wallSide);
+        // Сначала примерить: встав со стены (то же место, что даст detach), найдут ли руки грань. Не нашли — стоит на стене, как стоял.
+        Vec3 was = p.position(), off = WallState.transition(p, was, wallSide, -1);
+        AABB box = p.getBoundingBox();
+        p.setPos(off.x, off.y, off.z);
+        Grip g;
+        try {
+            g = grip(p, in);
+        } finally {
+            p.setPos(was.x, was.y, was.z);
+            p.setBoundingBox(box);
+        }
+        if (g == null) return false;
+        detach(p, Vec3.ZERO);
+        return grabToward(p, in);
+    }
+
     /** Столько тиков в воздухе — уже полёт, а не шаг со ступеньки. */
     private static final int ALOFT = 3;
     private static int aloft;
@@ -2790,6 +2843,10 @@ public final class ClientMovement {
                 boost(p, MoveBoostPayload.DASH, enemy);
                 return;
             }
+            if (TargetDash.refusedByBird()) { // к врагу нельзя (Птица пуста): обычный рывок по взгляду унёс бы прямо в него — рывка нет, чакра цела
+                Rhythm.stop();
+                return;
+            }
             // На бегу — длиннее и с подбросом вверх: дуга, как прыжки ниндзя с ветки на ветку. С земли — не в землю.
             float eff = Limbs.dashLegs(legs, p.getArmorValue());
             // Рывки подряд после приземления разгоняют: каждый следующий быстрее.
@@ -2946,7 +3003,7 @@ public final class ClientMovement {
     private static void boost(Player p, int kind, float used) {
         jumped = true;
         if (used > 0) chakraAir = chakraChain = true;
-        if (kind != MoveBoostPayload.HORSE_JUMP) spent += used; // Лошадь платит своей точкой, ноги целы
+        if (kind != MoveBoostPayload.HORSE_JUMP && kind != MoveBoostPayload.HOP) spend(used); // Лошадь платит своей точкой, отскок темпа бесплатен
         if (kind != MoveBoostPayload.HORSE_JUMP && used > 1f && net.chakrajutsu.chakra.Access.allAtOnce(Portion.set(), ClientState.control)) allOut(p); // всё разом — заметно
         PacketDistributor.sendToServer(new MoveBoostPayload(kind, used));
         p.playSound(SoundEvents.BREEZE_JUMP, 0.5f, 1.2f);

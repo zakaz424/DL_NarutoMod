@@ -259,6 +259,12 @@ public final class ClientEvents {
             event.setSwingHand(false);
             return;
         }
+        if (event.isUseItem() && Minecraft.getInstance().player != null && ClientMovement.wallGrab(Minecraft.getInstance().player)) {
+            // Стоял на стене: Shift + ПКМ по её блоку — зацеп за него; блок не ставит, не ест, кунай не бросает (хозяин 25.12).
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         if (event.isUseItem() && !SealWheel.active() && KunaiStance.useLatched(Minecraft.getInstance().player)) {
             event.setCanceled(true);
             event.setSwingHand(false);

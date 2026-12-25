@@ -870,8 +870,8 @@ public final class Mobility {
             spendEyes(st);
             return;
         }
-        if (kind == net.chakrajutsu.network.MoveBoostPayload.TARGET) { // рывок к подсвеченной цели: глаза с чакрой ведут его и платят (0.9.0.17); без чакры — бесплатно, как раньше
-            st.eyes = Math.max(0f, st.eyes - Math.min(st.eyes, EYES_ATTACK));
+        if (kind == net.chakrajutsu.network.MoveBoostPayload.TARGET) { // рывок к подсвеченной цели: только с чакрой в Птице на его цену, она и платит (0.9.0.17, хозяин 25.12)
+            spendEyes(st); // не хватило — не списывает (клиент такой рывок не начинает)
             return;
         }
         if (kind == net.chakrajutsu.network.MoveBoostPayload.SLAM || kind == net.chakrajutsu.network.MoveBoostPayload.STOMP) {
