@@ -20,9 +20,13 @@ public abstract class HandOnForearmMixin {
     private void chakrajutsu$alongForearm(HumanoidArm side, PoseStack ps, CallbackInfo ci) {
         HumanoidModel<?> m = (HumanoidModel<?>) (Object) this;
         BendPart arm = (BendPart) (Object) (side == HumanoidArm.LEFT ? m.leftArm : m.rightArm);
-        if (arm.chakrajutsu$bendAngle() == 0f) return;
+        if (arm.chakrajutsu$bendAngle() == 0f && arm.chakrajutsu$wrist() == 0f) return;
         ps.translate(0f, arm.chakrajutsu$bendAt() / 16f, 0f);
         ps.mulPose(Axis.XP.rotation(arm.chakrajutsu$bendAngle()));
         ps.translate(0f, -arm.chakrajutsu$bendAt() / 16f, 0f);
+        if (arm.chakrajutsu$wrist() == 0f) return;
+        ps.translate(0f, arm.chakrajutsu$wristAt() / 16f, 0f);
+        ps.mulPose(Axis.XP.rotation(arm.chakrajutsu$wrist()));
+        ps.translate(0f, -arm.chakrajutsu$wristAt() / 16f, 0f);
     }
 }
