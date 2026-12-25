@@ -38,6 +38,25 @@ public final class MobSense {
 
     private MobSense() {}
 
+    /** С какого расстояния Птица видит чакру моба (то же считает onRender; /dev sense показывает это). */
+    public static double range() {
+        return ClientState.sense;
+    }
+
+    /** Сквозь стену — ближе этого и только с чакрой в глазах. */
+    public static double wallRange() {
+        return ClientState.eyes >= Mobility.EYES_MIN ? NEAR * ClientState.sense : 0;
+    }
+
+    /** Видна ли сейчас чакра моба: Птица в стойке, чакра у моба есть, в радиусе и в конусе взгляда (те же условия, что у пятна). */
+    public static boolean sees(LivingEntity e, Vec3 eye, Vec3 look) {
+        if (ClientState.legacyKeys || !StanceMove.has(HandSeal.BIRD) || MobChakra.of(e) <= 0f || e.isInvisible()) return false;
+        Vec3 to = e.position().add(0, e.getBbHeight() * 0.55, 0).subtract(eye);
+        double dist = to.length();
+        float deg = dist < 1.0E-3 ? 0f : (float) Math.toDegrees(Math.acos(Mth.clamp(to.normalize().dot(look), -1.0, 1.0)));
+        return MobChakra.seen(dist, range(), deg) * DIM > 0f;
+    }
+
     private static RenderType type(String name, RenderStateShard.DepthTestStateShard depth) {
         return RenderType.create(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1 << 14, false, true,
                 RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
@@ -59,7 +78,7 @@ public final class MobSense {
         Vec3 center = e.getPosition(event.getPartialTick()).add(0, e.getBbHeight() * 0.55, 0), to = center.subtract(cam.getPosition());
         double dist = to.length();
         float deg = dist < 1.0E-3 ? 0f : (float) Math.toDegrees(Math.acos(Mth.clamp(to.normalize().dot(new Vec3(cam.getLookVector())), -1.0, 1.0)));
-        float seen = MobChakra.seen(dist, ClientState.sense, deg) * DIM;
+        float seen = MobChakra.seen(dist, range(), deg) * DIM;
         if (seen <= 0f) return;
         drawn++;
         // Пятно Лошади (у сердца, часть «туловище»): ставим туловище так, чтобы оно легло в середину моба.
@@ -71,7 +90,7 @@ public final class MobSense {
         q[HandSeal.HORSE.ordinal()] = LEAST + (1f - LEAST) * MobChakra.share(chakra);
         Vector3f up = cam.getUpVector();
         float bright = Mobility.eyesBright(ClientState.eyes, ClientState.control) * seen;
-        boolean far = dist > 24, walls = ClientState.eyes >= Mobility.EYES_MIN && dist <= NEAR * ClientState.sense;
+        boolean far = dist > 24, walls = dist <= wallRange();
         var buffers = event.getMultiBufferSource();
         ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, bright, false, false, far, ShieldAura.clock(e.getId()));
         if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, bright, false, false, far, ShieldAura.clock(e.getId()), true);

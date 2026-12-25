@@ -48,6 +48,8 @@ public final class ClientState {
             case net.chakrajutsu.network.InfuseMarkPayload.MAX_ON -> overflowing = true;
             case net.chakrajutsu.network.InfuseMarkPayload.MAX_OFF -> overflowing = false;
             case net.chakrajutsu.network.InfuseMarkPayload.INTERRUPT -> ClientEvents.onInterrupted();
+            case net.chakrajutsu.network.InfuseMarkPayload.DEV_SENSE_ON -> DevSense.on = true;
+            case net.chakrajutsu.network.InfuseMarkPayload.DEV_SENSE_OFF -> DevSense.on = false;
             default -> { }
         }
     }

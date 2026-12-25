@@ -14,7 +14,9 @@ import net.chakrajutsu.ChakraJutsuMod;
 public record InfuseMarkPayload(int kind) implements CustomPacketPayload {
     public static final int THRESHOLD = 1, MAX_ON = 2, MAX_OFF = 3,
             /** Каст сбит ударом: колесо закрывается, печати рассыпаются. */
-            INTERRUPT = 4;
+            INTERRUPT = 4,
+            /** /dev sense: показать или убрать сферы чутья (client.DevSense). */
+            DEV_SENSE_ON = 5, DEV_SENSE_OFF = 6;
     public static final Type<InfuseMarkPayload> TYPE = new Type<>(ChakraJutsuMod.id("infuse_mark"));
     public static final StreamCodec<ByteBuf, InfuseMarkPayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, InfuseMarkPayload::kind,

@@ -52,7 +52,8 @@ public final class ModCommands {
                                 }))));
         d.register(Commands.literal("dev").requires(s -> s.hasPermission(2)).executes(ModCommands::dev)
                 .then(Commands.literal("max").executes(ModCommands::devMax))
-                .then(Commands.literal("reset").executes(ModCommands::devReset)));
+                .then(Commands.literal("reset").executes(ModCommands::devReset))
+                .then(Commands.literal("sense").executes(ModCommands::devSense)));
         d.register(Commands.literal("control").requires(s -> s.hasPermission(2))
                 .executes(ModCommands::showControl)
                 .then(Commands.literal("set")
@@ -249,6 +250,18 @@ public final class ModCommands {
         ChakraData c = p.getData(ModAttachments.CHAKRA);
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(
                 "精 духовная чакра: %.1f / %.1f", c.spirit(), c.spiritMax())).withStyle(ChatFormatting.AQUA), false);
+        return 1;
+    }
+
+    /** Кто сейчас видит сферы чутья (/dev sense — вкл/выкл). */
+    private static final java.util.Set<java.util.UUID> DEV_SENSE = new java.util.HashSet<>();
+
+    private static int devSense(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer p = ctx.getSource().getPlayerOrException();
+        boolean on = DEV_SENSE.add(p.getUUID()) || !DEV_SENSE.remove(p.getUUID());
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new net.chakrajutsu.network.InfuseMarkPayload(
+                on ? net.chakrajutsu.network.InfuseMarkPayload.DEV_SENSE_ON : net.chakrajutsu.network.InfuseMarkPayload.DEV_SENSE_OFF));
+        line(ctx.getSource(), on ? "Сферы чутья: вкл" : "Сферы чутья: выкл", ChatFormatting.GOLD);
         return 1;
     }
 

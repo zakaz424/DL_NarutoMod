@@ -208,8 +208,28 @@ public final class ShieldAura {
         // Себя Птица показывает со стороны (F5); от первого лица свои точки видны на схеме тела.
         if (whose == Minecraft.getInstance().player) return ClientState.legacyKeys || FirstPersonBody.drawing ? 0f : bright();
         // Две ауры: своё чутьё + его аура чакры. Птица читает только то, куда смотришь (LOOK_FULL полностью, к LOOK_EDGE гаснет).
-        double radius = ClientState.sense + aura(whose);
+        double radius = playerRange(whose);
         return dist > radius ? 0f : bright() * look(whose) * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
+    }
+
+    /** С какого расстояния Птица видит заряженную чакру игрока: своё чутьё + его аура (то же считает sensed; /dev sense показывает это). */
+    public static double playerRange(AbstractClientPlayer whose) {
+        return ClientState.sense + aura(whose);
+    }
+
+    /** Сквозь стену: заряженное — во всё playerRange, если в глазах есть чакра, иначе не видно. */
+    public static double playerWallRange(AbstractClientPlayer whose) {
+        return ClientState.eyes >= Mobility.EYES_MIN ? playerRange(whose) : 0;
+    }
+
+    /** Спокойное тело брезжит за стеной ближе этого. */
+    public static double calmWallRange() {
+        return CALM_RANGE * ClientState.sense;
+    }
+
+    /** Видна ли сейчас чакра игрока на этом расстоянии (тот же sensed, что рисует пятна). */
+    public static boolean seesPlayer(AbstractClientPlayer whose, double dist) {
+        return sensed(whose, dist) > 0f;
     }
 
     /** Птица видит в этом конусе взгляда полностью, к краю — тусклее, дальше — нет (градусы). */
