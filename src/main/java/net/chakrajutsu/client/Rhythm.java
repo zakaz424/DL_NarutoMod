@@ -186,7 +186,7 @@ public final class Rhythm {
 
     /** Во сколько раз следующий прыжок или рывок быстрее обычного, если сделать его сейчас; ничего не меняет (JumpGhost). */
     static double nextPace() {
-        if (StanceMove.horseOnly()) return net.chakrajutsu.chakra.HorsePace.next(combo == 0 ? 0 : horsePace, along(), Portion.share());
+        if (StanceMove.horseOnly() && !SoloSeal.on(net.chakrajutsu.jutsu.HandSeal.HORSE)) return net.chakrajutsu.chakra.HorsePace.next(combo == 0 ? 0 : horsePace, along(), Portion.share());
         return stage(combo + 1);
     }
 
