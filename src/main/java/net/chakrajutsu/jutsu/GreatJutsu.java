@@ -181,6 +181,8 @@ public final class GreatJutsu {
     }
 
     private static final List<Dragon> DRAGONS = new ArrayList<>();
+    private static final net.minecraft.core.particles.DustParticleOptions WATER_DEEP = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.16f, 0.42f, 0.85f), 2.2f),
+            WATER_LIGHT = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.65f, 0.85f, 1f), 1.6f);
 
     public static void waterDragon(ServerPlayer p, float t) {
         DRAGONS.add(new Dragon(p, t));
@@ -217,6 +219,12 @@ public final class GreatJutsu {
                 level.sendParticles(m % 3 == 0 ? ParticleTypes.BUBBLE_POP : ParticleTypes.SPLASH, q.x + ox, q.y + oy, q.z + oz, 0, d.dir.x, d.dir.y, d.dir.z, 0.2);
             }
             if (i % 4 == 0) level.sendParticles(ParticleTypes.FALLING_WATER, q.x, q.y, q.z, 2, r * 0.5, r * 0.5, r * 0.5, 0);
+            // Тело дракона — плотная синяя вода (временный вид, пока художник не нарисует свой).
+            int dense = i == 0 ? 26 : 12;
+            for (int m = 0; m < dense; m++) {
+                double hh = rnd.nextDouble() * 2 - 1, aa = rnd.nextDouble() * Math.PI * 2, ss = Math.sqrt(1 - hh * hh), rr = r * Math.cbrt(rnd.nextDouble());
+                level.sendParticles(m % 3 == 0 ? WATER_LIGHT : WATER_DEEP, q.x + Math.cos(aa) * ss * rr, q.y + hh * rr, q.z + Math.sin(aa) * ss * rr, 1, 0, 0, 0, 0);
+            }
         }
         douse(level, d.head, d.radius + 0.5);
         ServerPlayer owner = level.getServer().getPlayerList().getPlayer(d.owner);
