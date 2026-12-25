@@ -65,7 +65,7 @@ public final class DevSense {
         VertexConsumer vc = buffers.getBuffer(LINES);
         Matrix4f m = ps.last().pose();
         Vec3 me = mc.player.getEyePosition(event.getPartialTick().getGameTimeDeltaTicks());
-        sphere(vc, m, me.subtract(c), ClientState.sense, SENSE, 0.55f);
+        sphere(vc, m, me.subtract(c), (float) MobSense.range(), SENSE, 0.55f);
         double wall = MobSense.wallRange();
         if (wall > 0) sphere(vc, m, me.subtract(c), wall, WALL, 0.45f);
         // О себе — в мире ровно над головой, выше глаз (хозяин 25.12): от первого лица видно, только подняв взгляд; на стене и потолке — над «верхом» тела.
@@ -75,10 +75,10 @@ public final class DevSense {
         Vec3 head = me.add(up.x * 0.95, up.y * 0.95, up.z * 0.95);
         boolean en = !mc.options.languageCode.startsWith("ru");
         boolean eyes = ClientState.eyes >= net.chakrajutsu.jutsu.Mobility.EYES_MIN;
-        String see = en ? String.format("I see chakra: %.0f bl. + target's aura, through walls: %s", (double) ClientState.sense, eyes ? "same" : "no (Bird empty)")
-                : String.format("я вижу чакру: %.0f бл. + аура цели, сквозь стены: %s", (double) ClientState.sense, eyes ? "так же" : "нет (Птица пуста)");
+        String see = en ? String.format("I see chakra: %.0f bl. + target's aura, through walls: %s", MobSense.range(), eyes ? "same" : "no (Bird empty)")
+                : String.format("я вижу чакру: %.0f бл. + аура цели, сквозь стены: %s", MobSense.range(), eyes ? "так же" : "нет (Птица пуста)");
         String seen = selfAura < 0 ? (en ? "seen from: ..." : "меня видно с: …")
-                : selfCharged ? String.format(en ? "seen from: %.0f bl. (my aura %.0f)" : "меня видно с: %.0f бл. (моя аура %.0f)", ClientState.sense + selfAura, selfAura)
+                : selfCharged ? String.format(en ? "seen from: %.0f bl. (my aura %.0f)" : "меня видно с: %.0f бл. (моя аура %.0f)", MobSense.range() + selfAura, selfAura)
                 : String.format(en ? "seen from: no charged points, calm body only closer than %.0f bl." : "меня видно: точки пусты, только спокойное тело ближе %.0f бл.", ShieldAura.calmWallRange());
         WorldLabels.add(head, see, 0xFF000000 | SENSE, 0.8f, 0);
         WorldLabels.add(head, seen, 0xFF000000 | AURA, 0.8f, 1);
@@ -90,7 +90,7 @@ public final class DevSense {
             Info i = player(p, eye);
             if (i.dist > LABEL_FAR) continue;
             Vec3 at = p.getBoundingBox().getCenter();
-            ring(vc, m, at.subtract(c), i.seen - ClientState.sense, AURA, 0.5f);
+            ring(vc, m, at.subtract(c), i.seen - MobSense.range(), AURA, 0.5f);
             label(at.add(0, p.getBbHeight() * 0.5 + 0.9, 0), text(i), i.visible ? SEEN : HIDDEN);
         }
         for (LivingEntity e : mc.level.getEntitiesOfClass(LivingEntity.class, near, e -> !(e instanceof AbstractClientPlayer) && MobChakra.of(e) > 0f)) {

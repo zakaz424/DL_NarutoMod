@@ -27,7 +27,7 @@ import org.joml.Vector3f;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class MobSense {
     /** Как у игроков: конус взгляда (градусы), тусклость у края чутья, «вблизи» для стен — доля радиуса чутья; сколько мобов за кадр. */
-    private static final float NEAR = 0.5f, DIM = 0.8f;
+    private static final float DIM = 0.8f;
     /** Самое маленькое пятно (запас около нуля): иначе у коровы его не разглядеть; у босса — как у полного игрока. */
     private static final float LEAST = 0.4f;
     private static final int MOST = 32;
@@ -42,12 +42,12 @@ public final class MobSense {
 
     /** С какого расстояния Птица видит чакру моба (то же считает onRender; /dev sense показывает это). */
     public static double range() {
-        return ClientState.sense;
+        return Mobility.sight(ClientState.sense, ClientState.eyes, ClientState.control);
     }
 
     /** Сквозь стену — ближе этого и только с чакрой в глазах. */
     public static double wallRange() {
-        return ClientState.eyes >= Mobility.EYES_MIN ? NEAR * ClientState.sense : 0;
+        return ClientState.eyes >= Mobility.EYES_MIN ? Mobility.SIGHT_WALL * range() : 0;
     }
 
     /** Видна ли сейчас чакра моба: Птица в стойке, чакра у моба есть, в радиусе и в конусе взгляда (те же условия, что у пятна). */

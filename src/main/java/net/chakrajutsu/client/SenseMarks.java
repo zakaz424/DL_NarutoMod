@@ -48,7 +48,7 @@ final class SenseMarks {
     /** Дальность метки своего куная: обычное чутьё (или рывок к нему), а с чакрой в глазах — до kunaiMarkFar на полном заряде. */
     static double kunaiRange(ThrownKunai k) {
         var me = Minecraft.getInstance().player;
-        double base = ClientState.sense;
+        double base = MobSense.range();
         if (me != null) base = Math.max(base, KunaiMark.reach(me, k) + 2);
         float eyes = Math.min(1f, ClientState.eyes / net.chakrajutsu.chakra.Limbs.hold(ClientState.control));
         return Math.max(base, base + (ClientConfig.kunaiMarkFar() - base) * eyes);

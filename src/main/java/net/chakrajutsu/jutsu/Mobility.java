@@ -524,6 +524,28 @@ public final class Mobility {
         return base + (SENSE_MOST - base) * hare * (0.5f + 0.5f * art);
     }
 
+    /**
+     * Зрение чакры (0.9.1.6, автор: «дальность нужно сделать больше»): чакра в Птице плавно раздвигает чутьё. Прибавка при полной Птице —
+     * 8 у новичка … 64 у Бога (вместе с базой ~24 … ~96 блоков), при пустой — как прежде; Заяц уже в sense и ложится сверху. За стеной —
+     * SIGHT_WALL этой дальности. Тускнеть начинает только с SIGHT_FADE_FROM. Общее с клиентом (MobSense, ShieldAura) и с угрозой на сервере.
+     */
+    public static final double SIGHT_LEAST = 8, SIGHT_MOST = 64, SIGHT_WALL = 0.7, SIGHT_FADE_FROM = 0.75;
+    /** Доли прибавки на метках рангов контроля: 8, 14, 21, 32, 46, 64. */
+    private static final float[] SIGHT_STEPS = {0f, 6f / 56, 13f / 56, 24f / 56, 38f / 56, 1f};
+
+    public static double sight(double sense, float eyes, float control) {
+        float fill = Math.max(0f, Math.min(1f, eyes / Limbs.hold(control)));
+        double add = SIGHT_LEAST + (SIGHT_MOST - SIGHT_LEAST) * net.chakrajutsu.chakra.Rank.along(net.chakrajutsu.chakra.Rank.controlScale(control), SIGHT_STEPS);
+        return sense + add * fill;
+    }
+
+    /** Насколько видно на расстоянии dist при дальности radius: ровно до SIGHT_FADE_FROM, дальше тускнеет до least, за краем — 0. */
+    public static float sightFade(double dist, double radius, float least) {
+        if (dist > radius || radius <= 0) return 0f;
+        double k = Math.max(0.0, Math.min(1.0, (dist / radius - SIGHT_FADE_FROM) / (1.0 - SIGHT_FADE_FROM)));
+        return 1f - (1f - least) * (float) k;
+    }
+
     /** Доли пути базы чутья от новичка к Богу на метках рангов (0.9.0.17): 16, 18, 21, 24, 28, 32 при настройках по умолчанию. */
     private static final float[] SENSE_STEPS = {0f, 0.125f, 0.3125f, 0.5f, 0.75f, 1f};
 
@@ -1012,7 +1034,7 @@ public final class Mobility {
         long now = observer.level().getGameTime();
         double fromX = 0, fromZ = 0;
         float ownMight = Math.max(0.1f, own.might());
-        double feel = senseOf(observer);
+        double feel = sight(senseOf(observer), st.eyes, own.control()); // 0.9.1.6: Птица раздвигает и чутьё угрозы
         for (ServerPlayer s : observer.serverLevel().players()) {
             if (s == observer || s.isSpectator()) continue;
             double dist = s.distanceTo(observer);
