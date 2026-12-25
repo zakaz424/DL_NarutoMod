@@ -31,7 +31,7 @@ public final class MoveAnim {
     static final int ROLL = 15, SLIDE = 16;
     /** Сколько длится перекат (секунды и тики). */
     private static final float ROLL_SPIN = 0.42f;
-    private static final int ROLL_TICKS = 9;
+    private static final int ROLL_TICKS = 10;
     /**
      * Рывки R в воздухе: PUSH — первый, дальше по счёту до пятого (PUSH + 4). Толчок от облачка у всех один, а летит по-разному,
      * чтобы противник видел, сколько рывков уже потрачено: бежит по воздуху — винтом — сальто вперёд — руки крыльями — кулаком вперёд, крутясь.
@@ -137,6 +137,7 @@ public final class MoveAnim {
 
     static void reset() {
         STATES.clear();
+        NinjaLeaps.reset();
         move = NONE;
     }
 
@@ -191,6 +192,7 @@ public final class MoveAnim {
         s.swings = hangs;
         s.hang = Math.max(0f, s.hang - dt * 0.6f);
 
+        NinjaLeaps.step(p, id, dt, t, v, s.dir, s.other, s.weight);
         float[] to = new float[PARTS];
         float[] body = new float[4]; // наклон по ходу (радианы), поворот сальто, опускание, поворот вокруг своей оси
         if (id != NONE) target(id, t, v, s.dir, p.yBodyRot, to, body);
@@ -462,13 +464,15 @@ public final class MoveAnim {
     /** Наклон, сальто и присед всего тела. */
     static void turn(Player p, PoseStack ps) {
         State s = STATES.get(p.getId());
+        // Прыжок, приземление и перекат наклоняют и опускают части тела сами (NinjaLeaps).
+        float whole = 1f - NinjaLeaps.share(p);
         float lean = (float) Math.sqrt(s.leanX * s.leanX + s.leanZ * s.leanZ);
-        ps.translate(0f, s.drop + CENTER, 0f);
-        if (lean > 0.001f) ps.mulPose(new Quaternionf().rotationAxis(lean, new Vector3f(s.leanZ / lean, 0f, -s.leanX / lean)));
+        ps.translate(0f, s.drop * whole + CENTER, 0f);
+        if (lean > 0.001f) ps.mulPose(new Quaternionf().rotationAxis(lean * whole, new Vector3f(s.leanZ / lean, 0f, -s.leanX / lean)));
         if (s.spin != 0f) {
             Vec3 d = new Vec3(s.dir.x, 0, s.dir.z);
             d = d.lengthSqr() < 0.01 ? Vec3.directionFromRotation(0, p.yBodyRot).scale(-1) : d.normalize();
-            ps.mulPose(new Quaternionf().rotationAxis(s.spin, new Vector3f((float) d.z, 0f, (float) -d.x)));
+            ps.mulPose(new Quaternionf().rotationAxis(s.spin * whole, new Vector3f((float) d.z, 0f, (float) -d.x)));
         }
         if (s.roll != 0f) ps.mulPose(new Quaternionf().rotationY(s.roll));
         ps.translate(0f, -CENTER, 0f);
@@ -502,7 +506,7 @@ public final class MoveAnim {
             set(m.leftArm, w, a[L_ARM], a[L_ARM + 1], a[L_ARM + 2]);
             set(m.rightLeg, w, a[R_LEG], 0f, a[R_LEG + 1]);
             set(m.leftLeg, w, a[L_LEG], 0f, a[L_LEG + 1]);
-            m.head.xRot += a[HEAD] * w;
+            m.head.xRot += a[HEAD] * w * (1f - NinjaLeaps.share(p));
         } else return;
         m.hat.copyFrom(m.head);
         m.jacket.copyFrom(m.body);
