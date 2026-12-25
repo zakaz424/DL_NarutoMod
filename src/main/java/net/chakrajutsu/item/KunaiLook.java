@@ -21,8 +21,14 @@ public final class KunaiLook {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SKIN = COMPONENTS.registerComponentType("kunai_skin",
             b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
 
-    /** Скины по порядку; 0 — обычный. Новые — в конец (номер хранится в предмете). Картинка: textures/item/kunai_skin_<имя>.png. */
-    public static final List<String> SKINS = List.of("standard", "kiriko");
+    /**
+     * Скины по порядку; 0 — обычный. Новые — в конец (номер хранится в предмете). Модель models/item/kunai_skin_<имя>.json и строка
+     * в overrides kunai.json и iron_kunai.json ({"chakrajutsu:skin": номер}, по возрастанию — побеждает последняя подходящая).
+     * Одна картинка на всё — обычная модель handheld (как Минато). Своя картинка для слота (пучок сенбонов) — модель neoforge:separate_transforms:
+     * base — картинка слота, perspectives (руки, земля, рамка, голова и none — полёт и воткнутый, KunaiRenderer) — модель с картинкой для руки;
+     * образец — models/item/kunai_skin_template_separate.json.txt. Краску обмотки скин прячет, но цвет остаётся в предмете (DYED_COLOR).
+     */
+    public static final List<String> SKINS = List.of("standard", "kiriko", "minato");
 
     public static int skin(ItemStack stack) {
         Integer s = stack.get(SKIN.get());
