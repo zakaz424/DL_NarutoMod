@@ -1,5 +1,74 @@
 # Changelog
 
+## Unreleased (draft, not built) / Черновик, не собрано
+
+### English
+- Single seals: a press of LMB on a seal closes the wheel at once, at the press. The seal folds by itself and works for any click length, whether you still hold the wheel key or not; the wheel opens again only on a new press of its key. On cooldown, without chakra or on Monkey the wheel closes too, with a clear sign.
+- You can see that a single seal worked: a chakra burst on the body and a sound; above the body diagram a round icon of the seal (bright with a melting chakra rim while it lasts, then dim and slowly refilling over the cooldown, a white flash when it is ready). Cannot: the icon shakes red with a dull sound; Monkey says its charge is on RMB. Seals on cooldown are dimmed in the wheel.
+- Single Tiger: the dash is twice as fast (the same 6 blocks in 4 ticks), and the next jump or chakra dash within 5 s is 40% stronger (no damage). Numbers in the server config.
+- Shadow clone ring: the artist's picture of the seal instead of the 3D hands; it glows softly on hover, flashes on RMB, is dim while the technique is unknown.
+- Leg weights are dropped without a key: take them off and throw them out of the inventory (Q over the leggings slot, drag past the window, or take off and throw within 10 s). The B key is gone.
+- Meditation: clicking the kunai look arrows no longer ends meditation.
+- Asuma's knife: the cutting edge faces down and out in the hand.
+- Clouds no longer cover the body chakra cloak; dark katana, scroll and senbon icons fixed.
+- Chakra sight reaches further with chakra in the Bird: with a full Bird about 24 blocks for a novice, 56 for a Jonin, 96 for a God of shinobi (70% through walls); it fades only near the edge. Brightness unchanged. The same range counts for players, charged kunai, /dev sense and felt threat.
+- Uncharged kunai and shuriken no longer show a chakra dot.
+- Several kunai at once fly in a random spread in the field of view, around the enemy under the aim, instead of an even fan; one goes exactly at the aim.
+- Shuriken: thrown straight with LMB, no RMB stance needed; a click throws one, held LMB throws a stream (pause in the config). No more shuriken fan. RMB stance and parrying stay.
+- Aim lock (Shift) starts only on targets the aim has passed over; sweep the aim over each to lock several.
+- Animator: tailed-beast run (1–3, 4 and 6 tails), ninja run, chakra jump, landing and roll; dash from the ground and five air dashes.
+- Chakra spots of mobs and players stay visible far away (they no longer shrink to a dot); of 32 spots per frame the nearest are drawn.
+- Kunai crosshair: with a kunai or shuriken in hand a dot and a ghost frame of corners as wide as the real spread of the next throw; a volley opens it around the target with pale dots, one per kunai; aim lock pulls it into the target mark. Switch in the Screen settings.
+- Shuriken stream loses accuracy: the first flies straight, each next one in a row wider; after a 0.6 s pause straight again.
+- Projectiles knock each other out of the air: kunai and shuriken against kunai, shuriken, arrows, bolts and tridents. Both fly apart, fall and can be picked up, and barely hurt after that. A charged kunai knocks a plain projectile away and flies on slightly off course with less charge; two charged both fall. Your own and your clan's projectiles pass each other. Switch and distance in the server config.
+- A shuriken hit breaks the seal chain the enemy is weaving: the unfinished chain falls apart, no chakra is spent; a ready technique and charged points stay. Not through a full block, not from your own or your clan; then 1.5 s of protection (config). Kunai do not break seals.
+
+### Русский
+- Одиночные печати: ЛКМ по печати закрывает колесо сразу, в момент нажатия. Печать складывается сама и срабатывает при любой длине клика, держишь ли клавишу колеса или уже отпустил; колесо откроется снова только новым нажатием клавиши. На откате, без чакры и на Обезьяне колесо тоже закрывается, с понятным знаком.
+- Видно, что одиночная печать сработала: вспышка чакры на теле и звук; над схемой тела круглый значок печати (яркий, с тающим ободком чакры, пока действует, потом тусклый и медленно наполняется откатом, белая вспышка — снова готова). Нельзя — значок вздрагивает красным, глухой звук; у Обезьяны подсказка, что её заряд на ПКМ. Печати на откате в колесе притушены.
+- Одиночный Тигр: рывок вдвое быстрее (те же 6 блоков за 4 тика), а следующий прыжок или рывок на чакре в течение 5 с на 40% сильнее (без урона). Числа в конфиге сервера.
+- Кольцо теневого клона: вместо объёмных рук картинка печати от художника; при наведении мягко светится, при ПКМ вспыхивает, пока техника неизвестна — тусклое.
+- Гири сбрасываются без клавиши: сними и выброси из инвентаря (Q над слотом штанов, за окно или снять и выбросить не позже 10 с). Клавиши B больше нет.
+- Медитация: клики по стрелкам вида куная больше не выводят из неё.
+- Нож Асумы: режущая кромка в руке смотрит вниз и наружу.
+- Облака больше не закрывают покров чакры; тёмные значки катан, свитков и сенбонов исправлены.
+- Зрение чакры дальше с чакрой в Птице: при полной Птице около 24 блоков у новичка, 56 у Джонина, 96 у Бога шиноби (сквозь стены 70%); тускнеет только у края. Яркость прежняя. Та же дальность для игроков, заряженных кунаев, /dev sense и чутья угрозы.
+- У незаряженных кунаев и сюрикенов больше нет точки чакры.
+- Несколько кунаев разом летят случайной россыпью в поле зрения, вокруг врага под прицелом, а не ровным веером; один — точно в прицел.
+- Сюрикены: бросок прямо на ЛКМ, без стойки ПКМ; клик — один, зажатая ЛКМ — поток (пауза в конфиге). Веера сюрикенов больше нет. Стойка ПКМ и отбивание остаются.
+- Сведение (Shift) начинается только на тех, по кому прошёл прицел; несколько целей — провести прицелом по каждой.
+- От аниматора: бег хвостатого (1–3, 4 и 6 хвостов), бег ниндзя, прыжок на чакре, приземление и перекат; рывок с земли и пять рывков в воздухе.
+- Пятна чакры мобов и игроков видно и вдали (больше не сжимаются в точку); из 32 пятен за кадр рисуются ближайшие.
+- Прицел куная: с кунаем или сюрикеном в руке точка и призрачная рамка из уголков размером с настоящий разброс следующего броска; пачка раскрывает её вокруг цели с бледными точками по числу кунаев; сведение стягивает в метку цели. Выключатель в настройках «Экран».
+- Поток сюрикенов теряет точность: первый летит ровно, каждый следующий подряд шире; после паузы 0,6 с снова ровно.
+- Снаряды сбивают друг друга в воздухе: кунаи и сюрикены против кунаев, сюрикенов, стрел, болтов и трезубцев. Оба разлетаются, падают, их можно подобрать, ранят после этого едва-едва. Заряженный кунай отбрасывает простой снаряд и летит дальше, чуть сбитый с курса и с меньшим зарядом; два заряженных падают оба. Свои и соклановцев не сталкиваются. Выключатель и дальность в конфиге сервера.
+- Попадание сюрикена обрывает врагу складывание печатей: незаконченная цепочка рассыпается, чакра не тратится; готовая техника и заряженные точки целы. Не сквозь полный блок урона, не от своих и соклана; потом 1,5 с защиты (конфиг). Кунай печати не обрывает.
+## 0.9.1.5-alpha — the hang on entering a world fixed; kunai looks Minato, Asuma's knife and senbon / Исправлено зависание при входе в мир; виды куная Минато, нож Асумы и сенбоны
+
+_0.9.1.4 could hang on entering a world, please update. / 0.9.1.4 могла зависнуть при входе в мир, обновитесь._
+
+### English
+- 0.9.1.4 could hang on entering a world, please update. The hang was "Preparing spawn area: 0%" forever. Cause: converting old Kiriko kunai into the new look happened while the world was still loading, and opening an untouched loot chest (or waking comparators next to a container) at that moment waits for chunks that wait for it. Now nothing is converted while chunks load: it is queued and done a moment later in the server tick, a few at a time, and chests with unrolled loot are not touched at all (a Kiriko cannot be there; when you open one, it is converted as before). Your worlds lost nothing: 0.9.1.4 never got past loading, so they are as 0.9.1.3 left them.
+- Three new kunai looks (approved pictures), next to Standard and Kiriko in the look choice in meditation, for the chakra steel and iron kunai:
+  - Minato: one picture for the slot, hand and flight.
+  - Asuma's knife: held in a reverse grip, blade down, by the rings.
+  - Senbon: a bundle in the slot, one needle in the hand, on the ground, in a frame, in flight and stuck.
+  - Only the look: damage and behaviour are a kunai's. These looks do not show the wrap dye, but the colour stays and comes back when you switch to Standard. The chakra glow follows each shape.
+
+### Русский
+- 0.9.1.4 могла зависнуть при входе в мир, обновитесь. Висело на «Подготовка области спавна: 0%». Причина: перевод старых кунаев Кирико в новый вид шёл, пока мир ещё грузился, а заглянуть в нетронутый сундук с добычей (или разбудить компаратор рядом с контейнером) в этот момент — значит ждать куски мира, которые ждут нас. Теперь во время загрузки ничего не переделывается: всё встаёт в очередь и делается чуть позже, в тике сервера, по нескольку штук; сундуки с неразыгранной добычей не трогаются вовсе (Кирико там быть не может, а при открытии сундук переделается как раньше). Миры ничего не потеряли: 0.9.1.4 не прошла загрузку, они остались такими, как их оставила 0.9.1.3.
+- Три новых вида куная (утверждённые картинки), рядом с обычным и Кирико в выборе вида в медитации, для куная из чакростали и железного:
+  - Минато: одна картинка на слот, руку и полёт.
+  - Нож Асумы: обратный хват, лезвие вниз, держат за кольца.
+  - Сенбоны: пучок в слоте, одна игла в руке, на земле, в рамке, в полёте и воткнутая.
+  - Только вид: урон и поведение как у куная. Краску обмотки эти виды не показывают, но цвет сохраняется и вернётся, если переключить на обычный. Свечение чакры идёт по форме каждого вида.
+
+### Что проверить
+- Вход в мир, где играли на 0.9.1.3 (и где были кунаи Кирико): загрузка не виснет, Кирико в сундуке, рамке, на земле и в инвентаре стали кунаем с видом Кирико.
+- Новые земли: деревня, корабль, клад — сундуки при открытии с обычной добычей.
+- Выбор вида в медитации: Минато, нож Асумы, сенбоны на кунае из чакростали и железном; в слоте, в руке от первого и третьего лица, бросок, воткнутый, в рамке; заряд — свечение по форме.
+- Покрашенный кунай: в новых видах краски не видно, на обычном цвет вернулся.
+- Не проверено в живой игре: вид у другого игрока по сети.
 ## 0.9.1.4-alpha — chakra steel, kunai looks, the Cross seal, single seals by LMB, charging one point, pixel hands, new katanas / Чакросталь, вид куная, печать Креста, одиночные печати по ЛКМ, заряд одной точки, пиксельные руки, новые катаны
 
 _The fourth 0.9.1 build (everything gathered after 0.9.1.3). / Четвёртая сборка 0.9.1 (всё, что накоплено после 0.9.1.3)._

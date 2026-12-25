@@ -29,6 +29,8 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.shift_hint").define("shiftHint", true);
     private static final ModConfigSpec.BooleanValue JUMP_GHOST = BUILDER.comment("Holding Shift or Ctrl: a ghost crosshair shows where a chakra jump or dash would land.")
             .translation("config.chakrajutsu.jump_ghost").define("jumpGhost", true);
+    private static final ModConfigSpec.BooleanValue KUNAI_SIGHT = BUILDER.comment("Kunai or shuriken in the main hand: a ghost crosshair whose size is the real spread of the next throw.")
+            .translation("config.chakrajutsu.kunai_sight").define("kunaiSight", true);
     private static final ModConfigSpec.BooleanValue AIR_DASHES = BUILDER.comment("Dots under the crosshair: air dashes left.")
             .translation("config.chakrajutsu.air_dashes").define("airDashes", true);
     private static final ModConfigSpec.BooleanValue PORTION = BUILDER.comment("Thin scale by the crosshair: the share of chakra one move takes.")
@@ -77,7 +79,7 @@ public final class ClientConfig {
 
     /** Что можно выключить на вкладке «Экран». */
     enum Switch {
-        SHIFT_HINT(ClientConfig.SHIFT_HINT), JUMP_GHOST(ClientConfig.JUMP_GHOST), AIR_DASHES(ClientConfig.AIR_DASHES), PORTION(ClientConfig.PORTION),
+        SHIFT_HINT(ClientConfig.SHIFT_HINT), JUMP_GHOST(ClientConfig.JUMP_GHOST), KUNAI_SIGHT(ClientConfig.KUNAI_SIGHT), AIR_DASHES(ClientConfig.AIR_DASHES), PORTION(ClientConfig.PORTION),
         EYES_HINT(ClientConfig.EYES_HINT), AIM_PUNCH(ClientConfig.AIM_PUNCH), LAND_SHAKE(ClientConfig.LAND_SHAKE), OLD_FIGURE(ClientConfig.OLD_FIGURE),
         CHAKRA_LINES(ClientConfig.CHAKRA_LINES), SEAL_GUIDE(ClientConfig.SEAL_GUIDE), WATER_WAKE(ClientConfig.WATER_WAKE), WATER_SPLASH(ClientConfig.WATER_SPLASH), FIRST_PERSON_BODY(ClientConfig.FIRST_PERSON_BODY),
         SHOULDER_CAM(ClientConfig.SHOULDER_CAM), SHOULDER_LEFT(ClientConfig.SHOULDER_LEFT), POINT_CHARGE(ClientConfig.POINT_CHARGE);

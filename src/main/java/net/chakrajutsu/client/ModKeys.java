@@ -28,7 +28,7 @@ public final class ModKeys {
     /** Все клавиши мода в порядке окна настройки. */
     static List<KeyMapping> all() {
         List<KeyMapping> keys = new ArrayList<>(List.of(ClientSetup.SEAL_MENU, ClientSetup.CHAKRA_INFUSE, ClientSetup.AIR_DASH,
-                ClientSetup.CHAKRA_TECHNIQUE, ClientSetup.EYES, ClientSetup.DISPEL, ClientSetup.DISPEL_CLONES, ClientSetup.DROP_WEIGHTS, ClientSetup.TEETH, ClientSetup.CLAN, ClientSetup.TEMPO,
+                ClientSetup.CHAKRA_TECHNIQUE, ClientSetup.EYES, ClientSetup.DISPEL, ClientSetup.DISPEL_CLONES, ClientSetup.TEETH, ClientSetup.CLAN, ClientSetup.TEMPO,
                 ClientSetup.DUEL_ATTACK, ClientSetup.DUEL_DEFEND, ClientSetup.DUEL_LAUNCH, ClientSetup.DUEL_UPPERCUT, ClientSetup.DUEL_THROW, ClientSetup.DUEL_SWEEP,
                 ClientSetup.COURSE_RETRY));
         keys.addAll(List.of(ClientSetup.SEAL_KEYS));

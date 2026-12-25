@@ -209,17 +209,17 @@ public final class ShieldAura {
         if (whose == Minecraft.getInstance().player) return ClientState.legacyKeys || FirstPersonBody.drawing ? 0f : bright();
         // Две ауры: своё чутьё + его аура чакры. Птица читает только то, куда смотришь (LOOK_FULL полностью, к LOOK_EDGE гаснет).
         double radius = playerRange(whose);
-        return dist > radius ? 0f : bright() * look(whose) * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
+        return bright() * look(whose) * Mobility.sightFade(dist, radius, SENSED_FADE);
     }
 
     /** С какого расстояния Птица видит заряженную чакру игрока: своё чутьё + его аура (то же считает sensed; /dev sense показывает это). */
     public static double playerRange(AbstractClientPlayer whose) {
-        return ClientState.sense + aura(whose);
+        return MobSense.range() + aura(whose);
     }
 
     /** Сквозь стену: заряженное — во всё playerRange, если в глазах есть чакра, иначе не видно. */
     public static double playerWallRange(AbstractClientPlayer whose) {
-        return ClientState.eyes >= Mobility.EYES_MIN ? playerRange(whose) : 0;
+        return ClientState.eyes >= Mobility.EYES_MIN ? Math.max(ClientState.sense + aura(whose), Mobility.SIGHT_WALL * playerRange(whose)) : 0;
     }
 
     /** Спокойное тело брезжит за стеной ближе этого. */
@@ -267,10 +267,10 @@ public final class ShieldAura {
     static float sensedKunai(net.chakrajutsu.entity.ThrownKunai kunai) {
         float left = kunai.trace();
         if (left <= 0f || ClientState.eyes < Mobility.EYES_MIN) return 0f;
-        double dist = distance(kunai), radius = ClientState.sense;
+        double dist = distance(kunai), radius = MobSense.range();
         var me = Minecraft.getInstance().player;
         if (me != null) radius = Math.max(radius, KunaiMark.reach(me, kunai) + 2);
-        return dist > radius ? 0f : bright() * left * (1f - (1f - SENSED_FADE) * (float) (dist / radius));
+        return bright() * left * Mobility.sightFade(dist, radius, SENSED_FADE);
     }
 
     /** То же о человеке с чакрой, собранной в теле. */
@@ -489,8 +489,8 @@ public final class ShieldAura {
             if (oxFlat) { /* аурой ниже */ } else if (oxNature <= 0) for (int i = 0; i < n; i++) tongue(vc, p.getId(), i, t, s, FirstPersonBody.drawing ? PICK_BODY : PICK, 0f);
             else if (s > 0f) for (int part = 0; part < BOX.length; part++) shape(vc, p.getId(), part, oxNature, t, 0.5f + 0.5f * s);
             // Покров тела даёт только Бык (хозяин 24.12). Остальную чакру показывает Птица (ChakraSpots), а разгон на чакре ног — комета, и без покрова.
-            if (!FirstPersonBody.drawing && (oxFlat || comet > 0f)) bodyAura(buffers.getBuffer(AURA), p, oxFlat ? Math.max(0, oxNature) : cometNature(p), oxFlat ? s : comet, !oxFlat, far, move, clock(p.getId()));
-            if (palm) palm(buffers.getBuffer(AURA), ps, m, p, whose, partialTick); // чакра в ладонях — перчатками вокруг кистей (LimbAura)
+            if (!FirstPersonBody.drawing && (oxFlat || comet > 0f)) bodyAura(LateAura.buffer(buffers, p), p, oxFlat ? Math.max(0, oxNature) : cometNature(p), oxFlat ? s : comet, !oxFlat, far, move, clock(p.getId()));
+            if (palm) palm(LateAura.buffer(buffers, p), ps, m, p, whose, partialTick); // чакра в ладонях — перчатками вокруг кистей (LimbAura)
             vc = buffers.getBuffer(TYPE);
             if (fist) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 3, i, t, LIMB_POWER, FIST, LIMB_FROM);
             if (legs) for (int i = 0; i < LIMB_TONGUES; i++) tongue(vc, p.getId() * 7 + 5, i, t, LIMB_POWER, LEGS, LIMB_FROM);
@@ -579,8 +579,8 @@ public final class ShieldAura {
             boolean feeding = (ClientState.body(whose.getId()) & BodyStatePayload.FILLING) != 0;
             Vector3f up = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
             // Буферы по очереди: второй закрыл бы первый, пока в него ещё пишут.
-            ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, seen, coarse(), feeding, far > FAR, clock(whose.getId()));
-            if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, seen, coarse(), feeding, far > FAR, clock(whose.getId()), true);
+            ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, seen, coarse(), feeding, ChakraSpots.grow(far), clock(whose.getId()), false);
+            if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, seen, coarse(), feeding, ChakraSpots.grow(far), clock(whose.getId()), true);
         }
 
         private final Vector3f[] corner = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};

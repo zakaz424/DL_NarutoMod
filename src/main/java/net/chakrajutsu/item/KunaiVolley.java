@@ -54,9 +54,6 @@ public final class KunaiVolley {
     }
     /** Промах уводит кунай от цели на столько блоков. */
     private static final double MISS_LOW = 0.9, MISS_HIGH = 2.4;
-    /** Веер Санина: сколько кунаев и как широко (градусы). */
-    private static final int FAN = 4;
-    private static final float FAN_WIDTH = 34f;
     /** Ищет точку рикошета не дальше стольких блоков от цели. */
     private static final int[] BOUNCE_R = {2, 3, 5, 7};
     private static final double[] BOUNCE_UP = {0.5, 1.5, 3, 4.5};
@@ -92,7 +89,10 @@ public final class KunaiVolley {
         // Цель ушла в туман, а в глазах чакры нет: рамка пропадает сразу, а не догорает.
         st.locks.keySet().removeIf(id -> p.level().getEntity(id) instanceof LivingEntity e && net.chakrajutsu.jutsu.WorldEffects.hidden(p, e));
         List<LivingEntity> seen = aiming ? inCone(p) : List.of();
-        for (LivingEntity e : seen) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
+        // 0.9.1.6 (автор: «чтоб оно запускалось только после того как ты навел на моба»): новая цель начинает сводиться, только когда прицел
+        // прошёл по ней (underAim, луч с запасом AIM_MARGIN); начатая досводится, пока в конусе. Несколько целей — провести прицелом по каждой.
+        LivingEntity hover = aiming ? underAim(p) : null;
+        for (LivingEntity e : seen) if (e == hover || st.locks.containsKey(e.getId())) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
         st.locks.replaceAll((id, v) -> seen.stream().anyMatch(e -> e.getId() == id) ? v : v - 1f / DROP_TICKS);
         st.locks.values().removeIf(v -> v <= 0f);
         int most = most(st.eyes);
@@ -303,14 +303,10 @@ public final class KunaiVolley {
                 thrown++;
             }
         }
-        // Веер: Санин в воздухе выпускает все оставшиеся кунаи из пальцев.
+        // Россыпь: Санин в воздухе выпускает все оставшиеся кунаи из пальцев — случайно в поле зрения, вокруг того, кто под прицелом.
         if (around && (thrown > 0 ? left > 0 : left >= 2)) {
             int n = left;
-            for (int i = 0; i < n; i++) {
-                float yaw = p.getYRot() + FAN_WIDTH * ((i + 0.5f) / n - 0.5f);
-                shoot(p, pool.get(thrown + i), Vec3.directionFromRotation(p.getXRot() + 4f * (i % 2), yaw), speed, spread, false);
-                order++;
-            }
+            scatter(p, pool.subList(thrown, thrown + n), speed, spread, thrown == 0);
             thrown += n;
         }
         if (thrown == 0) return false;
@@ -360,20 +356,93 @@ public final class KunaiVolley {
         List<net.minecraft.world.item.ItemStack> pool = pool(p, held);
         n = Math.min(n, Math.min(pool.size(), FAN_MOST));
         if (n < 2) return n;
-        float width = ShurikenItem.FAN_STEP * (n - 1);
         order = 0;
-        for (int i = 0; i < n; i++) {
-            float yaw = p.getYRot() + (n == 1 ? 0f : width * (i / (float) (n - 1) - 0.5f));
-            ThrownKunai k = new ThrownKunai(p.level(), p, pool.get(i).copyWithCount(1));
-            Vec3 dir = Vec3.directionFromRotation(p.getXRot(), yaw);
-            k.shoot(dir.x, dir.y, dir.z, speed, spread);
+        scatter(p, pool.subList(0, n), speed, spread, true);
+        take(p, held, n);
+        return n;
+    }
+
+    /**
+     * Россыпь (0.9.1.6, автор: «не именно веером, а просто рандомно в поле зрения, вокруг противника»): вместо ровной дуги — случайно в эллипсе
+     * вокруг прицела (SCATTER_YAW × SCATTER_PITCH градусов), а если под прицелом цель — в эллипсе вокруг неё (SCATTER_WIDE × SCATTER_TALL блоков,
+     * так что вдали разброс уже). Первый (если exactFirst) — точно в прицел. У каждого скорость чуть своя, вылет — через 0…SCATTER_DELAY тиков.
+     */
+    public static final float SCATTER_YAW = 14f, SCATTER_PITCH = 7f;
+    private static final float SCATTER_SPEED = 0.08f;
+    public static final double SCATTER_WIDE = 1.6, SCATTER_TALL = 0.9;
+    private static final int SCATTER_DELAY = 2;
+
+    public static void scatter(ServerPlayer p, List<net.minecraft.world.item.ItemStack> stacks, float speed, float spread, boolean exactFirst) {
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        LivingEntity aim = underAim(p);
+        Vec3 side = look.cross(new Vec3(0, 1, 0));
+        side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
+        Vec3 up = side.cross(look).normalize();
+        var r = p.getRandom();
+        long now = p.serverLevel().getGameTime();
+        for (int i = 0; i < stacks.size(); i++) {
+            boolean exact = exactFirst && i == 0;
+            double a = r.nextDouble() * Math.PI * 2, d = Math.sqrt(r.nextDouble());
+            double sx = exact ? 0 : Math.cos(a) * d, sy = exact ? 0 : Math.sin(a) * d;
+            float sp = exact ? speed : speed * (1f + SCATTER_SPEED * (r.nextFloat() * 2f - 1f));
+            Vec3 dir;
+            if (aim != null) {
+                Vec3 at = lead(p, aim, sp).add(side.scale(sx * SCATTER_WIDE)).add(0, sy * SCATTER_TALL, 0);
+                dir = at.subtract(eye);
+            } else {
+                dir = Vec3.directionFromRotation(p.getXRot() - (float) (sy * SCATTER_PITCH), p.getYRot() + (float) (sx * SCATTER_YAW));
+            }
+            ThrownKunai k = new ThrownKunai(p.level(), p, stacks.get(i).copyWithCount(1));
+            k.shoot(dir.x, dir.y, dir.z, sp, exact ? 0f : spread);
             Vec3 run = p.getKnownMovement();
             k.setDeltaMovement(k.getDeltaMovement().add(run.x, 0, run.z));
             k.syncLaunch();
-            p.level().addFreshEntity(k);
+            int wait = exact ? 0 : r.nextInt(SCATTER_DELAY + 1);
+            if (wait == 0) p.level().addFreshEntity(k);
+            else QUEUE.add(new Queued(k, p, eye, now + wait, null, Vec3.ZERO, sp));
         }
-        take(p, held, n);
-        return n;
+    }
+
+    /** Кто сейчас прямо под прицелом (луч по хитбоксу с небольшим запасом), не дальше RANGE и на виду; нет — null. */
+    public static LivingEntity underAim(ServerPlayer p) {
+        return underAim(p, AIM_MARGIN);
+    }
+
+    /** Запас луча прицела по хитбоксу, градусы. */
+    static final float AIM_MARGIN = 2f;
+
+    public static LivingEntity underAim(ServerPlayer p, float marginDeg) {
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        LivingEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (var e : p.level().getEntities(p, p.getBoundingBox().expandTowards(look.scale(RANGE)).inflate(2), e -> Targeting.valid(p, e))) {
+            if (!(e instanceof LivingEntity l) || !l.isAlive()) continue;
+            double dist = l.getBoundingBox().getCenter().distanceTo(eye);
+            if (dist > RANGE || dist >= bestDist) continue;
+            AABB box = l.getBoundingBox().inflate(Math.tan(Math.toRadians(marginDeg)) * dist);
+            if (box.clip(eye, eye.add(look.scale(RANGE))).isEmpty() && !box.contains(eye)) continue;
+            if (!Targeting.sees(p, l) || net.chakrajutsu.jutsu.WorldEffects.hidden(p, e)) continue;
+            best = l;
+            bestDist = dist;
+        }
+        return best;
+    }
+
+    /** То же, что underAim, глазами клиента (для прицела KunaiSight): ближняя живая цель на луче взгляда с запасом AIM_MARGIN. */
+    public static LivingEntity aimedClient(Player p) {
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        LivingEntity best = null;
+        double bestDist = Double.MAX_VALUE;
+        for (var e : p.level().getEntities(p, p.getBoundingBox().expandTowards(look.scale(RANGE)).inflate(2), e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator())) {
+            LivingEntity l = (LivingEntity) e;
+            double dist = l.getBoundingBox().getCenter().distanceTo(eye);
+            if (dist > RANGE || dist >= bestDist) continue;
+            AABB box = l.getBoundingBox().inflate(Math.tan(Math.toRadians(AIM_MARGIN)) * dist);
+            if (box.clip(eye, eye.add(look.scale(RANGE))).isEmpty() && !box.contains(eye)) continue;
+            best = l;
+            bestDist = dist;
+        }
+        return best;
     }
 
     /** Сколько кунаев в хотбаре (для веера в руках и проверки броска; не больше FAN_MOST). */

@@ -27,7 +27,7 @@ import org.joml.Vector3f;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class MobSense {
     /** Как у игроков: конус взгляда (градусы), тусклость у края чутья, «вблизи» для стен — доля радиуса чутья; сколько мобов за кадр. */
-    private static final float NEAR = 0.5f, DIM = 0.8f;
+    private static final float DIM = 0.8f;
     /** Самое маленькое пятно (запас около нуля): иначе у коровы его не разглядеть; у босса — как у полного игрока. */
     private static final float LEAST = 0.4f;
     private static final int MOST = 32;
@@ -37,17 +37,32 @@ public final class MobSense {
             SPOTS_WALL = type("chakrajutsu_mob_spots_wall", RenderStateShard.GREATER_DEPTH_TEST);
     private static long frame = -1;
     private static int drawn;
+    /** Кого рисовать в этом кадре: MOST ближайших (0.9.1.6) — раньше брались первые попавшиеся в порядке рендера, и толпа вдали съедала ближних. */
+    private static java.util.Set<Integer> CHOSEN;
+
+    private static void nearest(Minecraft mc) {
+        if (mc.level == null || mc.player == null) { CHOSEN = null; return; }
+        Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+        double far = Math.max(range(), SoloSeal.on(HandSeal.BIRD) ? SoloSeal.extra(HandSeal.BIRD) : 0);
+        java.util.List<LivingEntity> near = new java.util.ArrayList<>();
+        for (var en : mc.level.entitiesForRendering())
+            if (en instanceof LivingEntity l && l != mc.player && !l.isInvisible() && (MobChakra.of(l) > 0f || SoloSeal.on(HandSeal.BIRD)) && l.position().distanceToSqr(eye) <= far * far) near.add(l);
+        if (near.size() <= MOST) { CHOSEN = null; return; }
+        near.sort(java.util.Comparator.comparingDouble(l -> l.position().distanceToSqr(eye)));
+        CHOSEN = new java.util.HashSet<>();
+        for (int i = 0; i < MOST; i++) CHOSEN.add(near.get(i).getId());
+    }
 
     private MobSense() {}
 
     /** С какого расстояния Птица видит чакру моба (то же считает onRender; /dev sense показывает это). */
     public static double range() {
-        return ClientState.sense;
+        return Mobility.sight(ClientState.sense, ClientState.eyes, ClientState.control);
     }
 
     /** Сквозь стену — ближе этого и только с чакрой в глазах. */
     public static double wallRange() {
-        return ClientState.eyes >= Mobility.EYES_MIN ? NEAR * ClientState.sense : 0;
+        return ClientState.eyes >= Mobility.EYES_MIN ? Mobility.SIGHT_WALL * range() : 0;
     }
 
     /** Видна ли сейчас чакра моба: Птица в стойке, чакра у моба есть, в радиусе и в конусе взгляда (те же условия, что у пятна). */
@@ -76,8 +91,8 @@ public final class MobSense {
         float chakra = MobChakra.of(e);
         if (chakra <= 0f && !pulse) return;
         long now = net.minecraft.Util.getMillis() / 8; // один кадр — примерно один отсчёт
-        if (now != frame) { frame = now; drawn = 0; }
-        if (drawn >= MOST) return;
+        if (now != frame) { frame = now; drawn = 0; nearest(mc); }
+        if (drawn >= MOST || CHOSEN != null && !CHOSEN.contains(e.getId())) return;
         var cam = mc.gameRenderer.getMainCamera();
         Vec3 center = e.getPosition(event.getPartialTick()).add(0, e.getBbHeight() * 0.55, 0), to = center.subtract(cam.getPosition());
         double dist = to.length();
@@ -95,9 +110,10 @@ public final class MobSense {
         q[HandSeal.HORSE.ordinal()] = pulse ? Math.max(PULSE_SIZE, LEAST + (1f - LEAST) * MobChakra.share(chakra)) : LEAST + (1f - LEAST) * MobChakra.share(chakra);
         Vector3f up = cam.getUpVector();
         float bright = pulse ? 1f : Mobility.eyesBright(ClientState.eyes, ClientState.control) * seen;
-        boolean far = dist > 24, walls = dist <= wallRange() || pulse;
+        float grow = ChakraSpots.grow(dist);
+        boolean walls = dist <= wallRange() || pulse;
         var buffers = event.getMultiBufferSource();
-        ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, bright, false, false, far, ShieldAura.clock(e.getId()));
-        if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, bright, false, false, far, ShieldAura.clock(e.getId()), true);
+        ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, bright, false, false, grow, ShieldAura.clock(e.getId()), false);
+        if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, bright, false, false, grow, ShieldAura.clock(e.getId()), true);
     }
 }

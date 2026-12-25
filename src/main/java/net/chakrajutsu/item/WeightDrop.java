@@ -13,12 +13,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.chakrajutsu.ChakraJutsuMod;
 import net.chakrajutsu.chakra.ServerConfig;
@@ -33,7 +31,9 @@ import net.neoforged.neoforge.network.PacketDistributor;
 /**
  * Сброс гирь (0.9.1.3, хозяин утвердил все 8 пунктов монтажёра, числа ускорения — 25.12):
  * <ol>
- *   <li>отдельная клавиша (B), а не снятие в инвентаре: наклон, отстегнул, держит перед собой, роняет (поза — client.WeightDropClient);</li>
+ *   <li>с 0.9.1.6 без клавиши (автор 25.12: «не делать на отдельную кнопку, а просто при снятии и выбрасывании из инвентаря»):
+ *       игрок сам выбросил гири, которые носил, — Q или за окно прямо из слота штанов, либо снял и выбросил не позже weightsTossSeconds;
+ *       просто снять — ничего; выбросить ненадетые — обычный предмет; смерть, раздатчик, команды не считаются;</li>
  *   <li>удар о землю: глухой звук, столб пыли, трещины на блоках вокруг (только вид, блоки целы);</li>
  *   <li>дрожь камеры у всех рядом, вблизи сильнее, без урона и отброса, по той же настройке, что приземление;</li>
  *   <li>гири остаются лежать предметом;</li>
@@ -44,35 +44,61 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class WeightDrop {
-    /** Тиков от нажатия до того, как гири выпали из рук. */
-    public static final int HOLD = 22;
     private static final ResourceLocation BOOST = ChakraJutsuMod.id("weights_dropped");
     /** Трещины держатся столько тиков. */
     private static final int CRACK_TICKS = 70;
 
     private record Fall(ItemEntity item, double fromY, long at) {}
 
-    private static final Map<UUID, Long> STARTED = new HashMap<>(), WORN_SINCE = new HashMap<>(), SHOOK = new HashMap<>(), BOOST_UNTIL = new HashMap<>();
+    /** Снял гири: в каком тике и заработал ли ускорение (носил подряд долго) — запомнено на миг снятия, отдаётся при выбросе. */
+    private record Taken(long at, boolean earned) {}
+
+    private static final Map<UUID, Long> WORN_SINCE = new HashMap<>(), SHOOK = new HashMap<>(), BOOST_UNTIL = new HashMap<>();
     private static final Map<UUID, Fall> FALLING = new HashMap<>();
-    private static final Map<UUID, Boolean> EARNED = new HashMap<>();
+    private static final Map<UUID, Taken> TAKEN = new HashMap<>();
+    /** Носил ли гири в прошлом тике: Q прямо из слота штанов срабатывает раньше, чем тик заметит снятие. */
+    private static final java.util.Set<UUID> WORE = new java.util.HashSet<>();
     private static final java.util.List<long[]> CRACKS = new java.util.ArrayList<>(); // {fakeId, x, y, z, until, levelHash}
 
     private WeightDrop() {}
 
-    /** Нажата клавиша сброса. */
-    public static void request(ServerPlayer p) {
-        if (!LegWeights.worn(p) || STARTED.containsKey(p.getUUID()) || !p.isAlive() || p.isSpectator()) return;
+    private static boolean earned(Long since, long now) {
+        return since != null && now - since >= ServerConfig.weightsWornMinutes() * 1200L;
+    }
+
+    /** Игрок сам выбросил предмет (Q, за окно инвентаря; в творческом тоже): гири, которые он только что носил, — сброс. */
+    @SubscribeEvent
+    public static void onToss(net.neoforged.neoforge.event.entity.item.ItemTossEvent event) {
+        if (!(event.getPlayer() instanceof ServerPlayer p) || !(event.getEntity().getItem().getItem() instanceof LegWeights)) return;
+        if (!p.isAlive() || p.isSpectator()) return;
+        UUID id = p.getUUID();
         long now = p.level().getGameTime();
-        STARTED.put(p.getUUID(), now);
-        Long since = WORN_SINCE.get(p.getUUID());
-        EARNED.put(p.getUUID(), since != null && now - since >= ServerConfig.weightsWornMinutes() * 1200L);
-        PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, new WeightDropPayload(p.getId(), WeightDropPayload.START, 0, 0, 0, 0f));
-        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ARMOR_EQUIP_CHAIN.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
+        Taken t = TAKEN.remove(id);
+        if (t == null && WORE.contains(id) && !LegWeights.worn(p)) { // Q прямо из слота штанов: снятие и выброс в одном тике
+            WORE.remove(id);
+            t = new Taken(now, earned(WORN_SINCE.remove(id), now));
+        }
+        if (t == null || now - t.at > ServerConfig.weightsTossSeconds() * 20L) return; // не носил или снял давно — обычный предмет
+        release(p, event.getEntity(), t.earned);
+    }
+
+    /** Смерть: гири из слота высыпаются сами, сбросом это не считается. */
+    @SubscribeEvent
+    public static void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        WORE.remove(p.getUUID());
+        TAKEN.remove(p.getUUID());
+        WORN_SINCE.remove(p.getUUID());
     }
 
     /** Сколько ещё тиков ускорения (для тестов). */
     public static long boostLeft(ServerPlayer p) {
         return Math.max(0, BOOST_UNTIL.getOrDefault(p.getUUID(), 0L) - p.level().getGameTime());
+    }
+
+    /** Для тестов: гири выброшены и ещё падают (сброс засчитан). */
+    public static boolean falling(ServerPlayer p) {
+        return FALLING.containsKey(p.getUUID());
     }
 
     /** Для тестов: гири надеты столько тиков назад. */
@@ -85,14 +111,17 @@ public final class WeightDrop {
         if (!(event.getEntity() instanceof ServerPlayer p)) return;
         UUID id = p.getUUID();
         long now = p.level().getGameTime();
-        // Сколько носит подряд.
-        if (LegWeights.worn(p)) WORN_SINCE.putIfAbsent(id, now);
-        else WORN_SINCE.remove(id);
-        Long start = STARTED.get(id);
-        if (start != null && now - start >= HOLD) {
-            STARTED.remove(id);
-            if (LegWeights.worn(p)) release(p);
+        // Сколько носит подряд; снял — запомнить миг и заработанное (снять, надеть, снять — не копится: надел заново — счёт заново).
+        if (LegWeights.worn(p)) {
+            WORN_SINCE.putIfAbsent(id, now);
+            WORE.add(id);
+            TAKEN.remove(id);
+        } else if (WORE.remove(id)) {
+            if (p.isAlive()) TAKEN.put(id, new Taken(now, earned(WORN_SINCE.remove(id), now)));
+            else WORN_SINCE.remove(id);
         }
+        Taken t = TAKEN.get(id);
+        if (t != null && now - t.at > ServerConfig.weightsTossSeconds() * 20L) TAKEN.remove(id);
         Fall f = FALLING.get(id);
         if (f != null && (f.item.onGround() || f.item.isInWater() || f.item.isRemoved() || now - f.at > 100)) {
             FALLING.remove(id);
@@ -107,16 +136,15 @@ public final class WeightDrop {
         }
     }
 
-    /** Гири выпали из рук: предмет на землю под ноги, дальше он падает сам. */
-    private static void release(ServerPlayer p) {
-        ItemStack weights = p.getItemBySlot(EquipmentSlot.LEGS).copy();
-        p.setItemSlot(EquipmentSlot.LEGS, ItemStack.EMPTY);
-        WORN_SINCE.remove(p.getUUID());
-        ItemEntity item = new ItemEntity(p.level(), p.getX(), p.getY() + 0.2, p.getZ(), weights, 0, -0.1, 0);
+    /** Выброшенные гири падают почти под ноги, а не летят вперёд, как обычный предмет; дальше удар — когда коснутся земли. */
+    private static void release(ServerPlayer p, ItemEntity item, boolean earned) {
+        item.setPos(p.getX(), p.getY() + 0.2, p.getZ());
+        item.setDeltaMovement(0, -0.1, 0);
         item.setPickUpDelay(30);
-        p.level().addFreshEntity(item);
         FALLING.put(p.getUUID(), new Fall(item, item.getY(), p.level().getGameTime()));
-        if (Boolean.TRUE.equals(EARNED.remove(p.getUUID())) && ServerConfig.weightsBoost() > 0f) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, new WeightDropPayload(p.getId(), WeightDropPayload.START, 0, 0, 0, 0f));
+        p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.ARMOR_EQUIP_CHAIN.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
+        if (earned && ServerConfig.weightsBoost() > 0f) {
             BOOST_UNTIL.put(p.getUUID(), p.level().getGameTime() + ServerConfig.weightsBoostSeconds() * 20L);
             p.displayClientMessage(Component.translatable("msg.chakrajutsu.weights_light"), true);
         }
@@ -175,15 +203,15 @@ public final class WeightDrop {
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID id = event.getEntity().getUUID();
-        STARTED.remove(id);
         FALLING.remove(id);
         WORN_SINCE.remove(id);
         BOOST_UNTIL.remove(id);
-        EARNED.remove(id);
+        TAKEN.remove(id);
+        WORE.remove(id);
     }
 
     @SubscribeEvent
     public static void onStop(ServerStoppedEvent event) {
-        STARTED.clear(); FALLING.clear(); WORN_SINCE.clear(); SHOOK.clear(); BOOST_UNTIL.clear(); EARNED.clear(); CRACKS.clear();
+        FALLING.clear(); WORN_SINCE.clear(); SHOOK.clear(); BOOST_UNTIL.clear(); TAKEN.clear(); WORE.clear(); CRACKS.clear();
     }
 }

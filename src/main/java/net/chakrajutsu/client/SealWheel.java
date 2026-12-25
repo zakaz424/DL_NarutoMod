@@ -147,6 +147,15 @@ public final class SealWheel {
     }
 
     /** Закрыть без отправки (выход из мира). */
+    /** Сюрикен оборвал складывание (ShurikenBreak): незаконченная цепочка рассыпается, колесо закрывается; стойку и точки не трогает. */
+    public static void breakChain() {
+        brokenAt = net.minecraft.Util.getMillis();
+        cancel();
+    }
+
+    /** Когда сюрикен последний раз оборвал цепочку (мс). */
+    public static long brokenAt;
+
     public static void cancel() {
         active = false;
         stance = false;
@@ -195,6 +204,39 @@ public final class SealWheel {
         return (int) (angle / step) % SEALS;
     }
 
+    private static final net.minecraft.resources.ResourceLocation CROSS_PIC = net.chakrajutsu.ChakraJutsuMod.id("textures/gui/seal/hands_clone.png"),
+            CROSS_PIC_SMALL = net.chakrajutsu.ChakraJutsuMod.id("textures/gui/seal/hands_clone_32.png");
+    /** Точек в картинках печати клонов: большая и малая (малая — когда большая не влезает в кольцо целым масштабом, напр. 1280×720). */
+    private static final int CROSS_BIG = 48, CROSS_SMALL = 32;
+    /** Когда ПКМ по кольцу не сработала (техника неизвестна, рука занята): кольцо вздрагивает. */
+    private static long crossRefusedAt;
+
+    /** Крест сложен — колесо уже закрыто, но кольцо с картинкой ещё FLASH_MS вспыхивает и гаснет: видно, что нажатие сработало. */
+    private static void crossAfterglow(GuiGraphics g) {
+        long now = Util.getMillis();
+        float f = HudStyle.flash(crossAt, now);
+        if (f <= 0f || Minecraft.getInstance().options.hideGui) return;
+        int width = g.guiWidth(), height = g.guiHeight(), cx = width / 2, cy = height / 2, rx = radiusX(width, height), ry = radiusY(height);
+        for (int i = 0; i < SEALS; i++) sector(g, cx, cy, rx, ry, -Math.PI / 2 + i * Math.PI * 2 / SEALS, RING_IN, RING_OUT, SpeedLines.argb(0.6f * f, 0xFFFFFF));
+        crossIcon(g, cx, cy + ry * (RING_IN + RING_OUT) / 2f, ry * (RING_OUT - RING_IN) * 1.25f, true, true, f, now);
+    }
+
+    /** Картинка печати клонов: ровно по точкам экрана (целое число точек на точку рисунка), без дробного сжатия. */
+    static void crossIcon(GuiGraphics g, float x, float y, float most, boolean known, boolean hover, float flash, long now) {
+        double gui = Minecraft.getInstance().getWindow().getGuiScale();
+        boolean small = most * gui < CROSS_BIG;
+        int px = small ? CROSS_SMALL : CROSS_BIG;
+        float side = (float) (Math.max(1, (int) (most * gui / px)) * px / gui);
+        long rAge = now - crossRefusedAt;
+        if (rAge >= 0 && rAge < HudStyle.REFUSE_MS) x += (float) Math.sin(rAge / 18.0) * 2f * (1f - rAge / (float) HudStyle.REFUSE_MS);
+        if (hover && known) HudStyle.sprite(g, HudStyle.GLOW, x, y, side * 1.9f, side * 1.9f, 0f, HudStyle.rgb(HudStyle.CHAKRA), 0.5f);
+        if (flash > 0f) HudStyle.sprite(g, HudStyle.GLOW, x, y, side * 2.2f, side * 2.2f, 0f, HudStyle.WHITE, 0.8f * flash);
+        if (rAge >= 0 && rAge < HudStyle.REFUSE_MS && HudStyle.refusing(crossRefusedAt + HudStyle.REFUSE_MS, now)) HudStyle.sprite(g, HudStyle.GLOW, x, y, side * 1.8f, side * 1.8f, 0f, HudStyle.rgb(HudStyle.RED), 0.6f);
+        g.flush();
+        HudStyle.image(g, small ? CROSS_PIC_SMALL : CROSS_PIC, (float) (Math.round((x - side / 2) * gui) / gui), (float) (Math.round((y - side / 2) * gui) / gui), side, side, !known ? 0.3f : hover ? 1f : 0.75f, false);
+        g.flush();
+    }
+
     /** Где курсор: 0 — пустой центр, 1 — кольцо Креста, -1 — зазор, 2 — печати. */
     static int zone() {
         double r = Math.sqrt(vx * vx + vy * vy);
@@ -224,10 +266,12 @@ public final class SealWheel {
         if (!active || mc.player == null) return;
         if (!ClientState.isUnlocked(Jutsu.SHADOW_CLONE)) {
             mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.cross_unknown"), true);
+            crossRefused(mc);
             return;
         }
         if (ClientMovement.grabSide() >= 0) {
             mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.cross_two_hands"), true);
+            crossRefused(mc);
             return;
         }
         active = false;
@@ -236,6 +280,11 @@ public final class SealWheel {
         crossAt = Util.getMillis();
         PacketDistributor.sendToServer(SealSequencePayload.of(List.of(), true));
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.3f));
+    }
+
+    private static void crossRefused(Minecraft mc) {
+        crossRefusedAt = Util.getMillis();
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASEDRUM.value(), 0.6f, 0.5f));
     }
 
     private static int keyboardSeal() {
@@ -293,7 +342,10 @@ public final class SealWheel {
     }
 
     static void render(GuiGraphics g, DeltaTracker delta) {
-        if (!active) return;
+        if (!active) {
+            crossAfterglow(g);
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         int width = g.guiWidth(), height = g.guiHeight();
         updateCursor(mc, width, height);
@@ -308,10 +360,16 @@ public final class SealWheel {
         // Манга-штрихи — по краю экрана, в колесе остаются только разделители.
         TensionVignette.strokes(g, 0.4f * speedLines.appear(time), 0f);
 
-        // Кольцо Креста — тихое: тонкое, бледное, без подсветки при наведении; внизу кольца — маленькая поза рук.
-        for (int i = 0; i < SEALS; i++) sector(g, cx, cy, rx, ry, -Math.PI / 2 + i * Math.PI * 2 / SEALS, RING_IN, RING_OUT, 0x30080A10);
-        for (int i = 0; i < SEALS; i++) sector(g, cx, cy, rx, ry, -Math.PI / 2 + i * Math.PI * 2 / SEALS, RING_OUT - 0.008f, RING_OUT, 0x40FFFFFF);
-        if (!ClientState.concentration) SealIcons.draw(g, net.chakrajutsu.network.HandPosePayload.CROSS, cx, cy + ry * (RING_IN + RING_OUT) / 2f, ry * (RING_OUT - RING_IN) * 1.25f);
+        // Кольцо Креста: спокойно — тонкое и бледное; навёл — мягко светится; нажал — вспышка и звук; техника неизвестна — тусклое.
+        // Внизу кольца — картинка печати клонов (hands_clone, 48×48, художник 25.12) вместо объёмных рук.
+        long nowMs = Util.getMillis();
+        boolean crossKnown = ClientState.isUnlocked(Jutsu.SHADOW_CLONE), crossHover = !ClientState.concentration && zone() == 1;
+        float crossFlash = HudStyle.flash(crossAt, nowMs);
+        int ringFill = crossHover && crossKnown ? 0x70206AC0 : 0x30080A10, ringEdge = crossHover && crossKnown ? 0x90BFEFFF : crossKnown ? 0x40FFFFFF : 0x22FFFFFF;
+        for (int i = 0; i < SEALS; i++) sector(g, cx, cy, rx, ry, -Math.PI / 2 + i * Math.PI * 2 / SEALS, RING_IN, RING_OUT, ringFill);
+        for (int i = 0; i < SEALS; i++) sector(g, cx, cy, rx, ry, -Math.PI / 2 + i * Math.PI * 2 / SEALS, RING_OUT - 0.008f, RING_OUT, ringEdge);
+        if (crossFlash > 0f) for (int i = 0; i < SEALS; i++) sector(g, cx, cy, rx, ry, -Math.PI / 2 + i * Math.PI * 2 / SEALS, RING_IN, RING_OUT, SpeedLines.argb(0.6f * crossFlash, 0xFFFFFF));
+        if (!ClientState.concentration) crossIcon(g, cx, cy + ry * (RING_IN + RING_OUT) / 2f, ry * (RING_OUT - RING_IN) * 1.25f, crossKnown, crossHover, crossFlash, nowMs);
 
         for (int i = 0; i < SEALS; i++) {
             HandSeal seal = HandSeal.values()[i];
@@ -361,7 +419,7 @@ public final class SealWheel {
                         0.45f * (1f - Math.min(1f, (time - hoverStart) / (float) ClientState.holdMs(HandSeal.values()[i]))), 0.9f);
                 g.flush();
             }
-            float side = SealIcons.draw(g, i, x, y - lines * 5f, most);
+            float side = SealIcons.draw(g, i, x, y - lines * 5f, most, SoloSeal.cooling(i) > 0f ? 0.5f : 1f); // на откате одиночной печати — притушена
             if (!stance && !ClientState.concentration && conducted.contains(HandSeal.values()[i])) { // проведена в стойке — можно пропустить
                 HudStyle.ring(HudStyle.on(g), x + most * 0.42f, y - lines * 5f - most * 0.42f, 6f, HudStyle.rgb(HudStyle.CHAKRA), 0.55f);
                 g.flush();

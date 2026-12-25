@@ -5,6 +5,7 @@ import static net.chakrajutsu.client.ChakraPixels.*;
 import java.util.Arrays;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.util.Mth;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -32,6 +33,8 @@ final class ChakraSpots {
     private static final int CORE = mix(MID, HOT, .35);
     private static final double CORE_DIM = 0.67;
     private static final int[] rgb = new int[W * H];
+    /** Во сколько раз пятно крупнее обычного в этом вызове draw. */
+    private static float scale = 1f;
 
     private ChakraSpots() {}
 
@@ -47,6 +50,17 @@ final class ChakraSpots {
     /** wall — слой сквозь стены: своя непрозрачность spotWallAlpha (0.9.0.16), а не spotAlpha поверх прежнего множителя 0,5. */
     static void draw(VertexConsumer vc, Matrix4f[] parts, float[] q, Vector3f cameraUp, double bright, boolean coarse,
                      boolean feeding, boolean far, double t, boolean wall) {
+        draw(vc, parts, q, cameraUp, bright, coarse, feeding, far ? 2f : 1f, t, wall);
+    }
+
+    /** Дальше 8 блоков пиксель растёт с расстоянием, и пятно на экране не мельчает (0.9.1.6): у Бога моб в 24 блоках был точкой. */
+    static float grow(double dist) {
+        return (float) Mth.clamp(dist / 8, 1, 12);
+    }
+
+    /** grow — во сколько раз пиксель пятна крупнее обычного. */
+    static void draw(VertexConsumer vc, Matrix4f[] parts, float[] q, Vector3f cameraUp, double bright, boolean coarse,
+                     boolean feeding, float grow, double t, boolean wall) {
         Vector3f mid = parts[1].transformPosition(new Vector3f(0, 6 / 16f, 0));
         float dist = mid.length();
         if (dist < .3f) return;
@@ -54,7 +68,9 @@ final class ChakraSpots {
         if (right.lengthSquared() < 1.0E-6f) return;
         right.normalize();
         Vector3f up = new Vector3f(z).cross(right);
-        float cell = far ? PX * 2 : PX;
+        // Пиксель крупнее вдвое не больше (как было «далеко»), а само пятно растёт на всё grow: на экране оно с расстоянием не мельчает.
+        float cell = PX * Mth.clamp(grow, 1f, 2f);
+        scale = Math.max(1f, grow);
         Arrays.fill(alpha, 0);
         int lit = 0;
         float most = 0;
@@ -84,7 +100,7 @@ final class ChakraSpots {
         float deep = -p.dot(z);
         if (deep < .15f) return;
         p.mul(dist / deep).sub(mid);
-        double k = PX / cell * SPOT_SCALE, cx = p.dot(right) / cell, cy = p.dot(up) / cell;
+        double k = PX / cell * SPOT_SCALE * scale, cx = p.dot(right) / cell, cy = p.dot(up) / cell;
         double r = ((size + 1.4 + .5 * pulse) * tight * (.5 + .6 * q) + shake * q) * k, a = .72 * (.4 + .6 * q) * Math.min(1, q * 6);
         int reach = (int) (r + 3 * k + 2), step = floor(t * 3.5);
         for (int y = floor(cy) - reach; y <= cy + reach; y++) for (int x = floor(cx) - reach; x <= cx + reach; x++) {

@@ -76,22 +76,29 @@ public final class SoloSeals {
         HandSeal seal = HandSeal.values()[id];
         long now = p.level().getGameTime();
         Active a = of(p);
-        if (now < a.ready[id] || !has(seal)) return;
+        if (!has(seal)) return;
+        if (now < a.ready[id]) { refuse(p, id); return; }
         var chakra = p.getData(ModAttachments.CHAKRA);
         float cost = p.isCreative() ? 0f : ServerConfig.soloCost(id);
         if (cost > 0f && chakra.drainable(net.chakrajutsu.chakra.YinYang.STANCE) < cost) {
             p.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.solo_no_chakra"), true);
+            refuse(p, id);
             return;
         }
         int ticks = Math.round(ServerConfig.soloSeconds(id) * 20);
         int extra = apply(p, seal, a, now, ticks);
-        if (extra < 0) return; // не вышло (некуда, не на чем)
+        if (extra < 0) { refuse(p, id); return; } // не вышло (некуда, не на чем)
         if (cost > 0f) chakra.drainChakra(cost, net.chakrajutsu.chakra.YinYang.STANCE);
         long cd = cooldownTicks(p, seal);
         a.ready[id] = now + cd;
         if (ticks > 0) a.until[id] = now + ticks;
         PacketDistributor.sendToPlayer(p, new SoloSealFxPayload(id, (int) (cd * 50), ticks, extra));
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.6f, 1.6f);
+    }
+
+    /** Печать не сработала: клиенту — вздрогнуть значком (ticks -1). */
+    private static void refuse(ServerPlayer p, int id) {
+        PacketDistributor.sendToPlayer(p, new SoloSealFxPayload(id, 0, -1, 0));
     }
 
     /** Есть ли у печати навык (у Обезьяны нет). */

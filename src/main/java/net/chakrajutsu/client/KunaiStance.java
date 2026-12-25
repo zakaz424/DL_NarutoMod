@@ -168,7 +168,15 @@ public final class KunaiStance {
     }
 
     /** Нажатый раньше времени бросок ждёт до этого мига (мс); когда был последний и сколько кунаев под рукой было до него. */
-    private static long wanted, released;
+    private static long wanted, released, streamNext;
+
+    /** ЛКМ сейчас бросает сюрикен: он в ведущей руке, стойки нет, а колесо, медитация, тайдзюцу и печать руки ЛКМ не заняли. */
+    static boolean shurikenLmb(Minecraft mc) {
+        var p = mc.player;
+        return p != null && mc.screen == null && !p.isUsingItem() && p.getMainHandItem().getItem() instanceof net.chakrajutsu.item.ShurikenItem
+                && Rhythm.handsFree() && !Rhythm.striking() && !Rhythm.committed() && !SoloSeal.holding() && !SoloSeal.swallowing()
+                && !ClientState.concentration && !p.isSpectator();
+    }
     private static int before;
     private static final long WANT_MS = 450, MORE_MS = 700;
 
@@ -201,6 +209,20 @@ public final class KunaiStance {
             Rhythm.swallow(mc.options.keyAttack.isDown());
             ClientState.handFocusing = false;
             release(p, kunai);
+            return;
+        }
+        // Сюрикен — прямо на ЛКМ, без стойки (0.9.1.6, автор: «их ты просто можешь быстро кидать на лкм»): клик — один, зажал — поток.
+        if (shurikenLmb(mc) && p.getMainHandItem().getItem() instanceof net.chakrajutsu.item.ShurikenItem sh) {
+            boolean click = false;
+            while (mc.options.keyAttack.consumeClick()) click = true;
+            long gap = net.chakrajutsu.chakra.ServerConfig.shurikenStreamTicks() * 50L;
+            if (click || mc.options.keyAttack.isDown() && now >= streamNext) {
+                wanted = now + (click ? WANT_MS : 50);
+                streamNext = now + gap;
+            }
+            if (now > wanted || p.getCooldowns().isOnCooldown(sh) || !armed(p, now)) return;
+            release(p, sh);
+            KunaiSight.shurikenThrown(p);
             return;
         }
         // ПКМ всё ещё зажата после броска — следующий не ждёт, пока рука снова встанет в стойку.

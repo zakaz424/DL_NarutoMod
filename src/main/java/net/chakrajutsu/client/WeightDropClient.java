@@ -10,18 +10,21 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.chakrajutsu.network.WeightDropPayload;
 
-/** Сброс гирь, клиент (0.9.1.3): поза — наклон к ногам, выпрямился с гирями в вытянутых руках, пауза, уронил; дрожь у тех, кто рядом. */
+/**
+ * Сброс гирь, клиент: короткая поза после выброса (гири в вытянутых руках — уронил, руки опускаются, ~0,5 с); дрожь у тех, кто рядом.
+ * С 0.9.1.6 гири сбрасывают, выбросив их из инвентаря, а не клавишей: наклон и подъём (начало прежней позы) больше не играются.
+ */
 public final class WeightDropClient {
     /** Когда начал (мс) — по игрокам. */
     private static final Map<Integer, Long> POSE = new HashMap<>();
     /** Поза длится, мс: до HOLD тиков сервера и немного после удара. */
-    private static final long BEND = 380, LIFT = 700, LAST = 1500;
+    private static final long BEND = 380, LIFT = 700, LAST = 1500, DROP_FROM = 1000;
 
     private WeightDropClient() {}
 
     public static void on(WeightDropPayload m) {
         Minecraft mc = Minecraft.getInstance();
-        if (m.phase() == WeightDropPayload.START) POSE.put(m.entity(), Util.getMillis());
+        if (m.phase() == WeightDropPayload.START) POSE.put(m.entity(), Util.getMillis() - DROP_FROM); // гири выброшены из инвентаря: только конец позы — держал и уронил
         else if (m.phase() == WeightDropPayload.THUD && mc.player != null) {
             double d = mc.player.position().distanceTo(new net.minecraft.world.phys.Vec3(m.x(), m.y(), m.z()));
             double radius = 6 + 6 * m.power();

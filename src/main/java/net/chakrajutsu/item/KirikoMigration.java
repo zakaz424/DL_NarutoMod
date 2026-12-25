@@ -97,23 +97,73 @@ public final class KirikoMigration {
         }
     }
 
+    /*
+     * 0.9.1.4 зависала при входе в мир: перевод шёл прямо в ChunkEvent.Load и EntityJoinLevelEvent, пока мир ещё грузится. getItem у нетронутого
+     * сундука разворачивал добычу (карта сокровищ ищет структуру и ждёт другие куски), setChanged будил компараторы соседей — оба ждут
+     * загрузки кусков, которая ждёт нас. Теперь события только ставят в очередь, а меняется всё в серверном тике, когда кусок загружен целиком,
+     * по нескольку штук за тик. Контейнеры с ещё не разыгранной добычей (lootTable) не трогаем: Кирико там быть не может, а при открытии
+     * сработает onOpen.
+     */
+    private static final java.util.ArrayDeque<Runnable> QUEUE = new java.util.ArrayDeque<>();
+    /** Сколько кусков и сущностей переделывается за один тик сервера. */
+    static final int PER_TICK = 64;
+    /** Для проверок: сколько кусков с контейнерами просмотрено после загрузки. */
+    public static int chunksDone;
+
+    private static synchronized void later(Runnable r) {
+        QUEUE.add(r);
+    }
+
+    private static synchronized Runnable next() {
+        return QUEUE.poll();
+    }
+
+    /** Для проверок: пуста ли очередь. */
+    public static synchronized boolean idle() {
+        return QUEUE.isEmpty();
+    }
+
+    @SubscribeEvent
+    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post event) {
+        for (int i = 0; i < PER_TICK; i++) {
+            Runnable r = next();
+            if (r == null) return;
+            r.run();
+        }
+    }
+
+    /** Ещё не разыгранная добыча: не трогать, иначе getItem её развернёт. */
+    private static boolean lootPending(Object o) {
+        if (o instanceof net.minecraft.world.RandomizableContainer rc) return rc.getLootTable() != null;
+        if (o instanceof net.minecraft.world.entity.vehicle.ContainerEntity ce) return ce.getLootTable() != null;
+        return false;
+    }
+
     @SubscribeEvent
     public static void onJoin(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
-        convert(event.getEntity());
-        if (event.getEntity() instanceof Player p) {
-            convert(p.getInventory());
-            convert(p.getEnderChestInventory());
-        }
+        Entity e = event.getEntity();
+        if (!(e instanceof ItemEntity || e instanceof ItemFrame || e instanceof net.chakrajutsu.entity.ThrownKunai || e instanceof Container || e instanceof Player)) return;
+        later(() -> {
+            if (e.isRemoved()) return;
+            if (e instanceof Player p) {
+                convert(p.getInventory());
+                convert(p.getEnderChestInventory());
+            } else if (!lootPending(e)) convert(e);
+        });
     }
 
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        convert(event.getEntity().getInventory());
-        convert(event.getEntity().getEnderChestInventory());
+        Player p = event.getEntity();
+        later(() -> {
+            if (p.isRemoved()) return;
+            convert(p.getInventory());
+            convert(p.getEnderChestInventory());
+        });
     }
 
-    /** Открыл контейнер (в том числе чужого мода) — его ячейки переделываются. */
+    /** Открыл контейнер (в том числе чужого мода) — его ячейки переделываются. Добыча к этому моменту уже разыграна. */
     @SubscribeEvent
     public static void onOpen(PlayerContainerEvent.Open event) {
         if (event.getEntity().level().isClientSide()) return;
@@ -123,12 +173,19 @@ public final class KirikoMigration {
         }
     }
 
-    /** Загрузился кусок мира — сундуки, бочки, воронки и прочие контейнеры в нём. */
+    /** Загрузился кусок мира — его сундуки, бочки, воронки и прочие контейнеры, но позже, в тике и только когда кусок загружен целиком. */
     @SubscribeEvent
     public static void onChunk(ChunkEvent.Load event) {
-        if (event.getLevel().isClientSide() || !(event.getChunk() instanceof LevelChunk chunk)) return;
-        for (var be : chunk.getBlockEntities().values()) {
-            if (be instanceof Container c) convert(c);
-        }
+        if (event.getLevel().isClientSide() || !(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level)
+                || !(event.getChunk() instanceof LevelChunk chunk) || chunk.getBlockEntities().isEmpty()) return;
+        net.minecraft.world.level.ChunkPos pos = chunk.getPos();
+        later(() -> {
+            LevelChunk now = level.getChunkSource().getChunkNow(pos.x, pos.z);
+            if (now == null) return; // уже выгрузился: при следующей загрузке снова встанет в очередь
+            for (var be : new ArrayList<>(now.getBlockEntities().values())) {
+                if (be instanceof Container c && !be.isRemoved() && !lootPending(be)) convert(c);
+            }
+            chunksDone++;
+        });
     }
 }

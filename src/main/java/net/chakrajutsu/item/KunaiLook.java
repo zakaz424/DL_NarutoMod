@@ -26,9 +26,9 @@ public final class KunaiLook {
      * в overrides kunai.json и iron_kunai.json ({"chakrajutsu:skin": номер}, по возрастанию — побеждает последняя подходящая).
      * Одна картинка на всё — обычная модель handheld (как Минато; у ножа Асумы свой хват в руке: лезвие вниз, держат за кольца). Своя картинка для слота (пучок сенбонов) — модель neoforge:separate_transforms:
      * base — картинка слота, perspectives (руки, земля, рамка, голова и none — полёт и воткнутый, KunaiRenderer) — модель с картинкой для руки;
-     * образец — models/item/kunai_skin_template_separate.json.txt. Краску обмотки скин прячет, но цвет остаётся в предмете (DYED_COLOR).
+     * образец — сенбоны (kunai_skin_senbon.json: пучок в слоте, одна игла в руке, на земле, в рамке, в полёте и воткнутая). Краску обмотки скин прячет, но цвет остаётся в предмете (DYED_COLOR).
      */
-    public static final List<String> SKINS = List.of("standard", "kiriko", "minato", "asuma");
+    public static final List<String> SKINS = List.of("standard", "kiriko", "minato", "asuma", "senbon");
 
     public static int skin(ItemStack stack) {
         Integer s = stack.get(SKIN.get());

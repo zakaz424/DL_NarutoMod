@@ -198,8 +198,18 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.weights_boost_seconds").defineInRange("weightsBoostSeconds", 10, 0, 120);
     private static final ModConfigSpec.IntValue WEIGHTS_WORN_MINUTES = BUILDER.comment("Leg weights dropped: the speed boost only comes if they were worn this many minutes in a row.")
             .translation("config.chakrajutsu.weights_worn_minutes").defineInRange("weightsWornMinutes", 5, 0, 120);
+    private static final ModConfigSpec.IntValue WEIGHTS_TOSS_SECONDS = BUILDER.comment("Leg weights: thrown out of the inventory at most this many seconds after taking them off still counts as dropping them (thud, boost).")
+            .translation("config.chakrajutsu.weights_toss_seconds").defineInRange("weightsTossSeconds", 10, 0, 600);
     private static final ModConfigSpec.IntValue WEIGHTS_SHAKE_COOLDOWN = BUILDER.comment("Leg weights dropped: seconds before the next drop can shake the ground again.")
             .translation("config.chakrajutsu.weights_shake_cooldown").defineInRange("weightsShakeCooldown", 10, 0, 600);
+    private static final ModConfigSpec.BooleanValue PROJECTILE_CLASH = BUILDER.comment("Thrown kunai and shuriken knock oncoming projectiles (kunai, shuriken, arrows, bolts, tridents) out of the air: both fly apart and fall.")
+            .translation("config.chakrajutsu.projectile_clash").define("projectileClash", true);
+    private static final ModConfigSpec.DoubleValue CLASH_RADIUS = BUILDER.comment("Projectiles meet in the air when their paths pass closer than this many blocks during one tick (only between projectiles; hits on mobs and blocks do not change).")
+            .translation("config.chakrajutsu.clash_radius").defineInRange("clashRadius", 0.9, 0.1, 3.0);
+    private static final ModConfigSpec.IntValue SEAL_BREAK_GUARD = BUILDER.comment("A shuriken hit breaks the seal chain a player is weaving; after that, this many ticks no shuriken can break it again (20 ticks = 1 s).")
+            .translation("config.chakrajutsu.seal_break_guard").defineInRange("sealBreakGuardTicks", 30, 0, 200);
+    private static final ModConfigSpec.IntValue SHURIKEN_STREAM_TICKS = BUILDER.comment("Shuriken: LMB held throws one after another with this many ticks between them (20 ticks = 1 s).")
+            .translation("config.chakrajutsu.shuriken_stream_ticks").defineInRange("shurikenStreamTicks", 5, 2, 40);
     private static final ModConfigSpec.IntValue KUNAI_FAN_TICKS = BUILDER.comment("Kunai: Shift pressed less than this many ticks before the throw = a fan; held longer = aiming at targets (20 ticks = 1 s).")
             .translation("config.chakrajutsu.kunai_fan_ticks").defineInRange("kunaiFanTicks", 8, 0, 40);
     // Одиночные печати по ЛКМ (0.9.1.5, SoloSeals). Цена — в единицах чакры (у новичка запас около 100), с рангом не растёт.
@@ -218,6 +228,9 @@ public final class ServerConfig {
     }
     private static final ModConfigSpec.DoubleValue SOLO_GOD_COOLDOWN = BUILDER.comment("Single seals: share of the cooldown left at the Shinobi God level of the seal (lerps from 1 at the start).").defineInRange("godCooldown", 0.5, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue SOLO_TIGER_DISTANCE = BUILDER.comment("Single seal tiger: dash length, blocks.").defineInRange("tigerDistance", 6.0, 0.0, 32.0);
+    private static final ModConfigSpec.IntValue SOLO_TIGER_TICKS = BUILDER.comment("Single seal tiger: the dash takes this many ticks (fewer = faster over the same length).").defineInRange("tigerDashTicks", 4, 1, 40);
+    private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST = BUILDER.comment("Single seal tiger: after the dash the next jump or chakra dash is this much stronger (0.4 = +40%), no damage added.").defineInRange("tigerJumpBoost", 0.4, 0.0, 4.0);
+    private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST_SECONDS = BUILDER.comment("Single seal tiger: how long the stronger next jump waits, seconds.").defineInRange("tigerBoostSeconds", 5.0, 0.0, 60.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DISTANCE = BUILDER.comment("Single seal boar: ram length, blocks.").defineInRange("boarDistance", 4.0, 0.0, 32.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DAMAGE = BUILDER.comment("Single seal boar: damage to the first one rammed.").defineInRange("boarDamage", 4.0, 0.0, 100.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_KNOCK = BUILDER.comment("Single seal boar: knockback.").defineInRange("boarKnock", 1.2, 0.0, 10.0);
@@ -238,6 +251,9 @@ public final class ServerConfig {
     private static float d(ModConfigSpec.DoubleValue v, double def) { return SPEC.isLoaded() ? (float) (double) v.get() : (float) def; }
     public static float soloGodCooldown() { return d(SOLO_GOD_COOLDOWN, 0.5); }
     public static float soloTigerDistance() { return d(SOLO_TIGER_DISTANCE, 6); }
+    public static int soloTigerTicks() { return SPEC.isLoaded() ? SOLO_TIGER_TICKS.get() : 4; }
+    public static float soloTigerBoost() { return d(SOLO_TIGER_BOOST, 0.4); }
+    public static float soloTigerBoostSeconds() { return d(SOLO_TIGER_BOOST_SECONDS, 5); }
     public static float soloBoarDistance() { return d(SOLO_BOAR_DISTANCE, 4); }
     public static float soloBoarDamage() { return d(SOLO_BOAR_DAMAGE, 4); }
     public static float soloBoarKnock() { return d(SOLO_BOAR_KNOCK, 1.2); }
@@ -254,6 +270,11 @@ public final class ServerConfig {
     public static float weightsBoost() { return SPEC.isLoaded() ? (float) (double) WEIGHTS_BOOST.get() : 0.3f; }
     public static int weightsBoostSeconds() { return SPEC.isLoaded() ? WEIGHTS_BOOST_SECONDS.get() : 10; }
     public static int weightsWornMinutes() { return SPEC.isLoaded() ? WEIGHTS_WORN_MINUTES.get() : 5; }
+    public static int sealBreakGuardTicks() { return SPEC.isLoaded() ? SEAL_BREAK_GUARD.get() : 30; }
+    public static boolean projectileClash() { return !SPEC.isLoaded() || PROJECTILE_CLASH.get(); }
+    public static double clashRadius() { return SPEC.isLoaded() ? CLASH_RADIUS.get() : 0.9; }
+    public static int shurikenStreamTicks() { return SPEC.isLoaded() ? SHURIKEN_STREAM_TICKS.get() : 5; }
+    public static int weightsTossSeconds() { return SPEC.isLoaded() ? WEIGHTS_TOSS_SECONDS.get() : 10; }
     public static int weightsShakeCooldown() { return SPEC.isLoaded() ? WEIGHTS_SHAKE_COOLDOWN.get() : 10; }
     public static float yangRegenSeal() { return num(YANG_REGEN_SEAL); }
     public static float yangRegenSealCost() { return num(YANG_REGEN_SEAL_COST); }

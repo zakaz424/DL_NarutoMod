@@ -52,6 +52,7 @@ public final class ChakraHud {
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ChakraJutsuMod.id("rhythm"), Rhythm::render);
         // Слои с текстом — над всеми виньетками (хозяин 25.12): registerAbove(CAMERA_OVERLAYS) кладёт каждый следующий слой НИЖЕ прежних,
         // и затемнение бега закрывало надписи /dev chakra, гонки и меток.
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("kunai_sight"), KunaiSight::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("aim_marks"), AimMarks::render);
         event.registerAboveAll(ChakraJutsuMod.id("course"), CourseHud::render);
         event.registerAboveAll(ChakraJutsuMod.id("world_labels"), WorldLabels::render);
@@ -64,6 +65,7 @@ public final class ChakraHud {
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("duel"), Duel::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("eyes_hint"), EnemyGlow::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ChakraJutsuMod.id("chakra"), ChakraHud::render);
+        event.registerAbove(ChakraJutsuMod.id("chakra"), ChakraJutsuMod.id("solo_seals"), SoloHud::render);
         event.registerAbove(VanillaGuiLayers.HOTBAR, ChakraJutsuMod.id("teeth"), TeethSlot::renderHotbar);
         event.registerAboveAll(ChakraJutsuMod.id("lotus"), Lotus::render);
         event.registerAboveAll(ChakraJutsuMod.id("seal_wheel"), SealWheel::render);

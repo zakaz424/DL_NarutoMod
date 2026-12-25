@@ -366,6 +366,12 @@ public final class Rhythm {
         return struck != null && surface != null && surface.y > 0 && net.chakrajutsu.jutsu.Targeting.aimed(p, 8) == struck;
     }
 
+    /** Враг под прицелом для удара с налёта: ЛКМ сейчас у тайдзюцу (сюрикен её не забирает). */
+    static boolean striking() {
+        var p = Minecraft.getInstance().player;
+        return p != null && prey != null && TargetDash.prey(p) != null;
+    }
+
     /** Разгон ещё не потерян. */
     static boolean running() {
         return combo > 0;

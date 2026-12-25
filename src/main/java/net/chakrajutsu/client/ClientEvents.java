@@ -140,7 +140,6 @@ public final class ClientEvents {
         while (ClientSetup.DISPEL.consumeClick()) {
             PacketDistributor.sendToServer(new DispelPayload(false));
         }
-        while (ClientSetup.DROP_WEIGHTS.consumeClick()) PacketDistributor.sendToServer(net.chakrajutsu.network.WeightDropPayload.request());
         while (ClientSetup.DISPEL_CLONES.consumeClick()) {
             PacketDistributor.sendToServer(new DispelPayload(true));
         }
@@ -300,7 +299,13 @@ public final class ClientEvents {
             event.setSwingHand(false);
             return;
         }
-        if (SoloSeal.holding() && event.isAttack()) {
+        if (event.isAttack() && KunaiStance.shurikenLmb(Minecraft.getInstance())) {
+            // Сюрикен в руке: ЛКМ бросает его (KunaiStance), не бьёт рукой и не копает.
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if ((SoloSeal.holding() || SoloSeal.swallowing()) && event.isAttack()) {
             // Держит одиночную печать: ЛКМ не бьёт и не копает.
             event.setCanceled(true);
             event.setSwingHand(false);

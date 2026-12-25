@@ -22,6 +22,8 @@ public final class Lotus {
     private static boolean active;
     private static long since;
     private static boolean shiftWas, useWas, attackWas;
+    /** ЛКМ съел интерфейс медитации (стрелки вида куная, схема тела): этот клик не выводит из медитации, пока кнопку не отпустят (автор 25.12). */
+    private static boolean eaten;
 
     static boolean active() {
         return active;
@@ -39,6 +41,7 @@ public final class Lotus {
         boolean use = mc.screen == null && ClientSetup.isHeld(mc.options.keyUse);
         boolean attack = mc.screen == null && ClientSetup.isHeld(mc.options.keyAttack);
         boolean shiftPress = shift && !shiftWas, usePress = use && !useWas, attackPress = attack && !attackWas;
+        if (eaten) { attackPress = false; if (!attack) eaten = false; }
         shiftWas = shift;
         useWas = use;
         attackWas = attack;
@@ -258,7 +261,10 @@ public final class Lotus {
     /** Меню вида куная (0.9.1.5): над схемой тела «‹ имя ›», пока в ведущей руке кунай. Все скины открыты сразу. */
     private static int[] skinBox(Minecraft mc) {
         Component name = Component.translatable("skin.chakrajutsu.kunai." + net.chakrajutsu.item.KunaiLook.SKINS.get(net.chakrajutsu.item.KunaiLook.skin(mc.player.getMainHandItem())));
-        int x = ChakraHud.schemeX - 2, y = ChakraHud.schemeY - HudStyle.LABEL_H - 16, mid = mc.font.width(name) + 8;
+        // Ширина имени — по самому длинному виду: стрелки не прыгают из-под курсора, когда имя сменилось (автор 25.12: второй клик попадал мимо стрелки).
+        int widest = 0;
+        for (String s : net.chakrajutsu.item.KunaiLook.SKINS) widest = Math.max(widest, mc.font.width(Component.translatable("skin.chakrajutsu.kunai." + s)));
+        int x = ChakraHud.schemeX - 2, y = ChakraHud.schemeY - HudStyle.LABEL_H - 16, mid = widest + 8;
         return new int[]{x, y, 10, mid, HudStyle.LABEL_H}; // левая стрелка x..x+10, имя, правая стрелка
     }
 
@@ -286,6 +292,7 @@ public final class Lotus {
         if (my < b[1] || my > b[1] + b[4]) return 0;
         if (mx >= b[0] && mx <= b[0] + b[2]) return -1;
         if (mx >= b[0] + b[2] + b[3] && mx <= b[0] + b[2] + b[3] + b[2]) return 1;
+        if (mx > b[0] + b[2] && mx < b[0] + b[2] + b[3]) return 2; // по имени: клик съедается, вид не меняется
         return 0;
     }
 
@@ -303,7 +310,8 @@ public final class Lotus {
         if (!active || !ClientConfig.Switch.SEAL_GUIDE.on() || mc.mouseHandler.isMouseGrabbed() || mc.screen != null || SealWheel.active() || button != 0) return false;
         int arrow = overSkin(mc);
         if (arrow != 0) { // вид куная: на сервер, он меняет предмет в руке
-            if (press) {
+            if (press) eaten = true;
+            if (press && arrow != 2) {
                 int now = net.chakrajutsu.item.KunaiLook.skin(mc.player.getMainHandItem()) + arrow;
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(new net.chakrajutsu.network.KunaiSkinPayload(now));
                 net.chakrajutsu.item.KunaiLook.set(mc.player.getMainHandItem(), now); // сразу и у себя, сервер подтвердит
@@ -313,6 +321,7 @@ public final class Lotus {
         }
         if (!overScheme(mc)) return false;
         if (press) {
+            eaten = true;
             guideOpen = !guideOpen;
             mc.player.playSound(SoundEvents.BOOK_PAGE_TURN, 0.5f, guideOpen ? 1.1f : 0.9f);
         }

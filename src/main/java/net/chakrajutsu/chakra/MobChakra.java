@@ -35,7 +35,7 @@ public final class MobChakra {
     public static float seen(double dist, double radius, float deg) {
         if (dist > radius || radius <= 0) return 0f;
         float look = 1f - Math.max(0f, Math.min(1f, (deg - LOOK_FULL) / (LOOK_EDGE - LOOK_FULL)));
-        return look * (1f - (1f - FADE) * (float) (dist / radius));
+        return look * net.chakrajutsu.jutsu.Mobility.sightFade(dist, radius, FADE);
     }
 
     /** Насколько крупно пятно у Птицы: доля от запаса новичка, 0…1. */

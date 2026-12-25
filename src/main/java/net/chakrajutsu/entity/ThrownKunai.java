@@ -61,6 +61,8 @@ public class ThrownKunai extends AbstractArrow {
 
     /** Воткнулся. Клиент, который удара не видел, сам этого не поймёт — и не даст подобрать. */
     private static final EntityDataAccessor<Boolean> STUCK = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.BOOLEAN);
+    /** Летит с чакрой (0.9.1.6): сенсорика видит точку только у заряженного. Раньше брали «есть LAUNCH», а его ставит и быстрый простой бросок. */
+    private static final EntityDataAccessor<Boolean> LIT = SynchedEntityData.defineId(ThrownKunai.class, EntityDataSerializers.BOOLEAN);
 
     /**
      * Остаток чакры держится в воткнутом столько же, сколько он сам лежит (5 минут), и всё это время его видно и к нему можно рвануть: за это время он
@@ -110,6 +112,7 @@ public class ThrownKunai extends AbstractArrow {
         builder.define(SHOWN, new ItemStack(ModItems.KUNAI.get()));
         builder.define(LAUNCH, new Vector3f());
         builder.define(STUCK, false);
+        builder.define(LIT, false);
         builder.define(RESIDUE, 0f);
         builder.define(RESIDUE_END, 0L);
         builder.define(GLOW, 0);
@@ -149,6 +152,7 @@ public class ThrownKunai extends AbstractArrow {
     public void hasten(float more) {
         if (more <= 0f) return;
         charge = 0.5f + 0.5f * Math.min(1f, more / RESIDUE_FULL);
+        entityData.set(LIT, true);
         setDeltaMovement(getDeltaMovement().scale(Math.sqrt(1 + more / DAMAGE)));
         limitSpeed();
         entityData.set(LAUNCH, getDeltaMovement().toVector3f());
@@ -188,7 +192,7 @@ public class ThrownKunai extends AbstractArrow {
 
     /** Чакра, которую видно чакрой в глазах (0…1): в полёте вся, в воткнутом — остаток. */
     public float trace() {
-        return stuck() ? residue() : hastened() ? 1f : 0f;
+        return stuck() ? residue() : entityData.get(LIT) ? 1f : 0f;
     }
 
     /** true — этот игрок почуял бросок впервые. */
@@ -202,6 +206,49 @@ public class ThrownKunai extends AbstractArrow {
 
     private boolean hastened() {
         return entityData.get(LAUNCH).lengthSquared() > 0f;
+    }
+
+    /** Сбит встречным снарядом в воздухе (ProjectileClash): падает, почти не ранит и больше ни с чем не сталкивается. */
+    private boolean clashed;
+
+    public boolean clashed() {
+        return clashed;
+    }
+
+    /** Летит и может встретить чужой снаряд: не воткнулся, не сбит, не висит меткой тайдзюцу. */
+    public boolean flying() {
+        return !inGround && !clashed && !isNoPhysics() && !isRemoved();
+    }
+
+    /** Встретил чужой снаряд: заряд и разгон пропадают, дальше просто падает с новой скоростью. */
+    public void clash(Vec3 motion) {
+        clashed = true;
+        charge = 0f;
+        extra = 0f;
+        bounceAt = null;
+        bounceTo = null;
+        partner = null;
+        setNoGravity(false);
+        entityData.set(LIT, false);
+        entityData.set(LAUNCH, new Vector3f());
+        steer(motion);
+    }
+
+    /** Заряженный сбил простой снаряд: часть заряда уходит, курс чуть сбит. */
+    public void sap(float part, Vec3 motion) {
+        charge *= 1f - part;
+        extra *= 1f - part;
+        if (charge < 0.05f) { charge = 0f; entityData.set(LIT, false); }
+        steer(motion);
+        if (hastened()) entityData.set(LAUNCH, motion.toVector3f());
+    }
+
+    private void steer(Vec3 motion) {
+        setDeltaMovement(motion);
+        float h = (float) motion.horizontalDistance();
+        setYRot((float) Math.toDegrees(Math.atan2(motion.x, motion.z)));
+        setXRot((float) Math.toDegrees(Math.atan2(motion.y, h)));
+        hasImpulse = true;
     }
 
     @Override
@@ -243,6 +290,7 @@ public class ThrownKunai extends AbstractArrow {
     }
 
     private float damage() {
+        if (clashed) return net.chakrajutsu.item.ProjectileClash.SPENT_DAMAGE;
         double pace = getDeltaMovement().length() / (shown().getItem() instanceof KunaiItem k ? k.throwSpeed() : KunaiItem.THROW_SPEED);
         return base() * (float) Math.max(1, pace * pace) + extra;
     }
@@ -282,6 +330,7 @@ public class ThrownKunai extends AbstractArrow {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         charge = tag.getFloat("Charge");
+        entityData.set(LIT, charge > 0f);
         entityData.set(RESIDUE, tag.getFloat("Residue"));
         extra = tag.getFloat("Extra");
         entityData.set(RESIDUE_END, tag.getLong("ResidueEnd"));
@@ -323,6 +372,7 @@ public class ThrownKunai extends AbstractArrow {
         if (!level().isClientSide && !inGround) limitSpeed(); // ветер и рикошеты тоже не разгонят сверх предела
         if (!level().isClientSide && !inGround && !isNoPhysics()) strikeThrough();
         if (!isRemoved()) super.tick();
+        if (level() instanceof ServerLevel level && flying()) net.chakrajutsu.item.ProjectileClash.note(level, this);
         if (!level().isClientSide) entityData.set(STUCK, inGround);
     }
 
@@ -461,6 +511,7 @@ public class ThrownKunai extends AbstractArrow {
         struck.clear();
         if (level().isClientSide) return;
         entityData.set(LAUNCH, new Vector3f());
+        entityData.set(LIT, false);
         if (charge <= 0f) return;
         entityData.set(RESIDUE, charge);
         entityData.set(RESIDUE_END, level().getGameTime() + RESIDUE_TICKS);
