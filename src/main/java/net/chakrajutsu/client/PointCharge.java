@@ -28,7 +28,9 @@ final class PointCharge {
         int s = SealWheel.hovered();
         if (s < 0 || s == HandSeal.MONKEY.ordinal()) return false;
         var chain = SealWheel.chain();
-        return chain.isEmpty() || chain.size() == 1 && chain.get(0).ordinal() == s;
+        if (chain.isEmpty()) return true;
+        // Печать уже сложилась (одна в цепочке): не в стойке — ПКМ, как раньше, завершает технику (один Тигр — шуншин).
+        return chain.size() == 1 && chain.get(0).ordinal() == s && StanceMove.has(HandSeal.values()[s]);
     }
 
     /** ПКМ по печати: в стойке — колесо закрывается, заряд пошёл; нет — подсказка. */
