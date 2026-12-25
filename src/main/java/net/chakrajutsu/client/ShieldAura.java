@@ -553,6 +553,15 @@ public final class ShieldAura {
                 VertexConsumer calm = buffers.getBuffer(SENSED_WALL);
                 for (int i = 0; i < BOX.length; i++) limb(calm, i, SENSED_OUT + SENSED_FAR * far, SENSED_ALPHA * seen * WALL_CALM);
             }
+            int look = whose == Minecraft.getInstance().player ? DojutsuSight.BIRD : DojutsuSight.mode();
+            if (look != DojutsuSight.BIRD) { // глаза додзюцу: свой рисунок вместо пятен Птицы (DojutsuSight, 0.9.0.17); Бьякуган видит и пустые точки
+                float[] all = q != null ? q : new float[ChakraSpots.SEALS];
+                int[] nat = DojutsuSight.natures(ClientState.shroud(whose.getId()));
+                Vector3f camUp = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
+                DojutsuSight.draw(buffers.getBuffer(SPOTS), parts, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), false);
+                if (walls) DojutsuSight.draw(buffers.getBuffer(SPOTS_WALL), parts, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), true);
+                return;
+            }
             if (q == null) return;
             boolean feeding = (ClientState.body(whose.getId()) & BodyStatePayload.FILLING) != 0;
             Vector3f up = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
