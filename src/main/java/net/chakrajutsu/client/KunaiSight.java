@@ -92,6 +92,14 @@ public final class KunaiSight {
         float perDeg = pxPerDegree(eye, look, side);
         double single = singleDegrees(shuriken, isShuriken ? ShurikenItem.streamSpread(nextStreak(p)) : 0f);
         float wantW = (float) (single * perDeg), wantH = wantW, wantX = cx, wantY = cy;
+        // Кунай падает по дуге: рамка опускается туда, куда он придёт на расстоянии того, что под прицелом (точка остаётся там, куда смотришь).
+        double far = aimDistance(mc, p, eye, look);
+        if (far > 3) {
+            double speed = (isShuriken ? KunaiItem.THROW_SPEED * ShurikenItem.SPEED : KunaiItem.THROW_SPEED) * net.chakrajutsu.chakra.Access.throwSpeed(shuriken);
+            double gravity = net.chakrajutsu.entity.ThrownKunai.GRAVITY * (isShuriken ? ShurikenItem.GRAVITY_SCALE : 1);
+            float[] land = HudStyle.screen(eye.add(look.scale(far)).subtract(0, KunaiItem.dropAt(look, speed, gravity, far), 0), 0f);
+            if (land != null) { wantX = land[0]; wantY = land[1]; }
+        }
         int dots = 0;
         if (volley) {
             dots = ShurikenItem.fan(shuriken);
@@ -109,6 +117,15 @@ public final class KunaiSight {
         draw(g, cx, cy, shownX, shownY, Math.max(1.5f, shownW), Math.max(1.5f, shownH), dots, alpha, now);
         indicator(g, mc, p, cx, cy);
         g.flush();
+    }
+
+    /** До чего под прицелом (блок или существо), не дальше 64 блоков; ничего — 64. */
+    private static double aimDistance(Minecraft mc, LocalPlayer p, Vec3 eye, Vec3 look) {
+        Vec3 end = eye.add(look.scale(64));
+        var block = p.level().clip(new net.minecraft.world.level.ClipContext(eye, end, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+        double far = block.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? 64 : block.getLocation().distanceTo(eye);
+        var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p, eye, eye.add(look.scale(far)), p.getBoundingBox().expandTowards(look.scale(far)).inflate(1), e -> !e.isSpectator() && e.isPickable(), far * far);
+        return hit == null ? far : hit.getLocation().distanceTo(eye);
     }
 
     /** Сколько точек интерфейса в одном градусе у центра экрана (через ту же проекцию, что у меток в мире). */
