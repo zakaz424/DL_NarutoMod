@@ -16,6 +16,12 @@ final class SoloSkills {
             dashLeft--;
             mc.player.setDeltaMovement(dashDir.scale(dashSpeed));
             mc.player.hurtMarked = true;
+            dashStop = dashLeft == 0;
+        } else if (dashStop) {
+            // Рывок кончился — гасим разгон, иначе по инерции уезжает ещё на пару блоков сверх заданного (было 8 вместо 6).
+            dashStop = false;
+            var v = mc.player.getDeltaMovement();
+            mc.player.setDeltaMovement(0, Math.min(0, v.y), 0);
         }
         if (SoloSeal.on(HandSeal.HARE) && mc.player.tickCount % 6 == 0) hear(mc, SoloSeal.extra(HandSeal.HARE) / 1000, SoloSeal.extra(HandSeal.HARE) % 1000);
         // ctick+
@@ -24,6 +30,7 @@ final class SoloSkills {
     /** Рывок Тигра и Кабана: столько тиков с ровной скоростью по взгляду. */
     private static final int DASH_TICKS = 8;
     private static int dashLeft;
+    private static boolean dashStop;
     private static net.minecraft.world.phys.Vec3 dashDir = net.minecraft.world.phys.Vec3.ZERO;
     private static double dashSpeed;
 
