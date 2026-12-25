@@ -11,6 +11,12 @@
 - Meditation: clicking the kunai look arrows no longer ends meditation.
 - Asuma's knife: the cutting edge faces down and out in the hand.
 - Clouds no longer cover the body chakra cloak; dark katana, scroll and senbon icons fixed.
+- Chakra sight reaches further with chakra in the Bird: with a full Bird about 24 blocks for a novice, 56 for a Jonin, 96 for a God of shinobi (70% through walls); it fades only near the edge. Brightness unchanged. The same range counts for players, charged kunai, /dev sense and felt threat.
+- Uncharged kunai and shuriken no longer show a chakra dot.
+- Several kunai at once fly in a random spread in the field of view, around the enemy under the aim, instead of an even fan; one goes exactly at the aim.
+- Shuriken: thrown straight with LMB, no RMB stance needed; a click throws one, held LMB throws a stream (pause in the config). No more shuriken fan. RMB stance and parrying stay.
+- Aim lock (Shift) starts only on targets the aim has passed over; sweep the aim over each to lock several.
+- Animator: tailed-beast run (1–3, 4 and 6 tails), ninja run, chakra jump, landing and roll.
 
 ### Русский
 - Одиночные печати: ЛКМ по печати закрывает колесо сразу, в момент нажатия. Печать складывается сама и срабатывает при любой длине клика, держишь ли клавишу колеса или уже отпустил; колесо откроется снова только новым нажатием клавиши. На откате, без чакры и на Обезьяне колесо тоже закрывается, с понятным знаком.
@@ -21,6 +27,12 @@
 - Медитация: клики по стрелкам вида куная больше не выводят из неё.
 - Нож Асумы: режущая кромка в руке смотрит вниз и наружу.
 - Облака больше не закрывают покров чакры; тёмные значки катан, свитков и сенбонов исправлены.
+- Зрение чакры дальше с чакрой в Птице: при полной Птице около 24 блоков у новичка, 56 у Джонина, 96 у Бога шиноби (сквозь стены 70%); тускнеет только у края. Яркость прежняя. Та же дальность для игроков, заряженных кунаев, /dev sense и чутья угрозы.
+- У незаряженных кунаев и сюрикенов больше нет точки чакры.
+- Несколько кунаев разом летят случайной россыпью в поле зрения, вокруг врага под прицелом, а не ровным веером; один — точно в прицел.
+- Сюрикены: бросок прямо на ЛКМ, без стойки ПКМ; клик — один, зажатая ЛКМ — поток (пауза в конфиге). Веера сюрикенов больше нет. Стойка ПКМ и отбивание остаются.
+- Сведение (Shift) начинается только на тех, по кому прошёл прицел; несколько целей — провести прицелом по каждой.
+- От аниматора: бег хвостатого (1–3, 4 и 6 хвостов), бег ниндзя, прыжок на чакре, приземление и перекат.
 ## 0.9.1.5-alpha — the hang on entering a world fixed; kunai looks Minato, Asuma's knife and senbon / Исправлено зависание при входе в мир; виды куная Минато, нож Асумы и сенбоны
 
 _0.9.1.4 could hang on entering a world, please update. / 0.9.1.4 могла зависнуть при входе в мир, обновитесь._
