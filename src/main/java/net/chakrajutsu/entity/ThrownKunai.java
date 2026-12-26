@@ -106,6 +106,12 @@ public class ThrownKunai extends AbstractArrow {
         entityData.set(SHOWN, getPickupItemStackOrigin().copy());
     }
 
+    /** Без хозяина: из раздатчика (KunaiItem.asProjectile). Урон, столкновения и чутьё работают с пустым хозяином; подобрать можно. */
+    public ThrownKunai(Level level, double x, double y, double z, ItemStack stack) {
+        super(ModEntities.KUNAI.get(), x, y, z, level, stack, null);
+        pickup = Pickup.ALLOWED;
+        entityData.set(SHOWN, getPickupItemStackOrigin().copy());
+    }
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
