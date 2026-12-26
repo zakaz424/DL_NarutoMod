@@ -20,6 +20,16 @@ public interface Formation {
         return leader.position().add(Math.cos(a) * r, 0, Math.sin(a) * r);
     }
 
+    /**
+     * Окружение с просветом: клоны стоят ровно по дуге вокруг цели, а со стороны ведущего (from) оставлен просвет gap градусов,
+     * чтобы строй не закрывал ему цель. sway — лёгкое покачивание вдоль дуги (градусы), чтобы стоящие не замирали.
+     */
+    static Vec3 arc(LivingEntity target, Vec3 from, int slot, int slots, double r, double gap, double sway) {
+        double base = Math.toDegrees(Math.atan2(from.z - target.getZ(), from.x - target.getX()));
+        double a = Math.toRadians(base + gap / 2 + (360.0 - gap) * (slot + 0.5) / Math.max(1, slots) + sway);
+        return target.position().add(Math.cos(a) * r, 0, Math.sin(a) * r);
+    }
+
     /** Окружение: ровный круг вокруг цели; turn — поворот круга (градусы), чтобы стоящие не замирали. */
     static Vec3 circle(LivingEntity target, int slot, int slots, double r, double turn) {
         double a = Math.toRadians(turn + 360.0 * slot / Math.max(1, slots));

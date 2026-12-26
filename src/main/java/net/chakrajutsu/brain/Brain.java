@@ -16,7 +16,8 @@ import net.minecraft.world.phys.Vec3;
  * Охрана (0.9.1.6, автор подтвердил формации): держатся кольцом вокруг ведущего, со всех сторон; кто идёт на ведущего — между ним и угрозой
  * встают первые, подошёл близко — перехват; ведущий складывает печати — кольцо теснее; далеко за врагом не уходят.
  * <p>
- * Окружение: цель (focus) — кого ведущий выбрал взглядом при приказе или последним ударил. Встают ровно по кругу, круг медленно ходит;
+ * Окружение: цель (focus) — кого ведущий выбрал взглядом при приказе или последним ударил. Встают ровно по дуге вокруг неё, со стороны
+ * ведущего просвет SURROUND_GAP (строй не закрывает ему цель), стоящие слегка покачиваются вдоль дуги;
  * бьёт один (по очереди, каждые STRIKE_TICKS — следующий), остальные держат круг. Выбыл клон — круг перестроился (место по номеру среди
  * окружающих). Цель погибла или ушла дальше SURROUND_LEASH от ведущего — снова охрана.
  */
@@ -34,7 +35,9 @@ public class Brain {
     /** Цель окружения. */
     private LivingEntity focus;
     /** Окружение: дальше этого от ведущего цель — бросить; радиус круга; сколько тиков бьёт один, пока не сменит следующий; поворот круга за тик. */
-    public static final double SURROUND_LEASH = 24, SURROUND_R = 2.6, SURROUND_TURN = 1.2;
+    public static final double SURROUND_LEASH = 24, SURROUND_R = 3.0, SURROUND_TURN = 1.2;
+    /** Окружение: просвет в круге со стороны ведущего (градусы), чтобы клоны не закрывали ему цель; размах покачивания вдоль дуги. */
+    public static final double SURROUND_GAP = 80, SURROUND_SWAY = 10;
     public static final int STRIKE_TICKS = 24;
     /** Кто последним бил само тело. */
     private LivingEntity hurtBy;
@@ -108,7 +111,8 @@ public class Brain {
             b.attack(focus);
             return true;
         }
-        Vec3 place = Formation.circle(focus, slot, slots, SURROUND_R + 0.15 * slots + focus.getBbWidth() / 2, now * SURROUND_TURN);
+        double sway = Math.sin(Math.toRadians(now * SURROUND_TURN * 3)) * SURROUND_SWAY * Math.min(1, 4.0 / slots);
+        Vec3 place = Formation.arc(focus, leader.position(), slot, slots, SURROUND_R + 0.15 * slots + focus.getBbWidth() / 2, SURROUND_GAP, sway);
         go(b, self, leader, place);
         return true;
     }
