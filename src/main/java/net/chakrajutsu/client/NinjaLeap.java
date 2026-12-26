@@ -80,8 +80,8 @@ class NinjaLeap {
     /** Толчок от стены: сжался, упёршись ногами, и вылетел струной, рука впереди. */
     private static final float[] COIL = {0, 6.4f, 1, .75f, 0, 0, 1, 0, 0, 7.5f, 8, -3, -7.5f, 8, -3, 2.4f, 0, 2.5f, -2.4f, 0, -1.5f, 0, 0, 0, 0, .6f, .5f, -.3f};
     private static final float[] LAUNCH = {0, 12.6f, 0, -.05f, 0, 0, -.08f, 0, 0, 6.5f, 33, 2, -7, 14, -2.5f, 2, -.6f, .2f, -2, .6f, -1, 0, 0, -.3f, 1, .8f, 0, -.4f};
-    /** Сальто назад: когда начинается и сколько длится. Переворот у земли: сколько длится; если до земли меньше LOW секунд, вниз головой не летит. */
-    private static final float BACK_AT = .07f, BACK_TIME = .47f, UPRIGHT = .16f, LOW = .3f;
+    /** Сальто назад: когда начинается и сколько длится. Переворот у земли: сколько длится; на сколько раньше земли заканчивается (падение ускоряется); если до земли меньше LOW секунд, вниз головой не летит. */
+    private static final float BACK_AT = .07f, BACK_TIME = .47f, UPRIGHT = .2f, AHEAD = .04f, LOW = .36f;
     /** Перекат по секундам: свернулся, начал раскрываться, раскрылся, встал. */
     private static final float ROUND = .1f, OPEN = .22f, RISE = .37f, STAND = .49f, DONE = .57f;
     /** Тело ещё не докрутило столько (радианы), когда начинает раскрываться. */
@@ -175,9 +175,9 @@ class NinjaLeap {
             tumble = -PI2 / .78125f * (k < .25f ? k * k * 2f : k < .75f ? k - .125f : k - .125f - (k - .75f) * (k - .75f) * 1.5f);
             tuck = part(t, .05f, .12f) * (1f - part(t, .44f, .6f));
         } else if (kind == DIVE) {
-            if (turning > 0f || !feetFirst && near < UPRIGHT) turning += dt;
+            if (turning > 0f || !feetFirst && near < UPRIGHT + AHEAD) turning += dt;
             tumble = PI2 * clamp(turning / UPRIGHT, 0f, 1f);
-            tuck = feetFirst ? 0f : part(t, 0f, .12f) * (1f - part(turning, .1f, UPRIGHT));
+            tuck = feetFirst ? 0f : part(t, 0f, .07f) * (1f - part(turning, .1f, UPRIGHT));
         } else tumble = wrap(tumble) * calm;
         if (kind == PUSH + 1) {
             float k = clamp((u - SCREW_AT) / SCREW_TIME, 0f, 1f);
@@ -312,8 +312,8 @@ class NinjaLeap {
                 then(UNFOLD, t, .42f, .58f);
             }
             case DIVE -> {
-                mix(BOW, PLUNGE, part(t, .04f, .14f));
-                goal[TIP] = feetFirst ? .15f : Math.min(2.7f, steep * PI2 / 4f * .9f) * part(t, 0f, .14f);
+                mix(BOW, PLUNGE, part(t, .02f, .08f));
+                goal[TIP] = feetFirst ? .15f : Math.min(2.7f, steep * PI2 / 4f * .9f) * part(t, 0f, .08f);
                 if (feetFirst) then(DOWN, t, .04f, .14f);
                 if (turning > 0f) {
                     goal[TIP] = 0f;
