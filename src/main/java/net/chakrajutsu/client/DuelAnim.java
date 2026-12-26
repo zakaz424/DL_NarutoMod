@@ -34,9 +34,83 @@ public final class DuelAnim {
         int foe = -1, turn;
         long stanceUntil, last, start;
         Clip clip;
-        boolean stagger;
+        boolean stagger, softening;
         Pose from, shown;
         float weight, air, face;
+        // Взгляд, замах и блок (0.9.1.7, jutsu.DuelBody): цель взгляда и сглаженная точка, замах с нажатия, блок пока зажата защита.
+        float gu, gv = 1.2f, su, sv = 1.2f, guardU, guardV = 1.2f;
+        long gazeAt, windStart, guardAt, dropUntil;
+        int windKind = -1, windTurn;
+        boolean guard;
+
+        boolean busy(long now) {
+            return windKind >= 0 || guard || now - guardAt < GUARD_OUT_MS || now < dropUntil;
+        }
+    }
+
+    /** Блок встаёт и уходит; замах входит; к сильному (Taijutsu.STRONG тиков) доходит за столько мс; взгляд догоняет за ~GAZE_MS. */
+    private static final float GUARD_IN_MS = 85f, GUARD_OUT_MS = 200f, WIND_IN_MS = 160f, WIND_DEEP_MS = net.chakrajutsu.jutsu.Taijutsu.STRONG * 50f, GAZE_MS = 90f;
+    /** Без вестей о взгляде столько мс — голова снова за настоящим взглядом. */
+    private static final long GAZE_KEEP = 2000;
+    private static final long DROP_MS = net.chakrajutsu.jutsu.DuelBody.GUARD_LOCK * 50L;
+
+    /** Взгляд в точку (u, v) на теле противника (DuelPayload.GAZE). Держит блок — блок ведёт руку туда же (зеркально, на своём теле). */
+    static void gaze(int id, float u, float v) {
+        State s = STATES.computeIfAbsent(id, k -> new State());
+        long now = Util.getMillis();
+        if (now - s.gazeAt > GAZE_KEEP) {
+            s.su = u;
+            s.sv = v;
+        }
+        s.gu = u;
+        s.gv = v;
+        s.gazeAt = now;
+        if (s.guard) {
+            s.guardU = -u;
+            s.guardV = v;
+        }
+    }
+
+    /** Замах с нажатия: a = 1 или 2 — начал (kind — вид ANIM_*), 0 — отменил: мягко уходит в стойку. */
+    static void windup(int id, int a, int kind, float u, float v) {
+        State s = STATES.computeIfAbsent(id, k -> new State());
+        long now = Util.getMillis();
+        if (a == 0) {
+            if (s.windKind >= 0) soften(s, now);
+            s.windKind = -1;
+            return;
+        }
+        if (s.windKind < 0) {
+            s.windStart = now;
+            s.windTurn = ++s.turn;
+        }
+        s.windKind = kind;
+        gaze(id, u, v);
+    }
+
+    /** Блок: поставил в (u, v) своего тела или убрал; empty — ничего не отбил: руки опускаются на DuelBody.GUARD_LOCK тиков. */
+    static void guard(int id, boolean down, float u, float empty) {
+        State s = STATES.computeIfAbsent(id, k -> new State());
+        long now = Util.getMillis();
+        if (down) {
+            s.guard = true;
+            s.guardU = u;
+            s.guardV = empty;
+            s.dropUntil = 0;
+        } else {
+            if (!s.guard) return;
+            s.guard = false;
+            if (empty > 0f) s.dropUntil = now + DROP_MS;
+        }
+        s.guardAt = now;
+    }
+
+    /** Замах отменён: из того, что видно сейчас, плавно в стойку. */
+    private static void soften(State s, long now) {
+        s.from = s.shown == null ? null : s.shown.copy();
+        s.clip = new Clip().to(260f, null, DuelRig.SMOOTH);
+        s.softening = true;
+        s.start = now;
     }
 
     private static final Map<Integer, State> STATES = new HashMap<>();
@@ -55,6 +129,8 @@ public final class DuelAnim {
         }
         boolean air = s.air > 0.5f;
         float u = (f[1] + f[3]) * 0.5f, v = (f[2] + f[4]) * 0.5f;
+        if (kind != DuelRig.BLOCK) s.windKind = -1; // замах перешёл в удар (или его сбили): дальше ведёт присланное движение
+        s.softening = false;
         s.stagger = kind == DuelRig.STAGGER;
         s.clip = switch (kind) {
             case DuelRig.PUNCH, DuelRig.KICK, DuelRig.SLASH, DuelRig.UPPERCUT, DuelRig.RISING, DuelRig.THROW, DuelRig.SWEEP ->
@@ -107,12 +183,16 @@ public final class DuelAnim {
         if (s.clip != null && t >= s.clip.length() || s.stagger && t >= STAGGER_MS) {
             s.clip = null;
             s.stagger = false;
+            s.softening = false;
         }
-        boolean stance = now < s.stanceUntil, on = (stance || s.clip != null || s.stagger) && free(p);
+        boolean busy = s.busy(now), stance = now < s.stanceUntil, on = (stance || s.clip != null || s.stagger || busy) && free(p);
         s.weight = Mth.clamp(s.weight + (on ? dt / IN_MS : -dt / OUT_MS), 0f, 1f);
+        float follow = Math.min(1f, dt / GAZE_MS);
+        s.su += (s.gu - s.su) * follow;
+        s.sv += (s.gv - s.sv) * follow;
         if (s.weight <= 0f) {
             s.shown = null;
-            if (!stance && s.clip == null && !s.stagger) STATES.remove(p.getId());
+            if (!stance && s.clip == null && !s.stagger && !busy && now - s.gazeAt > GAZE_KEEP) STATES.remove(p.getId());
             return;
         }
         s.air = Mth.clamp(s.air + (net.chakrajutsu.chakra.WallState.stands(p) ? -dt : dt) / 180f, 0f, 1f);
@@ -134,13 +214,38 @@ public final class DuelAnim {
         }
         Pose from = s.from == null ? live : s.from;
         Pose shown = s.stagger ? DuelRig.stagger(t, STAGGER_MS, t < 130f ? DuelRig.mix(from, live, t / 130f) : live) : s.clip != null ? s.clip.at(t, from, live) : live;
+        boolean own = s.clip == null || s.softening; // присланное движение (удар, отбитый блок, пропущенный удар) важнее
+        boolean airy = s.air > 0.5f;
+        if (own && s.windKind >= 0) { // замах с нажатия: за точкой взгляда, глубже со временем, сильный — дрожит
+            float held = now - s.windStart, depth = Math.min(1f, held / WIND_DEEP_MS);
+            Pose wind = DuelRig.windPose(s.windKind, s.windTurn, s.su, s.sv, depth, airy);
+            if (held >= WIND_DEEP_MS) wind.add(DuelRig.HIP, 0.12f * (float) Math.sin(now * 0.09f), 0f, 0f);
+            shown = DuelRig.mix(shown, wind, DuelRig.ease(DuelRig.OUT, held / WIND_IN_MS));
+        }
+        float gw = s.guard ? DuelRig.ease(DuelRig.OUT, (now - s.guardAt) / GUARD_IN_MS) : 1f - DuelRig.ease(DuelRig.SMOOTH, (now - s.guardAt) / GUARD_OUT_MS);
+        if (own && gw > 0f && s.guardAt > 0) shown = DuelRig.mix(shown, DuelRig.guardPose(s.guardU, s.guardV, airy), gw);
+        if (now < s.dropUntil) { // пустой блок: руки опущены
+            float left = s.dropUntil - now, dw = Math.min(Math.min(1f, (DROP_MS - left) / 80f), Math.min(1f, left / 120f));
+            shown = DuelRig.mix(shown, DuelRig.lowered(shown), dw);
+        }
         s.shown = shown;
 
         Pose turned = shown.copy();
         turned.v[DuelRig.ROOT] += s.face;
         float w = s.weight * s.weight * (3f - 2f * s.weight) * (p instanceof Player mover ? 1f - MoveAnim.weight(mover) : 1f);
         if (w <= 0.001f) return;
-        Bone[] b = DuelRig.solve(turned, headPitch * Mth.DEG_TO_RAD, headYaw * Mth.DEG_TO_RAD - s.face, m.rightArm.getInitialPose().y);
+        // Взгляд: голова, корпус и передняя рука тянутся к точке на противнике — голова, живот и ноги различимы с двух блоков.
+        float look = headPitch * Mth.DEG_TO_RAD;
+        float seen = now - s.gazeAt < GAZE_KEEP ? 1f : 0f;
+        if (seen > 0f) {
+            double d = foe == null ? 2.0 : Math.max(0.7, foe.position().subtract(p.position()).horizontalDistance());
+            float pitch = (float) Math.atan2(1.62 - s.sv, d) * 1.3f, low = Mth.clamp((1.3f - s.sv) / 1.1f, -0.4f, 1f);
+            look = Mth.lerp(seen, look, Mth.clamp(pitch, -0.9f, 1.2f));
+            turned.v[DuelRig.TORSO] += 0.2f * low * seen;
+            turned.v[DuelRig.HL + 1] += Mth.clamp((DuelRig.ty(s.sv) - DuelRig.ty(1.35f)) * 0.3f, -2.5f, 3.5f) * seen;
+            turned.v[DuelRig.HL] += DuelRig.tx(s.su) * 0.12f * seen;
+        }
+        Bone[] b = DuelRig.solve(turned, look, headYaw * Mth.DEG_TO_RAD - s.face, m.rightArm.getInitialPose().y);
         put(m.head, b[DuelRig.B_HEAD], w, 0f);
         put(m.body, b[DuelRig.B_BODY], w, 0f);
         put(m.rightArm, b[DuelRig.B_RARM], w, DuelRig.ARM1);

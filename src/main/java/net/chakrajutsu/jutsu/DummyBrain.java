@@ -40,6 +40,17 @@ public final class DummyBrain {
 
     private record Parry(int id, long at, boolean counter) {}
 
+    /** Тело как у человека (0.9.1.7, DuelBody): блок ставит за столько тиков до защиты и держит ещё столько после; замах держит столько тиков. */
+    private static final int GUARD_BEFORE = 3, GUARD_AFTER = 3, WIND_MIN = 3, WIND_SPREAD = 3;
+    /** Не стал отбивать — иногда всё же дёргает блок, поздно и впустую (новичок чаще). */
+    private static final float[] LATE_GUARD = {0.5f, 0.4f, 0.3f, 0.2f, 0.1f};
+    /** Блок: когда поставить, когда убрать, где на своём теле. */
+    private record Guard(long down, long up, float u, float v) {}
+    private final List<Guard> guards = new ArrayList<>();
+    /** Замах, который уже виден: ударит в at. */
+    private record Swing(int kind, float u0, float v0, float u1, float v1, float held, long at) {}
+    private Swing swing;
+
     private final DummyEntity self;
     private final List<Parry> parries = new ArrayList<>();
     private long nextAttack, nextAir, over;
@@ -71,13 +82,47 @@ public final class DummyBrain {
             return;
         }
         if (m.op() != DuelPayload.INCOMING) return;
+        DuelBody.gaze(self, -m.at(0), m.at(1)); // смотрит туда, откуда идёт удар (метка на нападающем — зеркально)
         boolean line = m.a() == DuelPayload.LINE, hard = line || m.at(7) > 0f || m.at(9) > 0f;
-        if (r.nextFloat() >= at(PARRY, self.rank()) * (hard ? HARD : 1f)) return;
+        if (r.nextFloat() >= at(PARRY, self.rank()) * (hard ? HARD : 1f)) {
+            if (r.nextFloat() < at(LATE_GUARD, self.rank())) { // поздно и впустую: руки опустятся
+                long late = now + (long) m.at(5) + 1;
+                guards.add(new Guard(late, late + GUARD_AFTER, m.at(0), m.at(1)));
+            }
+            return;
+        }
         // Разрез открывается не сразу, сильную метку надо держать — раньше этого не отбить и человеку.
         int window = (int) m.at(5), from = (int) m.at(4) + (m.at(8) > 0f ? Taijutsu.SLASH_TELL + 1 : 0);
         float k = Mth.clamp(at(REACT, self.rank()) + (r.nextFloat() * 2 - 1) * SPREAD, 0.15f, 0.95f);
         int wait = Mth.clamp(from + Math.round((window - from) * k), from + 1, Math.max(from + 1, window - 1));
         parries.add(new Parry(m.id(), now + wait, line && r.nextFloat() < at(COUNTER, self.rank())));
+        guards.add(new Guard(Math.max(now + 1, now + wait - GUARD_BEFORE), now + wait + GUARD_AFTER, m.at(0), m.at(1)));
+    }
+
+    /** Блоки по расписанию: поставить, убрать. */
+    private void guards(long now) {
+        for (Iterator<Guard> it = guards.iterator(); it.hasNext(); ) {
+            Guard g = it.next();
+            if (now >= g.down() && now < g.up() && !DuelBody.guarding(self)) DuelBody.guard(self, true, g.u(), g.v());
+            if (now >= g.up()) {
+                if (DuelBody.guarding(self) && guards.stream().noneMatch(o -> o != g && now >= o.down() && now < o.up())) DuelBody.guard(self, false, 0f, 0f);
+                it.remove();
+            }
+        }
+    }
+
+    /** Замах дошёл: удар; бой кончился или оглушён — замах уходит. */
+    private void swing(long now) {
+        if (swing == null || now < swing.at()) return;
+        Swing s = swing;
+        swing = null;
+        CastState st = self.getData(ModAttachments.CAST);
+        if (st.duelWith < 0 || Taijutsu.stunned(self) || AirCombo.holds(self)) {
+            DuelBody.windup(self, 0, 0f, 0f);
+            return;
+        }
+        send(s.kind(), s.u0(), s.v0(), s.u1(), s.v1(), s.held());
+        DuelBody.windup(self, 0, 0f, 0f); // ударить не вышло (нет очков) — замах уходит; ударил — ничего не шлёт
     }
 
     public void tick() {
@@ -86,6 +131,8 @@ public final class DummyBrain {
         if (!(foe instanceof LivingEntity)) {
             fighting = false;
             parries.clear();
+            guards.clear();
+            swing = null;
             Taijutsu.tick(self);
             return;
         }
@@ -95,13 +142,15 @@ public final class DummyBrain {
             nextAttack = now + 30;
         }
         Taijutsu.tick(self);
+        guards(now);
         for (Iterator<Parry> it = parries.iterator(); it.hasNext(); ) {
             Parry p = it.next();
             if (now < p.at()) continue;
             it.remove();
             Taijutsu.defend(self, p.id(), p.counter());
         }
-        if (self.mode().attacks() && now >= nextAttack && attack(now)) {
+        swing(now);
+        if (swing == null && self.mode().attacks() && now >= nextAttack && attack(now)) {
             float pause = at(self.mode() == DummyEntity.Mode.AIR ? AIR_PAUSE : PAUSE, self.rank());
             nextAttack = now + Math.round(pause * (0.7f + 0.6f * self.getRandom().nextFloat()));
         }
@@ -155,14 +204,22 @@ public final class DummyBrain {
         if (st.duelLine >= 1f && r.nextFloat() < at(LINES, self.rank())) {
             float[] a = spot(r), b = spot(r);
             if (Math.hypot(a[0] - b[0], a[1] - b[1]) > 0.35) {
-                send(DuelPayload.LINE, a[0], a[1], b[0], b[1], 0f);
+                windup(DuelPayload.LINE, a[0], a[1], b[0], b[1], 0f, now);
                 return true;
             }
         }
         if (st.duelAttack < 1f) return false;
         float[] at = spot(r);
-        send(DuelPayload.POINT, at[0], at[1], at[0], at[1], r.nextFloat() < at(STRONG, self.rank()) ? Taijutsu.STRONG : 0f);
+        windup(DuelPayload.POINT, at[0], at[1], at[0], at[1], r.nextFloat() < at(STRONG, self.rank()) ? Taijutsu.STRONG : 0f, now);
         return true;
+    }
+
+    /** Замах с начала, как у человека: смотрит в точку, замахивается; сильный держит Taijutsu.STRONG тиков, обычный — пару тиков. */
+    private void windup(int kind, float u0, float v0, float u1, float v1, float held, long now) {
+        int hold = held > 0f ? Math.round(held) : WIND_MIN + self.getRandom().nextInt(WIND_SPREAD);
+        DuelBody.gaze(self, u0, v0);
+        DuelBody.windup(self, kind == DuelPayload.LINE ? 2 : 1, u0, v0);
+        swing = new Swing(kind, u0, v0, u1, v1, held, now + hold);
     }
 
     private void send(int kind, float u0, float v0, float u1, float v1, float held) {
