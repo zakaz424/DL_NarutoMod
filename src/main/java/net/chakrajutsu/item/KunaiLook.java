@@ -20,6 +20,9 @@ public final class KunaiLook {
     public static final DeferredRegister.DataComponents COMPONENTS = DeferredRegister.createDataComponents(Registries.DATA_COMPONENT_TYPE, ChakraJutsuMod.MODID);
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> SKIN = COMPONENTS.registerComponentType("kunai_skin",
             b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
+    /** Листик чакры (0.9.1.7): какой стихией он отозвался (Nature.ordinal), для картинки клочков; у целого листа нет. */
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<Integer>> PAPER_NATURE = COMPONENTS.registerComponentType("chakra_paper_nature",
+            b -> b.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.VAR_INT));
 
     /**
      * Скины по порядку; 0 — обычный. Новые — в конец (номер хранится в предмете). Модель models/item/kunai_skin_<имя>.json и строка

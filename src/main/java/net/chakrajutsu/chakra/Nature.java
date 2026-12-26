@@ -10,13 +10,14 @@ import net.minecraft.network.chat.Component;
  * Сильная стихия атаки пробивает часть защиты слабой (jutsu.ElementPierce, 0.9.0.17). Реакции jutsu.Elements стихия игрока не трогает.
  *
  * Хранится одним числом (ModAttachments.NATURE): выбранная в младших четырёх битах, открытые — по биту на стихию начиная с OPEN_SHIFT,
- * и метка GIVEN — первая стихия уже выдана.
+ * и метка GIVEN — первая стихия уже выдана. С 0.9.1.7 ещё стихия персонажа (AFF_SHIFT, три бита, 0 — не выпала): она выпадает при первом входе
+ * и хранится скрыто, пока её не покажет листик чакры (item.ChakraPaperItem) или не откроет команда. Клиенту она уходит только открытой (forClient).
  */
 public enum Nature {
     NONE, FIRE, WIND, LIGHTNING, EARTH, WATER;
 
     private static final Nature[] VALUES = values();
-    private static final int OPEN_SHIFT = 4, GIVEN = 1 << 12;
+    private static final int OPEN_SHIFT = 4, GIVEN = 1 << 12, AFF_SHIFT = 13, AFF_MASK = 7 << AFF_SHIFT;
 
     /** Круг (0.9.0.17): огонь > ветер > молния > земля > вода > огонь. Обычная чакра вне круга. */
     public boolean beats(Nature other) {
@@ -80,9 +81,23 @@ public enum Nature {
         return n == NONE || (open & 1 << n.ordinal()) != 0;
     }
 
+    /** Стихия персонажа (0.9.1.7); NONE — ещё не выпала (персонажи до 0.9.1.7 или ещё не входил). */
+    public static Nature affinity(int packed) {
+        return byId(packed >> AFF_SHIFT & 7);
+    }
+
+    public static int withAffinity(int packed, Nature n) {
+        return packed & ~AFF_MASK | (n.ordinal() & 7) << AFF_SHIFT;
+    }
+
+    /** Что можно знать клиенту: скрытая стихия персонажа не уходит, пока закрыта. */
+    public static int forClient(int packed) {
+        return isOpen(open(packed), affinity(packed)) ? packed : packed & ~AFF_MASK;
+    }
+
     /** Выбрать можно только открытую. */
     public static int choose(int packed, Nature n) {
-        return isOpen(open(packed), n) ? pack(n, open(packed), given(packed)) : packed;
+        return isOpen(open(packed), n) ? pack(n, open(packed), given(packed)) | packed & AFF_MASK : packed;
     }
 
     /** Открыть или закрыть стихию; закрытая выбранная сменяется обычной чакрой. */
@@ -90,13 +105,27 @@ public enum Nature {
         if (n == NONE) return packed;
         int open = on ? open(packed) | 1 << n.ordinal() : open(packed) & ~(1 << n.ordinal());
         Nature sel = selected(packed);
-        return pack(isOpen(open, sel) ? sel : NONE, open, given(packed));
+        return pack(isOpen(open, sel) ? sel : NONE, open, given(packed)) | packed & AFF_MASK;
     }
 
-    /** Первая стихия: случайная, открыта, выбрана пока обычная чакра. Уже выдана — без изменений. */
+    /** Случайная стихия из пяти. */
+    public static Nature roll(int roll) {
+        return VALUES[1 + Math.floorMod(roll, VALUES.length - 1)];
+    }
+
+    /**
+     * Первая стихия (0.9.1.7, автор 26.12): выпадает случайно и только запоминается — открывает её листик чакры с контролем Чунина или команда.
+     * Уже выдана — без изменений (у персонажей до 0.9.1.7 она так и остаётся открытой).
+     */
     public static int giveFirst(int packed, int roll) {
         if (given(packed)) return packed;
-        Nature first = VALUES[1 + Math.floorMod(roll, VALUES.length - 1)];
-        return pack(selected(packed), open(packed) | 1 << first.ordinal(), true);
+        return withAffinity(pack(selected(packed), open(packed), true), roll(roll));
+    }
+
+    /** Стихия, которую покажет листик: своя; у старых персонажей без неё — первая открытая, а нет открытых — случайная. Возвращает новое число. */
+    public static int ensureAffinity(int packed, int roll) {
+        if (affinity(packed) != NONE) return packed;
+        for (Nature n : VALUES) if (n != NONE && isOpen(open(packed), n)) return withAffinity(packed, n);
+        return withAffinity(packed, roll(roll));
     }
 }

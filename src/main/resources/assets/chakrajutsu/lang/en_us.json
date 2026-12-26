@@ -513,5 +513,11 @@
   "command.chakrajutsu.kunaiwaves.random": "Jump throw: waves in random order",
   "block.chakrajutsu.training_target": "Training Target",
   "entity.chakrajutsu.target_mark": "Target chakra",
+  "item.chakrajutsu.chakra_paper": "Chakra Paper",
+  "item.chakrajutsu.chakra_paper.hint": "Hold right-click and pour chakra in: the paper shows your element. Needs Chunin control",
+  "item.chakrajutsu.chakra_paper.tremble": "The paper only trembles: your chakra control is not enough yet",
+  "item.chakrajutsu.chakra_paper.shown": "The paper reacts: your element is %s. It is now open in the element wheel",
+  "item.chakrajutsu.chakra_paper.again": "The paper reacts: %s, as you already knew",
+  "config.chakrajutsu.chakra_paper_rank": "Chakra paper: control rank",
   "item.chakrajutsu.training_target.hint": "Place on a wall, the floor or a ceiling. Shift + right-click with an empty hand turns a standing one by 45°"
 }

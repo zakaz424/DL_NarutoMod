@@ -212,6 +212,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.kunai_wave_gap").defineInRange("kunaiWaveGap", 5, 1, 40);
     private static final ModConfigSpec.ConfigValue<String> KUNAI_WAVE_ORDER = BUILDER.comment("Order of those waves: front_sides_back (front first, then the sides, then behind) or random. Can be switched in game: /chakrajutsu kunaiwaves front_sides_back|random.")
             .translation("config.chakrajutsu.kunai_wave_order").define("kunaiWaveOrder", "front_sides_back");
+    private static final ModConfigSpec.ConfigValue<String> CHAKRA_PAPER_RANK = BUILDER.comment("Chakra paper: least chakra control rank at which the paper shows the element (academy, genin, chunin, jonin, sannin, god). Below it the paper only trembles.")
+            .translation("config.chakrajutsu.chakra_paper_rank").define("chakraPaperRank", "chunin");
     private static final ModConfigSpec.BooleanValue PROJECTILE_CLASH = BUILDER.comment("Thrown kunai and shuriken knock oncoming projectiles (kunai, shuriken, arrows, bolts, tridents) out of the air: both fly apart and fall.")
             .translation("config.chakrajutsu.projectile_clash").define("projectileClash", true);
     private static final ModConfigSpec.DoubleValue CLASH_RADIUS = BUILDER.comment("Projectiles meet in the air when their paths pass closer than this many blocks during one tick (only between projectiles; hits on mobs and blocks do not change).")
@@ -284,6 +286,12 @@ public final class ServerConfig {
     public static boolean cloneSurround() { return !SPEC.isLoaded() || CLONE_SURROUND.get(); }
     public static long kunaiPackMs() { return SPEC.isLoaded() ? KUNAI_PACK_MS.get() : 200; }
     public static int kunaiWaveGap() { return SPEC.isLoaded() ? KUNAI_WAVE_GAP.get() : 5; }
+    /** С какого ранга контроля листик показывает стихию; неизвестное слово — Чунин. */
+    public static net.chakrajutsu.chakra.Rank chakraPaperRank() {
+        if (!SPEC.isLoaded()) return net.chakrajutsu.chakra.Rank.CHUNIN;
+        try { return net.chakrajutsu.chakra.Rank.valueOf(CHAKRA_PAPER_RANK.get().trim().toUpperCase(java.util.Locale.ROOT)); }
+        catch (IllegalArgumentException e) { return net.chakrajutsu.chakra.Rank.CHUNIN; }
+    }
     private static Boolean waveRandomNow;
     /** Порядок волн: из конфига, а после команды /chakrajutsu kunaiwaves — её выбор (без перезапуска). */
     public static boolean kunaiWaveRandom() { return waveRandomNow != null ? waveRandomNow : SPEC.isLoaded() && "random".equals(KUNAI_WAVE_ORDER.get()); }

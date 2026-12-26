@@ -113,6 +113,23 @@ public final class ClientSetup {
         ModKeys.load();
     }
 
+    /** Листик чакры в руке дрожит, пока в него вливают чакру, и сильнее к концу. */
+    @SubscribeEvent
+    public static void onClientExtensions(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+        event.registerItem(new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+            @Override
+            public boolean applyForgeHandTransform(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.player.LocalPlayer player, net.minecraft.world.entity.HumanoidArm arm,
+                    net.minecraft.world.item.ItemStack stack, float partial, float equip, float swing) {
+                if (player.isUsingItem() && player.getUseItem() == stack) {
+                    float held = Math.min(1f, (player.getTicksUsingItem() + partial) / net.chakrajutsu.item.ChakraPaperItem.USE_TICKS), t = (player.tickCount + partial) * 2.3f;
+                    float k = 0.004f + 0.012f * held;
+                    pose.translate(Math.sin(t * 3.1) * k, Math.sin(t * 4.7) * k, 0);
+                }
+                return false;
+            }
+        }, net.chakrajutsu.item.ModItems.CHAKRA_PAPER.get());
+    }
+
     @SubscribeEvent
     public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
         net.chakrajutsu.item.ShinobiJournalItem.openScreen = JournalScreen::open;
@@ -124,6 +141,9 @@ public final class ClientSetup {
                 net.minecraft.client.renderer.item.ItemProperties.register(item, net.chakrajutsu.ChakraJutsuMod.id("dyed"),
                         (stack, level, entity, seed) -> stack.has(net.minecraft.core.component.DataComponents.DYED_COLOR) ? 1f : 0f);
             }
+            // Листик чакры: клочки после отклика — картинка стихии (models/item/chakra_paper.json, overrides; 1 огонь … 5 вода).
+            net.minecraft.client.renderer.item.ItemProperties.register(net.chakrajutsu.item.ModItems.CHAKRA_PAPER.get(), net.chakrajutsu.ChakraJutsuMod.id("nature"),
+                    (stack, level, entity, seed) -> stack.getOrDefault(net.chakrajutsu.item.KunaiLook.PAPER_NATURE.get(), 0));
         });
     }
 

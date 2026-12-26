@@ -513,5 +513,11 @@
   "command.chakrajutsu.kunaiwaves.random": "Бросок в прыжке: волны в случайном порядке",
   "block.chakrajutsu.training_target": "Тренировочная мишень",
   "entity.chakrajutsu.target_mark": "Чакра мишени",
+  "item.chakrajutsu.chakra_paper": "Листик чакры",
+  "item.chakrajutsu.chakra_paper.hint": "Держи ПКМ и влей чакру: лист покажет твою стихию. Нужен контроль Чунина",
+  "item.chakrajutsu.chakra_paper.tremble": "Лист лишь дрожит: контроля чакры пока мало",
+  "item.chakrajutsu.chakra_paper.shown": "Лист отозвался: твоя стихия — %s. Она открыта в колесе стихий",
+  "item.chakrajutsu.chakra_paper.again": "Лист отозвался: %s — это ты уже знал",
+  "config.chakrajutsu.chakra_paper_rank": "Листик чакры: ранг контроля",
   "item.chakrajutsu.training_target.hint": "Ставь на стену, на пол или под потолок. Shift + ПКМ пустой рукой — повернуть стоящую на 45°"
 }

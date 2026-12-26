@@ -59,8 +59,8 @@ public final class StanceServer {
         syncNature(p);
     }
 
-    static void syncNature(ServerPlayer p) {
-        PacketDistributor.sendToPlayer(p, new NaturePayload(p.getData(ModAttachments.NATURE)));
+    public static void syncNature(ServerPlayer p) {
+        PacketDistributor.sendToPlayer(p, new NaturePayload(Nature.forClient(p.getData(ModAttachments.NATURE)))); // скрытая стихия персонажа не уходит (0.9.1.7)
     }
 
     /** Вошёл впервые — первая стихия, случайная (решено в «100 вопросах»). */

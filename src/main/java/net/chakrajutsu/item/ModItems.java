@@ -55,6 +55,8 @@ public final class ModItems {
 
     /** Утяжелители для ног: медленнее, но ловкость и скорость растут быстрее. */
     public static final DeferredItem<LegWeights> LEG_WEIGHTS = ITEMS.register("leg_weights", () -> new LegWeights(new Item.Properties()));
+    /** Листик чакры (0.9.1.7): показывает скрытую стихию; без крафта, стопка 16. */
+    public static final DeferredItem<ChakraPaperItem> CHAKRA_PAPER = ITEMS.register("chakra_paper", () -> new ChakraPaperItem(new Item.Properties().stacksTo(16)));
 
     /** Тренировочный манекен для тайдзюцу. */
     public static final DeferredItem<DummyItem> DUMMY = ITEMS.register("training_dummy", () -> new DummyItem(new Item.Properties().stacksTo(16)));
@@ -73,6 +75,7 @@ public final class ModItems {
                 output.accept(KATANA.get());
                 output.accept(NETHERITE_KATANA.get());
                 output.accept(LEG_WEIGHTS.get());
+                output.accept(CHAKRA_PAPER.get());
                 output.accept(DUMMY.get());
                 output.accept(net.chakrajutsu.course.ModBlocks.TRAINING_TARGET_ITEM.get());
                 output.accept(net.chakrajutsu.course.ModBlocks.COURSE_START_ITEM.get());
