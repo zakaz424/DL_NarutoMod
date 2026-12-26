@@ -281,7 +281,7 @@ class NinjaLeap {
         shift(shift);
     }
 
-    private void shift(Vector3f by) {
+    void shift(Vector3f by) {
         move(body, by);
         move(head, by);
         for (int i = 0; i < 2; i++) {
@@ -295,7 +295,7 @@ class NinjaLeap {
     }
 
     /** Центр тела: середины кусков, вес — их поверхность. */
-    private Vector3f middle() {
+    Vector3f middle() {
         Vector3f sum = new Vector3f();
         float all = add(sum, head, 0f, -4f, 0f, 384f) + add(sum, body, 0f, 3.5f, 99f, 200f) + add(sum, body, 0f, 9.5f, BijuGait.WAIST, 152f);
         for (int i = 0; i < 2; i++) {
@@ -533,7 +533,7 @@ class NinjaLeap {
     }
 
     /** Самая нижняя точка тела. */
-    private float low() {
+    float low() {
         float low = Math.min(lowest(body, -4f, 4f, 0f, 12f, 2f, BijuGait.WAIST), lowest(head, -4f, 4f, -8f, 0f, 4f, 99f));
         low = Math.min(low, Math.min(lowest(arms[0], -3f, 1f, -2f, 10f, 2f, BijuGait.ELBOW), lowest(arms[1], -1f, 3f, -2f, 10f, 2f, BijuGait.ELBOW)));
         for (BijuGait.Part leg : legs) low = Math.min(low, lowest(leg, -2f, 2f, 0f, 12f, 2f, BijuGait.KNEE));

@@ -123,7 +123,7 @@ public final class NinjaLeaps {
     }
 
     /** free — часть свободна; занятая рука едет с плечом, но не поворачивается. Сгиб переходит от того, что уже стоит (бег). */
-    private static void put(ModelPart part, float k, boolean free, BijuGait.Part to, float joint, float over, float wristAt) {
+    static void put(ModelPart part, float k, boolean free, BijuGait.Part to, float joint, float over, float wristAt) {
         part.setPos(Mth.lerp(k, part.x, to.at.x), Mth.lerp(k, part.y, to.at.y), Mth.lerp(k, part.z, to.at.z));
         if (!free) return;
         BijuPose.turn(part, k, new Quaternionf(to.turn));

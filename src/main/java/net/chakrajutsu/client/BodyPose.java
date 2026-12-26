@@ -640,7 +640,7 @@ public final class BodyPose {
             // Бег ниндзя: корпус наклонён вперёд по направлению тела. Там, где позу ставит NinjaRun, наклон от скорости уже в ней.
             float bodyYaw = (float) Math.toRadians(p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * event.getPartialTick());
             Vector3f axis = new Vector3f((float) Math.cos(bodyYaw), 0, (float) Math.sin(bodyYaw));
-            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run * (1f - MoveAnim.weight(p)) * (1f - BijuPose.four(p)) * (1f - ninja), axis));
+            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run * (1f - MoveAnim.weight(p)) * (1f - BijuPose.four(p)) * (1f - ninja) * (1f - ItachiThrow.weight(p)), axis));
             if (moves) MoveAnim.turn(p, ps);
         }
     }

@@ -670,6 +670,10 @@ public final class HandAnimation {
                         player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_PANTS_LEG));
             }
             TeethItem.renderOnHead(ps, buffers, light, player, TeethItem.mouth(player), m);
+            if (ItachiThrow.weight(player) > 0f) {
+                ItachiThrow.render(ps, buffers, light, player, m);
+                return;
+            }
             if (pose[0] == 0 && KunaiStance.active(player)) {
                 KunaiStance.render(ps, buffers, light, player, m);
                 return;

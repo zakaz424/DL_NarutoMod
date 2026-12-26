@@ -17,7 +17,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 /**
  * Бросок Итачи в прыжке на клиенте (0.9.1.7). Хранит по игрокам всё, что нужно анимации (State): начало переворота, план волн, поправки,
  * вылеты, приземление, обрыв. Своё падение замедлено от начала переворота до последней волны + CROUCH, не дольше SLOW_MOST, без набора высоты.
- * Взмах пока нынешней позой броска (KunaiStance.thrown); новую анимацию нарисует аниматор по itachi-throw-spec.md.
+ * Тело ведёт ItachiThrow, от первого лица взмах прежний (KunaiStance.thrown).
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class KunaiWaves {
@@ -84,7 +84,7 @@ public final class KunaiWaves {
                     s.thrown[m.at(0)] = m.at(2);
                     s.lastWave = m.at(0);
                 }
-                if (m.at(2) > 0) KunaiStance.thrown(m.entityId(), 0); // взмах — пока нынешней позой
+                if (m.at(2) > 0) KunaiStance.thrown(m.entityId(), 0); // взмах от первого лица
             }
             case KunaiWavePayload.LAND -> {
                 if (s != null) { s.landed = true; s.slowUntil = now; }

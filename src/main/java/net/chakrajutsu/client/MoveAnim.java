@@ -488,7 +488,7 @@ public final class MoveAnim {
     static void turn(Player p, PoseStack ps) {
         State s = STATES.get(p.getId());
         // Прыжок, приземление, перекат и рывки наклоняют и опускают части тела сами (NinjaLeaps).
-        float whole = 1f - NinjaLeaps.share(p);
+        float whole = (1f - NinjaLeaps.share(p)) * (1f - ItachiThrow.weight(p));
         float lean = (float) Math.sqrt(s.leanX * s.leanX + s.leanZ * s.leanZ);
         ps.translate(0f, s.drop * whole + CENTER, 0f);
         if (lean > 0.001f) ps.mulPose(new Quaternionf().rotationAxis(lean * whole, new Vector3f(s.leanZ / lean, 0f, -s.leanX / lean)));
