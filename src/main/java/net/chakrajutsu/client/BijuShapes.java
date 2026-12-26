@@ -761,7 +761,7 @@ final class BijuShapes {
         final double k;
 
         Plane(Body b) {
-            Vector3f feet = b.at(RIGHT_LEG, -2, 0, 0).lerp(b.at(LEFT_LEG, 2, 0, 0), .5f), top = b.at(HEAD, 0, 32, 0);
+            Vector3f feet = under(b), top = b.at(HEAD, 0, 32, 0);
             o = feet;
             k = b.unit();
             up = new Vector3f(top).sub(feet).normalize();
@@ -770,6 +770,23 @@ final class BijuShapes {
             if (right.lengthSquared() < 1.0E-6f) right.set(b.right);
             right.normalize();
             fwd = new Vector3f(right).cross(up);
+        }
+
+        /**
+         * Низ покрова: от бёдер вниз на длину ног. Середина между ступнями не годится: на шаге ноги расходятся, она поднимается, и весь покров
+         * подпрыгивал дважды за шаг (хозяин 26.12).
+         */
+        private static Vector3f under(Body b) {
+            Vector3f hip = new Vector3f(), way = new Vector3f();
+            float long2 = 0;
+            for (int part = RIGHT_LEG; part <= LEFT_LEG; part++) {
+                double x = part == RIGHT_LEG ? -2 : 2;
+                Vector3f h = b.at(part, x, 12, 0), leg = b.at(part, x, 0, 0).sub(h);
+                hip.fma(.5f, h);
+                way.add(leg);
+                long2 += leg.length() / 2;
+            }
+            return way.length() < long2 * .2f ? hip.add(0, -long2, 0) : hip.fma(long2 / way.length(), way);
         }
 
         private void corner(VertexConsumer vc, double x, double y, double d, int c) {
