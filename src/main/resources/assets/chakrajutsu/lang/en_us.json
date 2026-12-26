@@ -3,6 +3,8 @@
   "config.chakrajutsu.shoulder_dist": "Shoulder camera distance: %s",
   "config.chakrajutsu.shoulder_cam.tooltip": "The view key (F6 by default) puts the camera over your shoulder; press again to return. The aim is a mark in the world where your eyes look.",
   "key.chakrajutsu.shoulder_view": "Over-the-shoulder view",
+  "config.chakrajutsu.clone_guard": "Clones: Guard all around",
+  "config.chakrajutsu.clone_guard.tooltip": "Shadow clones on Guard stand around you on all sides, step between you and whoever comes at you, and stay closer while you weave seals. Off: the old half ring behind you.",
   "config.chakrajutsu.projectile_clash": "Projectiles clash in the air",
   "config.chakrajutsu.clash_radius": "Projectile clash distance",
   "config.chakrajutsu.seal_break_guard": "Shuriken seal break: protection after a break (ticks)",

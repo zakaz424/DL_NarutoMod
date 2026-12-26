@@ -179,7 +179,7 @@ public class CloneEntity extends PathfinderMob {
             int i = 0;
             for (CloneEntity c : of(o)) {
                 if (c == CloneEntity.this) return i;
-                if (c.shadow) i++;
+                if (c.shadow && c.order == order) i++; // строй — среди тех, у кого тот же приказ
             }
             return i;
         }
@@ -187,7 +187,7 @@ public class CloneEntity extends PathfinderMob {
         @Override public int slots() {
             if (!(leader() instanceof ServerPlayer o)) return 1;
             int n = 0;
-            for (CloneEntity c : of(o)) if (c.shadow) n++;
+            for (CloneEntity c : of(o)) if (c.shadow && c.order == order) n++;
             return Math.max(1, n);
         }
 
@@ -195,17 +195,26 @@ public class CloneEntity extends PathfinderMob {
 
         @Override public boolean jutsuAllowed() { return jutsuAllowed; }
 
+        /** Куда последний раз прокладывали путь и когда: место сдвинулось мало и путь ещё идёт — не пересчитывать каждый тик. */
+        private net.minecraft.world.phys.Vec3 pathTo;
+        private int pathAt;
+
         @Override public void moveTo(net.minecraft.world.phys.Vec3 to, double speed) {
-            getNavigation().moveTo(to.x, to.y, to.z, speed);
+            boolean fresh = pathTo != null && pathTo.distanceToSqr(to) < 0.5 && tickCount - pathAt < 20 && !getNavigation().isDone();
+            if (fresh) { getNavigation().setSpeedModifier(speed); return; }
+            pathTo = to;
+            pathAt = tickCount;
+            if (!getNavigation().moveTo(to.x, to.y, to.z, speed)) getMoveControl().setWantedPosition(to.x, to.y, to.z, speed); // путь не нашёлся вплотную — шаг напрямую
         }
 
         @Override public void stop() {
+            pathTo = null;
             getNavigation().stop();
         }
 
         @Override public void attack(net.minecraft.world.entity.LivingEntity t) {
             double reach = getBbWidth() * 2f * getBbWidth() * 2f + t.getBbWidth() + 0.6;
-            if (distanceToSqr(t) > reach) getNavigation().moveTo(t, 1.3);
+            if (distanceToSqr(t) > reach) { if (getNavigation().isDone() || tickCount - pathAt >= 10) { pathAt = tickCount; pathTo = null; getNavigation().moveTo(t, 1.3); } }
             else {
                 getNavigation().stop();
                 if (attackCooldown <= 0) {

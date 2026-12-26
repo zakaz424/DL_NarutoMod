@@ -1,24 +1,37 @@
 package net.chakrajutsu.brain;
 
+import java.util.Map;
+import java.util.WeakHashMap;
+
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Мозг бойца (0.9.1.3): решает, кого бить и где стоять, по приказу и тому, что видит. Не знает, клон это или NPC (Body),
- * и где место в строю (Formation). Сейчас только простое поведение: держится рядом, бьёт врагов ведущего, защищает его.
- * Умный бой, движение на чакре и формации — после обсуждения с хозяином, сюда не придумывать.
+ * Мозг бойца (0.9.1.3): решает, кого бить и где стоять, по приказу и тому, что видит. Не знает, клон это или NPC (Body);
+ * где место в строю, считает Formation. Умный бой и движение на чакре — после обсуждения с хозяином, сюда не придумывать.
+ * <p>
+ * Охрана (0.9.1.6, автор подтвердил формации): держатся кольцом вокруг ведущего, со всех сторон; кто идёт на ведущего — между ним и угрозой
+ * встают первые, подошёл близко — перехват; ведущий складывает печати — кольцо теснее; далеко за врагом не уходят.
  */
 public class Brain {
     /** Дальше этого от ведущего врагов не ищет и к нему возвращается. */
     public static final double LEASH = 16, ENGAGE = 12;
-    private Formation formation = Formation.RING;
+    /** Охрана: угрозу ищут в таком радиусе от ведущего, перехватывают ближе INTERCEPT, гонят не дальше GUARD_LEASH от ведущего. */
+    public static final double THREAT = 10, INTERCEPT = 5, GUARD_LEASH = 8;
+    /** Радиус кольца охраны: обычный и пока ведущий складывает печати. */
+    public static final double GUARD_R = 2.2, GUARD_R_BUSY = 1.5;
+    /** Сколько первых в строю встают между ведущим и угрозой. */
+    public static final int SCREEN = 3;
+
     private LivingEntity target;
     /** Кто последним бил само тело. */
     private LivingEntity hurtBy;
 
-    public void formation(Formation f) {
-        formation = f;
-    }
+    /** Сколько наносекунд всего ушло на мозги (замер для автотеста: 8 клонов × 3 хозяина). */
+    public static long nanos;
 
     public LivingEntity target() {
         return target;
@@ -29,8 +42,18 @@ public class Brain {
     }
 
     public void tick(Body b) {
+        long t0 = System.nanoTime();
+        try {
+            think(b);
+        } finally {
+            nanos += System.nanoTime() - t0;
+        }
+    }
+
+    protected void think(Body b) {
         LivingEntity self = b.self(), leader = b.leader();
-        target = choose(b, self, leader);
+        boolean guard = b.order() == Order.GUARD && net.chakrajutsu.chakra.ServerConfig.cloneGuard();
+        target = choose(b, self, leader, guard);
         if (target != null) {
             b.lookAt(target);
             b.attack(target);
@@ -40,20 +63,80 @@ public class Brain {
             b.stop();
             return;
         }
-        Vec3 place = formation.place(leader, b.slot(), b.slots());
-        if (self.position().distanceToSqr(place) > 1.0) b.moveTo(place, self.distanceToSqr(leader) > 64 ? 1.4 : 1.1);
+        Vec3 place = guard ? guardPlace(b, leader) : Formation.RING.place(leader, b.slot(), b.slots());
+        go(b, self, leader, place);
+    }
+
+    void go(Body b, LivingEntity self, LivingEntity leader, Vec3 place) {
+        if (self.position().distanceToSqr(place) > 0.16) b.moveTo(place, self.distanceToSqr(leader) > 64 ? 1.4 : 1.15);
         else b.stop();
     }
 
-    private LivingEntity choose(Body b, LivingEntity self, LivingEntity leader) {
+    /** Место в охране: кольцо вокруг ведущего; есть угроза — первые SCREEN встают на линию между ним и ею. */
+    Vec3 guardPlace(Body b, LivingEntity leader) {
+        int slot = b.slot(), slots = b.slots();
+        double r = busy(leader) ? GUARD_R_BUSY : GUARD_R;
+        LivingEntity threat = threat(leader);
+        if (threat != null && slot < Math.min(SCREEN, slots)) {
+            Vec3 to = threat.position().subtract(leader.position()).multiply(1, 0, 1);
+            if (to.lengthSqr() > 1e-4) {
+                to = to.normalize();
+                Vec3 side = new Vec3(-to.z, 0, to.x);
+                int n = Math.min(SCREEN, slots);
+                double spread = (slot - (n - 1) / 2.0) * 1.1;
+                return leader.position().add(to.scale(r * 0.9)).add(side.scale(spread));
+            }
+        }
+        return Formation.around(leader, slot, slots, r + 0.15 * Math.max(0, slots - 4));
+    }
+
+    private LivingEntity choose(Body b, LivingEntity self, LivingEntity leader, boolean guard) {
         if (fits(b, hurtBy, self)) return hurtBy; // бьют меня — отвечаю при любом приказе
         hurtBy = null;
         if (leader == null || b.order() == Order.HOLD) return null;
         LivingEntity t = leader.getLastHurtByMob(); // охрана: тот, кто бьёт ведущего
-        if (fits(b, t, leader) && leader.tickCount - leader.getLastHurtByMobTimestamp() < 200) return t;
+        if (fits(b, t, leader) && leader.tickCount - leader.getLastHurtByMobTimestamp() < 200 && near(guard, t, leader)) return t;
+        if (guard) {
+            LivingEntity threat = threat(leader); // идёт на ведущего и уже близко — перехват
+            if (threat != null && threat.distanceToSqr(leader) < INTERCEPT * INTERCEPT && fits(b, threat, leader)) return threat;
+        }
         t = leader.getLastHurtMob(); // и тот, кого бьёт ведущий
-        if (fits(b, t, leader) && leader.tickCount - leader.getLastHurtMobTimestamp() < (b.order() == Order.ATTACK ? 600 : 200)) return t;
-        return fits(b, target, leader) ? target : null;
+        if (fits(b, t, leader) && leader.tickCount - leader.getLastHurtMobTimestamp() < (b.order() == Order.ATTACK ? 600 : 200) && near(guard, t, leader)) return t;
+        return fits(b, target, leader) && near(guard, target, leader) ? target : null;
+    }
+
+    /** В охране далеко не уходят: враг дальше GUARD_LEASH от ведущего — бросить и вернуться. */
+    private static boolean near(boolean guard, LivingEntity t, LivingEntity leader) {
+        return !guard || t.distanceToSqr(leader) < GUARD_LEASH * GUARD_LEASH;
+    }
+
+    /** Ведущий складывает печати, вливает или держит руки в печати — охрана теснее. */
+    static boolean busy(LivingEntity leader) {
+        if (!(leader instanceof ServerPlayer p)) return false;
+        var st = p.getData(net.chakrajutsu.chakra.ModAttachments.CAST);
+        return st.prepared != null || st.infusing || st.handMode != 0;
+    }
+
+    private static final Map<LivingEntity, long[]> THREAT_AT = new WeakHashMap<>();
+    private static final Map<LivingEntity, LivingEntity> THREATS = new WeakHashMap<>();
+
+    /** Ближайший, кто идёт на ведущего (моб с ним в цели) в радиусе THREAT; считается раз в тик на ведущего. */
+    public static LivingEntity threat(LivingEntity leader) {
+        long now = leader.level().getGameTime();
+        long[] at = THREAT_AT.computeIfAbsent(leader, l -> new long[] {-1});
+        if (at[0] != now) {
+            at[0] = now;
+            LivingEntity best = null;
+            double bd = Double.MAX_VALUE;
+            for (Mob m : leader.level().getEntitiesOfClass(Mob.class, new AABB(leader.blockPosition()).inflate(THREAT), m -> m.isAlive() && m.getTarget() == leader)) {
+                if (m instanceof net.chakrajutsu.entity.CloneEntity) continue;
+                double d = m.distanceToSqr(leader);
+                if (d < bd && d < THREAT * THREAT) { bd = d; best = m; }
+            }
+            THREATS.put(leader, best);
+        }
+        LivingEntity t = THREATS.get(leader);
+        return t != null && t.isAlive() ? t : null;
     }
 
     /** Годится ли в цели: жив, не ведущий, не свой (тот же ведущий), недалеко от опоры. */

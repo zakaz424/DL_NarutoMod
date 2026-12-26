@@ -202,6 +202,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.weights_toss_seconds").defineInRange("weightsTossSeconds", 10, 0, 600);
     private static final ModConfigSpec.IntValue WEIGHTS_SHAKE_COOLDOWN = BUILDER.comment("Leg weights dropped: seconds before the next drop can shake the ground again.")
             .translation("config.chakrajutsu.weights_shake_cooldown").defineInRange("weightsShakeCooldown", 10, 0, 600);
+    private static final ModConfigSpec.BooleanValue CLONE_GUARD = BUILDER.comment("Shadow clones on Guard stand in a ring all around you, step between you and whoever comes at you and stay close while you weave seals; off = the old half ring behind you.")
+            .translation("config.chakrajutsu.clone_guard").define("cloneGuard", true);
     private static final ModConfigSpec.BooleanValue PROJECTILE_CLASH = BUILDER.comment("Thrown kunai and shuriken knock oncoming projectiles (kunai, shuriken, arrows, bolts, tridents) out of the air: both fly apart and fall.")
             .translation("config.chakrajutsu.projectile_clash").define("projectileClash", true);
     private static final ModConfigSpec.DoubleValue CLASH_RADIUS = BUILDER.comment("Projectiles meet in the air when their paths pass closer than this many blocks during one tick (only between projectiles; hits on mobs and blocks do not change).")
@@ -271,6 +273,7 @@ public final class ServerConfig {
     public static int weightsBoostSeconds() { return SPEC.isLoaded() ? WEIGHTS_BOOST_SECONDS.get() : 10; }
     public static int weightsWornMinutes() { return SPEC.isLoaded() ? WEIGHTS_WORN_MINUTES.get() : 5; }
     public static int sealBreakGuardTicks() { return SPEC.isLoaded() ? SEAL_BREAK_GUARD.get() : 30; }
+    public static boolean cloneGuard() { return !SPEC.isLoaded() || CLONE_GUARD.get(); }
     public static boolean projectileClash() { return !SPEC.isLoaded() || PROJECTILE_CLASH.get(); }
     public static double clashRadius() { return SPEC.isLoaded() ? CLASH_RADIUS.get() : 0.9; }
     public static int shurikenStreamTicks() { return SPEC.isLoaded() ? SHURIKEN_STREAM_TICKS.get() : 5; }
