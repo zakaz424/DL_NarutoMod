@@ -70,6 +70,7 @@ public final class ChakraHud {
         event.registerAboveAll(ChakraJutsuMod.id("lotus"), Lotus::render);
         event.registerAboveAll(ChakraJutsuMod.id("seal_wheel"), SealWheel::render);
         event.registerAboveAll(ChakraJutsuMod.id("nature_wheel"), NatureWheel::render);
+        event.registerAboveAll(ChakraJutsuMod.id("clone_wheel"), CloneWheel::render);
     }
 
     /** Где схема тела на экране в этом кадре (в медитации ЛКМ по ней открывает справку, Lotus). */

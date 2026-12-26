@@ -140,9 +140,7 @@ public final class ClientEvents {
         while (ClientSetup.DISPEL.consumeClick()) {
             PacketDistributor.sendToServer(new DispelPayload(false));
         }
-        while (ClientSetup.DISPEL_CLONES.consumeClick()) {
-            PacketDistributor.sendToServer(new DispelPayload(true));
-        }
+        CloneWheel.tick(mc); // H: нажал — рассеять клонов, держишь — колесо приказов
         // Своя клавиша рывка в воздухе: рывок по нажатию. На одной клавише с чакрой — рывок по отпусканию (ниже), нажатия не в счёт.
         while (ClientSetup.AIR_DASH.consumeClick()) {
             if (!ClientSetup.dashOnRelease() && mc.screen == null && !ClientState.faint && mc.player != null) ClientMovement.onChargeRelease(mc.player);
@@ -257,7 +255,7 @@ public final class ClientEvents {
     /** Пока колесо открыто, мышь водит курсор колеса, а камера стоит. */
     @SubscribeEvent
     public static void onTurn(CalculatePlayerTurnEvent event) {
-        if (!SealWheel.active() && !NatureWheel.active() && !BodyPose.cameraActive()) return;
+        if (!SealWheel.active() && !NatureWheel.active() && !CloneWheel.active() && !BodyPose.cameraActive()) return;
         // На стене мышь ведёт BodyPose (поворот относительно стены). Чувствительность −1/3 даёт множитель (s·0.6 + 0.2)³ = 0: поворота нет.
         event.setMouseSensitivity(-1.0 / 3.0);
         event.setCinematicCameraEnabled(false);
@@ -367,7 +365,7 @@ public final class ClientEvents {
 
     @SubscribeEvent
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
-        if (SealWheel.active() || NatureWheel.active() || Portion.scroll(event.getScrollDeltaY())) event.setCanceled(true);
+        if (SealWheel.active() || NatureWheel.active() || CloneWheel.scroll(event.getScrollDeltaY()) || Portion.scroll(event.getScrollDeltaY())) event.setCanceled(true);
     }
 
     /** Возрождение (и возврат из Края): новое тело стоит на земле — стена, потолок, зацеп и поза тела прежнего не держатся (0.9.1.2: умер на потолке — вид оставался перевёрнутым). */
@@ -409,6 +407,7 @@ public final class ClientEvents {
     /** ЛКМ по схеме тела в медитации (справка): клик забираем целиком, до мира и до выхода из медитации он не доходит. */
     @SubscribeEvent
     public static void onMouseForLotus(net.neoforged.neoforge.client.event.InputEvent.MouseButton.Pre event) {
-        if (Lotus.click(event.getButton(), event.getAction() == org.lwjgl.glfw.GLFW.GLFW_PRESS)) event.setCanceled(true);
+        if (CloneWheel.click(event.getButton(), event.getAction() == org.lwjgl.glfw.GLFW.GLFW_PRESS)
+                || Lotus.click(event.getButton(), event.getAction() == org.lwjgl.glfw.GLFW.GLFW_PRESS)) event.setCanceled(true);
     }
 }

@@ -99,6 +99,11 @@ public final class ModNetwork {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onQuickFlicker(player, payload.forward(), payload.strafe(), payload.up());
             });
         });
+        registrar.playToServer(CloneOrderPayload.TYPE, CloneOrderPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.ShadowClones.command(player, payload);
+            });
+        });
         registrar.playToServer(DispelPayload.TYPE, DispelPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (!(ctx.player() instanceof ServerPlayer player)) return;

@@ -114,6 +114,47 @@ public final class ShadowClones {
         c.brain().focus(target);
     }
 
+    /** Насколько далеко от хозяина может быть цель окружения, выбранная взглядом. */
+    public static final double ORDER_REACH = 32;
+
+    /**
+     * Приказ из колеса (CloneOrderPayload). Проверяет всё сам: приказать можно только своим теневым клонам (чужой id — ничего не делает),
+     * цель окружения — живая, не сам хозяин и не его клон, не дальше ORDER_REACH; нет такой — тот, кого хозяин бил последним (10 с).
+     * Возвращает, скольким клонам приказ дошёл.
+     */
+    public static int command(ServerPlayer p, net.chakrajutsu.network.CloneOrderPayload m) {
+        java.util.List<CloneEntity> to = new java.util.ArrayList<>();
+        if (m.who() < 0) {
+            for (CloneEntity c : CloneEntity.of(p)) if (c.shadow()) to.add(c);
+        } else if (p.level().getEntity(m.who()) instanceof CloneEntity c && c.shadow() && c.ownerId().filter(p.getUUID()::equals).isPresent()) to.add(c);
+        if (to.isEmpty()) return 0;
+        if (m.jutsu() >= 0) for (CloneEntity c : to) c.jutsuAllowed(m.jutsu() == 1);
+        if (m.order() < 0) return to.size();
+        Order o = Order.byId(m.order());
+        if (o == Order.SURROUND) {
+            if (!net.chakrajutsu.chakra.ServerConfig.cloneSurround()) return 0;
+            net.minecraft.world.entity.LivingEntity t = null;
+            if (p.level().getEntity(m.target()) instanceof net.minecraft.world.entity.LivingEntity e && targetable(p, e, ORDER_REACH)) t = e;
+            if (t == null && p.getLastHurtMob() != null && p.tickCount - p.getLastHurtMobTimestamp() < 200 && targetable(p, p.getLastHurtMob(), net.chakrajutsu.brain.Brain.SURROUND_LEASH)) t = p.getLastHurtMob();
+            if (t == null) {
+                p.displayClientMessage(Component.translatable("msg.chakrajutsu.no_surround_target"), true);
+                return 0;
+            }
+            for (CloneEntity c : to) surround(c, t);
+            return to.size();
+        }
+        for (CloneEntity c : to) {
+            c.order(o);
+            c.brain().focus(null);
+        }
+        return to.size();
+    }
+
+    static boolean targetable(ServerPlayer p, net.minecraft.world.entity.LivingEntity e, double reach) {
+        if (!e.isAlive() || e == p || e.level() != p.level() || e.distanceToSqr(p) > reach * reach || e.isSpectator()) return false;
+        return !(e instanceof CloneEntity c && c.ownerId().filter(p.getUUID()::equals).isPresent());
+    }
+
     /** Приказ и флаг техник для клонов, которые появятся. */
     public static void spawnWith(ServerPlayer p, Order o, boolean jutsu) {
         SPAWN_ORDER.put(p.getUUID(), o);
