@@ -506,6 +506,11 @@
   "key.chakrajutsu.course_retry": "Трасса: заново (к последней отметке или на старт)",
   "death.attack.chakrajutsu.chakra_exhaustion": "%1$s не рассчитал(а) чакру",
   "death.attack.chakrajutsu.chakra_exhaustion.player": "%1$s не рассчитал(а) чакру в бою с %2$s",
+  "config.chakrajutsu.kunai_pack_ms": "Кунай: держишь ЛКМ дольше стольких миллисекунд — набираешь пачку, иначе один кунай",
+  "config.chakrajutsu.kunai_wave_gap": "Кунай в прыжке со сведёнными целями: тиков между волнами (впереди, справа, слева, сзади)",
+  "config.chakrajutsu.kunai_wave_order": "Порядок этих волн: front_sides_back (впереди, по сторонам, сзади) или random",
+  "command.chakrajutsu.kunaiwaves.front": "Бросок в прыжке: волны впереди, по сторонам, потом сзади",
+  "command.chakrajutsu.kunaiwaves.random": "Бросок в прыжке: волны в случайном порядке",
   "block.chakrajutsu.training_target": "Тренировочная мишень",
   "entity.chakrajutsu.target_mark": "Чакра мишени",
   "item.chakrajutsu.training_target.hint": "Ставь на стену, на пол или под потолок. Shift + ПКМ пустой рукой — повернуть стоящую на 45°"

@@ -506,6 +506,11 @@
   "key.chakrajutsu.course_retry": "Course: retry (from the last checkpoint or the start)",
   "death.attack.chakrajutsu.chakra_exhaustion": "%1$s miscalculated their chakra",
   "death.attack.chakrajutsu.chakra_exhaustion.player": "%1$s miscalculated their chakra while fighting %2$s",
+  "config.chakrajutsu.kunai_pack_ms": "Kunai: hold LMB longer than this many milliseconds to gather a pack, otherwise one kunai",
+  "config.chakrajutsu.kunai_wave_gap": "Kunai in a jump with locked targets: ticks between the waves (front, right, left, behind)",
+  "config.chakrajutsu.kunai_wave_order": "Order of those waves: front_sides_back or random",
+  "command.chakrajutsu.kunaiwaves.front": "Jump throw: waves to the front, the sides, then behind",
+  "command.chakrajutsu.kunaiwaves.random": "Jump throw: waves in random order",
   "block.chakrajutsu.training_target": "Training Target",
   "entity.chakrajutsu.target_mark": "Target chakra",
   "item.chakrajutsu.training_target.hint": "Place on a wall, the floor or a ceiling. Shift + right-click with an empty hand turns a standing one by 45°"

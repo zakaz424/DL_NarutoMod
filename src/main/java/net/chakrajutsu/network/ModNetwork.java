@@ -130,6 +130,13 @@ public final class ModNetwork {
             });
         });
         registrar.playToClient(TargetFlashPayload.TYPE, TargetFlashPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.TargetFlash.on(payload)));
+        registrar.playToClient(KunaiWavePayload.TYPE, KunaiWavePayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.KunaiWaves.on(payload)));
+        registrar.playBidirectional(KunaiPackPayload.TYPE, KunaiPackPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.item.KunaiVolley.gather(player, payload.want());
+                else net.chakrajutsu.client.KunaiStance.pack(payload);
+            });
+        });
         registrar.playToClient(KunaiSensePayload.TYPE, KunaiSensePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.TensionVignette.kunai(payload));
         });

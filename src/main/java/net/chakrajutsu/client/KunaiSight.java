@@ -25,7 +25,7 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
  * (те же числа, что у сервера: KunaiItem.THROW_SPREAD × Access.throwSpread, эллипс KunaiVolley.scatter, прибавка потока ShurikenItem.streamSpread).
  * Угол переводится в точки экрана через ту же проекцию, что у меток на целях (HudStyle.screen): FOV, приближение и масштаб интерфейса учтены.
  * 0.9.1.7: одиночный кунай и поток сюрикенов — только уголки разброса вокруг ванильного крестика (или метки F6), без точки попадания и подгонки под цель.
- * Пачка (быстрый Shift) — как в 0.9.1.6 (автор 26.12: «окно с тем что показывает куда летят рандомные кунаи мне нрав»): эллипс вокруг цели и бледные точки по числу кунаев.
+ * Пачка (зажатая ЛКМ, 0.9.1.7; автор 26.12: «в этом окне… показывало точно куда полетят твои кунаи»): рамка вокруг точек, где прилетит каждый кунай.
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class KunaiSight {
@@ -84,10 +84,8 @@ public final class KunaiSight {
         float cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f;
         float shuriken = ClientState.shuriken;
         boolean isShuriken = p.getMainHandItem().getItem() instanceof ShurikenItem;
-        boolean shift = mc.options.keyShift.isDown();
-        if (shift && shiftSince < 0) shiftSince = p.level().getGameTime(); else if (!shift) shiftSince = -1;
-        boolean volley = !isShuriken && shift && p.level().getGameTime() - shiftSince < net.chakrajutsu.chakra.ServerConfig.kunaiFanTicks() && ShurikenItem.fan(shuriken) > 1;
-        if (forceMode >= 0) volley = forceMode == 1;
+        float[] offs = isShuriken ? new float[0] : KunaiStance.packOffsets();
+        boolean volley = offs.length >= 6; // пачка на зажатую ЛКМ (0.9.1.7)
         Vec3 eye = p.getEyePosition(pt), look = p.getViewVector(pt);
         Vec3 side = look.cross(new Vec3(0, 1, 0)); side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
         // Из-за плеча рамка стоит вокруг метки вида (ShoulderAim рисует её сам), иначе — вокруг середины экрана.
@@ -101,15 +99,12 @@ public final class KunaiSight {
         float perDeg = pxPerDegree(eye, look, side, 16);
         double single = singleDegrees(shuriken, isShuriken ? ShurikenItem.streamSpread(nextStreak(p)) : 0f);
         float wantW = (float) (single * perDeg), wantH = wantW, wantX = cx, wantY = cy;
-        int dots = 0;
-        if (volley) { // пачка — как в 0.9.1.6
-            dots = ShurikenItem.fan(shuriken);
-            LivingEntity aim = KunaiVolley.aimedClient(p);
-            if (aim != null) { // эллипс вокруг цели, в блоках (вдали уже)
-                Vec3 at = aim.getPosition(pt).add(0, aim.getBbHeight() * 0.55, 0);
-                float[] c = HudStyle.screen(at, 0f), r = HudStyle.screen(at.add(side.scale(KunaiVolley.SCATTER_WIDE)), 0f), t = HudStyle.screen(at.add(0, KunaiVolley.SCATTER_TALL, 0), 0f);
-                if (c != null && r != null && t != null) { wantX = c[0]; wantY = c[1]; wantW = Math.abs(r[0] - c[0]) + wantW; wantH = Math.abs(t[1] - c[1]) + wantH; }
-            } else { wantW += KunaiVolley.SCATTER_YAW * perDeg; wantH += KunaiVolley.SCATTER_PITCH * perDeg; }
+        float[][] dots = new float[0][];
+        if (volley) { // пачка: точки — куда правда прилетит каждый кунай (тот же полёт, что у сервера), рамка вокруг них
+            dots = points(p, offs, pt);
+            float x0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y0 = Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
+            for (float[] d : dots) { x0 = Math.min(x0, d[0]); x1 = Math.max(x1, d[0]); y0 = Math.min(y0, d[1]); y1 = Math.max(y1, d[1]); }
+            if (dots.length > 0) { wantX = (x0 + x1) / 2f; wantY = (y0 + y1) / 2f; wantW = (x1 - x0) / 2f + 5f; wantH = (y1 - y0) / 2f + 5f; }
         }
         shownW += (wantW - shownW) * dt; shownH += (wantH - shownH) * dt; shownX += (wantX - shownX) * dt; shownY += (wantY - shownY) * dt;
         if (Math.abs(shownX - cx) > g.guiWidth() || dt >= 1f) { shownX = wantX; shownY = wantY; }
@@ -118,6 +113,28 @@ public final class KunaiSight {
         if (!vanillaCross && !shoulder) indicator(g, mc, p, cx, cy);
         g.flush();
     }
+    private static long pointsTick = Long.MIN_VALUE;
+    private static float pointsYaw, pointsPitch;
+    private static Vec3[] pointsAt = new Vec3[0];
+
+    /** Точки попадания кунаев пачки на экране. Полёт считается раз в тик (и при повороте взгляда), на экран ставится каждый кадр. */
+    private static float[][] points(LocalPlayer p, float[] offs, float pt) {
+        float yaw = p.getViewYRot(pt), pitch = p.getViewXRot(pt);
+        long tick = p.level().getGameTime();
+        if (tick != pointsTick || Math.abs(yaw - pointsYaw) > 0.3f || Math.abs(pitch - pointsPitch) > 0.3f || pointsAt.length != offs.length / 3) {
+            pointsTick = tick; pointsYaw = yaw; pointsPitch = pitch;
+            Vec3 eye = p.getEyePosition(pt), run = p.getKnownMovement();
+            pointsAt = new Vec3[offs.length / 3];
+            for (int i = 0; i < pointsAt.length; i++) {
+                Vec3 dir = Vec3.directionFromRotation(pitch - offs[i * 3 + 1], yaw + offs[i * 3]);
+                pointsAt[i] = KunaiVolley.predict(p.level(), p, eye, dir, KunaiStance.packSpeed() * offs[i * 3 + 2], run, net.chakrajutsu.entity.ThrownKunai.GRAVITY);
+            }
+        }
+        java.util.List<float[]> out = new java.util.ArrayList<>();
+        for (Vec3 at : pointsAt) { float[] s = HudStyle.screen(at, 0f); if (s != null) out.add(s); }
+        return out.toArray(new float[0][]);
+    }
+
     /** Сколько точек интерфейса в одном градусе у центра экрана (через ту же проекцию, что у меток в мире). */
     private static float pxPerDegree(Vec3 eye, Vec3 look, Vec3 side, double far) {
         Vec3 c = eye.add(look.scale(far)), r = eye.add(look.scale(far)).add(side.scale(far * Math.tan(Math.toRadians(5))));
@@ -140,7 +157,7 @@ public final class KunaiSight {
      * Рисует прицел: (cx, cy) — центр прицела, (x, y) — центр рамки (у одиночного тот же), w/h — полуоси рамки в точках интерфейса, dots — сколько бледных
      * кунаев в пачке (0 — одиночный), dot — своя точка в центре вместо ванильного крестика. Можно снять на картинку без игры.
      */
-    static void draw(GuiGraphics g, float cx, float cy, float x, float y, float w, float h, int dots, boolean dot, long now) {
+    static void draw(GuiGraphics g, float cx, float cy, float x, float y, float w, float h, float[][] dots, boolean dot, long now) {
         // Точка в центре — только в варианте без ванильного крестика (снимок для сравнения).
         if (dot) {
             g.fill((int) cx - 1, (int) cy - 1, (int) cx + 2, (int) cy + 2, argb(0.55f, 0x000000));
@@ -150,11 +167,11 @@ public final class KunaiSight {
         float ghost = 0.42f, l = Math.max(2f, Math.min(5f, Math.min(w, h) * 0.6f));
         corner(g, x - w, y - h, l, 1, 1, ghost); corner(g, x + w, y - h, l, -1, 1, ghost);
         corner(g, x - w, y + h, l, 1, -1, ghost); corner(g, x + w, y + h, l, -1, -1, ghost);
-        // Пачка: бледные точки по числу кунаев медленно плавают внутри рамки — места не обещают, только «столько и примерно здесь».
-        for (int i = 0; i < dots; i++) {
-            double ph = now / 1400.0 + i * 2.399, rr = i == 0 ? 0 : 0.35 + 0.45 * ((i * 0.618) % 1.0);
-            int px = Math.round(x + (float) (Math.cos(ph) * rr * w)), py = Math.round(y + (float) (Math.sin(ph * 1.3) * rr * h));
-            g.fill(px - 1, py - 1, px + 1, py + 1, argb(0.5f, 0xA8D8FF));
+        // Пачка (0.9.1.7): точка каждого куная там, куда он прилетит; светлая с тёмной каймой, соседние не сливаются (у каждой своя кайма).
+        for (float[] d : dots) {
+            int px = Math.round(d[0]), py = Math.round(d[1]);
+            g.fill(px - 1, py - 1, px + 2, py + 2, argb(0.6f, 0x000000));
+            g.fill(px, py, px + 1, py + 1, argb(0.95f, 0xA8D8FF));
         }
     }
     private static void corner(GuiGraphics g, float x, float y, float l, int sx, int sy, float a) {

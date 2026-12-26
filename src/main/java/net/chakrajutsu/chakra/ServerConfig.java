@@ -206,6 +206,12 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.clone_guard").define("cloneGuard", true);
     private static final ModConfigSpec.BooleanValue CLONE_SURROUND = BUILDER.comment("Order wheel: shadow clones can be ordered to Surround a target - they stand evenly around it and strike in turn from different sides.")
             .translation("config.chakrajutsu.clone_surround").define("cloneSurround", true);
+    private static final ModConfigSpec.IntValue KUNAI_PACK_MS = BUILDER.comment("Kunai stance: holding LMB this many milliseconds starts a pack (a second kunai between the fingers), and every further this many adds one more, up to the rank limit. A shorter click throws one kunai on release.")
+            .translation("config.chakrajutsu.kunai_pack_ms").defineInRange("kunaiPackMs", 200, 50, 2000);
+    private static final ModConfigSpec.IntValue KUNAI_WAVE_GAP = BUILDER.comment("Kunai throw in a jump with locked targets: ticks between the waves (front, right, left, behind).")
+            .translation("config.chakrajutsu.kunai_wave_gap").defineInRange("kunaiWaveGap", 5, 1, 40);
+    private static final ModConfigSpec.ConfigValue<String> KUNAI_WAVE_ORDER = BUILDER.comment("Order of those waves: front_sides_back (front first, then the sides, then behind) or random. Can be switched in game: /chakrajutsu kunaiwaves front_sides_back|random.")
+            .translation("config.chakrajutsu.kunai_wave_order").define("kunaiWaveOrder", "front_sides_back");
     private static final ModConfigSpec.BooleanValue PROJECTILE_CLASH = BUILDER.comment("Thrown kunai and shuriken knock oncoming projectiles (kunai, shuriken, arrows, bolts, tridents) out of the air: both fly apart and fall.")
             .translation("config.chakrajutsu.projectile_clash").define("projectileClash", true);
     private static final ModConfigSpec.DoubleValue CLASH_RADIUS = BUILDER.comment("Projectiles meet in the air when their paths pass closer than this many blocks during one tick (only between projectiles; hits on mobs and blocks do not change).")
@@ -276,6 +282,12 @@ public final class ServerConfig {
     public static int weightsWornMinutes() { return SPEC.isLoaded() ? WEIGHTS_WORN_MINUTES.get() : 5; }
     public static int sealBreakGuardTicks() { return SPEC.isLoaded() ? SEAL_BREAK_GUARD.get() : 30; }
     public static boolean cloneSurround() { return !SPEC.isLoaded() || CLONE_SURROUND.get(); }
+    public static long kunaiPackMs() { return SPEC.isLoaded() ? KUNAI_PACK_MS.get() : 200; }
+    public static int kunaiWaveGap() { return SPEC.isLoaded() ? KUNAI_WAVE_GAP.get() : 5; }
+    private static Boolean waveRandomNow;
+    /** Порядок волн: из конфига, а после команды /chakrajutsu kunaiwaves — её выбор (без перезапуска). */
+    public static boolean kunaiWaveRandom() { return waveRandomNow != null ? waveRandomNow : SPEC.isLoaded() && "random".equals(KUNAI_WAVE_ORDER.get()); }
+    public static void setKunaiWaveRandom(boolean random) { waveRandomNow = random; if (SPEC.isLoaded()) KUNAI_WAVE_ORDER.set(random ? "random" : "front_sides_back"); }
     public static boolean cloneGuard() { return !SPEC.isLoaded() || CLONE_GUARD.get(); }
     public static boolean projectileClash() { return !SPEC.isLoaded() || PROJECTILE_CLASH.get(); }
     public static double clashRadius() { return SPEC.isLoaded() ? CLASH_RADIUS.get() : 0.9; }
