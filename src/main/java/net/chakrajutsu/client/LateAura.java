@@ -45,10 +45,17 @@ final class LateAura {
      */
     static boolean behindTranslucent(Entity e) {
         if (BEHIND.containsKey(e.getId())) return BEHIND.get(e.getId());
+        boolean hit = behindTranslucent(e.getBoundingBox().getCenter());
+        BEHIND.put(e.getId(), hit);
+        return hit;
+    }
+
+    /** То же для точки мира, без памяти за кадр. */
+    static boolean behindTranslucent(net.minecraft.world.phys.Vec3 to) {
         Minecraft mc = Minecraft.getInstance();
         boolean hit = false;
         if (mc.level != null) {
-            net.minecraft.world.phys.Vec3 from = mc.gameRenderer.getMainCamera().getPosition(), to = e.getBoundingBox().getCenter();
+            net.minecraft.world.phys.Vec3 from = mc.gameRenderer.getMainCamera().getPosition();
             Boolean r = net.minecraft.world.level.BlockGetter.traverseBlocks(from, to, mc.level, (lv, pos) -> {
                 var st = lv.getBlockState(pos);
                 if (!st.getFluidState().isEmpty()) return Boolean.TRUE;
@@ -58,7 +65,6 @@ final class LateAura {
             }, lv -> Boolean.FALSE);
             hit = r != null && r;
         }
-        BEHIND.put(e.getId(), hit);
         return hit;
     }
 
