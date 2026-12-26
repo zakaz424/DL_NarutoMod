@@ -373,7 +373,7 @@ public final class ClientMovement {
         if (chasing) TargetDash.tick(p);
         else if (aimed) AimJump.tick(p);
         boolean grip = gripEdge(p);
-        Vec3 touch = aimed || skim ? null : touched(p);
+        Vec3 touch = aimed || skim || slid ? null : touched(p);
         Rhythm.tick(p, p.onGround() || water || grip, held(), dashLeft > 0 || AimJump.active() || TargetDash.active(),
                 planned.length(), touch);
         boolean on = p.onGround() || water;
@@ -1234,7 +1234,7 @@ public final class ClientMovement {
     private static boolean skim;
 
     static boolean skimming() {
-        return skim && dashLeft > 0;
+        return skim && dashLeft > 0 || slid;
     }
 
     /** Стены вплотную, в которые направлен рывок вверх: скорость в них уходит в подъём. Над краем стены он снова летит вперёд. */
@@ -1803,8 +1803,11 @@ public final class ClientMovement {
 
     /** Выключатель правки «прыжок в стену как в потолок» (0.9.1.7): false — рывок о стену боком обрывается, как в 0.9.1.6. */
     static boolean SLIDE_WALLS = true;
+    /** В этом тике рывок скользнул вдоль стены: касание не считается ударом (темп не цепляется за неё и не бьёт о неё). */
+    private static boolean slid;
 
     private static void tickDash(LocalPlayer p) {
+        slid = false;
         if (dashLeft <= 0) skim = false;
         if (wallSide >= 0 || grabSide >= 0 || reachTarget != null || water || p.isInWater() || p.isInLava() || ClientState.horror) {
             dashLeft = 0;
@@ -1821,12 +1824,14 @@ public final class ClientMovement {
             }
             boolean blocked = p.horizontalCollision || p.verticalCollision && Math.abs(dashVelocity.y) > 0.3;
             if (blocked && skims(p)) blocked = false;
-            // Боком о стену на подъёме — не потолок: скорость в стену долой, вверх и вдоль летит дальше (0.9.1.7). Потолок, темп, зацеп — как было.
-            if (blocked && SLIDE_WALLS && p.horizontalCollision && !(p.verticalCollision && !p.verticalCollisionBelow) && !inShift && !(Rhythm.tempo() && !skim)) {
+            // Боком о стену на подъёме — не потолок: скорость в стену долой, вверх и вдоль летит дальше (0.9.1.7), и в темпе тоже: отскок от стены,
+            // вдоль которой летишь, даёт окно пролёта (Rhythm.passBy), без остановки. Потолок и зацеп на Shift — как было.
+            if (blocked && SLIDE_WALLS && p.horizontalCollision && !(p.verticalCollision && !p.verticalCollisionBelow) && !inShift) {
                 Vec3 along = net.chakrajutsu.chakra.Ledge.slide(p, p.getBoundingBox(), dashVelocity);
                 if (along != null) {
                     dashVelocity = along;
                     blocked = false;
+                    slid = true;
                 }
             }
             if (!blocked) dashVelocity = dashVelocity.scale(grow());
