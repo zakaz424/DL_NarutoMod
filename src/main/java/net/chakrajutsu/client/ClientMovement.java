@@ -403,7 +403,7 @@ public final class ClientMovement {
         }
         // Ctrl + прыжок на лету: на земле это рывок, а здесь — только к кунаю под прицелом. Прыжок рядом с противником — отскок от него.
         if (jump && !wasJump && !p.input.shiftKeyDown && Minecraft.getInstance().options.keySprint.isDown()) airToKunai(p);
-        else if (jump && !wasJump && !Rhythm.ready()) spring(p);
+        else if (jump && !wasJump && !Rhythm.ready() && !spring(p)) wallKick(p);
         grabHint = hints(p) ? grabSideHint(p) : -1;
         previewAim(p);
         planned = p.getDeltaMovement();
@@ -2712,6 +2712,39 @@ public final class ClientMovement {
                     p.getY() + 0.05, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.5, -slideDir.x * 0.1, 0.06, -slideDir.z * 0.1);
     }
 
+    /**
+     * Старый отскок от стены (eb4724b … 05b793f, до темпа и зацепа на Shift), возвращён в 0.9.1.7 по просьбе автора: прыжок в воздухе,
+     * касаясь стены боком, — летишь туда, куда смотришь (0,8 скорости прыжка по взгляду и 0,4 вверх). Скорость — как была тогда:
+     * прибавка высоты 1,5 блока при BOOST_MIN и 3 при полных ногах (без нынешних JUMP_LEAST и ловкости); расход — порция ног, как у прыжка.
+     * Сколько раз подряд — не ограничено, как раньше. Темп (Rhythm.ready) и отскок от противника идут первыми.
+     * Стойку, в которой он работает, автор ещё не выбрал: пока выключен (wallKickStance).
+     */
+    static boolean WALL_KICK = false;
+
+    /** Единственное место условия стойки для старого отскока от стены. */
+    static boolean wallKickStance() {
+        return WALL_KICK;
+    }
+
+    static double wallKickSpeed(float legs) {
+        // Формула c66bdae: нынешний jumpExtra ниже LOW_KNEE идёт по другой кривой, здесь — прежняя прямая от BOOST_MIN до BASE_CAP.
+        double f = Math.max(0, (legs - Limbs.BOOST_MIN) / (Limbs.BASE_CAP - Limbs.BOOST_MIN));
+        return Limbs.velocityFor(Limbs.apex(Limbs.VANILLA_JUMP) + Limbs.JUMP_EXTRA_MIN + (Limbs.JUMP_EXTRA_FULL - Limbs.JUMP_EXTRA_MIN) * f);
+    }
+
+    private static boolean wallKick(LocalPlayer p) {
+        if (!wallKickStance() || p.onGround() || !p.horizontalCollision || wallSide >= 0 || grabSide >= 0 || water || p.isInWater() || p.isInLava()
+                || p.isFallFlying() || p.onClimbable() || held() || ClientState.faint || ClientState.horror) return false;
+        float legs = part();
+        if (legs < Limbs.BOOST_MIN) return false;
+        double speed = wallKickSpeed(legs);
+        p.setDeltaMovement(p.getLookAngle().scale(speed * 0.8).add(0, speed * 0.4, 0));
+        p.resetFallDistance();
+        dashLeft = 0;
+        glide = false;
+        boost(p, MoveBoostPayload.WALL_JUMP, legs);
+        return true;
+    }
     /** Прыжок в воздухе рядом с противником: оттолкнулся от него, как от стены. true — оттолкнулся. */
     private static boolean spring(LocalPlayer p) {
         if (p.onGround() || water || held() || p.isInWater() || p.isInLava() || p.isFallFlying() || p.onClimbable() || AimJump.active() || TargetDash.active()
