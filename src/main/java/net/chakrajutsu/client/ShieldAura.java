@@ -408,6 +408,8 @@ public final class ShieldAura {
     static final class Layer<T extends LivingEntity, M extends PlayerModel<T>> extends RenderLayer<T, M> {
         private final Function<T, AbstractClientPlayer> owner;
         private final Matrix4f[] parts = new Matrix4f[BOX.length];
+        /** Те же части модели: где у них сгиб (BendPart). */
+        private ModelPart[] limbs = {};
         /** На сколько (радианы) скрещённые в лотосе ноги повёрнуты внутрь. */
         private static final float CROSS = 0.4f;
         private final Vector3f at = new Vector3f(), normal = new Vector3f(), base = new Vector3f(), mid = new Vector3f(), tip = new Vector3f(),
@@ -442,7 +444,7 @@ public final class ShieldAura {
             float comet = whose == null || drowned || biju || ClientState.legacyKeys ? 0f : comet(p, shroudAll, move);
             if (s <= 0f && !fist && !legs && !palm && seen <= 0f && comet <= 0f) return;
             M m = getParentModel();
-            ModelPart[] model = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
+            ModelPart[] model = limbs = new ModelPart[]{m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
             for (int i = 0; i < model.length; i++) {
                 ps.pushPose();
                 model[i].translateAndRotate(ps);
@@ -526,10 +528,24 @@ public final class ShieldAura {
                 if (only != 0 && side != only) continue;
                 if (FirstPersonBody.drawing && !(side > 0 ? m.rightArm : m.leftArm).visible) continue; // от первого лица — только видимые руки модели
                 ps.pushPose();
-                (side > 0 ? m.rightArm : m.leftArm).translateAndRotate(ps);
+                ModelPart arm = side > 0 ? m.rightArm : m.leftArm;
+                arm.translateAndRotate(ps);
+                BendPart b = (BendPart) (Object) arm;
+                if (!seal && folded == null) { // перчатка держится за кисть: идёт за сгибом локтя и запястья
+                    hinge(ps, b.chakrajutsu$bendAt(), b.chakrajutsu$bendAngle());
+                    hinge(ps, b.chakrajutsu$wristAt(), b.chakrajutsu$wrist());
+                }
                 HandGlow.draw(vc, ps, side, slim, seal ? HandAnimation.focusWrist() : folded, whose, side == hits ? p.getAttackAnim(partial) : 0f, false);
                 ps.popPose();
             }
+        }
+
+        /** Поворот вокруг сустава на высоте at (пиксели от плеча). */
+        private static void hinge(PoseStack ps, float at, float angle) {
+            if (angle == 0f) return;
+            ps.translate(0f, at / 16f, 0f);
+            ps.mulPose(com.mojang.math.Axis.XP.rotation(angle));
+            ps.translate(0f, -at / 16f, 0f);
         }
 
         /** Покров всего тела (BodyAura): отсвет на самом теле и чакра вокруг него; её сносит настоящим движением move. */
@@ -585,6 +601,12 @@ public final class ShieldAura {
 
         private final Vector3f[] corner = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};
 
+        /** Точка части (пиксели) после её сгиба. */
+        private Vector3f bent(Vector3f p, int part) {
+            BendPart b = (BendPart) (Object) limbs[part];
+            return b.chakrajutsu$bendAngle() == 0f && b.chakrajutsu$wrist() == 0f ? p : BendDraw.move(p, b);
+        }
+
         /** Синий отсвет покрова на части тела: у краёв граней ярче, к середине гаснет. */
         private void bodyLight(VertexConsumer vc, int part, float alpha) {
             float[] box = BOX[part];
@@ -594,12 +616,17 @@ public final class ShieldAura {
                 float[] c = new float[3];
                 c[ax] = sgn > 0 ? box[ax + 3] + out : box[ax] - out;
                 float u0 = box[u] - out, u1 = box[u + 3] + out;
-                for (int k = 0; k < 8; k++) {
-                    int near = Math.min(k, 7 - k);
+                // Согнутая часть светится двумя кусками: до сустава и за ним.
+                BendPart b = (BendPart) (Object) limbs[part];
+                boolean split = v == 1 && b.chakrajutsu$bendAngle() != 0f;
+                float v0 = box[v] - out, v1 = box[v + 3] + out, joint = b.chakrajutsu$bendAt();
+                for (int k = 0; k < (split ? 16 : 8); k++) {
+                    int near = Math.min(k % 8, 7 - k % 8);
+                    float from = k < 8 ? v0 : joint + 0.001f, to = split && k < 8 ? joint : v1;
                     for (int i = 0; i < 4; i++) {
-                        c[u] = Mth.lerp((k + (i == 1 || i == 2 ? 1 : 0)) / 8f, u0, u1);
-                        c[v] = i < 2 ? box[v] - out : box[v + 3] + out;
-                        parts[part].transformPosition(corner[i].set(c[0], c[1], c[2]).div(16f));
+                        c[u] = Mth.lerp((k % 8 + (i == 1 || i == 2 ? 1 : 0)) / 8f, u0, u1);
+                        c[v] = i < 2 ? from : to;
+                        parts[part].transformPosition(bent(corner[i].set(c[0], c[1], c[2]), part).div(16f));
                     }
                     LimbAura.front(vc, corner, parts[part], ax == 0 ? sgn : 0, ax == 1 ? sgn : 0, ax == 2 ? sgn : 0,
                             SpeedLines.argb(alpha * (float) Math.pow(1f - near / 4f, 1.5), ChakraPixels.MID));
@@ -774,7 +801,7 @@ public final class ShieldAura {
                 at.set(Mth.lerp(across, box[0], box[3]), y, plus ? box[5] : box[2]);
                 normal.set(0, 0, plus ? 1 : -1);
             }
-            at.div(16f);
+            bent(at, part).div(16f);
             parts[part].transformPosition(at);
             parts[part].transformDirection(normal).normalize();
         }
