@@ -169,9 +169,18 @@ public final class ProjectileClash {
         if (ca && !cb) { sap((ThrownKunai) m.a, pa, r); fall(m.b, pb, mid, r); }
         else if (cb && !ca) { sap((ThrownKunai) m.b, pb, r); fall(m.a, pa, mid, r); }
         else { fall(m.a, pa, mid, r); fall(m.b, pb, mid, r); }
+        guard(m.a, m.b);
+        guard(m.b, m.a);
         net.chakrajutsu.effect.Fx.send(level, ParticleTypes.CRIT, mid.x, mid.y, mid.z, 10, 0.1, 0.1, 0.1, 0.4);
         net.chakrajutsu.effect.Fx.send(level, ParticleTypes.ELECTRIC_SPARK, mid.x, mid.y, mid.z, 6, 0.05, 0.05, 0.05, 0.3);
         level.playSound(null, mid.x, mid.y, mid.z, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.35f, 1.8f + r.nextFloat() * 0.4f);
+    }
+
+    /** Кто сбил снаряд (хозяин встречного): сбитый его уже не ранит, даже если встреча была за шаг перед ним и снаряд долетает по инерции. */
+    static final String BLOCKED_BY = "chakrajutsu.clashed_by";
+
+    private static void guard(Projectile hit, Projectile by) {
+        if (by.getOwner() != null) hit.getPersistentData().putUUID(BLOCKED_BY, by.getOwner().getUUID());
     }
 
     /** Отлетает от точки удара в свою сторону со случайным разбросом, почти без скорости, и падает. */
@@ -222,10 +231,14 @@ public final class ProjectileClash {
     }
 
 
-    /** Сбитая стрела или трезубец почти не ранят (у кунаев и сюрикенов это решает сам ThrownKunai). */
+    /** Сбитый снаряд не ранит того, кто его сбил; сбитая стрела или трезубец почти не ранят (у кунаев и сюрикенов это решает сам ThrownKunai). */
     @SubscribeEvent
     public static void onHurt(LivingIncomingDamageEvent event) {
         Entity direct = event.getSource().getDirectEntity();
+        if (direct != null && direct.getPersistentData().hasUUID(BLOCKED_BY) && direct.getPersistentData().getUUID(BLOCKED_BY).equals(event.getEntity().getUUID())) {
+            event.setCanceled(true); // сам сбил — по себе не попадёт
+            return;
+        }
         if (direct != null && !(direct instanceof ThrownKunai) && direct.getPersistentData().getBoolean(SPENT))
             event.setAmount(Math.min(event.getAmount(), SPENT_DAMAGE));
     }
