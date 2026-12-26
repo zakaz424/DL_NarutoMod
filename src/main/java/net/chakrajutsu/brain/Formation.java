@@ -14,9 +14,18 @@ public interface Formation {
         return leader.position().add(Math.cos(a) * r, 0, Math.sin(a) * r);
     };
 
-    /** Охрана (0.9.1.6): кольцо вокруг ведущего со всех сторон, первые — по бокам впереди. */
+    /** Охрана: перед ведущим просвет (градусы) — прямо по взгляду никто не встаёт, прицел не упирается в своего клона. */
+    static final double FRONT_GAP = 70;
+
+    /** Охрана (0.9.1.6): кольцо вокруг ведущего со всех сторон, первые — по бокам впереди; прямо перед ним просвет FRONT_GAP. */
     static Vec3 around(LivingEntity leader, int slot, int slots, double r) {
-        double a = Math.toRadians(leader.getYRot() + 90 + 45 + 360.0 * slot / Math.max(1, slots));
+        int n = Math.max(1, slots);
+        // Места парами: правый-передний и левый-передний, дальше к спине; при нечётном числе последний — ровно за спиной.
+        boolean odd = n % 2 == 1, behind = odd && n >= 3 && slot == n - 1;
+        double step = n == 1 ? 0 : odd ? (180 - FRONT_GAP / 2) / ((n - 1) / 2) : (360 - FRONT_GAP) / (n - 1);
+        double off = n == 1 ? 90 : behind ? 180 : FRONT_GAP / 2 + step * (slot / 2);
+        double side = slot % 2 == 0 ? 1 : -1;
+        double a = Math.toRadians(leader.getYRot() + 90 + side * off);
         return leader.position().add(Math.cos(a) * r, 0, Math.sin(a) * r);
     }
 
