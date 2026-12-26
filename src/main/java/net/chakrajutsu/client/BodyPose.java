@@ -633,7 +633,7 @@ public final class BodyPose {
             p.yHeadRot = p.yHeadRotO = yaw;
             p.setXRot(pitch);
             p.xRotO = pitch;
-            // На стене корпус не наклоняется: тело лежит ровно по оси хитбокса (поза бега — только руки).
+            // Здесь тело лежит ровно по оси хитбокса; наклон от скорости ставит NinjaRun частями тела.
         } else if (b.sit > 0f) {
             ps.translate(0f, -SIT_DROP * smooth(b.sit), 0f);
         } else {

@@ -47,6 +47,9 @@ public final class MoveAnim {
     /** Быстрее этого (блоков в тик) коснулся земли — приседает, гася удар. Сколько тиков длится присед и удар. */
     private static final double LAND_SPEED = 0.9;
     private static final int LAND_TICKS = 8, HIT_TICKS = 8;
+    /** Бежит дальше — приседает только от такого падения (блоков в тик, с 7–8 блоков); несколько приземлений подряд (за CHAIN тиков) — от ещё большего. */
+    private static final double LAND_HARD = 1.1, LAND_HARDER = 1.6;
+    private static final int CHAIN = 40;
 
     /** Скорость перехода между позами (в секунду), входа в позу и выхода из неё. */
     private static final float SMOOTH = 20f, ENTER = 12f, LEAVE = 6f;
@@ -63,7 +66,7 @@ public final class MoveAnim {
 
     // ------------------------------------------------------------------ что делает свой игрок
 
-    private static int move, seq, age;
+    private static int move, seq, age, sinceLand = CHAIN;
     private static boolean grounded;
 
     /** Началось движение; то же самое подряд — анимация сначала. */
@@ -86,17 +89,20 @@ public final class MoveAnim {
         play(surface != null ? KICK : back ? FLIP : HOP);
     }
 
-    /** speed — с какой скоростью летел перед этим тиком; held — держится за стену, плывёт или летит на элитрах. */
-    static void tick(LocalPlayer p, boolean onGround, boolean held, double speed, boolean striking) {
+    /** speed — с какой скоростью летел перед этим тиком, fall — с какой падал; runs — жмёт бег: в беге приземление гасит шаг (NinjaGait.land), а не присед; held — держится за стену, плывёт или летит на элитрах. */
+    static void tick(LocalPlayer p, boolean onGround, boolean held, double speed, double fall, boolean runs, boolean striking) {
         age++;
+        if (sinceLand < CHAIN) sinceLand++;
         boolean touched = onGround && !grounded;
         grounded = onGround;
         if (held) {
             move = NONE;
             return;
         }
-        if (touched && speed >= LAND_SPEED && move != STRIKE && move != HIT && move != ROLL && move != SLIDE) {
+        boolean deep = !runs || Rhythm.focusing() || fall >= (sinceLand < CHAIN ? LAND_HARDER : LAND_HARD);
+        if (touched && deep && speed >= LAND_SPEED && move != STRIKE && move != HIT && move != ROLL && move != SLIDE) {
             play(LAND);
+            sinceLand = 0;
             return;
         }
         switch (move) {
@@ -140,6 +146,7 @@ public final class MoveAnim {
     static void reset() {
         STATES.clear();
         NinjaLeaps.reset();
+        NinjaHangs.reset();
         move = NONE;
     }
 
@@ -168,6 +175,14 @@ public final class MoveAnim {
         return flagsOf(p) & 31;
     }
 
+    /** Прыжок, рывок или отскок под покровом хвостатого: вместо обычной позы скачет зверь (BijuRun). С занятыми руками и у стены остаётся обычная. */
+    static boolean fox(net.minecraft.world.entity.LivingEntity e) {
+        if (!(e instanceof net.minecraft.client.player.AbstractClientPlayer p) || FirstPersonBody.drawing) return false;
+        int stage = BijuCloak.stage(p), id = moveOf(p);
+        if (stage <= 0 || stage > 6 || stage == 5 || !leaps(id) && id != LAND && id != FLIP && id != DIVE) return false;
+        return BijuPose.free(p, p);
+    }
+
     private static int flagsOf(Player p) {
         return p == Minecraft.getInstance().player ? flags() : (ClientState.body(p.getId()) >> BodyStatePayload.MOVE_SHIFT) & BodyStatePayload.MOVE_MASK;
     }
@@ -184,7 +199,7 @@ public final class MoveAnim {
             if ((key & 31) != NONE) s.start = now;
             if (leaps(key & 31)) s.other = !s.other;
         }
-        int id = p.isSleeping() || p.isPassenger() || p.isFallFlying() || p.isSwimming() ? NONE : key & 31;
+        int id = p.isSleeping() || p.isPassenger() || p.isFallFlying() || p.isSwimming() || fox(p) ? NONE : key & 31;
         Vec3 v = new Vec3(p.getX() - p.xo, p.getY() - p.yo, p.getZ() - p.zo);
         if (v.length() > 0.12) s.dir = v.normalize();
         float t = (now - s.start) / 1000f;
@@ -482,7 +497,7 @@ public final class MoveAnim {
             d = d.lengthSqr() < 0.01 ? Vec3.directionFromRotation(0, p.yBodyRot).scale(-1) : d.normalize();
             ps.mulPose(new Quaternionf().rotationAxis(s.spin * whole, new Vector3f((float) d.z, 0f, (float) -d.x)));
         }
-        if (s.roll != 0f) ps.mulPose(new Quaternionf().rotationY(s.roll));
+        if (s.roll != 0f) ps.mulPose(new Quaternionf().rotationY(s.roll * whole));
         ps.translate(0f, -CENTER, 0f);
     }
 

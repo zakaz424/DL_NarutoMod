@@ -386,7 +386,7 @@ public final class ClientMovement {
         tickDry(p, on);
         if (on) diving = false;
         MoveAnim.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || p.isInWater() && !water || p.isFallFlying() || Lotus.active(),
-                planned.length(), TargetDash.striking());
+                planned.length(), -planned.y, p.input.getMoveVector().lengthSquared() > 0.01f, TargetDash.striking());
         tickCruise(p, aimed);
         if (!aimed && !TargetDash.active()) {
             agilityAir(p);

@@ -19,10 +19,14 @@ import org.joml.Quaternionf;
 public final class NinjaRun {
     /** За сколько секунд новая поза сменяет прежнюю и обратно. */
     private static final float SWITCH = 0.15f;
+    /** Падал быстрее (блоков в тик) — приземление видно: ноги пружинят. */
+    private static final float FALL = 0.25f;
 
     private static final class State {
         final NinjaGait gait = new NinjaGait();
         float now, yaw, turn, own;
+        /** Самая большая скорость падения с тех пор, как оторвался от земли (блоков в тик); меньше нуля — на земле. */
+        float fall = -1f;
     }
 
     private static final Map<Player, State> STATES = new WeakHashMap<>();
@@ -43,6 +47,10 @@ public final class NinjaRun {
         s.now = now;
         boolean free = !KunaiStance.active(p) && DuelAnim.weight(p) <= 0f;
         s.own = Mth.clamp(s.own + (free ? dt : -dt) / SWITCH, 0f, 1f);
+        if (p.onGround()) {
+            if (s.fall > FALL) s.gait.land(s.fall * 320f);
+            s.fall = -1f;
+        } else s.fall = Math.max(Math.max(s.fall, 0f), (float) (p.yo - p.getY()));
         if (BodyPose.run(p) <= 0f) {
             s.gait.reset();
             s.yaw = p.yBodyRot;
@@ -57,8 +65,8 @@ public final class NinjaRun {
             s.turn += (Mth.clamp(rate, -6f, 6f) - s.turn) * Math.min(1f, dt * 8f);
             s.yaw = p.yBodyRot;
         }
-        // На стене корпус не наклоняется: тело лежит ровно по оси хитбокса. По воде бежит как по земле: высота не меняется.
-        s.gait.step(dt, speed, wall ? 0f : -speed * s.turn, wall ? 0f : 1f, wall || p.onGround() || Math.abs(p.getY() - p.yo) < 0.03);
+        // На стене наклон от скорости такой же, как на земле, только без завала в поворот. По воде бежит как по земле: высота не меняется.
+        s.gait.step(dt, speed, wall ? 0f : -speed * s.turn, 1f, wall || p.onGround() || Math.abs(p.getY() - p.yo) < 0.03);
         return s.own;
     }
 

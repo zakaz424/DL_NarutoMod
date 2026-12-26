@@ -17,7 +17,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Четвереньки под покровом: красный покров и вторая стадия — на быстром бегу, скелет — всегда, золотой союз — никогда. Только вид, хитбокс прежний.
+ * Четвереньки под покровом: красный покров — на быстром бегу, в прыжке и рывке на чакре, вторая стадия и скелет — всегда, золотой союз — никогда. Только вид, хитбокс прежний.
  * Печати, кунай, удары, рывки, стена, вода и предмет в деле важнее: на это время тело встаёт.
  */
 public final class BijuPose {
@@ -43,8 +43,8 @@ public final class BijuPose {
         double speed = Math.hypot(e.getX() - e.xo, e.getZ() - e.zo);
         float run = (float) Mth.clamp((speed - 0.22) / 0.06, 0, 1);
         m.run += (run - m.run) * Math.min(1f, dt * 7f);
-        boolean down = stage >= 6 && stage < 9 || stage > 0 && stage <= 4 && m.run > 0.5f;
-        m.four = Mth.clamp(m.four + (down && free(e, owner) ? dt : -dt) * 5f, 0f, 1f);
+        boolean leaps = MoveAnim.fox(e), down = stage == 4 || stage >= 6 && stage < 9 || stage > 0 && stage < 4 && (m.run > 0.5f || leaps);
+        m.four = Mth.clamp(m.four + (down && free(e, owner) ? dt * (leaps ? 14f : 5f) : -dt * 5f), 0f, 1f);
         m.lit = Math.min(1f, m.lit + dt * 2.5f);
         // Бежит, лёг, плывёт или летит — чакра облегает тело, а не стоит столбом.
         boolean close = m.run > 0.5f || m.four > 0.5f || e.getPose() != Pose.STANDING && e.getPose() != Pose.CROUCHING;
@@ -52,7 +52,7 @@ public final class BijuPose {
         return m;
     }
 
-    private static boolean free(LivingEntity e, AbstractClientPlayer owner) {
+    static boolean free(LivingEntity e, AbstractClientPlayer owner) {
         if (e.isPassenger() || e.isInWater() || e.isUsingItem() || e.getPose() != Pose.STANDING && e.getPose() != Pose.CROUCHING) return false;
         if (owner != null && HandAnimation.poseOf(owner)[0] != HandPosePayload.NONE) return false;
         return !(e instanceof AbstractClientPlayer p) || !KunaiStance.active(p) && !BodyPose.onWall(p) && BodyPose.sit(p) <= 0f && DuelAnim.weight(p) <= 0f;

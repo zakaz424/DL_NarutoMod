@@ -13,7 +13,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.chakrajutsu.entity.CloneEntity;
 
 /**
- * Бег под красным покровом второй стадией и скелетом (1–4 и 6 хвостов): ставит на модель бег из BijuGait. Когда вставать на четвереньки, решает BijuPose;
+ * Бег под красным покровом, второй стадией и скелетом (1–4 и 6 хвостов): ставит на модель бег из BijuGait. Когда вставать на четвереньки, решает BijuPose;
  * здесь только сама поза, поверх его.
  */
 public final class BijuRun {
@@ -83,8 +83,9 @@ public final class BijuRun {
         put(m.leftArm, k, g.arms[BijuGait.LEFT], BijuGait.ELBOW, 1.2f, BijuGait.WRIST);
         put(m.rightLeg, k, g.legs[BijuGait.RIGHT], BijuGait.KNEE, 1.2f, 0f);
         put(m.leftLeg, k, g.legs[BijuGait.LEFT], BijuGait.KNEE, 1.2f, 0f);
-        // Голова на конце шеи и смотрит туда же, куда смотрела.
+        // Голова на конце шеи и смотрит туда же, куда смотрела; изредка резко падает набок.
         m.head.setPos(Mth.lerp(k, m.head.x, g.body.at.x), Mth.lerp(k, m.head.y, g.body.at.y), Mth.lerp(k, m.head.z, g.body.at.z));
+        m.head.zRot += k * g.tilt;
         m.hat.copyFrom(m.head);
         m.jacket.copyFrom(m.body);
         m.rightSleeve.copyFrom(m.rightArm);
