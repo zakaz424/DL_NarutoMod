@@ -26,6 +26,7 @@ final class ChakraSpots {
     private static final float[][] WHOLE = {{0, 0, -4, 0}, {1, 0, 3, 0}, {1, 0, 9, 0}, {2, -1, 2, 0}, {2, -1, 8, 0}, {3, 1, 2, 0}, {3, 1, 8, 0},
             {4, 0, 3, 0}, {4, 0, 9, 0}, {5, 0, 3, 0}, {5, 0, 9, 0}};
     static final int SEALS = AT.length;
+    private static final BendPart[] STRAIGHT = new BendPart[6];
     private static final int W = 96, H = 96;
     private static final float PX = .9375f / 16;
     private static final double[] alpha = new double[W * H];
@@ -61,6 +62,12 @@ final class ChakraSpots {
     /** grow — во сколько раз пиксель пятна крупнее обычного. */
     static void draw(VertexConsumer vc, Matrix4f[] parts, float[] q, Vector3f cameraUp, double bright, boolean coarse,
                      boolean feeding, float grow, double t, boolean wall) {
+        draw(vc, parts, STRAIGHT, q, cameraUp, bright, coarse, feeding, grow, t, wall);
+    }
+
+    /** bends — где части согнуты (локти, колени, запястья); null внутри — часть прямая. */
+    static void draw(VertexConsumer vc, Matrix4f[] parts, BendPart[] bends, float[] q, Vector3f cameraUp, double bright, boolean coarse,
+                     boolean feeding, float grow, double t, boolean wall) {
         Vector3f mid = parts[1].transformPosition(new Vector3f(0, 6 / 16f, 0));
         float dist = mid.length();
         if (dist < .3f) return;
@@ -80,8 +87,8 @@ final class ChakraSpots {
         }
         if (lit == 0) return;
         double tight = lit > 3 ? .8 : 1, pulse = .5 + .5 * Math.sin(t * 5.5), shake = feeding ? 1.1 * Math.abs(Math.sin(t * 9)) : 0;
-        if (coarse) for (float[] g : WHOLE) spot(parts, g, 2.4, .5f * most, mid, z, right, up, dist, cell, 1, pulse, shake, t);
-        else for (int s = 0; s < SEALS; s++) if (q[s] > .02f) for (float[] g : AT[s]) spot(parts, g, SIZE[s], q[s], mid, z, right, up, dist, cell, tight, pulse, shake, t);
+        if (coarse) for (float[] g : WHOLE) spot(parts, bends, g, 2.4, .5f * most, mid, z, right, up, dist, cell, 1, pulse, shake, t);
+        else for (int s = 0; s < SEALS; s++) if (q[s] > .02f) for (float[] g : AT[s]) spot(parts, bends, g, SIZE[s], q[s], mid, z, right, up, dist, cell, tight, pulse, shake, t);
         // Ближе к камере, чем тело, но на том же месте экрана: пятно не прячется в самом теле.
         float near = Math.max(.3f, 1 - .75f / dist);
         // Прозрачнее (хозяин 24.12, 0.9.0.14: «я всё-таки гирлянда»): общий множитель из конфига, белое ядро — ещё на треть слабее.
@@ -94,9 +101,9 @@ final class ChakraSpots {
         }
     }
 
-    private static void spot(Matrix4f[] parts, float[] g, double size, float q, Vector3f mid, Vector3f z, Vector3f right, Vector3f up, float dist, float cell,
+    private static void spot(Matrix4f[] parts, BendPart[] bends, float[] g, double size, float q, Vector3f mid, Vector3f z, Vector3f right, Vector3f up, float dist, float cell,
                              double tight, double pulse, double shake, double t) {
-        Vector3f p = parts[(int) g[0]].transformPosition(new Vector3f(g[1] / 16, g[2] / 16, g[3] / 16));
+        Vector3f p = parts[(int) g[0]].transformPosition(LimbBend.move(new Vector3f(g[1], g[2], g[3]), bends[(int) g[0]]).div(16f));
         float deep = -p.dot(z);
         if (deep < .15f) return;
         p.mul(dist / deep).sub(mid);

@@ -87,6 +87,8 @@ final class DojutsuSight {
     private static final byte[] body = new byte[W * H];
     private static Vector3f mid, right, up, z;
     private static float dist;
+    /** Сгибы частей в этом вызове draw. */
+    private static BendPart[] bends;
 
     private DojutsuSight() {}
 
@@ -117,6 +119,13 @@ final class DojutsuSight {
     /** feeding — копит прямо сейчас: Бьякуган видит сгустки, бегущие по каналам от солнечного сплетения, Шаринган — пиксели, летящие к заряжаемым точкам. */
     static void draw(VertexConsumer vc, Matrix4f[] parts, float[] q, int[] nat, Vector3f cameraUp, double bright, int look, boolean far, double t, boolean wall,
                      boolean feeding) {
+        draw(vc, parts, new BendPart[BOX.length], q, nat, cameraUp, bright, look, far, t, wall, feeding);
+    }
+
+    /** bends — где части согнуты (локти, колени, запястья); null внутри — часть прямая. */
+    static void draw(VertexConsumer vc, Matrix4f[] parts, BendPart[] bends, float[] q, int[] nat, Vector3f cameraUp, double bright, int look, boolean far, double t,
+                     boolean wall, boolean feeding) {
+        DojutsuSight.bends = bends;
         mid = parts[1].transformPosition(new Vector3f(0, 6 / 16f, 0));
         dist = mid.length();
         if (dist < .3f || look == BIRD) return;
@@ -127,7 +136,10 @@ final class DojutsuSight {
         up = new Vector3f(z).cross(right);
         Arrays.fill(alpha, 0);
         Arrays.fill(body, (byte) 0);
-        for (int i = 0; i < BOX.length; i++) fillBox(parts[i], BOX[i], (byte) (i + 1));
+        for (int i = 0; i < BOX.length; i++) {
+            float[] cuts = LimbBend.cuts(bends[i], BOX[i][1], BOX[i][4]); // согнутая рука или нога — куски до сустава и за ним
+            for (int k = 0; k + 1 < cuts.length; k++) fillBox(parts[i], bends[i], BOX[i], cuts[k], cuts[k + 1], (byte) (i + 1));
+        }
         int lit = 0;
         for (float v : q) if (v > .05f) lit++;
         boolean many = lit > 3;
@@ -223,22 +235,22 @@ final class DojutsuSight {
 
     /** Точка части тела → клетка сетки (как ChakraSpots.spot); null — за камерой. */
     private static double[] proj(Matrix4f[] parts, float[] g) {
-        return proj(parts[(int) g[0]], g[1], g[2], g[3]);
+        return proj(parts[(int) g[0]], bends[(int) g[0]], g[1], g[2], g[3]);
     }
 
-    private static double[] proj(Matrix4f part, float x, float y, float zz) {
-        Vector3f p = part.transformPosition(new Vector3f(x / 16, y / 16, zz / 16));
+    private static double[] proj(Matrix4f part, BendPart bend, float x, float y, float zz) {
+        Vector3f p = part.transformPosition(LimbBend.move(new Vector3f(x, y, zz), bend).div(16f));
         float deep = -p.dot(z);
         if (deep < .15f) return null;
         p.mul(dist / deep).sub(mid);
         return new double[]{p.dot(right) / PX, p.dot(up) / PX};
     }
 
-    /** Силуэт части: выпуклая оболочка восьми углов коробки на сетке. */
-    private static void fillBox(Matrix4f part, float[] b, byte id) {
+    /** Силуэт куска части от y0 до y1: выпуклая оболочка восьми углов коробки на сетке. */
+    private static void fillBox(Matrix4f part, BendPart bend, float[] b, float y0, float y1, byte id) {
         List<double[]> pts = new ArrayList<>(8);
         for (int k = 0; k < 8; k++) {
-            double[] c = proj(part, (k & 1) == 0 ? b[0] : b[3], (k & 2) == 0 ? b[1] : b[4], (k & 4) == 0 ? b[2] : b[5]);
+            double[] c = proj(part, bend, (k & 1) == 0 ? b[0] : b[3], (k & 2) == 0 ? y0 : y1, (k & 4) == 0 ? b[2] : b[5]);
             if (c == null) return;
             pts.add(c);
         }
