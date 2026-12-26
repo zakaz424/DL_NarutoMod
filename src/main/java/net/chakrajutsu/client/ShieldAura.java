@@ -23,6 +23,7 @@ import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.util.FastColor;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.chakrajutsu.ChakraJutsuMod;
@@ -167,6 +168,8 @@ public final class ShieldAura {
     private static final float RIM_WIDE = 2f, RIM_ALPHA = 0.5f;
     /** Углы ящика (по биту на ось) для каждой из шести граней, снаружи — против часовой стрелки. */
     private static final int[][] FACES = {{0, 4, 6, 2}, {1, 3, 7, 5}, {0, 1, 5, 4}, {2, 6, 7, 3}, {0, 2, 3, 1}, {4, 5, 7, 6}};
+    /** Грани FACES на концах части: у шарнира и у кулака или стопы. */
+    private static final int TOP = 2, BOTTOM = 3;
 
     /** Пятна чакры для Птицы (ChakraSpots): на виду и за стеной. */
     private static final RenderType SPOTS = spotsType("chakrajutsu_spots", RenderStateShard.LEQUAL_DEPTH_TEST), SPOTS_WALL = spotsType("chakrajutsu_spots_wall", RenderStateShard.GREATER_DEPTH_TEST);
@@ -410,6 +413,8 @@ public final class ShieldAura {
         private final Matrix4f[] parts = new Matrix4f[BOX.length];
         /** Те же части модели: где у них сгиб (BendPart). */
         private ModelPart[] limbs = {};
+        /** Сгибы для чакры, видимой с Птицей; null — часть прямая. */
+        private final BendPart[] bends = new BendPart[BOX.length];
         /** На сколько (радианы) скрещённые в лотосе ноги повёрнуты внутрь. */
         private static final float CROSS = 0.4f;
         private final Vector3f at = new Vector3f(), normal = new Vector3f(), base = new Vector3f(), mid = new Vector3f(), tip = new Vector3f(),
@@ -449,6 +454,7 @@ public final class ShieldAura {
                 ps.pushPose();
                 model[i].translateAndRotate(ps);
                 parts[i].set(ps.last().pose());
+                bends[i] = (BendPart) (Object) model[i];
                 ps.popPose();
             }
             // Сидит в лотосе: прямые ноги модели спрятаны и смотрят вниз, сквозь опору (на воде — под воду). Чакра ног — по скрещённым ногам:
@@ -456,6 +462,7 @@ public final class ShieldAura {
             if (p instanceof AbstractClientPlayer sat && BodyPose.sit(sat) > 0.5f) {
                 parts[4].rotateY(-CROSS).rotateX(-Mth.HALF_PI);
                 parts[5].rotateY(CROSS).rotateX(-Mth.HALF_PI);
+                bends[4] = bends[5] = null; // сгиб спрятанных ног к скрещённым не относится
             }
             float far = parts[1].getTranslation(at).length();
             if (seen > 0f && !ClientState.legacyKeys) spots(buffers, whose, seen, far);
@@ -582,11 +589,11 @@ public final class ShieldAura {
                 Vector3f camUp = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
                 boolean filling = (ClientState.body(whose.getId()) & BodyStatePayload.FILLING) != 0;
                 DojutsuSight.splitFill();
-                DojutsuSight.draw(buffers.getBuffer(SPOTS), parts, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), false, filling);
+                DojutsuSight.draw(buffers.getBuffer(SPOTS), parts, bends, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), false, filling);
                 DojutsuSight.fillAfter(buffers, false);
                 if (walls) {
                     DojutsuSight.splitFill();
-                    DojutsuSight.draw(buffers.getBuffer(SPOTS_WALL), parts, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), true, filling);
+                    DojutsuSight.draw(buffers.getBuffer(SPOTS_WALL), parts, bends, all, nat, camUp, seen, look, far > FAR, clock(whose.getId()), true, filling);
                     DojutsuSight.fillAfter(buffers, true);
                 }
                 return;
@@ -595,8 +602,8 @@ public final class ShieldAura {
             boolean feeding = (ClientState.body(whose.getId()) & BodyStatePayload.FILLING) != 0;
             Vector3f up = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
             // Буферы по очереди: второй закрыл бы первый, пока в него ещё пишут.
-            ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, q, up, seen, coarse(), feeding, ChakraSpots.grow(far), clock(whose.getId()), false);
-            if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, q, up, seen, coarse(), feeding, ChakraSpots.grow(far), clock(whose.getId()), true);
+            ChakraSpots.draw(buffers.getBuffer(SPOTS), parts, bends, q, up, seen, coarse(), feeding, ChakraSpots.grow(far), clock(whose.getId()), false);
+            if (walls) ChakraSpots.draw(buffers.getBuffer(SPOTS_WALL), parts, bends, q, up, seen, coarse(), feeding, ChakraSpots.grow(far), clock(whose.getId()), true);
         }
 
         private final Vector3f[] corner = {new Vector3f(), new Vector3f(), new Vector3f(), new Vector3f()};
@@ -777,12 +784,16 @@ public final class ShieldAura {
         private void limb(VertexConsumer vc, int part, float out, float alpha, int top, int end) {
             float[] box = BOX[part];
             int dim = SpeedLines.argb(alpha * 0.55f, top), full = SpeedLines.argb(alpha, end);
-            for (int[] face : FACES) {
-                for (int corner : face) {
-                    boolean low = (corner & 2) != 0;
-                    at.set((corner & 1) != 0 ? box[3] + out : box[0] - out, low ? box[4] + out : box[1] - out, (corner & 4) != 0 ? box[5] + out : box[2] - out).div(16f);
-                    parts[part].transformPosition(at);
-                    vc.addVertex(at.x, at.y, at.z).setColor(low ? full : dim);
+            float y0 = box[1] - out, y1 = box[4] + out;
+            float[] cuts = LimbBend.cuts(bends[part], y0, y1);
+            int last = cuts.length - 2;
+            for (int k = 0; k <= last; k++) for (int face = 0; face < FACES.length; face++) {
+                if (face == TOP && k > 0 || face == BOTTOM && k < last) continue; // внутри сустава граней нет
+                for (int corner : FACES[face]) {
+                    float y = cuts[(corner & 2) != 0 ? k + 1 : k];
+                    at.set((corner & 1) != 0 ? box[3] + out : box[0] - out, y, (corner & 4) != 0 ? box[5] + out : box[2] - out);
+                    parts[part].transformPosition(LimbBend.move(at, bends[part]).div(16f));
+                    vc.addVertex(at.x, at.y, at.z).setColor(y == y1 ? full : y == y0 ? dim : FastColor.ARGB32.lerp((y - y0) / (y1 - y0), dim, full));
                 }
             }
         }
