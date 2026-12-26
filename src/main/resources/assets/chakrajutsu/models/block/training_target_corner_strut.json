@@ -1,0 +1,90 @@
+{
+ "parent": "minecraft:block/block",
+ "ambientocclusion": false,
+ "textures": {
+  "front": "chakrajutsu:block/training_target_front",
+  "back": "chakrajutsu:block/training_target_back",
+  "edge": "chakrajutsu:block/training_target_edge",
+  "frame": "chakrajutsu:block/training_target_frame",
+  "particle": "chakrajutsu:block/training_target_back"
+ },
+ "elements": [
+  {
+   "from": [
+    3.45,
+    6.5,
+    11.05
+   ],
+   "to": [
+    6.45,
+    9.5,
+    16.5
+   ],
+   "faces": {
+    "north": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      3.0
+     ],
+     "texture": "#frame"
+    },
+    "south": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      3.0
+     ],
+     "texture": "#frame"
+    },
+    "east": {
+     "uv": [
+      0,
+      0,
+      4,
+      3.0
+     ],
+     "texture": "#frame"
+    },
+    "west": {
+     "uv": [
+      0,
+      0,
+      4,
+      3.0
+     ],
+     "texture": "#frame"
+    },
+    "up": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      5.449999999999999
+     ],
+     "texture": "#frame"
+    },
+    "down": {
+     "uv": [
+      0,
+      0,
+      3.0,
+      5.449999999999999
+     ],
+     "texture": "#frame"
+    }
+   },
+   "rotation": {
+    "origin": [
+     4.95,
+     8,
+     11.05
+    ],
+    "axis": "y",
+    "angle": -45
+   }
+  }
+ ]
+}

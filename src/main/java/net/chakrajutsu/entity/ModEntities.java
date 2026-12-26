@@ -38,10 +38,22 @@ public final class ModEntities {
                     .clientTrackingRange(10)
                     .build("training_dummy"));
 
+    /** Пятно чакры тренировочной мишени (0.9.1.7): невидимое, не сохраняется, его ставит блок. */
+    public static final Supplier<EntityType<TargetMark>> TARGET_MARK = ENTITIES.register("target_mark",
+            () -> EntityType.Builder.<TargetMark>of(TargetMark::new, MobCategory.MISC)
+                    .sized(0.25f, 0.25f)
+                    .noSave()
+                    .noSummon()
+                    .fireImmune()
+                    .clientTrackingRange(6)
+                    .updateInterval(100)
+                    .build("target_mark"));
+
     @SubscribeEvent
     public static void registerAttributes(EntityAttributeCreationEvent event) {
         event.put(CLONE.get(), CloneEntity.createAttributes().build());
         event.put(DUMMY.get(), DummyEntity.createAttributes().build());
+        event.put(TARGET_MARK.get(), TargetMark.createAttributes().build());
     }
 
     private ModEntities() {}

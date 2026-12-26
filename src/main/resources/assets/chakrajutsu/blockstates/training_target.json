@@ -1,0 +1,124 @@
+{
+    "variants":  {
+                     "diagonal=false,facing=north,mount=wall":  {
+                                                                    "model":  "chakrajutsu:block/training_target_wall"
+                                                                },
+                     "diagonal=true,facing=north,mount=wall":  {
+                                                                   "model":  "chakrajutsu:block/training_target_wall"
+                                                               },
+                     "diagonal=false,facing=north,mount=ceiling":  {
+                                                                       "model":  "chakrajutsu:block/training_target_ceiling"
+                                                                   },
+                     "diagonal=true,facing=north,mount=ceiling":  {
+                                                                      "model":  "chakrajutsu:block/training_target_ceiling"
+                                                                  },
+                     "diagonal=false,facing=north,mount=corner":  {
+                                                                      "model":  "chakrajutsu:block/training_target_corner"
+                                                                  },
+                     "diagonal=true,facing=north,mount=corner":  {
+                                                                     "model":  "chakrajutsu:block/training_target_corner"
+                                                                 },
+                     "diagonal=false,facing=north,mount=floor":  {
+                                                                     "model":  "chakrajutsu:block/training_target_floor"
+                                                                 },
+                     "diagonal=true,facing=north,mount=floor":  {
+                                                                    "model":  "chakrajutsu:block/training_target_floor_45",
+                                                                    "y":  90
+                                                                },
+                     "diagonal=false,facing=east,mount=wall":  {
+                                                                   "model":  "chakrajutsu:block/training_target_wall",
+                                                                   "y":  90
+                                                               },
+                     "diagonal=true,facing=east,mount=wall":  {
+                                                                  "model":  "chakrajutsu:block/training_target_wall",
+                                                                  "y":  90
+                                                              },
+                     "diagonal=false,facing=east,mount=ceiling":  {
+                                                                      "model":  "chakrajutsu:block/training_target_ceiling",
+                                                                      "y":  90
+                                                                  },
+                     "diagonal=true,facing=east,mount=ceiling":  {
+                                                                     "model":  "chakrajutsu:block/training_target_ceiling",
+                                                                     "y":  90
+                                                                 },
+                     "diagonal=false,facing=east,mount=corner":  {
+                                                                     "model":  "chakrajutsu:block/training_target_corner",
+                                                                     "y":  90
+                                                                 },
+                     "diagonal=true,facing=east,mount=corner":  {
+                                                                    "model":  "chakrajutsu:block/training_target_corner",
+                                                                    "y":  90
+                                                                },
+                     "diagonal=false,facing=east,mount=floor":  {
+                                                                    "model":  "chakrajutsu:block/training_target_floor",
+                                                                    "y":  90
+                                                                },
+                     "diagonal=true,facing=east,mount=floor":  {
+                                                                   "model":  "chakrajutsu:block/training_target_floor_45",
+                                                                   "y":  180
+                                                               },
+                     "diagonal=false,facing=south,mount=wall":  {
+                                                                    "model":  "chakrajutsu:block/training_target_wall",
+                                                                    "y":  180
+                                                                },
+                     "diagonal=true,facing=south,mount=wall":  {
+                                                                   "model":  "chakrajutsu:block/training_target_wall",
+                                                                   "y":  180
+                                                               },
+                     "diagonal=false,facing=south,mount=ceiling":  {
+                                                                       "model":  "chakrajutsu:block/training_target_ceiling",
+                                                                       "y":  180
+                                                                   },
+                     "diagonal=true,facing=south,mount=ceiling":  {
+                                                                      "model":  "chakrajutsu:block/training_target_ceiling",
+                                                                      "y":  180
+                                                                  },
+                     "diagonal=false,facing=south,mount=corner":  {
+                                                                      "model":  "chakrajutsu:block/training_target_corner",
+                                                                      "y":  180
+                                                                  },
+                     "diagonal=true,facing=south,mount=corner":  {
+                                                                     "model":  "chakrajutsu:block/training_target_corner",
+                                                                     "y":  180
+                                                                 },
+                     "diagonal=false,facing=south,mount=floor":  {
+                                                                     "model":  "chakrajutsu:block/training_target_floor",
+                                                                     "y":  180
+                                                                 },
+                     "diagonal=true,facing=south,mount=floor":  {
+                                                                    "model":  "chakrajutsu:block/training_target_floor_45",
+                                                                    "y":  270
+                                                                },
+                     "diagonal=false,facing=west,mount=wall":  {
+                                                                   "model":  "chakrajutsu:block/training_target_wall",
+                                                                   "y":  270
+                                                               },
+                     "diagonal=true,facing=west,mount=wall":  {
+                                                                  "model":  "chakrajutsu:block/training_target_wall",
+                                                                  "y":  270
+                                                              },
+                     "diagonal=false,facing=west,mount=ceiling":  {
+                                                                      "model":  "chakrajutsu:block/training_target_ceiling",
+                                                                      "y":  270
+                                                                  },
+                     "diagonal=true,facing=west,mount=ceiling":  {
+                                                                     "model":  "chakrajutsu:block/training_target_ceiling",
+                                                                     "y":  270
+                                                                 },
+                     "diagonal=false,facing=west,mount=corner":  {
+                                                                     "model":  "chakrajutsu:block/training_target_corner",
+                                                                     "y":  270
+                                                                 },
+                     "diagonal=true,facing=west,mount=corner":  {
+                                                                    "model":  "chakrajutsu:block/training_target_corner",
+                                                                    "y":  270
+                                                                },
+                     "diagonal=false,facing=west,mount=floor":  {
+                                                                    "model":  "chakrajutsu:block/training_target_floor",
+                                                                    "y":  270
+                                                                },
+                     "diagonal=true,facing=west,mount=floor":  {
+                                                                   "model":  "chakrajutsu:block/training_target_floor_45"
+                                                               }
+                 }
+}

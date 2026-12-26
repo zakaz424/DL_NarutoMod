@@ -177,5 +177,8 @@
   "journal.chakrajutsu.shuriken": "Сюрикен-дзюцу",
   "journal.chakrajutsu.no_jutsu": "Ты ещё не развернул ни одного свитка с дзюцу.",
   "art.chakrajutsu.taijutsu": "Тайдзюцу-рукопашка",
-  "art.chakrajutsu.iryo": "Лечебное ниндзюцу"
+  "art.chakrajutsu.iryo": "Лечебное ниндзюцу",
+  "block.chakrajutsu.training_target": "Тренировочная мишень",
+  "entity.chakrajutsu.target_mark": "Чакра мишени",
+  "item.chakrajutsu.training_target.hint": "Ставь на стену, на пол или под потолок. Shift + ПКМ пустой рукой — повернуть стоящую на 45°"
 }

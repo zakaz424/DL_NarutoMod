@@ -173,5 +173,8 @@
   "art.chakrajutsu.kenjutsu": "Искусство меча",
   "art.chakrajutsu.iryo": "Медицинские техники",
   "art.chakrajutsu.kuchiyose": "Техника призыва",
-  "art.chakrajutsu.fuinjutsu": "Техники печатей"
+  "art.chakrajutsu.fuinjutsu": "Техники печатей",
+  "block.chakrajutsu.training_target": "Тренировочная мишень",
+  "entity.chakrajutsu.target_mark": "Чакра мишени",
+  "item.chakrajutsu.training_target.hint": "Ставь на стену, на пол или под потолок. Shift + ПКМ пустой рукой — повернуть стоящую на 45°"
 }

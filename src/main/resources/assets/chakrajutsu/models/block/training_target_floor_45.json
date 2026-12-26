@@ -1,0 +1,4 @@
+{
+  "parent": "chakrajutsu:block/training_target_floor",
+  "transform": { "origin": "center", "rotation": { "y": 45 } }
+}

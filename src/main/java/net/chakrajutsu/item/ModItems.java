@@ -74,6 +74,7 @@ public final class ModItems {
                 output.accept(NETHERITE_KATANA.get());
                 output.accept(LEG_WEIGHTS.get());
                 output.accept(DUMMY.get());
+                output.accept(net.chakrajutsu.course.ModBlocks.TRAINING_TARGET_ITEM.get());
                 output.accept(net.chakrajutsu.course.ModBlocks.COURSE_START_ITEM.get());
                 output.accept(net.chakrajutsu.course.ModBlocks.COURSE_CHECKPOINT_ITEM.get());
                 output.accept(net.chakrajutsu.course.ModBlocks.COURSE_FINISH_ITEM.get());

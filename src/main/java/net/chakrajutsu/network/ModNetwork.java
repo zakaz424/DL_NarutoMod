@@ -129,6 +129,7 @@ public final class ModNetwork {
                 else net.chakrajutsu.client.KunaiStance.thrown(payload.entityId(), payload.style());
             });
         });
+        registrar.playToClient(TargetFlashPayload.TYPE, TargetFlashPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.TargetFlash.on(payload)));
         registrar.playToClient(KunaiSensePayload.TYPE, KunaiSensePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.TensionVignette.kunai(payload));
         });

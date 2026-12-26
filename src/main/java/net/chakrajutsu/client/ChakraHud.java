@@ -54,6 +54,7 @@ public final class ChakraHud {
         // и затемнение бега закрывало надписи /dev chakra, гонки и меток.
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("kunai_sight"), KunaiSight::render);
         event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("aim_marks"), AimMarks::render);
+        event.registerAbove(VanillaGuiLayers.CROSSHAIR, ChakraJutsuMod.id("target_flash"), TargetFlash::render);
         event.registerAboveAll(ChakraJutsuMod.id("course"), CourseHud::render);
         event.registerAboveAll(ChakraJutsuMod.id("world_labels"), WorldLabels::render);
         event.registerAboveAll(ChakraJutsuMod.id("dev_chakra"), DevChakraHud::render);

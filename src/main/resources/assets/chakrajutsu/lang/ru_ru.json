@@ -505,5 +505,8 @@
   "key.chakrajutsu.taijutsu_sweep": "Тайдзюцу: подсечка (короткое нажатие; метка на голенях, сбивает с ног; откат общий)",
   "key.chakrajutsu.course_retry": "Трасса: заново (к последней отметке или на старт)",
   "death.attack.chakrajutsu.chakra_exhaustion": "%1$s не рассчитал(а) чакру",
-  "death.attack.chakrajutsu.chakra_exhaustion.player": "%1$s не рассчитал(а) чакру в бою с %2$s"
+  "death.attack.chakrajutsu.chakra_exhaustion.player": "%1$s не рассчитал(а) чакру в бою с %2$s",
+  "block.chakrajutsu.training_target": "Тренировочная мишень",
+  "entity.chakrajutsu.target_mark": "Чакра мишени",
+  "item.chakrajutsu.training_target.hint": "Ставь на стену, на пол или под потолок. Shift + ПКМ пустой рукой — повернуть стоящую на 45°"
 }

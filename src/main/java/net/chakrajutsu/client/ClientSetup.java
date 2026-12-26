@@ -139,6 +139,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.CLONE.get(), CloneRenderer::new);
         event.registerEntityRenderer(ModEntities.KUNAI.get(), KunaiRenderer::new);
         event.registerEntityRenderer(ModEntities.DUMMY.get(), DummyRenderer::new);
+        event.registerEntityRenderer(ModEntities.TARGET_MARK.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
         event.registerBlockEntityRenderer(net.chakrajutsu.course.ModBlocks.COURSE_GATE.get(), CourseGateRenderer::new);
     }
 
