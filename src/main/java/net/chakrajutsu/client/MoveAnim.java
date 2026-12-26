@@ -175,6 +175,14 @@ public final class MoveAnim {
         return flagsOf(p) & 31;
     }
 
+    /** Прыжок, рывок или отскок под покровом хвостатого: вместо обычной позы скачет зверь (BijuRun). С занятыми руками и у стены остаётся обычная. */
+    static boolean fox(net.minecraft.world.entity.LivingEntity e) {
+        if (!(e instanceof net.minecraft.client.player.AbstractClientPlayer p) || FirstPersonBody.drawing) return false;
+        int stage = BijuCloak.stage(p), id = moveOf(p);
+        if (stage <= 0 || stage > 6 || stage == 5 || !leaps(id) && id != LAND && id != FLIP && id != DIVE) return false;
+        return BijuPose.free(p, p);
+    }
+
     private static int flagsOf(Player p) {
         return p == Minecraft.getInstance().player ? flags() : (ClientState.body(p.getId()) >> BodyStatePayload.MOVE_SHIFT) & BodyStatePayload.MOVE_MASK;
     }
@@ -191,7 +199,7 @@ public final class MoveAnim {
             if ((key & 31) != NONE) s.start = now;
             if (leaps(key & 31)) s.other = !s.other;
         }
-        int id = p.isSleeping() || p.isPassenger() || p.isFallFlying() || p.isSwimming() ? NONE : key & 31;
+        int id = p.isSleeping() || p.isPassenger() || p.isFallFlying() || p.isSwimming() || fox(p) ? NONE : key & 31;
         Vec3 v = new Vec3(p.getX() - p.xo, p.getY() - p.yo, p.getZ() - p.zo);
         if (v.length() > 0.12) s.dir = v.normalize();
         float t = (now - s.start) / 1000f;
@@ -489,7 +497,7 @@ public final class MoveAnim {
             d = d.lengthSqr() < 0.01 ? Vec3.directionFromRotation(0, p.yBodyRot).scale(-1) : d.normalize();
             ps.mulPose(new Quaternionf().rotationAxis(s.spin * whole, new Vector3f((float) d.z, 0f, (float) -d.x)));
         }
-        if (s.roll != 0f) ps.mulPose(new Quaternionf().rotationY(s.roll));
+        if (s.roll != 0f) ps.mulPose(new Quaternionf().rotationY(s.roll * whole));
         ps.translate(0f, -CENTER, 0f);
     }
 
