@@ -404,6 +404,7 @@ public final class ClientMovement {
         // Ctrl + прыжок на лету: на земле это рывок, а здесь — только к кунаю под прицелом. Прыжок рядом с противником — отскок от него.
         if (jump && !wasJump && !p.input.shiftKeyDown && Minecraft.getInstance().options.keySprint.isDown()) airToKunai(p);
         else if (jump && !wasJump && !Rhythm.ready() && !spring(p)) wallKick(p);
+        wallTouch(p);
         grabHint = hints(p) ? grabSideHint(p) : -1;
         previewAim(p);
         planned = p.getDeltaMovement();
@@ -2717,13 +2718,41 @@ public final class ClientMovement {
      * касаясь стены боком, — летишь туда, куда смотришь (0,8 скорости прыжка по взгляду и 0,4 вверх). Скорость — как была тогда:
      * прибавка высоты 1,5 блока при BOOST_MIN и 3 при полных ногах (без нынешних JUMP_LEAST и ловкости); расход — порция ног, как у прыжка.
      * Сколько раз подряд — не ограничено, как раньше. Темп (Rhythm.ready) и отскок от противника идут первыми.
-     * Стойку, в которой он работает, автор ещё не выбрал: пока выключен (wallKickStance).
+     * Автор 26.12 (карточка): «Без стойки» — работает у всех и всегда, даже без чакры в ногах. Без чакры (меньше BOOST_MIN) — бесплатно и слабо,
+     * как ванильный прыжок: по взгляду FREE_KICK · 0,8, вверх не меньше FREE_KICK; от одной стены один раз, пока не коснулся земли или другой стены.
      */
-    static boolean WALL_KICK = false;
+    static boolean WALL_KICK = true;
+    static final double FREE_KICK = 0.42;
+    /** Стена последнего бесплатного отскока (нормаль и плоскость), null — можно от любой. */
+    private static String freeWall;
 
-    /** Единственное место условия стойки для старого отскока от стены. */
+    /** Единственное место условия стойки для старого отскока от стены: без стойки (выключатель WALL_KICK). */
     static boolean wallKickStance() {
         return WALL_KICK;
+    }
+
+    /** Какой стены касается боком: нормаль и плоскость одной строкой; null — ни одной. */
+    static String wallKey(LocalPlayer p) {
+        var box = p.getBoundingBox();
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            if (p.level().noCollision(p, box.move(d.getStepX() * 0.06, 0, d.getStepZ() * 0.06))) continue;
+            double plane = d.getAxis() == net.minecraft.core.Direction.Axis.X ? (d.getStepX() > 0 ? box.maxX : box.minX) : (d.getStepZ() > 0 ? box.maxZ : box.minZ);
+            return d.getName() + Math.round(plane * 16);
+        }
+        return null;
+    }
+
+    /** Каждый тик: земля или другая стена снова разрешают бесплатный отскок. */
+    private static void wallTouch(LocalPlayer p) {
+        if (freeWall == null) return;
+        if (p.onGround()) {
+            freeWall = null;
+            return;
+        }
+        if (p.horizontalCollision) {
+            String now = wallKey(p);
+            if (now != null && !now.equals(freeWall)) freeWall = null;
+        }
     }
 
     static double wallKickSpeed(float legs) {
@@ -2736,7 +2765,19 @@ public final class ClientMovement {
         if (!wallKickStance() || p.onGround() || !p.horizontalCollision || wallSide >= 0 || grabSide >= 0 || water || p.isInWater() || p.isInLava()
                 || p.isFallFlying() || p.onClimbable() || held() || ClientState.faint || ClientState.horror) return false;
         float legs = part();
-        if (legs < Limbs.BOOST_MIN) return false;
+        if (legs < Limbs.BOOST_MIN) { // без чакры: слабо, бесплатно, от этой стены один раз
+            String wall = wallKey(p);
+            if (wall == null || wall.equals(freeWall)) return false;
+            freeWall = wall;
+            Vec3 v = p.getLookAngle().scale(FREE_KICK * 0.8);
+            p.setDeltaMovement(v.x, Math.max(FREE_KICK, v.y), v.z);
+            p.resetFallDistance();
+            dashLeft = 0;
+            glide = false;
+            jumped = true;
+            PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.TOUCH, 0f)); // сервер: падение с нуля, как у касания стены
+            return true;
+        }
         double speed = wallKickSpeed(legs);
         p.setDeltaMovement(p.getLookAngle().scale(speed * 0.8).add(0, speed * 0.4, 0));
         p.resetFallDistance();
