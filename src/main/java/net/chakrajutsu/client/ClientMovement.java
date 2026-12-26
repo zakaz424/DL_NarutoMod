@@ -58,8 +58,8 @@ public final class ClientMovement {
     private static final int SLIP_MARK = 12, SLIP_COOLDOWN = 10;
     /** Зацеп за стену в воздухе: сторона стены (Direction 2D), −1 — нет; сколько тиков висит. Тело вертикально. */
     private static int grabSide = -1, grabTicks;
-    /** Без заряженной Обезьяны висит на Shift столько тиков (0,5 с), потом соскальзывает. */
-    static final int GRAB_SLIP = 10;
+    /** Без заряженной Обезьяны висит на Shift (стена, потолок) столько тиков (1,5 с, автор 26.12), потом соскальзывает. */
+    static final int GRAB_SLIP = 30;
     /** Зацеп за уступ (верхний край стены, сверху можно встать): верх стены; взбирание — откуда, куда, сколько тиков. */
     private static boolean ledge;
     private static double ledgeTop;

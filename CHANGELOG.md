@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased (draft, not built) / Черновик, не собрано
+
+### English
+
+- Hanging by the hands without the Monkey (Shift grab on a wall or under a ceiling) now lasts 1.5 seconds instead of half a second before you slip off. With a charged Monkey nothing changes.
+
+### Русский
+
+- Вис на руках без Обезьяны (зацеп на Shift за стену или под потолком) теперь держится полторы секунды вместо полсекунды, потом соскальзываешь. С заряженной Обезьяной всё как было.
+
+### Что проверить
+
+- Без Обезьяны: зацеп за стену и под потолком держится примерно 1,5 с; с Обезьяной висишь, пока есть заряд.
+
 ## 0.9.1.7-alpha — taijutsu you can read, kunai volley on held LMB, Itachi's throw, training target, chakra leaf, Great Fireball, new animations / Тайдзюцу, которое видно, пачка кунаев на удержание ЛКМ, бросок Итачи, мишень, листик чакры, огненный шар, новые анимации
 
 ### English
