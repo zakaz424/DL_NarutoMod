@@ -403,7 +403,7 @@ public final class HandAnimation {
     }
 
     /** Поворот корпуса на зацепе, градусы от стены (плюс — вправо). */
-    private static float shownTurn(AbstractClientPlayer p) {
+    static float shownTurn(AbstractClientPlayer p) {
         Turn t = TURNS.get(p.getId());
         return t == null ? 0f : t.shown;
     }
@@ -415,7 +415,7 @@ public final class HandAnimation {
     }
 
     /** Насколько висит на одной руке (0…1) при показанном повороте. */
-    private static float oneHanded(float shown) {
+    static float oneHanded(float shown) {
         return Math.max(0f, Math.min(1f, (Math.abs(shown) / GRAB_TURN - 0.5f) * 2f));
     }
 
@@ -438,6 +438,14 @@ public final class HandAnimation {
         float side = Math.signum(shown), one = oneHanded(shown);
         float lift = side == 0f ? 0f : one * net.chakrajutsu.chakra.HangPose.lift(gap(shown), side, shown, gripHeight(p, n, a, g));
         return new double[]{t.along, lift};
+    }
+
+    /** Высота хвата над ступнями в пикселях модели, когда держится обеими руками за стену side. */
+    static float grip(AbstractClientPlayer p, int side) {
+        double r = Math.toRadians(net.minecraft.core.Direction.from2DDataValue(side).toYRot());
+        net.minecraft.world.phys.Vec3 n = new net.minecraft.world.phys.Vec3(Math.round(-Math.sin(r)), 0, Math.round(Math.cos(r)));
+        net.minecraft.world.phys.Vec3 a = new net.minecraft.world.phys.Vec3(Math.round(-Math.cos(r)), 0, Math.round(-Math.sin(r)));
+        return gripHeight(p, n, a, 0f) / net.chakrajutsu.chakra.HangPose.PX;
     }
 
     /** Высота хвата над ступнями: на стене — по схеме; если стена там кончается (уступ), — за её верх. */

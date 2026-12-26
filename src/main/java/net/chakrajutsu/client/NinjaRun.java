@@ -57,8 +57,8 @@ public final class NinjaRun {
             s.turn += (Mth.clamp(rate, -6f, 6f) - s.turn) * Math.min(1f, dt * 8f);
             s.yaw = p.yBodyRot;
         }
-        // На стене корпус не наклоняется: тело лежит ровно по оси хитбокса. По воде бежит как по земле: высота не меняется.
-        s.gait.step(dt, speed, wall ? 0f : -speed * s.turn, wall ? 0f : 1f, wall || p.onGround() || Math.abs(p.getY() - p.yo) < 0.03);
+        // На стене наклон от скорости такой же, как на земле, только без завала в поворот. По воде бежит как по земле: высота не меняется.
+        s.gait.step(dt, speed, wall ? 0f : -speed * s.turn, 1f, wall || p.onGround() || Math.abs(p.getY() - p.yo) < 0.03);
         return s.own;
     }
 

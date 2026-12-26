@@ -140,6 +140,7 @@ public final class MoveAnim {
     static void reset() {
         STATES.clear();
         NinjaLeaps.reset();
+        NinjaHangs.reset();
         move = NONE;
     }
 
