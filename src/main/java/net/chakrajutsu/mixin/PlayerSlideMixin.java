@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  */
 @Mixin(Player.class)
 public abstract class PlayerSlideMixin {
-    private static final EntityDimensions CHAKRAJUTSU$SLIDE = EntityDimensions.scalable(0.6f, 0.6f).withEyeHeight(0.4f);
+    private static final EntityDimensions CHAKRAJUTSU$SLIDE = EntityDimensions.scalable(0.6f, 0.6f).withEyeHeight(net.chakrajutsu.jutsu.Mobility.SLIDE_EYE);
 
     @Inject(method = "getDefaultDimensions", at = @At("HEAD"), cancellable = true)
     private void chakrajutsu$slide(Pose pose, CallbackInfoReturnable<EntityDimensions> cir) {

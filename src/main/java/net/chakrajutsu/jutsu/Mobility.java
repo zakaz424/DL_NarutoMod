@@ -41,6 +41,8 @@ import net.chakrajutsu.network.HandPosePayload;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class Mobility {
+    /** Высота глаз в подкате (поза SLIDING, PlayerSlideMixin); до неё же опускается камера от первого лица в перекате (CameraRollEyeMixin). */
+    public static final float SLIDE_EYE = 0.4f;
     private static final ResourceLocation SPRINT_ID = net.chakrajutsu.chakra.WallState.RUN_ID;
     /** Радиус, в котором чувствуется чужая чакра; полные чакры глаза прибавляют к нему столько же раз. */
     public static final double SENSE_RADIUS = 32, EYES_RADIUS = 1;

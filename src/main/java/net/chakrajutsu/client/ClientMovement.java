@@ -107,6 +107,19 @@ public final class ClientMovement {
         return rollLeft > 0;
     }
 
+    /** Последние столько тиков переката глаза уже поднимаются обратно, чтобы встать вместе с телом. */
+    private static final int ROLL_EYE_UP = 3;
+
+    /**
+     * Перекат от первого лица (автор 26.12, для 0.9.1.8): камера опускается до высоты глаз подката (Mobility.SLIDE_EYE), чтобы было видно,
+     * что кувыркнулся. Только камера (CameraRollEyeMixin, тем же ванильным сглаживанием, что у смены позы): хитбокс, скорость и длительность
+     * переката прежние, камера не вращается. В подкате глаза и так внизу; оторвался от земли — глаза плавно поднимаются.
+     */
+    public static boolean rollEyesDown(net.minecraft.world.entity.Entity e) {
+        Minecraft mc = Minecraft.getInstance();
+        return e == mc.player && rollLeft > ROLL_EYE_UP && slideLeft == 0 && e.onGround() && mc.options.getCameraType().isFirstPerson();
+    }
+
     /** Лежит в подкате. */
     static boolean sliding() {
         return slideLeft > 0;

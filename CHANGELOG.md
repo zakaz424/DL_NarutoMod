@@ -5,14 +5,17 @@
 ### English
 
 - Hanging by the hands without the Monkey (Shift grab on a wall or under a ceiling) now lasts 1.5 seconds instead of half a second before you slip off. With a charged Monkey nothing changes.
+- Landing roll in first person: the camera drops to the slide's eye height and comes back up as you stand, so you can tell you rolled. The camera does not spin; hitbox, speed and length of the roll are unchanged.
 
 ### Русский
 
 - Вис на руках без Обезьяны (зацеп на Shift за стену или под потолком) теперь держится полторы секунды вместо полсекунды, потом соскальзываешь. С заряженной Обезьяной всё как было.
+- Кувырок при приземлении от первого лица: камера опускается до высоты подката и поднимается, когда встаёшь, — видно, что кувыркнулся. Камера не вращается; хитбокс, скорость и длина переката прежние.
 
 ### Что проверить
 
 - Без Обезьяны: зацеп за стену и под потолком держится примерно 1,5 с; с Обезьяной висишь, пока есть заряд.
+- Кувырок от первого лица: камера плавно вниз и обратно, без рывка при переходе в подкат, бег или прыжок; под низким потолком не заходит в блок; от третьего лица и на F6 как раньше.
 
 ## 0.9.1.7-alpha — taijutsu you can read, kunai volley on held LMB, Itachi's throw, training target, chakra leaf, Great Fireball, new animations / Тайдзюцу, которое видно, пачка кунаев на удержание ЛКМ, бросок Итачи, мишень, листик чакры, огненный шар, новые анимации
 
