@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased (draft, not built) / Черновик, не собрано
+## 0.9.1.6-alpha — shadow clone orders and formations, over-the-shoulder view on F6, kunai crosshair, shuriken stream, projectiles knock each other down, new animations / Приказы и построения теневых клонов, вид из-за плеча на F6, прицел куная, поток сюрикенов, снаряды сбивают друг друга, новые анимации
 
 ### English
 - Single seals: a press of LMB on a seal closes the wheel at once, at the press. The seal folds by itself and works for any click length, whether you still hold the wheel key or not; the wheel opens again only on a new press of its key. On cooldown, without chakra or on Monkey the wheel closes too, with a clear sign.
@@ -25,7 +25,7 @@
 - Over-the-shoulder view on its own key, F6 by default (it is no longer a step of F5); press again to return to the view you had. The aim there is a mark in the world where your eyes really look (block, creature or far away), so punches, building, throws, dashes and techniques go exactly into it; dimmed when a wall hides it from the camera. With a kunai the spread frame stands in the same point. Taijutsu keeps its crosshair.
 - Over-the-shoulder camera distance: a slider in the Screen settings, so the cloak tails stay out of the way.
 - Meditation ends only with movement keys (step, jump, crouch). Clicks, the mouse wheel, slots, R, H, the kunai look arrows and the body diagram no longer end it; a hit or a push still does.
-- Animator: dodges forward and sideways, back flip, dash down that turns feet-first just before the ground.
+- Animator: dodges forward and sideways, back flip, dash down that goes head-first at once and turns feet-first smoothly before touching the ground.
 - Projectile clash right at the thrower: a kunai thrown back while the enemy's is still in the air now knocks it down even when they meet a step in front of you (before, the enemy's kunai could hit first). A projectile you knocked down no longer hurts you, even if it drops onto you.
 - Shadow clone orders: hold H (the dispel-clones key) for an order wheel, a short press still dispels them. The wheel does not stop walking; the mouse picks the order, the mouse wheel picks who gets it (all clones or one - its silhouette in the centre, the clone marked with a ring only for you), release H to give it, RMB cancels. No shadow clones - a hint instead of the wheel. In meditation H dispels as before. Switch in the Screen settings.
 - Guard: clones stand in a ring all around you, leaving the line straight ahead free so your aim never lands on your own clone, the first ones step between you and whoever comes at you and intercept them, the ring tightens while you weave seals, and they do not chase far. Switch in the server config.
@@ -53,11 +53,25 @@
 - Вид из-за плеча на своей клавише, по умолчанию F6 (в круге F5 его больше нет); ещё раз — прежний вид. Прицел там — метка в мире, куда правда смотрят глаза (блок, существо или даль), поэтому удар, постройка, броски, рывки и техники идут точно в неё; если её закрывает стена от камеры — приглушена. С кунаем рамка разброса стоит в той же точке. У тайдзюцу прицел прежний.
 - Дальность камеры из-за плеча: ползунок в настройках «Экран», чтобы хвосты покрова не мешали.
 - Из медитации выводят только клавиши движения (шаг, прыжок, присесть). Клики, колесо мыши, слоты, R, H, стрелки вида куная и схема тела больше не выводят; удар и толчок — по-прежнему.
-- От аниматора: отскоки вперёд и вбок, сальто назад, рывок вниз с переворотом на ноги у самой земли.
+- От аниматора: отскоки вперёд и вбок, сальто назад, рывок вниз: сразу уходит головой вниз и плавно переворачивается на ноги до касания земли.
 - Сбивание у самого бросающего: кунай, брошенный навстречу, пока чужой ещё летит, теперь сбивает его, даже если встреча за шаг перед тобой (раньше чужой иногда успевал попасть первым). Сбитый тобой снаряд тебя уже не ранит, даже если упадёт на тебя.
 - Приказы теневым клонам: держишь H (клавиша рассеивания клонов) — колесо приказов, короткое нажатие по-прежнему рассеивает. Колесо не останавливает ходьбу; мышь выбирает приказ, колесо мыши — кому (всем или одному — его силуэт в центре, а сам клон отмечен кольцом, видно только тебе), отпустил H — приказ, ПКМ — отмена. Теневых клонов нет — подсказка вместо колеса. В медитации H рассеивает, как раньше. Выключатель в настройках «Экран».
 - Охрана: клоны стоят кольцом вокруг тебя со всех сторон, но прямо по взгляду никто не встаёт, чтобы прицел не упирался в своего клона; первые встают между тобой и тем, кто к тебе идёт, и перехватывают его; пока складываешь печати — кольцо теснее; далеко за врагом не уходят. Выключатель в конфиге сервера.
-- Окружение: клоны встают ровно вокруг цели, на которую ты смотрел при приказе (или которую ударил последней), оставляя просвет с твоей стороны, чтобы не закрывать тебе цель, и бьют по очереди с разных сторон; выбыл клон — круг перестраивается; цель пропала или ушла далеко — снова охрана. Выключатель в конфиге сервера.## 0.9.1.5-alpha — the hang on entering a world fixed; kunai looks Minato, Asuma's knife and senbon / Исправлено зависание при входе в мир; виды куная Минато, нож Асумы и сенбоны
+- Окружение: клоны встают ровно вокруг цели, на которую ты смотрел при приказе (или которую ударил последней), оставляя просвет с твоей стороны, чтобы не закрывать тебе цель, и бьют по очереди с разных сторон; выбыл клон — круг перестраивается; цель пропала или ушла далеко — снова охрана. Выключатель в конфиге сервера.
+
+### Что проверить
+- F6: вид из-за плеча и обратно; ползунок дальности камеры в «Экран»; метка прицела там, куда смотрят глаза.
+- Прицел куная (уголки): размер по разбросу, пачка кунаев, сведение (Shift) только по тем, по кому прошёл прицел.
+- Сюрикены потоком на ЛКМ; снаряды сбивают друг друга, сбитый тобой тебя не ранит.
+- H: короткое нажатие рассеивает клонов, удержание открывает колесо; Охрана и Окружение.
+- Гири: снять и выбросить из инвентаря.
+- Медитация: выходит только от движения.
+- Рывок вниз, отскоки, сальто, бег и перекаты.
+
+### Известные мелочи
+- На потолке в третьем лице камера заходит внутрь тела. Было ли так в 0.9.1.5, не проверено.
+- Анимации глазами другого игрока по сети не проверены.
+## 0.9.1.5-alpha — the hang on entering a world fixed; kunai looks Minato, Asuma's knife and senbon / Исправлено зависание при входе в мир; виды куная Минато, нож Асумы и сенбоны
 
 _0.9.1.4 could hang on entering a world, please update. / 0.9.1.4 могла зависнуть при входе в мир, обновитесь._
 
