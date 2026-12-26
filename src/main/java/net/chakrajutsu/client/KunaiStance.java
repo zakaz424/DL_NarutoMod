@@ -357,7 +357,7 @@ public final class KunaiStance {
     static boolean active(AbstractClientPlayer p) {
         if (HandAnimation.poseOf(p)[0] != 0 && !chargesKunai(p) || BodyPose.sit(p) > 0f || p.isSleeping() || p.isSwimming() || p.isFallFlying()) return false;
         State s = update(p);
-        return s.weight > 0.01f || s.kneel > 0.01f;
+        return (s.weight > 0.01f || s.kneel > 0.01f) && ItachiThrow.weight(p) <= 0f; // бросок Итачи ведёт тело сам
     }
 
     /** Насколько присел после веера. */
@@ -372,6 +372,7 @@ public final class KunaiStance {
 
     /** Предмет в этой руке рисует стойка, а не ваниль. */
     public static boolean holds(LivingEntity e, HumanoidArm arm) {
+        if (e instanceof AbstractClientPlayer p && ItachiThrow.weight(p) > 0f) return held(p, arm).getItem() instanceof KunaiItem;
         return e instanceof AbstractClientPlayer p && active(p) && STATES.get(p.getId()).side == arm;
     }
 
@@ -383,6 +384,7 @@ public final class KunaiStance {
     static void reset() {
         STATES.clear();
         FLIPS.clear();
+        ItachiThrow.reset();
         FLIPPED.clear();
     }
 
@@ -435,7 +437,7 @@ public final class KunaiStance {
 
     /** Заряжает кунай (стойка или печать руки на кунае) в воздухе — летит вниз головой, как Саске и Итачи. */
     private static boolean airCharge(AbstractClientPlayer p) {
-        if (net.chakrajutsu.chakra.WallState.stands(p) || p.isInWater() || p.isFallFlying() || p.isPassenger() || p.getAbilities().flying) return false;
+        if (net.chakrajutsu.chakra.WallState.stands(p) || p.isInWater() || p.isFallFlying() || p.isPassenger() || p.getAbilities().flying || ItachiThrow.spent(p)) return false;
         boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
         return (stance || HandAnimation.charges(p) && HandStrike.weapon(p).getItem() instanceof KunaiItem) && high(p);
     }
@@ -459,11 +461,18 @@ public final class KunaiStance {
         return f[0];
     }
 
+    /** Насколько он уже перевёрнут стойкой: отсюда продолжает бросок Итачи. */
+    static float upside(AbstractClientPlayer p) {
+        float[] f = FLIPS.get(p.getId());
+        return f == null ? 0f : ease(f[0]);
+    }
+
     /** Переворот вокруг оси взгляда тела: лицо остаётся к цели, голова внизу. Раньше позы тела (BodyPose) — снаружи её стопки. */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onFlipPre(RenderPlayerEvent.Pre event) {
         if (!(event.getEntity() instanceof AbstractClientPlayer p)) return;
         float k = ease(flip(p)), turn = spin(p);
+        if (ItachiThrow.weight(p) > 0f) return; // переворот уже в его позе
         if (k <= 0.001f && turn == 0f) return;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
@@ -605,12 +614,12 @@ public final class KunaiStance {
     }
 
     /** Кунай в кулаке: остриё смотрит по to, плоская сторона — примерно по flat; начало координат — середина рукояти. */
-    private static void blade(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, Vector3f to, Vector3f flat, float size) {
+    static void blade(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, Vector3f to, Vector3f flat, float size) {
         ps.mulPose(along(to, flat));
         ps.scale(size, size, size);
         float off = -GRIP / 16f / Mth.SQRT_OF_TWO;
         ps.translate(off, off, 0f);
-        ItemStack stack = STATES.get(p.getId()).stack;
+        ItemStack stack = update(p).stack;
         Minecraft.getInstance().getItemRenderer().renderStatic(p, stack, ItemDisplayContext.NONE, false, ps, buffers, p.level(), light, OverlayTexture.NO_OVERLAY, p.getId());
     }
 

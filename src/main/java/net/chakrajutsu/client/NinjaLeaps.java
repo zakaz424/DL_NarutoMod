@@ -20,7 +20,7 @@ import net.chakrajutsu.network.HandPosePayload;
 import org.joml.Quaternionf;
 
 /**
- * Ставит на модель позы NinjaLeap: прыжок на чакре, приземление, перекат, рывки, отскоки, сальто назад, рывок вниз и толчок от стены. Какое движение идёт и насколько оно видно, решает MoveAnim.
+ * Ставит на модель позы NinjaLeap: прыжок на чакре, приземление, перекат, рывки, отскоки, сальто назад, рывок вниз, толчок от стены и подкат. Какое движение идёт и насколько оно видно, решает MoveAnim.
  * От первого лица, в стойке с кунаем, в тайдзюцу и на портрете в инвентаре остаётся прежняя поза MoveAnim.
  */
 public final class NinjaLeaps {
@@ -50,6 +50,7 @@ public final class NinjaLeaps {
             case MoveAnim.FLIP -> NinjaLeap.FLIP;
             case MoveAnim.DIVE -> NinjaLeap.DIVE;
             case MoveAnim.KICK -> NinjaLeap.KICK;
+            case MoveAnim.SLIDE -> NinjaLeap.SLIDE;
             default -> move >= MoveAnim.PUSH && move <= MoveAnim.PUSH_LAST ? NinjaLeap.PUSH + move - MoveAnim.PUSH : 0;
         };
         boolean free = p instanceof AbstractClientPlayer && !KunaiStance.active((AbstractClientPlayer) p) && DuelAnim.weight(p) <= 0f;
@@ -122,7 +123,7 @@ public final class NinjaLeaps {
     }
 
     /** free — часть свободна; занятая рука едет с плечом, но не поворачивается. Сгиб переходит от того, что уже стоит (бег). */
-    private static void put(ModelPart part, float k, boolean free, BijuGait.Part to, float joint, float over, float wristAt) {
+    static void put(ModelPart part, float k, boolean free, BijuGait.Part to, float joint, float over, float wristAt) {
         part.setPos(Mth.lerp(k, part.x, to.at.x), Mth.lerp(k, part.y, to.at.y), Mth.lerp(k, part.z, to.at.z));
         if (!free) return;
         BijuPose.turn(part, k, new Quaternionf(to.turn));

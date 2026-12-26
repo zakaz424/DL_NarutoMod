@@ -17,6 +17,8 @@ class NinjaLeap {
     static final int HOP = 10, FLIP = 11, DIVE = 12;
     /** Толчок ногами от стены. */
     static final int KICK = 13;
+    /** Подкат: лёг на бедро, одна нога вытянута вперёд, рука скользит по земле позади. */
+    static final int SLIDE = 14;
 
     final BijuGait.Part body = new BijuGait.Part(), head = new BijuGait.Part();
     final BijuGait.Part[] arms = {new BijuGait.Part(), new BijuGait.Part()}, legs = {new BijuGait.Part(), new BijuGait.Part()};
@@ -28,6 +30,17 @@ class NinjaLeap {
     /** Пружина: частота, затухание, отклик — для таза, его наклона, корпуса, рук. Ступни без пружин. */
     private static final float[][] SPRING = {{7f, .7f, 1f}, {6.5f, .7f, 1f}, {5f, .55f, .8f}, {6f, .55f, .9f}, {6f, .55f, .9f}};
     private static final float[] SPRING_WRIST = {4.5f, .42f, 0f}, SPRING_HEAD = {4f, .48f, .3f};
+    /** Подкат: сел на согнутую ногу, лёг на бедро, качнулся вперёд и встал. */
+    private static final float[] SIT = {-.5f, 6.4f, -2.5f, -.15f, .2f, .05f, .05f, .2f, .04f, 8.5f, 13, 4, -9.1f, 7.4f, -7.2f, 2.6f, 1.2f, 7, -3, 0, 0, 0, 0, .22f, 0, .8f, .2f, -.6f};
+    private static final float[] GROUND = {-.6f, 2.5f, -3, -1.34f, .28f, .05f, -1.36f, .34f, .04f, 7.5f, 5.5f, -3.5f, -11.3f, .9f, -19.7f, 2.6f, .5f, 8.6f, -3.6f, .2f, 2.2f, 0, 0, -.42f, 0, .8f, .3f, -.3f};
+    private static final float[] RISING = {-.3f, 6.8f, -2.5f, .35f, .1f, 0, .6f, .1f, 0, 8, 8, 1, -8, 8, -6, 2.4f, 3.5f, 4.5f, -2.3f, 0, -1.5f, 0, 0, -.1f, 0, .6f, .5f, -.3f};
+    /** Прыжок из подката: собрался, вытолкнулся со взмахом руки, летит широко, тянется к земле. */
+    private static final float[] CROUCH = {-.3f, 5.4f, -2.2f, .75f, .1f, 0, 1.05f, .08f, 0, 8, 8, -9, -8.5f, 8, -9, 3, .4f, 3, -2.8f, 0, -1, 0, 0, -.4f, 0, .6f, .5f, -.3f};
+    private static final float[] BURST = {0, 12.8f, 1, .2f, 0, 0, .12f, 0, 0, 8, 29, 6, -8.5f, 14, -6, 2.2f, 8.6f, 5.5f, -2, -.5f, -5.5f, 0, 0, -.35f, 0, .7f, .1f, -.5f};
+    private static final float[] VAULT = {0, 12, 0, .5f, 0, -.02f, .56f, 0, -.02f, 12.5f, 18.5f, -4, -12.5f, 17.5f, -5, 2.3f, 6.5f, 5, -2.2f, 4.5f, -9.5f, 0, 0, 0, 0, .3f, -.6f, -.6f};
+    private static final float[] DROP = {0, 12, 0, .3f, .05f, 0, .4f, -.05f, 0, 12, 23.5f, -2.5f, -11.5f, 23, -3.5f, 2.4f, .8f, 6, -2.4f, 5, -6, 0, 0, .28f, 0, .6f, -.7f, -.2f};
+    /** Куда смотрит голова в подкате: вбок и чуть набок (радианы). */
+    private static final float ASLANT = -.62f, COCKED = .12f;
     static final float STEP = 1f / 120f, PI2 = (float) (Math.PI * 2);
 
     /** Толчок одной ногой, колено вверх. */
@@ -100,11 +113,13 @@ class NinjaLeap {
     /** На сколько довернуть голову (радианы, влево), чтобы шея не скрутилась, когда тело летит вбок. */
     float neck;
     float tilt = 1f, over;
+    /** Насколько лежит в подкате (0…1), сколько секунд встаёт после него. */
+    private float lying, rising;
     private float twist, face, tumble, spin, ground, lift, held, plant, last, falls, near, turning;
     private final Vector3f center = new Vector3f(), leaving = new Vector3f();
     private int kind;
     boolean fresh = true;
-    private boolean leftLeads, aside, feetFirst, backward;
+    private boolean sprung, leftLeads, aside, feetFirst, backward;
 
     void reset() {
         fresh = true;
@@ -112,11 +127,11 @@ class NinjaLeap {
 
     /** Тело игрока повернулось (радианы, вправо): поза в мире остаётся на месте, пока сама не довернётся. */
     void follow(float turn) {
-        if (this.kind == ROLL || flies()) twist += turn;
+        if (this.kind == ROLL || this.kind == SLIDE || flies()) twist += turn;
     }
 
     private boolean flies() {
-        return kind >= DASH && kind != HOP && kind != FLIP;
+        return kind >= DASH && kind != HOP && kind != FLIP && kind != SLIDE;
     }
 
     /** Рывок и толчок: тело поворачивается туда, куда летит, и летит грудью вперёд, а не заваливается набок. */
@@ -138,6 +153,7 @@ class NinjaLeap {
     void step(float dt, int kind, float t, float rise, float fast, float steep, float ahead, float side, float near, boolean other) {
         this.near = near;
         if (kind != 0 && (kind != this.kind || t < last)) {
+            sprung = kind == AIR && !fresh && this.kind == SLIDE;
             this.kind = kind;
             tumble = wrap(tumble);
             spin = wrap(spin);
@@ -151,9 +167,10 @@ class NinjaLeap {
         if (kind != 0) last = t;
         dt = Math.min(dt, .1f);
         boolean faces = faces();
-        float turned = this.kind == ROLL || this.kind == DIVE && backward || lies() ? side : !faces ? 0f : backward ? wrap(side - PI2 / 2f) : side, straight = this.kind == AIR || this.kind == HOP && !aside ? ahead : 1f, whole = this.kind == ROLL || faces ? 1f : 0f;
+        float turned = this.kind == ROLL || this.kind == SLIDE || this.kind == DIVE && backward || lies() ? side : !faces ? 0f : backward ? wrap(side - PI2 / 2f) : side, straight = this.kind == AIR || this.kind == HOP && !aside ? ahead : 1f, whole = this.kind == ROLL || this.kind == SLIDE || faces ? 1f : 0f;
         // Закончилось движение — поза замирает, только начатый оборот докручивается.
-        if (kind != 0 || this.kind == ROLL) aim(t, rise, fast, steep, ahead, side, other);
+        rising = kind == 0 && this.kind == SLIDE ? rising + dt : 0f;
+        if (kind != 0 || this.kind == ROLL || this.kind == SLIDE) aim(t, rise, fast, steep, ahead, side, other);
         if (fresh) {
             System.arraycopy(goal, 0, x, 0, SIZE);
             System.arraycopy(goal, 0, y, 0, SIZE);
@@ -161,12 +178,13 @@ class NinjaLeap {
             tilt = straight;
             twist = turned;
             face = whole;
-            tumble = spin = ground = held = lift = 0f;
+            tumble = spin = ground = held = lift = lying = 0f;
             if (this.kind == ROLL) y[TIP] = .3f;
         }
         int n = Math.max(1, (int) Math.ceil(dt / STEP));
         float h = dt / n;
         for (int i = 0; i < n && h > 0f; i++) spring(h);
+        lying = clamp(lying + (this.kind == SLIDE && rising <= 0f ? dt / .12f : -dt / .1f), 0f, 1f);
         tilt += (straight - tilt) * (1f - (float) Math.exp(-dt * 10f));
         // С бока на бок разворачивается через грудь, а не через спину.
         float left = faces ? turned - wrap(twist) : wrap(turned - twist);
@@ -231,6 +249,8 @@ class NinjaLeap {
             spin = -way * 3f * PI2 * (k < .6f ? k / .8f : 1f - .25f * left * left);
             tuck = part(u, 0f, DRILL_AT) * (1f - part(u, .61f, .72f));
         } else spin = wrap(spin) * calm;
+        // Лежит в подкате: голова откинута и повёрнута вбок, а не за взглядом.
+        tuck = Math.max(tuck, lying);
         // Летит лёжа: шея выгнута не до конца, голова чуть клонится вместе с телом.
         if (kind >= PUSH && kind <= PUSH_LAST && (!backward || lies())) tuck = Math.max(tuck, .5f * part(u, 0f, .06f) * (1f - falls));
     }
@@ -238,6 +258,8 @@ class NinjaLeap {
     /** Сдвигает готовые части: в сальто и перекате центр тела идёт ровно, в перекате тело лежит на земле нижней точкой. */
     private void settle(float dt, float t, boolean set) {
         boolean flips = set || kind == PUSH + 2 && !backward && t > TUCKED && t < TUCKED + .5f, rolls = kind == ROLL && t < DONE;
+        // В подкате лежит на земле нижней точкой, а не в ней.
+        if (lying > 0f) shift(new Vector3f(0f, Math.max(0f, -low()) * lying, 0f));
         Vector3f now = middle();
         if (!flips && !rolls && held <= 0f) {
             center.set(now);
@@ -256,11 +278,15 @@ class NinjaLeap {
             lift = ground <= dt / .07f ? need : lift + (need - lift) * (1f - (float) Math.exp(-dt * (need > lift ? 70f : 38f)));
             shift.y = lerp(shift.y * (1f - ground), lift, ground);
         }
-        move(body, shift);
-        move(head, shift);
+        shift(shift);
+    }
+
+    void shift(Vector3f by) {
+        move(body, by);
+        move(head, by);
         for (int i = 0; i < 2; i++) {
-            move(arms[i], shift);
-            move(legs[i], shift);
+            move(arms[i], by);
+            move(legs[i], by);
         }
     }
 
@@ -269,7 +295,7 @@ class NinjaLeap {
     }
 
     /** Центр тела: середины кусков, вес — их поверхность. */
-    private Vector3f middle() {
+    Vector3f middle() {
         Vector3f sum = new Vector3f();
         float all = add(sum, head, 0f, -4f, 0f, 384f) + add(sum, body, 0f, 3.5f, 99f, 200f) + add(sum, body, 0f, 9.5f, BijuGait.WAIST, 152f);
         for (int i = 0; i < 2; i++) {
@@ -299,7 +325,20 @@ class NinjaLeap {
             }
             goal[TIP] = 0f;
         } else switch (kind) {
+            case SLIDE -> {
+                mix(SIT, GROUND, part(t, .05f, .17f));
+                then(RISING, rising, 0f, .1f);
+                other = false;
+            }
             case AIR -> {
+                if (sprung) {
+                    mix(CROUCH, BURST, part(t, 0f, .06f));
+                    then(VAULT, t, .18f, .4f);
+                    then(DROP, part(t, .4f, .55f) * part(-rise, 60f, 170f), 0f, 1f);
+                    goal[TIP] = -.12f * part(t, 0f, .1f) * (1f - part(t, .3f, .7f));
+                    other = false;
+                    break;
+                }
                 air(rise, 1f - part(t, .12f, .3f));
                 goal[HIP + 1] -= 3f * (1f - part(t, .02f, .09f)); // отталкивается с согнутой ноги
             }
@@ -476,7 +515,7 @@ class NinjaLeap {
         body.bend = y[PEL] - y[TORSO];
         body.wrist = head.bend = head.wrist = 0f;
         Vector3f neck = tq.transform(new Vector3f(0f, 7f, 0f)).add(waist);
-        BijuGait.put(head, all, new Vector3f(neck), new Quaternionf().rotationX(y[HEAD]));
+        BijuGait.put(head, all, new Vector3f(neck), BijuGait.euler(y[HEAD], ASLANT * lying, COCKED * lying));
         BijuGait.put(body, all, neck, new Quaternionf(tq));
         for (int i = 0; i < 2; i++) {
             boolean left = i == BijuGait.LEFT;
@@ -487,20 +526,14 @@ class NinjaLeap {
             to.lerp(new Vector3f(goal[hand], goal[hand + 1], goal[hand + 2]), Math.max(flat, pin[i]));
             Vector3f shoulder = tq.transform(new Vector3f(5f * s, 5f, 0f)).add(waist), thigh = hips.transform(new Vector3f(1.9f * s, 0f, 0f)).add(hip);
             BijuGait.limb(arms[i], all, shoulder, to, new Vector3f(y[ELBOW] * s, y[ELBOW + 1], y[ELBOW + 2]), true, y[left ? WL : WR], flat);
-            BijuGait.limb(legs[i], all, thigh, vec(left ? FL : FR), new Vector3f(.3f * s, 0f, 1f), false, 0f, 0f);
+            BijuGait.limb(legs[i], all, thigh, vec(left ? FL : FR), new Vector3f(.3f * s, lying, lerp(1f, .3f, lying)), false, 0f, 0f);
         }
         // Крутится вокруг середины роста, а не вокруг пояса.
-        Vector3f high = new Vector3f(0f, 4f, 0f).sub(all.transform(new Vector3f(0f, 4f, 0f)));
-        move(body, high);
-        move(head, high);
-        for (int i = 0; i < 2; i++) {
-            move(arms[i], high);
-            move(legs[i], high);
-        }
+        shift(new Vector3f(0f, 4f, 0f).sub(all.transform(new Vector3f(0f, 4f, 0f))));
     }
 
     /** Самая нижняя точка тела. */
-    private float low() {
+    float low() {
         float low = Math.min(lowest(body, -4f, 4f, 0f, 12f, 2f, BijuGait.WAIST), lowest(head, -4f, 4f, -8f, 0f, 4f, 99f));
         low = Math.min(low, Math.min(lowest(arms[0], -3f, 1f, -2f, 10f, 2f, BijuGait.ELBOW), lowest(arms[1], -1f, 3f, -2f, 10f, 2f, BijuGait.ELBOW)));
         for (BijuGait.Part leg : legs) low = Math.min(low, lowest(leg, -2f, 2f, 0f, 12f, 2f, BijuGait.KNEE));
