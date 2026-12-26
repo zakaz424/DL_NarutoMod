@@ -170,6 +170,7 @@
   "config.chakrajutsu.genome_count": "Active genomes of a new character",
   "hud.chakrajutsu.stance": "Stance",
   "hud.chakrajutsu.stance_now": "Now:",
+  "hud.chakrajutsu.nature.closed": "Closed. A chakra paper will show your own element",
   "hud.chakrajutsu.nature": "Nature",
   "nature.chakrajutsu.none": "Plain chakra",
   "nature.chakrajutsu.fire": "Fire",

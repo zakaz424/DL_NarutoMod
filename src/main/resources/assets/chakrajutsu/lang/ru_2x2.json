@@ -185,6 +185,7 @@
   "command.chakrajutsu.kunaiwaves.random": "Бросок в прыжке: волны в случайном порядке",
   "block.chakrajutsu.training_target": "Тренировочная мишень",
   "entity.chakrajutsu.target_mark": "Чакра мишени",
+  "hud.chakrajutsu.nature.closed": "Закрыта. Свою стихию покажет листик чакры",
   "item.chakrajutsu.chakra_paper": "Листик чакры",
   "item.chakrajutsu.chakra_paper.hint": "Держи ПКМ и влей чакру: лист покажет твою стихию. Нужен контроль Чунина",
   "item.chakrajutsu.chakra_paper.tremble": "Лист лишь дрожит: контроля чакры пока мало",

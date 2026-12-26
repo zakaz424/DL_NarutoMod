@@ -170,6 +170,7 @@
   "config.chakrajutsu.genome_count": "Активных геномов у нового персонажа",
   "hud.chakrajutsu.stance": "Стойка",
   "hud.chakrajutsu.stance_now": "Сейчас:",
+  "hud.chakrajutsu.nature.closed": "Закрыта. Свою стихию покажет листик чакры",
   "hud.chakrajutsu.nature": "Стихия",
   "nature.chakrajutsu.none": "Обычная чакра",
   "nature.chakrajutsu.fire": "Огонь",

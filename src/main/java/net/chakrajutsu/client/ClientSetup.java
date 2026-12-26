@@ -113,17 +113,35 @@ public final class ClientSetup {
         ModKeys.load();
     }
 
-    /** Листик чакры в руке дрожит, пока в него вливают чакру, и сильнее к концу. */
+    /**
+     * Листик чакры в руке дрожит, пока в него вливают чакру, и сильнее к концу. Отозвался — пару секунд своё движение стихии вместо частиц:
+     * огонь — съёживается и чуть поднимается, ветер — дёргается в стороны, молния — мелко бьётся, земля — оседает вниз, вода — обвисает.
+     */
     @SubscribeEvent
     public static void onClientExtensions(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
         event.registerItem(new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
             @Override
             public boolean applyForgeHandTransform(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.player.LocalPlayer player, net.minecraft.world.entity.HumanoidArm arm,
                     net.minecraft.world.item.ItemStack stack, float partial, float equip, float swing) {
+                float t = (player.tickCount + partial) * 2.3f;
                 if (player.isUsingItem() && player.getUseItem() == stack) {
-                    float held = Math.min(1f, (player.getTicksUsingItem() + partial) / net.chakrajutsu.item.ChakraPaperItem.USE_TICKS), t = (player.tickCount + partial) * 2.3f;
+                    float held = Math.min(1f, (player.getTicksUsingItem() + partial) / net.chakrajutsu.item.ChakraPaperItem.USE_TICKS);
                     float k = 0.004f + 0.012f * held;
                     pose.translate(Math.sin(t * 3.1) * k, Math.sin(t * 4.7) * k, 0);
+                    return false;
+                }
+                Long until = stack.get(net.chakrajutsu.item.KunaiLook.PAPER_UNTIL.get());
+                net.chakrajutsu.chakra.Nature n = net.chakrajutsu.item.ChakraPaperItem.shown(stack);
+                if (until == null || n == net.chakrajutsu.chakra.Nature.NONE || player.level() == null) return false;
+                float left = net.minecraft.util.Mth.clamp((until - player.level().getGameTime() - partial) / net.chakrajutsu.item.ChakraPaperItem.SHOW_TICKS, 0f, 1f), age = 1f - left;
+                float in = Math.min(1f, age * 6f); // отклик — сразу, за первые тики
+                switch (n) {
+                    case FIRE -> { float s = 1f - 0.25f * in; pose.translate(0, 0.05f * in, 0); pose.scale(s, s, s); }
+                    case WIND -> pose.translate(Math.signum(Math.sin(t * 1.7)) * 0.03f * in * left, 0, 0);
+                    case LIGHTNING -> { float k = 0.02f * left; pose.translate(Math.sin(t * 9.1) * k, Math.sin(t * 7.3) * k, 0); }
+                    case EARTH -> pose.translate(0, -0.08f * in, 0);
+                    case WATER -> pose.mulPose(com.mojang.math.Axis.XP.rotationDegrees(18f * in));
+                    default -> { }
                 }
                 return false;
             }
@@ -143,7 +161,7 @@ public final class ClientSetup {
             }
             // Листик чакры: клочки после отклика — картинка стихии (models/item/chakra_paper.json, overrides; 1 огонь … 5 вода).
             net.minecraft.client.renderer.item.ItemProperties.register(net.chakrajutsu.item.ModItems.CHAKRA_PAPER.get(), net.chakrajutsu.ChakraJutsuMod.id("nature"),
-                    (stack, level, entity, seed) -> stack.getOrDefault(net.chakrajutsu.item.KunaiLook.PAPER_NATURE.get(), 0));
+                    (stack, level, entity, seed) -> net.chakrajutsu.item.ChakraPaperItem.shown(stack).ordinal());
         });
     }
 

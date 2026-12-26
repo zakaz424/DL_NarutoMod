@@ -141,6 +141,9 @@ public final class NatureWheel {
             HudStyle.label(g, mc.font, n.displayName(), x, y, n == hovered ? HudStyle.TEXT_GOLD : HudStyle.TEXT, appear * (free ? 1f : 0.45f), now - openedAt);
         }
         HudStyle.label(g, mc.font, Component.translatable("hud.chakrajutsu.nature"), cx, cy - RADIUS - MARK - 22f, HudStyle.TEXT_CHAKRA, appear, now - openedAt);
+        // Тянулся к закрытой: подсказка, как свою стихию узнать (листик чакры, 0.9.1.7).
+        if (refused != Nature.NONE && now - refusedAt < 2500)
+            HudStyle.label(g, mc.font, Component.translatable("hud.chakrajutsu.nature.closed"), cx, cy + RADIUS + MARK + 22f, HudStyle.TEXT, appear, now - refusedAt);
         g.flush();
     }
 
