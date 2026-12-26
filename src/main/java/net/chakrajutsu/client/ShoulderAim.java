@@ -74,7 +74,6 @@ public final class ShoulderAim {
         if (!event.getName().equals(VanillaGuiLayers.CROSSHAIR)) return;
         if (!active()) { screenX = screenY = Float.NaN; shownFar = Double.NaN; return; }
         event.setCanceled(true);
-        if (KunaiSight.active()) return; // рамку куная в этой точке рисует KunaiSight
         render(event.getGuiGraphics(), event.getPartialTick());
     }
 
@@ -89,7 +88,6 @@ public final class ShoulderAim {
         Vec3 toward = at.subtract(cam);
         double len = toward.length();
         hidden = len > 0.5 && p.level().clip(new ClipContext(cam, cam.add(toward.scale((len - 0.3) / len)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, p)).getType() != HitResult.Type.MISS;
-        if (KunaiSight.active()) return; // с кунаем рисует свой прицел-рамку в этой же точке
         draw(g, screenX, screenY, hidden ? 0.4f : 1f);
         KunaiSight.indicator(g, mc, p, screenX, screenY);
         g.flush();
