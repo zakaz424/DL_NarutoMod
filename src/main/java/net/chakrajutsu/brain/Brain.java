@@ -15,6 +15,10 @@ import net.minecraft.world.phys.Vec3;
  * <p>
  * Охрана (0.9.1.6, автор подтвердил формации): держатся кольцом вокруг ведущего, со всех сторон; кто идёт на ведущего — между ним и угрозой
  * встают первые, подошёл близко — перехват; ведущий складывает печати — кольцо теснее; далеко за врагом не уходят.
+ * <p>
+ * Окружение: цель (focus) — кого ведущий выбрал взглядом при приказе или последним ударил. Встают ровно по кругу, круг медленно ходит;
+ * бьёт один (по очереди, каждые STRIKE_TICKS — следующий), остальные держат круг. Выбыл клон — круг перестроился (место по номеру среди
+ * окружающих). Цель погибла или ушла дальше SURROUND_LEASH от ведущего — снова охрана.
  */
 public class Brain {
     /** Дальше этого от ведущего врагов не ищет и к нему возвращается. */
@@ -27,6 +31,11 @@ public class Brain {
     public static final int SCREEN = 3;
 
     private LivingEntity target;
+    /** Цель окружения. */
+    private LivingEntity focus;
+    /** Окружение: дальше этого от ведущего цель — бросить; радиус круга; сколько тиков бьёт один, пока не сменит следующий; поворот круга за тик. */
+    public static final double SURROUND_LEASH = 24, SURROUND_R = 2.6, SURROUND_TURN = 1.2;
+    public static final int STRIKE_TICKS = 24;
     /** Кто последним бил само тело. */
     private LivingEntity hurtBy;
 
@@ -35,6 +44,14 @@ public class Brain {
 
     public LivingEntity target() {
         return target;
+    }
+
+    public LivingEntity focus() {
+        return focus;
+    }
+
+    public void focus(LivingEntity e) {
+        focus = e;
     }
 
     public void hurtBy(LivingEntity e) {
@@ -52,6 +69,11 @@ public class Brain {
 
     protected void think(Body b) {
         LivingEntity self = b.self(), leader = b.leader();
+        if (b.order() == Order.SURROUND) {
+            if (surround(b, self, leader)) return;
+            focus = null;
+            b.reorder(Order.GUARD);
+        }
         boolean guard = b.order() == Order.GUARD && net.chakrajutsu.chakra.ServerConfig.cloneGuard();
         target = choose(b, self, leader, guard);
         if (target != null) {
@@ -65,6 +87,30 @@ public class Brain {
         }
         Vec3 place = guard ? guardPlace(b, leader) : Formation.RING.place(leader, b.slot(), b.slots());
         go(b, self, leader, place);
+    }
+
+    /** Окружение; false — окружать некого (цель пропала или ушла), пора назад в охрану. */
+    boolean surround(Body b, LivingEntity self, LivingEntity leader) {
+        if (!net.chakrajutsu.chakra.ServerConfig.cloneSurround() || leader == null || focus == null || !focus.isAlive() || focus.isRemoved()
+                || focus.level() != self.level() || focus.distanceToSqr(leader) > SURROUND_LEASH * SURROUND_LEASH) return false;
+        if (fits(b, hurtBy, self) && hurtBy != focus) { // бьёт кто-то другой — ответить
+            target = hurtBy;
+            b.lookAt(hurtBy);
+            b.attack(hurtBy);
+            return true;
+        }
+        hurtBy = null;
+        target = focus;
+        int slot = b.slot(), slots = b.slots();
+        long now = self.level().getGameTime();
+        b.lookAt(focus);
+        if (slots == 1 || (now / STRIKE_TICKS) % slots == slot) { // его очередь
+            b.attack(focus);
+            return true;
+        }
+        Vec3 place = Formation.circle(focus, slot, slots, SURROUND_R + 0.15 * slots + focus.getBbWidth() / 2, now * SURROUND_TURN);
+        go(b, self, leader, place);
+        return true;
     }
 
     void go(Body b, LivingEntity self, LivingEntity leader, Vec3 place) {

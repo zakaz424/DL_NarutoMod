@@ -193,6 +193,8 @@ public class CloneEntity extends PathfinderMob {
 
         @Override public net.chakrajutsu.brain.Order order() { return order; }
 
+        @Override public void reorder(net.chakrajutsu.brain.Order o) { CloneEntity.this.order(o); }
+
         @Override public boolean jutsuAllowed() { return jutsuAllowed; }
 
         /** Куда последний раз прокладывали путь и когда: место сдвинулось мало и путь ещё идёт — не пересчитывать каждый тик. */

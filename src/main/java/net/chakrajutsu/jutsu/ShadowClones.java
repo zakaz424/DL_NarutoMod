@@ -108,6 +108,12 @@ public final class ShadowClones {
         c.order(o);
     }
 
+    /** Окружить цель: клону приказ «Окружение» и цель. */
+    public static void surround(CloneEntity c, net.minecraft.world.entity.LivingEntity target) {
+        c.order(Order.SURROUND);
+        c.brain().focus(target);
+    }
+
     /** Приказ и флаг техник для клонов, которые появятся. */
     public static void spawnWith(ServerPlayer p, Order o, boolean jutsu) {
         SPAWN_ORDER.put(p.getUUID(), o);

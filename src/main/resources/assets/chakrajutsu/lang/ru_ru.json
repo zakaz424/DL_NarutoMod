@@ -3,6 +3,8 @@
   "config.chakrajutsu.shoulder_dist": "Дальность камеры из-за плеча: %s",
   "config.chakrajutsu.shoulder_cam.tooltip": "Клавиша вида (по умолчанию F6) ставит камеру за плечо; ещё раз — прежний вид. Прицел — метка в мире там, куда смотрят глаза.",
   "key.chakrajutsu.shoulder_view": "Вид из-за плеча",
+  "config.chakrajutsu.clone_surround": "Клоны: окружение",
+  "config.chakrajutsu.clone_surround.tooltip": "В колесе приказов можно послать теневых клонов окружить цель: встают ровно вокруг неё и бьют по очереди с разных сторон.",
   "config.chakrajutsu.clone_guard": "Клоны: охрана со всех сторон",
   "config.chakrajutsu.clone_guard.tooltip": "Теневые клоны на «Охране» стоят вокруг тебя со всех сторон, встают между тобой и тем, кто к тебе идёт, и держатся ближе, пока ты складываешь печати. Выключено — старое полукольцо за спиной.",
   "config.chakrajutsu.projectile_clash": "Снаряды сбивают друг друга",
