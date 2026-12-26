@@ -123,27 +123,30 @@ public final class FireFx {
         for (Map.Entry<Integer, Live> entry : LIVE.entrySet()) {
             Live l = entry.getValue();
             LivingEntity e = mc.level.getEntity(entry.getKey()) instanceof LivingEntity x ? x : null;
+            boolean near = e != null && e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
             if (first) {
-                place(l, e, time, partial);
+                place(l, e, time, partial, near ? cam : null);
                 // Та же развилка, что у чакры на теле (LateAura): обычно рисуем после облаков, а за водой и стеклом — до них.
                 l.early = l.at != null && (Minecraft.useShaderTransparency() || LateAura.behindTranslucent(l.at));
             }
             if (l.at == null || l.r < .05 || l.early != first) continue;
             double size = l.r * 2.2 + 1;
             if (cam.distanceToSqr(l.at) > SEEN * SEEN || !event.getFrustum().isVisible(new AABB(l.mouth, l.at).inflate(size))) continue;
-            boolean near = e != null && e == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson();
             draw(first ? mc.renderBuffers().bufferSource().getBuffer(ShieldAura.AURA) : BUFFERS.getBuffer(ShieldAura.AURA), l, camera, cam,
                     l.end < 0 ? -1 : Mth.clamp((time - l.end) / FADE, 0, 1), near, ShieldAura.clock(entry.getKey()));
         }
         if (!first) BUFFERS.endBatch();
     }
 
-    /** Рот, середина и радиус шара сейчас: те же формулы, что у сервера, только плавно между тиками. */
-    private static void place(Live l, LivingEntity e, double time, float partial) {
+    /**
+     * Рот, середина и радиус шара сейчас: те же формулы, что у сервера, только плавно между тиками. eye — свои глаза от первого лица, иначе null:
+     * рот ниже глаз, и вблизи потоки шли бы на экране снизу вверх. Поэтому свой огонь выходит прямо из-под прицела и расходится во все стороны поровну.
+     */
+    private static void place(Live l, LivingEntity e, double time, float partial, Vec3 eye) {
         if (l.end >= 0 || e == null) return;
         double age = Math.max(0, time - l.born), progress = Math.min(1, age / l.duration);
         Vec3 look = e.getViewVector(partial);
-        l.mouth = FireBreath.mouth(e.getEyePosition(partial), look);
+        l.mouth = eye != null ? eye.add(look.scale(0.4)) : FireBreath.mouth(e.getEyePosition(partial), look);
         double r = FireBreath.radius(l.radius, progress);
         l.at = l.mouth.add(look.scale(FireBreath.distance(r, l.reach, progress)));
         l.r = r * Math.min(1, age * .3);
