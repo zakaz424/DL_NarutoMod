@@ -1,0 +1,370 @@
+package net.chakrajutsu.client;
+
+import static net.chakrajutsu.client.ChakraPixels.TAU;
+import static net.chakrajutsu.client.ChakraPixels.argb;
+import static net.chakrajutsu.client.ChakraPixels.clamp;
+import static net.chakrajutsu.client.ChakraPixels.floor;
+import static net.chakrajutsu.client.ChakraPixels.hash;
+import static net.chakrajutsu.client.ChakraPixels.lerp;
+import static net.chakrajutsu.client.JutsuSheet.noise;
+import static net.chakrajutsu.client.JutsuSheet.square;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
+/**
+ * Великий огненный шар из пикселей, в том же духе, что Расенган (JutsuShapes): сетка лицом к камере, раскалённая середина, вихри внутри, языки по краю.
+ * Камера в начале координат, все размеры в блоках. Классов игры здесь нет: рисунок можно снять без запуска.
+ */
+final class FireShapes {
+    /** Жар ступенями: от белого к тёмно-красному; порог, цвет, непрозрачность. */
+    private static final double[] STEP = {.9, .72, .53, .36, .2, .08};
+    private static final int[] HEAT = {0xFFFBE0, 0xFFE884, 0xFFBE38, 0xFF861E, 0xE64A10, 0xA81E08};
+    private static final double[] SOLID = {1, 1, .97, .94, .88, .66};
+    private static final float PX = 1 / 16f;
+    /** Сколько импульсов в секунду уходит ото рта вперёд. */
+    private static final double PULSE = 2.2;
+
+    private FireShapes() {}
+
+    private static final JutsuSheet SHEET = new JutsuSheet(STEP, HEAT, SOLID);
+
+    // ------------------------------------------------------------------ шар
+
+    private static final Vector3f EAST = new Vector3f(1, 0, 0), SOUTH = new Vector3f(0, 0, 1);
+
+    /** Высота пола в точке мира или NaN, если пола рядом нет. */
+    interface Floor {
+        double at(double x, double z);
+    }
+
+    /**
+     * Шар целиком за один вызов. mouth — рот, at — середина шара, r — радиус (блоки); chaos — насколько рваный 0…1 (слабый контроль); out — распад 0…1,
+     * меньше нуля — ещё дуют; near — свой шар от первого лица: прозрачнее, чтобы видеть врага. В игре тело считается отдельно (Tape), см. FireFx.
+     */
+    static void ball(VertexConsumer vc, JutsuShapes.View v, Vector3f mouth, Vector3f at, double r, double chaos, double out, boolean near, double t) {
+        if (r < .05) return;
+        light(vc, v, (x, z) -> v.ground(), 0, at, r, out, near);
+        flame(vc, v, mouth, at, r, chaos, out, near, t);
+        embers(vc, v, at, new Vector3f(at).sub(mouth).normalize(), r, Math.max(0, out), t);
+    }
+
+    /** Отсвет на земле и ореол: рисуются под телом. eye — высота камеры: Floor отвечает высотой мира. */
+    static void light(VertexConsumer vc, JutsuShapes.View v, Floor floor, double eye, Vector3f at, double r, double out, boolean near) {
+        double gone = Math.max(0, out);
+        shine(vc, v, floor, eye, at, r * (1 - gone));
+        halo(vc, v, at, r * (1 + .25 * gone), (near ? .3 : .5) * (1 - gone));
+    }
+
+    /** Тело огня: самое дорогое, несколько миллисекунд. Сетка общая, поэтому звать только с одного потока. */
+    static void flame(VertexConsumer vc, JutsuShapes.View v, Vector3f mouth, Vector3f at, double r, double chaos, double out, boolean near, double t) {
+        double gone = Math.max(0, out), beat = beat(t);
+        Vector3f dir = new Vector3f(at).sub(mouth);
+        double far = dir.length();
+        dir.normalize();
+        body(vc, v, new Body(mouth, dir, far, r, out < 0 ? 1 : Math.max(0, 1 - gone * 4), beat), chaos, gone, near ? .72 : 1, beat);
+    }
+
+    /** Рисунок сменяется 18 раз в секунду, как в аниме. */
+    static double beat(double t) {
+        return floor(t * 18) / 18.0;
+    }
+
+    /** Готовое тело: квадраты от рта, как их видели в миг расчёта. При рисовании поворачиваются за взглядом того, кто дует. */
+    static final class Tape implements VertexConsumer {
+        private final Vector3f mouth, dir;
+        private float[] at = new float[1 << 14];
+        private int[] color = new int[1 << 12];
+        private int count;
+
+        Tape(Vector3f mouth, Vector3f dir) {
+            this.mouth = new Vector3f(mouth);
+            this.dir = new Vector3f(dir);
+        }
+
+        void play(VertexConsumer vc, Vector3f mouth, Vector3f dir) {
+            Quaternionf turn = new Quaternionf().rotationTo(this.dir, dir);
+            Vector3f p = new Vector3f();
+            for (int i = 0; i < count; i++) {
+                turn.transform(p.set(at[i * 3], at[i * 3 + 1], at[i * 3 + 2])).add(mouth);
+                vc.addVertex(p.x, p.y, p.z).setColor(color[i]);
+            }
+        }
+
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            if (count == color.length) {
+                at = java.util.Arrays.copyOf(at, at.length * 2);
+                color = java.util.Arrays.copyOf(color, color.length * 2);
+            }
+            if (count * 3 + 3 > at.length) at = java.util.Arrays.copyOf(at, at.length * 2);
+            at[count * 3] = x - mouth.x;
+            at[count * 3 + 1] = y - mouth.y;
+            at[count * 3 + 2] = z - mouth.z;
+            count++;
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int c) {
+            color[count - 1] = c;
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
+            return setColor(a << 24 | r << 16 | g << 8 | b);
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            return this;
+        }
+    }
+
+    /**
+     * Струя и шар — одно тело вокруг оси ото рта к дальней точке: струя раструбом переходит в шар, стыка нет. s — путь вдоль оси, rho — от оси.
+     * blow — сколько струи осталось 0…1.
+     */
+    private static final class Body {
+        private static final int N = 96;
+        final Vector3f mouth, dir;
+        final double far, r;
+        /** Толщина струи и добавка к глубине по пути 0…far: считаются раз за кадр, луч берёт готовое. */
+        private final float[] neck = new float[N + 2], late = new float[N + 2];
+        private final double cells;
+
+        Body(Vector3f mouth, Vector3f dir, double far, double r, double blow, double t) {
+            this.mouth = mouth;
+            this.dir = dir;
+            this.far = far;
+            this.r = r;
+            cells = N / far;
+            for (int i = 0; i <= N + 1; i++) {
+                double k = Math.min(1, i / (double) N), wave = .5 + .5 * Math.sin((k * far / r * 1.5 - t * PULSE) * TAU);
+                // У рта узкая, к шару раскрывается; по ней вперёд бегут утолщения.
+                neck[i] = (float) ((.07 + r * (.1 * Math.sqrt(k) + .74 * Math.pow(k, 2.9))) * (1 + .22 * (wave - .5) * (1 - k)) * blow);
+                late[i] = (float) (.6 * Math.pow(k, 6));
+            }
+        }
+
+        private double at(float[] a, double s) {
+            double x = s <= 0 ? 0 : Math.min(N, s * cells);
+            int i = (int) x;
+            return a[i] + (a[i + 1] - a[i]) * (x - i);
+        }
+
+        double neck(double s) {
+            return at(neck, s);
+        }
+
+        /** 0 в середине огня, 1 на краю. Меньшее из двух, но со сглаженным переходом; q — квадрат расстояния от оси. */
+        double depth(double s, double q) {
+            double ball = Math.sqrt((s - far) * (s - far) + q) / r;
+            if (s < -.1 || s > far) return ball;
+            double w = at(neck, s);
+            if (w < .01) return ball;
+            double tube = Math.sqrt(q / (w * w) + (s < 0 ? s * s * 100 : 0)) + at(late, s), h = Math.max(0, .4 - Math.abs(ball - tube)) * 2.5;
+            return Math.min(ball, tube) - h * h * .1;
+        }
+
+        /** Сколько точно можно пройти по лучу, не задев огонь с языками. */
+        double free(double s, double q) {
+            double x = s - far, ball = Math.sqrt(x * x + q) - r * 1.4;
+            if (x > 0) return ball;
+            double w = at(neck, Math.min(far, s + r * .3));
+            return Math.min(ball, (Math.sqrt(q) - w * 1.5) * .6);
+        }
+
+        /** Путь по поверхности в радиусах шара: по струе и до середины шара прямо, дальше по дуге к дальней точке. */
+        double path(double s, double rho) {
+            return s < far ? s / r : far / r + Math.atan2(s - far, Math.max(.001, rho));
+        }
+
+        double end() {
+            return far / r + Math.PI / 2;
+        }
+
+        double width(double s) {
+            double b = r * r - (s - far) * (s - far);
+            return Math.max(b > 0 ? Math.sqrt(b) : 0, s < far ? neck(s) : 0);
+        }
+    }
+
+    /** Весь огонь на одной сетке: в каждой клетке луч ищет поверхность, рисунок течёт по ней ото рта вперёд. */
+    private static void body(VertexConsumer vc, JutsuShapes.View v, Body f, double chaos, double gone, double alpha, double t) {
+        double r = f.r, far = f.far, look = Math.abs(f.dir.dot(v.back()));
+        Vector3f o = new Vector3f(f.mouth).fma((float) lerp(look * look, (far + r) * .5, far), f.dir), q = new Vector3f(), a = new Vector3f(f.dir).cross(0, 1, 0);
+        if (a.length() < .1f) a.set(1, 0, 0);
+        a.normalize();
+        Vector3f b = new Vector3f(f.dir).cross(a);
+        double cell = Math.max(Math.max(PX, r / 23), (far + r) * .5 * (1 - look * look) / (JutsuSheet.N - 14)) * (o.length() > 40 ? 2 : 1);
+        SHEET.begin(v, o, cell);
+        // Какие клетки может задеть огонь.
+        double x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+        for (int i = 0; i <= 12; i++) {
+            double s = (far + r * 1.5) * i / 12;
+            q.set(f.mouth).fma((float) s, f.dir);
+            double w = -q.dot(v.back());
+            if (w < .4) continue;
+            double k = SHEET.dist / w, m = (s < far - r * 1.4 ? f.neck(s) * 1.6 + .1 : r * 1.4) * k;
+            q.mul((float) k).sub(o);
+            double x = q.dot(v.right()), y = q.dot(v.up());
+            x0 = Math.min(x0, x - m);
+            x1 = Math.max(x1, x + m);
+            y0 = Math.min(y0, y - m);
+            y1 = Math.max(y1, y + m);
+        }
+        double md = f.mouth.dot(f.dir), mm = f.mouth.lengthSquared(), near = .7;
+        double cc = mm + 2 * far * md + far * far, reach2 = Math.pow(1.45 + chaos * .25, 2);
+        for (int j = Math.max(-JutsuSheet.N, floor(y0 / cell)); j <= Math.min(JutsuSheet.N - 1, floor(y1 / cell)); j++) for (int i = Math.max(-JutsuSheet.N, floor(x0 / cell)); i <= Math.min(JutsuSheet.N - 1, floor(x1 / cell)); i++) {
+            q.set(o).fma((float) ((i + .5) * cell), v.right()).fma((float) ((j + .5) * cell), v.up()).normalize();
+            // Вдоль луча: s = qd·l − md, квадрат расстояния до рта = l² − 2·l·qm + mm.
+            double qd = q.dot(f.dir), qm = q.dot(f.mouth), mid = qm + far * qd, l0 = Math.max(near, mid - far - r * 1.5), l1 = mid + far + r * 1.5;
+            // Мимо шара с языками — остаётся струя; мимо обоих — клетка пустая. Большинство лучей кончается здесь.
+            double ql = q.dot(f.dir) * far + qm, miss = Math.max(0, cc - ql * ql), wide2 = r * r * reach2;
+            double axis = 1 - qd * qd, sa = axis < 1e-4 ? far : Math.max(0, Math.min(far, (qd * qm - md) / axis)), la = Math.max(near, qm + sa * qd);
+            double ls = qd * la - md, off = Math.sqrt(Math.max(0, la * la - 2 * la * qm + mm - ls * ls)), pipe = f.neck(Math.min(far, Math.max(sa, ls) + r * .35)) * 1.7 + .1;
+            if (off > pipe) {
+                if (miss >= wide2) continue;
+                double half = Math.sqrt(wide2 - miss);
+                l0 = Math.max(l0, ql - half);
+                l1 = Math.min(l1, ql + half);
+            }
+            if (l1 <= l0) continue;
+            double best = 9, at = 0, hit = -1, step = Math.min(r * .16, (l1 - l0) / 12);
+            for (double l = l0; l <= l1; ) {
+                double s = qd * l - md, w = Math.max(0, l * l - 2 * l * qm + mm - s * s), d = f.depth(s, w);
+                if (d < best) {
+                    best = d;
+                    at = l;
+                } else if (best < .55 && d > best + .1) break;
+                if (hit < 0 && d < .97) hit = l;
+                l += Math.max(step, f.free(s, w));
+            }
+            if (best > 1.6) continue;
+            for (double h = step / 2; h > step / 5; h /= 2) for (int k = -1; k <= 1; k += 2) {
+                double l = Math.max(near, at + h * k), s = qd * l - md, d = f.depth(s, Math.max(0, l * l - 2 * l * qm + mm - s * s));
+                if (d < best) {
+                    best = d;
+                    at = l;
+                }
+            }
+            if (hit < 0) hit = at;
+            else for (int k = 0; k < 3; k++) {
+                double l = Math.max(near, hit - step / (2 << k)), s = qd * l - md;
+                if (f.depth(s, Math.max(0, l * l - 2 * l * qm + mm - s * s)) < .97) hit = l;
+            }
+            // Край: языки тянутся вперёд, у струи мелкие, у дальней стороны шара длинные.
+            double s = qd * at - md, ea = q.dot(a) * at - f.mouth.dot(a), eb = q.dot(b) * at - f.mouth.dot(b), rho = Math.sqrt(ea * ea + eb * eb), ball = clamp((s - far + r * 1.3) / r), wide = Math.max(.12, lerp(ball, f.neck(s) * 1.3, r));
+            double lee = clamp((s - far) / Math.max(.01, Math.sqrt((s - far) * (s - far) + rho * rho)) * .75 + .28);
+            // Дальше края языкам не дотянуться.
+            if (best > 1.45 + chaos * .25) continue;
+            double tongue = noise(ea / wide * 4.2 + 9, eb / wide * 4.2, s / r * 1.5 - t * 3.4), small = noise(ea / wide * 5 + 3, eb / wide * 5, s / r * 4 - t * 6);
+            double edge = .93 + (.08 + .34 * Math.pow(lee, 1.3)) * clamp((tongue - .3) * 1.9) * ball + lerp(ball, .5, .12) * (small - .5);
+            edge += chaos * .5 * (noise(ea / r * 2.3 + 5, eb / r * 2.3 + t * 2.2, s / r * 2.3) - .55);
+            double u = Math.max(0, best) / edge;
+            if (u >= 1) continue;
+            // Рисунок — в точке, где луч вошёл в огонь.
+            s = qd * hit - md;
+            ea = q.dot(a) * hit - f.mouth.dot(a);
+            eb = q.dot(b) * hit - f.mouth.dot(b);
+            rho = Math.max(.001, Math.sqrt(ea * ea + eb * eb));
+            double way = f.path(s, rho), turn = way * .4, c = Math.cos(turn), z = Math.sin(turn), ex = (ea * c - eb * z) / rho, ez = (ea * z + eb * c) / rho;
+            double warp = noise(ex * 1.7 + 4, way - t * 1.6, ez * 1.7), flow = noise(ex * 3 + warp, way * .85 - t * 2.9, ez * 3 + 7), fine = noise(ex * 6 + 11, way * 1.5 - t * 4.6, ez * 6);
+            double heat = .71 + .28 * Math.exp(-way * 2.6) - .62 * u * u * (.8 + .2 * u) + (flow - .5) * (.95 - .3 * u) + (fine - .5) * .28;
+            // Импульсы: раскалённые волны рождаются у рта и проходят всё тело до дальней точки.
+            double wave = way * .55 - t * PULSE + (warp - .5) * .55;
+            wave -= Math.floor(wave);
+            heat += (.4 * wave * wave * wave * Math.sqrt(wave) - .09) * (1 - .45 * u);
+            if (gone > 0) heat -= gone * 1.9 * noise(ea / r * 4, eb / r * 4, s / r * 4 - t * 2) + gone * .45;
+            SHEET.put(i, j, Math.max(heat, u < .93 && gone == 0 ? .09 : 0), SHEET.dist + hit * q.dot(v.back()));
+        }
+        if (gone == 0) darts(f, a, b, v, t);
+        SHEET.draw(vc, alpha);
+    }
+
+    /** Росчерки ото рта через весь шар к дальней точке: голова белая, хвост остывает. */
+    private static void darts(Body f, Vector3f a, Vector3f b, JutsuShapes.View v, double t) {
+        Vector3f p = new Vector3f(), out = new Vector3f();
+        double end = f.end(), tail = 1.1;
+        for (int h = 0; h < 17; h++) {
+            double e = t * (.95 + .4 * hash(h, 1)) + hash(h, 2), id = h + 31 * Math.floor(e), head = (e - Math.floor(e)) * (end + tail), spin = hash(id, 3) * TAU, size = .72 + .24 * hash(id, 4);
+            for (int i = 0; i <= 56; i++) {
+                double k = i / 56.0, way = head - k * tail;
+                if (way < .1 || way > end - .1) continue;
+                double s = way * f.r < f.far ? way * f.r : f.far + f.r * Math.sin(way - f.far / f.r), g = spin + way * .4, w = f.width(s) * size;
+                out.set(a).mul((float) Math.cos(g)).fma((float) -Math.sin(g), b);
+                p.set(f.mouth).fma((float) s, f.dir).fma((float) w, out);
+                double deep = -p.dot(v.back());
+                if (deep < .7) continue;
+                if (s > f.far - f.r) out.mul((float) w).fma((float) (s - f.far), f.dir);
+                if (out.dot(p) > 0) continue;
+                double z = SHEET.dist / deep, heat = 1 - k * .45;
+                p.mul((float) z).sub(SHEET.o);
+                int cx = floor(p.dot(v.right()) / SHEET.cell), cy = floor(p.dot(v.up()) / SHEET.cell);
+                SHEET.put(cx, cy, heat, SHEET.dist - deep);
+                if (k < .4) SHEET.put(cx, cy + 1, heat - .12, SHEET.dist - deep);
+            }
+        }
+    }
+
+    /** Свет вокруг шара ступенями. */
+    private static void halo(VertexConsumer vc, JutsuShapes.View v, Vector3f at, double r, double al) {
+        double s = r / 7, far = r * 2;
+        Vector3f p = new Vector3f();
+        for (int j = -14; j < 14; j++) for (int i = -14; i < 14; i++) {
+            double x = (i + .5) * s, y = (j + .5) * s, k = Math.hypot(x, y) / far;
+            if (k >= 1) continue;
+            double a = floor(Math.pow(1 - k, 2) * 9 + .4) / 9.0 * al;
+            if (a > .02) square(vc, p.set(at).fma((float) x, v.right()).fma((float) y, v.up()).fma((float) (-r * .3), v.back()), v.right(), v.up(), s / 2, argb(a, 0xFF5A14));
+        }
+    }
+
+    /** Отсвет на земле под шаром: ложится на верх каждого блока. */
+    private static void shine(VertexConsumer vc, JutsuShapes.View v, Floor floor, double eye, Vector3f at, double r) {
+        if (r < .1) return;
+        double far = r * 1.9, s = .25;
+        int x0 = floor((at.x + v.camX()) / s), z0 = floor((at.z + v.camZ()) / s), n = (int) Math.ceil(far / s);
+        Vector3f p = new Vector3f();
+        for (int z = -n; z <= n; z++) for (int x = -n; x <= n; x++) {
+            double k = Math.sqrt(x * x + z * z) * s / far;
+            if (k >= 1) continue;
+            double wx = (x0 + x + .5) * s, wz = (z0 + z + .5) * s, y = floor.at(wx, wz) - eye;
+            if (Double.isNaN(y)) continue;
+            double high = Math.max(0, at.y - y) / (r * 2);
+            if (high >= 1) continue;
+            double a = floor((1 - k) * 6 + .8 * hash(x0 + x, z0 + z)) / 6.0 * .55 * (1 - high);
+            if (a > .02) square(vc, p.set((float) (wx - v.camX()), (float) (y + .02), (float) (wz - v.camZ())), EAST, SOUTH, s / 2, argb(a, k < .45 ? 0xFFA03A : 0xFF6A1C));
+        }
+    }
+
+    /** Искры: срываются с языков, летят по ветру и гаснут. */
+    static void embers(VertexConsumer vc, JutsuShapes.View v, Vector3f at, Vector3f dir, double r, double gone, double t) {
+        Vector3f p = new Vector3f();
+        for (int i = 0; i < 34; i++) {
+            double f = t * (.8 + .7 * hash(i, 1)) + hash(i, 2), k = f - Math.floor(f), id = i + 71 * Math.floor(f);
+            double h = hash(id, 3) * 2 - 1, a = hash(id, 4) * TAU, s = Math.sqrt(1 - h * h), o = r * (.95 + k * (.35 + 1.2 * gone));
+            p.set(at).add((float) (Math.cos(a) * s * o), (float) (h * o + k * k * r * .25), (float) (Math.sin(a) * s * o)).fma((float) (k * r * 1.3), dir);
+            double size = PX * (r > 1.2 ? 1.5 : 1) * (hash(id, 5) > .7 ? 1.5 : 1) * (1 - k * .5);
+            if (p.lengthSquared() < 6) continue;
+            square(vc, p, v.right(), v.up(), size, argb((1 - k * k) * (1 - gone), k < .3 ? HEAT[1] : k < .65 ? HEAT[2] : HEAT[4]));
+        }
+    }
+}
