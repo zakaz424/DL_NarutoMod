@@ -561,6 +561,10 @@ public final class ShieldAura {
             parts[4].transformPosition(a2.set(0, 12 / 16f, 0));
             parts[5].transformPosition(b2.set(0, 12 / 16f, 0));
             feet.set(a2).add(b2).mul(0.5f);
+            // На шаге ноги расходятся, и середина между ступнями поднимается: покров подпрыгивал дважды за шаг. Низ — на длину ног от бёдер (хозяин 26.12).
+            float leg = parts[4].getTranslation(mid).distance(a2);
+            mid.add(parts[5].getTranslation(at)).mul(0.5f);
+            if (feet.distance(mid) > leg * 0.2f) feet.sub(mid).normalize(leg).add(mid);
             parts[0].transformPosition(crown.set(0, -8 / 16f, 0));
             float shudder = bare ? 0f : ChakraFlash.shudder(p.getId());
             if (shudder != 0f) { // удар по покрову Быка: вздрагивает весь

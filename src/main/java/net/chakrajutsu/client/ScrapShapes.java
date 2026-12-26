@@ -23,6 +23,9 @@ final class ScrapShapes {
     /** Дальше стольких блоков клочок рисуется вдвое более крупными пикселями: вчетверо дешевле, а глазу почти всё равно. */
     private static final double FAR = 16;
 
+    /** Насколько клочья плотные: чуть просвечивают (хозяин 26.12). */
+    private static final double CLEAR = .72;
+
     private ScrapShapes() {}
 
     /** Клочок носом по way: length и width в пикселях, tear 0…1 — насколько рассыпался, t — секунды для дрожи. */
@@ -35,6 +38,7 @@ final class ScrapShapes {
         dx /= n;
         dy /= n;
         length *= .55 + .45 * Math.min(1, n);
+        al *= CLEAR;
         if (length < 1.5 || al < .03) return;
         int k = o.lengthSquared() > FAR * FAR ? 2 : 1, r = (int) Math.ceil((length * .6 + width * .7 + 1) / k), beat = floor(t * 9 + hash(seed, 9) * 5) / 2;
         double bend = (hash(seed, 1) < .5 ? -1 : 1) * (.5 + .7 * hash(seed, 8)) + .3 * Math.sin(t * 7 + seed);
