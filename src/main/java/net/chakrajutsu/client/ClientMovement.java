@@ -1801,6 +1801,9 @@ public final class ClientMovement {
         return net.chakrajutsu.chakra.Ledge.clear(p, box, move);
     }
 
+    /** Выключатель правки «прыжок в стену как в потолок» (0.9.1.7): false — рывок о стену боком обрывается, как в 0.9.1.6. */
+    static boolean SLIDE_WALLS = true;
+
     private static void tickDash(LocalPlayer p) {
         if (dashLeft <= 0) skim = false;
         if (wallSide >= 0 || grabSide >= 0 || reachTarget != null || water || p.isInWater() || p.isInLava() || ClientState.horror) {
@@ -1818,6 +1821,14 @@ public final class ClientMovement {
             }
             boolean blocked = p.horizontalCollision || p.verticalCollision && Math.abs(dashVelocity.y) > 0.3;
             if (blocked && skims(p)) blocked = false;
+            // Боком о стену на подъёме — не потолок: скорость в стену долой, вверх и вдоль летит дальше (0.9.1.7). Потолок, темп, зацеп — как было.
+            if (blocked && SLIDE_WALLS && p.horizontalCollision && !(p.verticalCollision && !p.verticalCollisionBelow) && !inShift && !(Rhythm.tempo() && !skim)) {
+                Vec3 along = net.chakrajutsu.chakra.Ledge.slide(p, p.getBoundingBox(), dashVelocity);
+                if (along != null) {
+                    dashVelocity = along;
+                    blocked = false;
+                }
+            }
             if (!blocked) dashVelocity = dashVelocity.scale(grow());
             if (--dashLeft > 0 && !blocked) {
                 p.setDeltaMovement(dashVelocity);
