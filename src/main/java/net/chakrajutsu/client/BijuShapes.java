@@ -20,7 +20,7 @@ import org.joml.Vector3f;
 
 /**
  * Покров Курамы по стадиям (утверждён хозяином 25.12; образец — preview-chakra-fx/biju.html, правила — «Дизайн.md», «Покров хвостатого»): 1–3 хвоста —
- * красная чакра с пузырями, 4–5 — вторая стадия без кожи: хвосты и уши плотные, как у скелета, чакра вокруг тела небольшая (хозяин 26.12), 6–8 — скелет поверх, 9 — золотой союз. Место всему дают матрицы частей модели, поэтому
+ * красная чакра с пузырями, 4–5 — вторая стадия без кожи: хвосты и уши плотные, как у скелета, вокруг рваный дым (хозяин 26.12), 6–8 — скелет поверх, 9 — золотой союз. Место всему дают матрицы частей модели, поэтому
  * покров держится любой позы. Камера — в начале координат. Мерка — пиксель скина, точки тела — как в превью: x к левой руке, y вверх от
  * ступней, z вперёд. Классов игры здесь нет: рисунок можно снять без запуска.
  */
@@ -600,6 +600,50 @@ final class BijuShapes {
             emit(new int[] {0, argb(.5 * b, fill), argb(.6 * b, mix(fill, pal[1], .6)), argb(b, mix(pal[1], pal[0], .6)), 0, argb(.42 * b, pal[1]), argb(.3 * b, pal[2]), argb(.15 * b, pal[2])}, .2);
         }
 
+        /** Рваный дым: внутри кругов держится клочьями, край у него беспорядочный и всё время другой. */
+        void smoke(double b, double t) {
+            x0 = y0 = W;
+            x1 = y1 = 0;
+            for (double[] c : dots) {
+                int i0 = Math.max(4, floor(c[0] - c[2]) + N), i1 = Math.min(W - 5, floor(c[0] + c[2]) + N), j0 = Math.max(4, floor(c[1] - c[2]) + N), j1 = Math.min(W - 5, floor(c[1] + c[2]) + N);
+                for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) {
+                    double dx = i - N + .5 - c[0], dy = j - N + .5 - c[1], q = dx * dx + dy * dy;
+                    int k = j * W + i;
+                    if (q >= c[2] * c[2]) continue;
+                    double d = 1 - Math.sqrt(q) / c[2];
+                    if (code[k] == 0) {
+                        code[k] = 1;
+                        near[k] = 0;
+                        depth[k] = (float) c[3];
+                    }
+                    near[k] = Math.max(near[k], (float) d);
+                    depth[k] = Math.max(depth[k], (float) c[3]);
+                }
+                x0 = Math.min(x0, i0);
+                x1 = Math.max(x1, i1);
+                y0 = Math.min(y0, j0);
+                y1 = Math.max(y1, j1);
+            }
+            if (x1 < x0) {
+                dots.clear();
+                return;
+            }
+            double s = cell / unit, bend = 0;
+            for (int j = y0; j <= y1; j++) for (int i = x0, last = -9; i <= x1; i++) {
+                int k = j * W + i;
+                if (code[k] == 0) continue;
+                double x = (i - N) * s, y = (j - N) * s;
+                if (i - last > 3) { // плавный изгиб: хватает раза на четыре клетки
+                    last = i;
+                    bend = JutsuSheet.noise(x * .07 + 20, y * .07, t * .5) * 5;
+                }
+                double v = Math.min(1, near[k] * 2.4) * .6 + JutsuSheet.noise(x * .14 + bend, y * .14 - t * 1.3, t * .9) - .86;
+                if (v > -.16) v += JutsuSheet.noise(x * .36 + 7, y * .36 - t * 2.4 + bend, t * 1.6) * .4;
+                code[k] = (byte) (v > .56 ? 4 : v > .4 ? 3 : v > .24 ? 2 : 0);
+            }
+            emit(new int[] {0, 0, argb(.2 * b, 0xB4140A), argb(.36 * b, 0xE02A12), argb(.55 * b, 0xFF4E24)}, 0);
+        }
+
         /** Тёмный плотный хвост с красным краем. */
         void dark(double b, boolean far) {
             if (dots.isEmpty()) return;
@@ -620,25 +664,30 @@ final class BijuShapes {
         return Math.max(.55, u > end ? r * (1 - Math.pow((u - end) / (1 - end), big ? 1.5 : 1.6) * (big ? .95 : .93)) : r);
     }
 
+    /** Точка хвоста i из n: u — от корня 0 до кончика 1. */
+    private static Vector3f tail(Body b, int i, int n, boolean bones, double run, double t, double u) {
+        double len = (bones ? 40 : 32) * (n > 5 ? .95 : 1), low = b.feet.y + b.unit();
+        double c = i - (n - 1) / 2.0, fan = n > 1 ? c / ((n - 1) / 2.0) : .62, ph = i * 1.7, a = fan * (n > 5 ? 1.28 : .95);
+        double w = Math.sin(t * 2.1 - u * 4.2 + ph) * 3.4 * u, q = Math.sin(t * 9 - u * 4.2 + ph) * 2.6 * u;
+        double x = lerp(run, Math.sin(a) * len * Math.pow(u, 1.05) + w, fan * (6 + 9 * u) * u + q * .5);
+        double y = lerp(run, len * (.2 * u + .72 * Math.pow(u, 1.7)) * Math.cos(a * .92) - 4 * Math.sin(Math.PI * Math.min(1, u * 1.3)) * (1 - u), 5 * Math.sin(u * 2.1) + (1 - Math.abs(fan)) * 9 * u + q * .6);
+        double z = lerp(run, -len * .3 * Math.sin(u * 2), -len * u * .95);
+        Vector3f p = b.shift(b.at(BODY, c * .35, 12.5, -2.6), x, y, z);
+        if (p.y < low) p.y = (float) (low + (low - p.y) * .1);
+        return p;
+    }
+
     /** Хвосты веером; на бегу стелются назад. Дальние от середины — первыми. */
     private static void tails(VertexConsumer vc, Body b, int n, int[] pal, double bright, boolean bones, double run, double t, boolean far) {
-        double len = (bones ? 40 : 32) * (n > 5 ? .95 : 1), low = b.feet.y + b.unit();
         Integer[] order = new Integer[n];
         for (int i = 0; i < n; i++) order[i] = i;
         java.util.Arrays.sort(order, (x, y) -> Double.compare(Math.abs(y - (n - 1) / 2.0), Math.abs(x - (n - 1) / 2.0)));
         for (int i : order) {
-            double c = i - (n - 1) / 2.0, fan = n > 1 ? c / ((n - 1) / 2.0) : .62, ph = i * 1.7, a = fan * (n > 5 ? 1.28 : .95);
-            Vector3f root = b.at(BODY, c * .35, 12.5, -2.6);
             PAD.begin(vc, b, b.at(BODY, 0, 16, 0), far ? 2 : 1);
             int m = far ? 30 : 54;
             for (int j = 0; j <= m; j++) {
-                double u = j / (double) m, w = Math.sin(t * 2.1 - u * 4.2 + ph) * 3.4 * u, q = Math.sin(t * 9 - u * 4.2 + ph) * 2.6 * u;
-                double x = lerp(run, Math.sin(a) * len * Math.pow(u, 1.05) + w, fan * (6 + 9 * u) * u + q * .5);
-                double y = lerp(run, len * (.2 * u + .72 * Math.pow(u, 1.7)) * Math.cos(a * .92) - 4 * Math.sin(Math.PI * Math.min(1, u * 1.3)) * (1 - u), 5 * Math.sin(u * 2.1) + (1 - Math.abs(fan)) * 9 * u + q * .6);
-                double z = lerp(run, -len * .3 * Math.sin(u * 2), -len * u * .95);
-                Vector3f p = b.shift(root, x, y, z);
-                if (p.y < low) p.y = (float) (low + (low - p.y) * .1);
-                PAD.dot(p, thick(bones, u), 0);
+                double u = j / (double) m;
+                PAD.dot(tail(b, i, n, bones, run, t, u), thick(bones, u), 0);
             }
             if (bones) PAD.dark(bright, far);
             else PAD.blob(pal, bright, far);
@@ -689,16 +738,10 @@ final class BijuShapes {
         for (int i = 0; i < l.length - 1; i++) for (int j = 0; j <= 8; j++) PAD.dot(between(l[i], l[i + 1], j / 8.0), lerp((i + j / 8.0) / (l.length - 1), r0, r1), back);
     }
 
-    /** Во сколько раз чакра вокруг второй стадии меньше обычного покрова; своих ушей у неё нет. */
-    private static final double BARE = .88;
-
-    /** Покров в беге: чакра облегает тело, голову с мордой и лапы, уши прижаты, языки со спины сносит назад. */
-    private static void hug(VertexConsumer vc, Body b, int[] pal, double bright, double s, boolean bare, double t, boolean far) {
-        double z = (.85 + .15 * s) * (bare ? BARE : 1), back = 9;
-        PAD.begin(vc, b, b.at(BODY, 0, 16, 0), far ? 2 : 1);
+    /** Круги вокруг корпуса, головы, рук и ног в любой позе; z — насколько толсто. */
+    private static void wrap(Body b, double z, double back, double t) {
         for (int y = 11; y <= 24; y++) PAD.dot(b.at(BODY, 0, y, -.8), (5.4 + 2.2 * (y - 11) / 13.0 + .35 * Math.sin(t * 9 + y)) * z, back);
         PAD.dot(b.at(HEAD, 0, 28, -.5), 6.6 * z, back);
-        path(4 * z, 2 * z, back, b.at(HEAD, 0, 27, 3), b.at(HEAD, 0, 25.8, 9.5));
         for (int part = RIGHT_ARM; part <= LEFT_LEG; part++) {
             double c = BOX[part][0] + 2, lo = BOX[part][1];
             Joint j = b.joint(part);
@@ -711,8 +754,45 @@ final class BijuShapes {
             }
             path(3 * z, 1.9 * z, back, b.at(part, c, lo + 1, 0), b.at(part, c, lo + .6, 3));
         }
+    }
+
+    /** Аура четырёх хвостов (хозяин 26.12, кадр из аниме): не оболочка, а рваный полупрозрачный дым вдоль хвостов. */
+    private static void tailSmoke(VertexConsumer vc, Body b, int n, double run, double t, double bright, boolean far) {
+        PAD.begin(vc, b, b.at(BODY, 0, 16, 0), far ? 2 : 1);
+        for (int i = 0; i < n; i++) for (int j = 0; j <= 16; j++) {
+            double u = j / 16.0;
+            PAD.dot(tail(b, i, n, true, run, t, u), thick(true, u) + 6 + 2 * Math.sin(t * 3 + j * 1.3 + i), 7);
+        }
+        PAD.smoke(bright, t);
+    }
+
+    /** Тот же дым вокруг тела и клочья, которые срываются с него в разные стороны. */
+    private static void bodySmoke(VertexConsumer vc, Body b, double run, double t, double bright, boolean far) {
+        double back = 7;
+        PAD.begin(vc, b, b.at(BODY, 0, 16, 0), far ? 2 : 1);
+        wrap(b, 1.75, back, t);
+        for (int i = 0; i < 30; i++) {
+            double c = t * (.8 + .7 * hash(i, 2)) + hash(i, 4), f = c - Math.floor(c), n = Math.floor(c), grow = Math.sin(Math.PI * Math.sqrt(f)), l = 11 + 11 * hash(i, n, 3);
+            int part = i % 6;
+            double[] q = BOX[part];
+            Vector3f o = b.at(part, q[0] + q[3] * hash(i, n, 5), q[1] + q[4] * hash(i, n, 6), q[2] + q[5] * hash(i, n, 7));
+            double a = hash(i, n, 8) * TAU, h = hash(i, n, 9) * 1.5 - .5, wide = Math.sqrt(Math.max(.1, 1 - h * h)), curl = (hash(i, n, 10) - .5) * 9;
+            for (int j = 0; j <= 7; j++) {
+                double u = j / 7.0, d = l * u * (.4 + .6 * f) + 4 * f;
+                PAD.dot(b.shift(o, Math.cos(a) * wide * d + curl * u * u, h * d + 2 * u * u, Math.sin(a) * wide * d - run * (8 * u + 6 * f)), (6.5 - 4 * u) * grow + .3, back);
+            }
+        }
+        PAD.smoke(bright, t);
+    }
+
+    /** Покров в беге: чакра облегает тело, голову с мордой и лапы, уши прижаты, языки со спины сносит назад. */
+    private static void hug(VertexConsumer vc, Body b, int[] pal, double bright, double s, double t, boolean far) {
+        double z = .85 + .15 * s, back = 9;
+        PAD.begin(vc, b, b.at(BODY, 0, 16, 0), far ? 2 : 1);
+        wrap(b, z, back, t);
+        path(4 * z, 2 * z, back, b.at(HEAD, 0, 27, 3), b.at(HEAD, 0, 25.8, 9.5));
         double flap = 1.2 * (1 + .3 * Math.sin(t * 10)) / 8;
-        if (!bare) for (int d = -1; d <= 1; d += 2) path(2.9, .5, back, b.at(HEAD, d * 3.4, 30, -1), b.at(HEAD, d * 5.6, 35, -4 - 3 * flap), b.at(HEAD, d * 8, 39, -10 - 7 * flap));
+        for (int d = -1; d <= 1; d += 2) path(2.9, .5, back, b.at(HEAD, d * 3.4, 30, -1), b.at(HEAD, d * 5.6, 35, -4 - 3 * flap), b.at(HEAD, d * 8, 39, -10 - 7 * flap));
         for (int i = 0; i < 5; i++) {
             double c = t * 1.9 + i * .37, f = c - Math.floor(c), l = (7 + 6 * hash(i, floor(c))) * Math.pow(Math.sin(Math.PI * f), .7);
             Vector3f o = b.at(BODY, i % 2 == 1 ? 2 : -2, 12 + i * 1.9, -3);
@@ -728,13 +808,13 @@ final class BijuShapes {
 
     private static final double[][] CREST = {{3, 33}, {4, 40}, {7, 49}, {11, 42}, {12, 31}};
 
-    private record Key(int strength, int beat, boolean gold, boolean back, boolean bare) {}
+    private record Key(int strength, int beat, boolean gold, boolean back) {}
 
     private static final ChakraPixels.Cache<Key, Grid> SHEETS = new ChakraPixels.Cache<>(48);
 
     /** Яйцо обычной чакры с лисьими ушами. */
     private static Grid egg(Key key) {
-        double s = key.strength / 16.0, t = key.beat / ChakraPixels.BEAT + (key.back ? 3.3 : 0), z = (.88 + .12 * s) * (key.bare ? BARE : 1), H = 40 * z;
+        double s = key.strength / 16.0, t = key.beat / ChakraPixels.BEAT + (key.back ? 3.3 : 0), z = (.88 + .12 * s) , H = 40 * z;
         Grid g = new Grid(88, 70, 44, 4);
         for (int y = 0; y < H; y++) {
             double u = (y + .5) / H, w = 13.9 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, u * .9 + .09))), .6) * (.78 + .22 * u) * z * (1 + .03 * Math.sin(t * 2.2));
@@ -744,7 +824,7 @@ final class BijuShapes {
             }
         }
         double sway = .7 * Math.sin(t * 5);
-        if (!key.bare) for (int y = 26; y < 58; y++) for (int x = -24; x < 24; x++) for (int d = -1; d <= 1; d += 2) {
+        for (int y = 26; y < 58; y++) for (int x = -24; x < 24; x++) for (int d = -1; d <= 1; d += 2) {
             double k = Math.max(0, y + .5 - 36) / 14;
             if (inside(CREST, (x + .5) * d - sway * k * k, (y + .5) / z)) g.set(x, y, ChakraPixels.FILL);
         }
@@ -807,7 +887,7 @@ final class BijuShapes {
         }
     }
 
-    private static void stand(VertexConsumer vc, Body b, int[] pal, double bright, double s, boolean gold, boolean bare, double t, boolean far) {
+    private static void stand(VertexConsumer vc, Body b, int[] pal, double bright, double s, boolean gold, double t, boolean far) {
         Plane p = new Plane(b);
         int beat = floor(t * ChakraPixels.BEAT), str = round(s * 16), fill = mix(pal[1], pal[2], .45);
         int[] c = new int[ChakraPixels.CODES];
@@ -817,7 +897,7 @@ final class BijuShapes {
             c[ChakraPixels.RIM] = argb(.32 * bright, pal[1]);
             c[ChakraPixels.HALO] = argb(.16 * bright, pal[2]);
             c[ChakraPixels.HALO + 1] = argb(.09 * bright, pal[2]);
-            p.sheet(vc, SHEETS.get(new Key(round(s * .9 * 16), beat, gold, true, bare), BijuShapes::egg), -10, 1.08, c);
+            p.sheet(vc, SHEETS.get(new Key(round(s * .9 * 16), beat, gold, true), BijuShapes::egg), -10, 1.08, c);
         }
         c[ChakraPixels.FILL] = argb(.38 * bright, fill);
         c[ChakraPixels.STEP] = argb(.52 * bright, mix(fill, pal[1], .6));
@@ -825,7 +905,7 @@ final class BijuShapes {
         c[ChakraPixels.HALO] = argb(.44 * bright, pal[1]);
         c[ChakraPixels.HALO + 1] = far ? 0 : argb(.32 * bright, pal[2]);
         c[ChakraPixels.HALO + 2] = far ? 0 : argb(.16 * bright, pal[2]);
-        p.sheet(vc, SHEETS.get(new Key(str, beat, gold, false, bare), BijuShapes::egg), -5, 1, c);
+        p.sheet(vc, SHEETS.get(new Key(str, beat, gold, false), BijuShapes::egg), -5, 1, c);
         if (far) return;
         if (gold) {
             for (int i = 0; i < 9; i++) {
@@ -835,20 +915,19 @@ final class BijuShapes {
             return;
         }
         // Пузыри растут по краю покрова и рвутся на четыре точки.
-        double small = bare ? BARE : 1;
         int rim = mix(pal[1], pal[0], .62);
         for (int i = 0; i < 9; i++) {
             double q = t * (.55 + .35 * hash(i, 2)) + hash(i, 4) * 7, f = q - Math.floor(q), n = Math.floor(q), y = 4 + 30 * hash(i, n, 2) + f * 4;
-            double x = (hash(i, n) < .5 ? -1 : 1) * 12.5 * small * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, y / 40 * .9 + .09))), .6) * (.82 + .3 * hash(i, n, 5)), R = 1 + 1.9 * hash(i, n, 3), r = Math.min(1, f * 1.7) * R;
+            double x = (hash(i, n) < .5 ? -1 : 1) * 12.5 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, y / 40 * .9 + .09))), .6) * (.82 + .3 * hash(i, n, 5)), R = 1 + 1.9 * hash(i, n, 3), r = Math.min(1, f * 1.7) * R;
             if (f < .78) {
                 for (int v = -3; v <= 3; v++) for (int u = -3; u <= 3; u++) {
                     double m = Math.hypot(u, v);
-                    if (m <= r + .3) p.plate(vc, floor(x) + u, floor(y * small) + v, 1, 1, -4.3, m > r - .75 ? argb(.95 * bright, rim) : argb(.42 * bright, pal[1]));
+                    if (m <= r + .3) p.plate(vc, floor(x) + u, floor(y) + v, 1, 1, -4.3, m > r - .75 ? argb(.95 * bright, rim) : argb(.42 * bright, pal[1]));
                 }
-                if (r > 1.6) p.plate(vc, floor(x) - 1, floor(y * small) + 1, 1, 1, -4.1, argb(bright, 0xFFFFFF));
+                if (r > 1.6) p.plate(vc, floor(x) - 1, floor(y) + 1, 1, 1, -4.1, argb(bright, 0xFFFFFF));
             } else {
                 double e = (R + (f - .78) * 14) * .7;
-                for (int u = -1; u <= 1; u += 2) for (int v = -1; v <= 1; v += 2) p.plate(vc, floor(x + u * e), floor(y * small + v * e), 1, 1, -4.3, argb((1 - (f - .78) * 4) * bright, pal[0]));
+                for (int u = -1; u <= 1; u += 2) for (int v = -1; v <= 1; v += 2) p.plate(vc, floor(x + u * e), floor(y + v * e), 1, 1, -4.3, argb((1 - (f - .78) * 4) * bright, pal[0]));
             }
         }
     }
@@ -949,13 +1028,22 @@ final class BijuShapes {
             if (behind) tails(vc, b, stage, pal, k, true, run, tq, far);
             return;
         }
-        if (!behind) tails(vc, b, stage, pal, k * (gold ? .85 : 1), bare, run, tq, far);
-        if (close < 1) stand(vc, b, pal, k * (1 - close), s, gold, bare, tq, far);
-        if (close > 0) hug(vc, b, pal, k * close, s, bare, tq, far);
-        if (bare) bareEars(vc, b, run, tq, k, far);
+        if (bare) { // дым за хвостами и за телом; что ближе к глазу — последним
+            if (behind) bodySmoke(vc, b, run, tq, k, far);
+            tailSmoke(vc, b, stage, run, tq, k, far);
+            if (behind) bareEars(vc, b, run, tq, k, far);
+            tails(vc, b, stage, pal, k, true, run, tq, far);
+            if (behind) return;
+            bodySmoke(vc, b, run, tq, k, far);
+            bareEars(vc, b, run, tq, k, far);
+            return;
+        }
+        if (!behind) tails(vc, b, stage, pal, k * (gold ? .85 : 1), false, run, tq, far);
+        if (close < 1) stand(vc, b, pal, k * (1 - close), s, gold, tq, far);
+        if (close > 0) hug(vc, b, pal, k * close, s, tq, far);
         if (!dark && !gold && !far) for (int part = 0; part < 6; part++) light(vc, b, part, pal[1], .42 * k);
         if (!dark && eyes) eyes(vc, b, far);
-        if (behind) tails(vc, b, stage, pal, k * (gold ? .85 : 1), bare, run, tq, far);
+        if (behind) tails(vc, b, stage, pal, k * (gold ? .85 : 1), false, run, tq, far);
     }
 
     /** От первого лица: только то, что лежит на самих руках и теле. */
