@@ -326,4 +326,28 @@ final class HudStyle {
     }
 
     private HudStyle() {}
+    // ------------------------------------------------------------------ ванильный крестик
+
+    public static final net.minecraft.resources.ResourceLocation VANILLA_CROSSHAIR = net.minecraft.resources.ResourceLocation.withDefaultNamespace("hud/crosshair");
+
+    /**
+     * Ванильный рисунок поверх картинки так же, как у Gui.renderCrosshair: цвет инвертирует то, что под ним (виден и на снегу, и в пещере).
+     * Только для того, что должно выглядеть ровно как ванильный крестик (метка вида из-за плеча, 0.9.1.7). RenderSystem — только здесь.
+     */
+    public static void inverted(GuiGraphics g, Runnable draw) {
+        g.flush();
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR,
+                com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR, com.mojang.blaze3d.platform.GlStateManager.SourceFactor.ONE,
+                com.mojang.blaze3d.platform.GlStateManager.DestFactor.ZERO);
+        draw.run();
+        g.flush();
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+    }
+
+    /** Ванильный крестик 15×15 с центром в (x, y), как в Gui.renderCrosshair. */
+    public static void vanillaCrosshair(GuiGraphics g, float x, float y) {
+        g.blitSprite(VANILLA_CROSSHAIR, Math.round(x) - 7, Math.round(y) - 7, 15, 15);
+    }
 }

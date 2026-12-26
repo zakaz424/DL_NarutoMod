@@ -88,21 +88,12 @@ public final class ShoulderAim {
         Vec3 toward = at.subtract(cam);
         double len = toward.length();
         hidden = len > 0.5 && p.level().clip(new ClipContext(cam, cam.add(toward.scale((len - 0.3) / len)), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, p)).getType() != HitResult.Type.MISS;
-        draw(g, screenX, screenY, hidden ? 0.4f : 1f);
-        KunaiSight.indicator(g, mc, p, screenX, screenY);
+        // Автор 26.12: «перекрестье в виде 3.5 сделайте визуально как ванильное» — тот же спрайт, размер и инверсия цвета, отклик удара под ним.
+        float x = screenX, y = screenY;
+        HudStyle.inverted(g, () -> {
+            HudStyle.vanillaCrosshair(g, x, y);
+            KunaiSight.indicator(g, mc, p, x, y);
+        });
         g.flush();
-    }
-
-    /** Метка: точка и четыре коротких штриха вокруг, с тёмной каймой. */
-    static void draw(GuiGraphics g, float x, float y, float alpha) {
-        int cx = Math.round(x), cy = Math.round(y);
-        int dark = KunaiSight.argb(0.5f * alpha, 0x000000), light = KunaiSight.argb(0.9f * alpha, 0xFFFFFF);
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, dark);
-        g.fill(cx, cy, cx + 1, cy + 1, light);
-        int gap = 3, len = 3;
-        int[][] ticks = {{cx - gap - len, cy, cx - gap, cy + 1}, {cx + gap + 1, cy, cx + gap + 1 + len, cy + 1},
-                {cx, cy - gap - len, cx + 1, cy - gap}, {cx, cy + gap + 1, cx + 1, cy + gap + 1 + len}};
-        for (int[] t : ticks) g.fill(t[0] - 1, t[1] - 1, t[2] + 1, t[3] + 1, dark);
-        for (int[] t : ticks) g.fill(t[0], t[1], t[2], t[3], light);
     }
 }
