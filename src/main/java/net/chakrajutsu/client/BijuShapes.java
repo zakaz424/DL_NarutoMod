@@ -20,7 +20,7 @@ import org.joml.Vector3f;
 
 /**
  * Покров Курамы по стадиям (утверждён хозяином 25.12; образец — preview-chakra-fx/biju.html, правила — «Дизайн.md», «Покров хвостатого»): 1–3 хвоста —
- * красная чакра с пузырями, 4–5 — вторая стадия без кожи, 6–8 — скелет поверх, 9 — золотой союз. Место всему дают матрицы частей модели, поэтому
+ * красная чакра с пузырями, 4–5 — вторая стадия без кожи: хвосты и уши плотные, как у скелета, чакра вокруг тела небольшая (хозяин 26.12), 6–8 — скелет поверх, 9 — золотой союз. Место всему дают матрицы частей модели, поэтому
  * покров держится любой позы. Камера — в начале координат. Мерка — пиксель скина, точки тела — как в превью: x к левой руке, y вверх от
  * ступней, z вперёд. Классов игры здесь нет: рисунок можно снять без запуска.
  */
@@ -647,18 +647,39 @@ final class BijuShapes {
 
     private static final double[][] EAR = {{3.2, 1.4, 1.6}, {3.5, 3.1, 4.6}, {4.3, 5.8, 6.6}, {5.4, 9.2, 6}, {6.4, 12.2, 3.4}, {7, 14.4, .2}};
 
+    /** Плавная линия через шесть узлов, u — 0…1. */
+    private static double[] curve(double[][] g, double u) {
+        int i = Math.min(4, floor(u * 5));
+        double f = u * 5 - i;
+        double[] p = new double[3], g0 = g[Math.max(0, i - 1)], g1 = g[i], g2 = g[i + 1], g3 = g[Math.min(5, i + 2)];
+        for (int a = 0; a < 3; a++) p[a] = .5 * (2 * g1[a] + (g2[a] - g0[a]) * f + (2 * g0[a] - 5 * g1[a] + 4 * g2[a] - g3[a]) * f * f + (3 * g1[a] - g0[a] - 3 * g2[a] + g3[a]) * f * f * f);
+        return p;
+    }
+
     /** Уши из той же чакры, что и хвосты: выходят сквозь глазницы черепа и загибаются назад. */
     private static void ears(VertexConsumer vc, Body b, double t, double bright, boolean far) {
         for (int s = -1; s <= 1; s += 2) {
             PAD.begin(vc, b, skull(b, t, s * 4.6, 7, 5), far ? 1.24 : .62);
             for (int j = 0; j <= 30; j++) {
-                double u = j / 30.0, q = u * 5, w = Math.sin(t * 2.6 - u * 3.4 + s) * 1.1 * u;
-                int i = Math.min(4, floor(q));
-                double f = q - i;
-                double[] p = new double[3], g0 = EAR[Math.max(0, i - 1)], g1 = EAR[i], g2 = EAR[i + 1], g3 = EAR[Math.min(5, i + 2)];
-                for (int a = 0; a < 3; a++) p[a] = .5 * (2 * g1[a] + (g2[a] - g0[a]) * f + (2 * g0[a] - 5 * g1[a] + 4 * g2[a] - g3[a]) * f * f + (3 * g1[a] - g0[a] - 3 * g2[a] + g3[a]) * f * f * f);
+                double u = j / 30.0, w = Math.sin(t * 2.6 - u * 3.4 + s) * 1.1 * u;
+                double[] p = curve(EAR, u);
                 double r = (1.25 + .75 * Math.sin(Math.PI * Math.min(1, u * 1.15))) * (u > .55 ? 1 - Math.pow((u - .55) / .45, 1.5) * .93 : 1);
                 PAD.dot(skull(b, t, s * (p[0] + w * .5), p[1], p[2] + w), Math.max(.31, r * 1.14), 0);
+            }
+            PAD.dark(bright, far);
+        }
+    }
+
+    private static final double[][] BARE_EAR = {{2.5, 6.4, .4}, {3.3, 9, .6}, {4.6, 12, .2}, {5.8, 15, -.8}, {6.9, 17.6, -2.2}, {7.6, 19.4, -3.8}};
+
+    /** Уши второй стадии: растут прямо из головы, на бегу прижаты назад. */
+    private static void bareEars(VertexConsumer vc, Body b, double run, double t, double bright, boolean far) {
+        for (int s = -1; s <= 1; s += 2) {
+            PAD.begin(vc, b, b.at(HEAD, s * 4, 34, 0), far ? 1.24 : .62);
+            for (int j = 0; j <= 30; j++) {
+                double u = j / 30.0, w = Math.sin(t * 2.6 - u * 3.4 + s) * u, r = (1.7 + 1.1 * Math.sin(Math.PI * Math.min(1, u * 1.15))) * (u > .55 ? 1 - Math.pow((u - .55) / .45, 1.5) * .93 : 1);
+                double[] p = curve(BARE_EAR, u);
+                PAD.dot(b.at(HEAD, s * (p[0] + w * .4), 24 + p[1] - 4 * run * u * u, p[2] + w - 6 * run * u), Math.max(.31, r), 0);
             }
             PAD.dark(bright, far);
         }
@@ -668,9 +689,12 @@ final class BijuShapes {
         for (int i = 0; i < l.length - 1; i++) for (int j = 0; j <= 8; j++) PAD.dot(between(l[i], l[i + 1], j / 8.0), lerp((i + j / 8.0) / (l.length - 1), r0, r1), back);
     }
 
+    /** Во сколько раз чакра вокруг второй стадии меньше обычного покрова; своих ушей у неё нет. */
+    private static final double BARE = .88;
+
     /** Покров в беге: чакра облегает тело, голову с мордой и лапы, уши прижаты, языки со спины сносит назад. */
-    private static void hug(VertexConsumer vc, Body b, int[] pal, double bright, double s, double t, boolean far) {
-        double z = .85 + .15 * s, back = 9;
+    private static void hug(VertexConsumer vc, Body b, int[] pal, double bright, double s, boolean bare, double t, boolean far) {
+        double z = (.85 + .15 * s) * (bare ? BARE : 1), back = 9;
         PAD.begin(vc, b, b.at(BODY, 0, 16, 0), far ? 2 : 1);
         for (int y = 11; y <= 24; y++) PAD.dot(b.at(BODY, 0, y, -.8), (5.4 + 2.2 * (y - 11) / 13.0 + .35 * Math.sin(t * 9 + y)) * z, back);
         PAD.dot(b.at(HEAD, 0, 28, -.5), 6.6 * z, back);
@@ -688,7 +712,7 @@ final class BijuShapes {
             path(3 * z, 1.9 * z, back, b.at(part, c, lo + 1, 0), b.at(part, c, lo + .6, 3));
         }
         double flap = 1.2 * (1 + .3 * Math.sin(t * 10)) / 8;
-        for (int d = -1; d <= 1; d += 2) path(2.9, .5, back, b.at(HEAD, d * 3.4, 30, -1), b.at(HEAD, d * 5.6, 35, -4 - 3 * flap), b.at(HEAD, d * 8, 39, -10 - 7 * flap));
+        if (!bare) for (int d = -1; d <= 1; d += 2) path(2.9, .5, back, b.at(HEAD, d * 3.4, 30, -1), b.at(HEAD, d * 5.6, 35, -4 - 3 * flap), b.at(HEAD, d * 8, 39, -10 - 7 * flap));
         for (int i = 0; i < 5; i++) {
             double c = t * 1.9 + i * .37, f = c - Math.floor(c), l = (7 + 6 * hash(i, floor(c))) * Math.pow(Math.sin(Math.PI * f), .7);
             Vector3f o = b.at(BODY, i % 2 == 1 ? 2 : -2, 12 + i * 1.9, -3);
@@ -704,13 +728,13 @@ final class BijuShapes {
 
     private static final double[][] CREST = {{3, 33}, {4, 40}, {7, 49}, {11, 42}, {12, 31}};
 
-    private record Key(int strength, int beat, boolean gold, boolean back) {}
+    private record Key(int strength, int beat, boolean gold, boolean back, boolean bare) {}
 
     private static final ChakraPixels.Cache<Key, Grid> SHEETS = new ChakraPixels.Cache<>(48);
 
     /** Яйцо обычной чакры с лисьими ушами. */
     private static Grid egg(Key key) {
-        double s = key.strength / 16.0, t = key.beat / ChakraPixels.BEAT + (key.back ? 3.3 : 0), z = .88 + .12 * s, H = 40 * z;
+        double s = key.strength / 16.0, t = key.beat / ChakraPixels.BEAT + (key.back ? 3.3 : 0), z = (.88 + .12 * s) * (key.bare ? BARE : 1), H = 40 * z;
         Grid g = new Grid(88, 70, 44, 4);
         for (int y = 0; y < H; y++) {
             double u = (y + .5) / H, w = 13.9 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, u * .9 + .09))), .6) * (.78 + .22 * u) * z * (1 + .03 * Math.sin(t * 2.2));
@@ -720,7 +744,7 @@ final class BijuShapes {
             }
         }
         double sway = .7 * Math.sin(t * 5);
-        for (int y = 26; y < 58; y++) for (int x = -24; x < 24; x++) for (int d = -1; d <= 1; d += 2) {
+        if (!key.bare) for (int y = 26; y < 58; y++) for (int x = -24; x < 24; x++) for (int d = -1; d <= 1; d += 2) {
             double k = Math.max(0, y + .5 - 36) / 14;
             if (inside(CREST, (x + .5) * d - sway * k * k, (y + .5) / z)) g.set(x, y, ChakraPixels.FILL);
         }
@@ -766,7 +790,7 @@ final class BijuShapes {
         }
     }
 
-    private static void stand(VertexConsumer vc, Body b, int[] pal, double bright, double s, boolean gold, double t, boolean far) {
+    private static void stand(VertexConsumer vc, Body b, int[] pal, double bright, double s, boolean gold, boolean bare, double t, boolean far) {
         Plane p = new Plane(b);
         int beat = floor(t * ChakraPixels.BEAT), str = round(s * 16), fill = mix(pal[1], pal[2], .45);
         int[] c = new int[ChakraPixels.CODES];
@@ -776,7 +800,7 @@ final class BijuShapes {
             c[ChakraPixels.RIM] = argb(.32 * bright, pal[1]);
             c[ChakraPixels.HALO] = argb(.16 * bright, pal[2]);
             c[ChakraPixels.HALO + 1] = argb(.09 * bright, pal[2]);
-            p.sheet(vc, SHEETS.get(new Key(round(s * .9 * 16), beat, gold, true), BijuShapes::egg), -10, 1.08, c);
+            p.sheet(vc, SHEETS.get(new Key(round(s * .9 * 16), beat, gold, true, bare), BijuShapes::egg), -10, 1.08, c);
         }
         c[ChakraPixels.FILL] = argb(.38 * bright, fill);
         c[ChakraPixels.STEP] = argb(.52 * bright, mix(fill, pal[1], .6));
@@ -784,7 +808,7 @@ final class BijuShapes {
         c[ChakraPixels.HALO] = argb(.44 * bright, pal[1]);
         c[ChakraPixels.HALO + 1] = far ? 0 : argb(.32 * bright, pal[2]);
         c[ChakraPixels.HALO + 2] = far ? 0 : argb(.16 * bright, pal[2]);
-        p.sheet(vc, SHEETS.get(new Key(str, beat, gold, false), BijuShapes::egg), -5, 1, c);
+        p.sheet(vc, SHEETS.get(new Key(str, beat, gold, false, bare), BijuShapes::egg), -5, 1, c);
         if (far) return;
         if (gold) {
             for (int i = 0; i < 9; i++) {
@@ -794,19 +818,20 @@ final class BijuShapes {
             return;
         }
         // Пузыри растут по краю покрова и рвутся на четыре точки.
+        double small = bare ? BARE : 1;
         int rim = mix(pal[1], pal[0], .62);
         for (int i = 0; i < 9; i++) {
             double q = t * (.55 + .35 * hash(i, 2)) + hash(i, 4) * 7, f = q - Math.floor(q), n = Math.floor(q), y = 4 + 30 * hash(i, n, 2) + f * 4;
-            double x = (hash(i, n) < .5 ? -1 : 1) * 12.5 * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, y / 40 * .9 + .09))), .6) * (.82 + .3 * hash(i, n, 5)), R = 1 + 1.9 * hash(i, n, 3), r = Math.min(1, f * 1.7) * R;
+            double x = (hash(i, n) < .5 ? -1 : 1) * 12.5 * small * Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, y / 40 * .9 + .09))), .6) * (.82 + .3 * hash(i, n, 5)), R = 1 + 1.9 * hash(i, n, 3), r = Math.min(1, f * 1.7) * R;
             if (f < .78) {
                 for (int v = -3; v <= 3; v++) for (int u = -3; u <= 3; u++) {
                     double m = Math.hypot(u, v);
-                    if (m <= r + .3) p.plate(vc, floor(x) + u, floor(y) + v, 1, 1, -4.3, m > r - .75 ? argb(.95 * bright, rim) : argb(.42 * bright, pal[1]));
+                    if (m <= r + .3) p.plate(vc, floor(x) + u, floor(y * small) + v, 1, 1, -4.3, m > r - .75 ? argb(.95 * bright, rim) : argb(.42 * bright, pal[1]));
                 }
-                if (r > 1.6) p.plate(vc, floor(x) - 1, floor(y) + 1, 1, 1, -4.1, argb(bright, 0xFFFFFF));
+                if (r > 1.6) p.plate(vc, floor(x) - 1, floor(y * small) + 1, 1, 1, -4.1, argb(bright, 0xFFFFFF));
             } else {
                 double e = (R + (f - .78) * 14) * .7;
-                for (int u = -1; u <= 1; u += 2) for (int v = -1; v <= 1; v += 2) p.plate(vc, floor(x + u * e), floor(y + v * e), 1, 1, -4.3, argb((1 - (f - .78) * 4) * bright, pal[0]));
+                for (int u = -1; u <= 1; u += 2) for (int v = -1; v <= 1; v += 2) p.plate(vc, floor(x + u * e), floor(y * small + v * e), 1, 1, -4.3, argb((1 - (f - .78) * 4) * bright, pal[0]));
             }
         }
     }
@@ -883,7 +908,7 @@ final class BijuShapes {
     static void draw(VertexConsumer solid, VertexConsumer vc, Body b, int stage, double s, double run, double close, boolean eyes, boolean far, double t) {
         if (stage <= 0) return;
         double k = .55 + .45 * s, tq = floor(t * ChakraPixels.BEAT) / ChakraPixels.BEAT;
-        boolean gold = stage >= 9, bones = stage >= 6 && !gold, dark = stage >= 4 && !gold;
+        boolean gold = stage >= 9, bones = stage >= 6 && !gold, dark = stage >= 4 && !gold, bare = dark && !bones;
         int[] pal = gold ? GOLD : dark ? DARK : RED;
         if (covers(stage)) crust(solid, b, gold, tq);
         if (dark && b.shown[HEAD]) face(solid, b);
@@ -907,12 +932,13 @@ final class BijuShapes {
             if (behind) tails(vc, b, stage, pal, k, true, run, tq, far);
             return;
         }
-        if (!behind) tails(vc, b, stage, pal, k * (gold ? .85 : 1), false, run, tq, far);
-        if (close < 1) stand(vc, b, pal, k * (1 - close), s, gold, tq, far);
-        if (close > 0) hug(vc, b, pal, k * close, s, tq, far);
+        if (!behind) tails(vc, b, stage, pal, k * (gold ? .85 : 1), bare, run, tq, far);
+        if (close < 1) stand(vc, b, pal, k * (1 - close), s, gold, bare, tq, far);
+        if (close > 0) hug(vc, b, pal, k * close, s, bare, tq, far);
+        if (bare) bareEars(vc, b, run, tq, k, far);
         if (!dark && !gold && !far) for (int part = 0; part < 6; part++) light(vc, b, part, pal[1], .42 * k);
         if (!dark && eyes) eyes(vc, b, far);
-        if (behind) tails(vc, b, stage, pal, k * (gold ? .85 : 1), false, run, tq, far);
+        if (behind) tails(vc, b, stage, pal, k * (gold ? .85 : 1), bare, run, tq, far);
     }
 
     /** От первого лица: только то, что лежит на самих руках и теле. */
