@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.9.1.7-alpha — taijutsu you can read, kunai volley on held LMB, Itachi's throw, training target, chakra leaf, Great Fireball, new animations / Тайдзюцу, которое видно, пачка кунаев на удержание ЛКМ, бросок Итачи, мишень, листик чакры, огненный шар, новые анимации
+
+### English
+- Great Fireball: pixel fire instead of particles. In first person the flows spread from the crosshair, others see it come from the mouth; sparks no longer drift up. Damage unchanged.
+- Kunai: a click in the stance throws one (it leaves when you release the button). Hold LMB to gather a volley: kunai appear between the fingers one by one and the window shows exactly where each will fly; release to throw, even straight at the enemy. Shift is only the aim lock now, no crouching for a volley.
+- The aim lock no longer drops when the target is far from where you look.
+- Single-throw crosshair: only the corners of the real spread. On F6 the crosshair looks like the vanilla one.
+- Itachi's throw: jump with locked targets around you and the kunai go in waves, first at those in front, then to the sides and behind, with a short pause between waves. With chakra in the eyes you can lock targets behind walls; the training target has chakra for this. Order and pause in the server config. Animation: a flip in the jump, waves thrown from a twist with kunai between the fingers (three per hand), landing on one hand.
+- Training target (from the Itachi scene): on a wall like a dartboard, on legs on the floor at a slight angle, under the ceiling and in corners (the angle changes a little). A standing one turns by 45° to any side. Hint in the item tooltip.
+- Dispensers shoot kunai and shuriken.
+- Jumping into a wall no longer cuts the run short: you slide along it in tempo too.
+- Old wall kick is back, without a stance: jump in the air touching a wall. With chakra in the legs it is as before (strength, cost of a leg portion, no limit). Without chakra it is free and weak, like a vanilla jump, and works off the same wall once until you touch the ground or another wall.
+- Chakra leaf: your element is hidden until a leaf shows it. Channel chakra into the leaf (a little chakra): it burns, gets cut, crumples, gets wet or crumbles, and the hand moves with it; the reaction stays visible for two seconds. A closed element in the wheel says the leaf will show it. Rank to get the leaf in the server config (Chunin).
+- Taijutsu: the opponent sees where you look on their body (your head follows the point); the swing starts on the press and grows while you hold (a strong one trembles, a line twists the body and lifts the leg, with a blade its own pose); defend raises a block on any press, at the point you look; an empty block drops the arms for 0.4 s. The training dummy looks, swings and blocks the same way.
+- Animator: dashes turn the body along the flight, back flip when dashing backwards in the air, the second and fifth air dash spin along the flight; no air run after the first dash; straight hands while falling; run lean reaches its limit only at real top speed; landing on the run springs, a deep squat only on a hard stop or fall; animations on walls (run, push, grab, one-hand hang, climb, hang under a block); Kurama's run on 1–4 tails and walk on 4; jumps, dashes and falls under a 1–4 or 6 tail cloak show the beast; walking on six tails; slide (lies on the ground with the head turned aside, keeps the pose under a low ceiling) and a jump out of it.
+- Chakra: new look of four tails (solid tails and ears, ragged red smoke along tails and body); cloaks no longer bob while walking; meditation chakra scraps more see-through; the chakra glove in hand stays on the wrist; Bird and dojutsu dots and outlines follow bent elbows, knees and wrists.
+### Русский
+- Огненный шар: пиксельный огонь вместо частиц. От первого лица потоки расходятся от прицела, другие видят его ото рта; искры больше не сносит вверх. Урон прежний.
+- Кунаи: клик в стойке — один кунай (улетает, когда отпускаешь кнопку). Зажал ЛКМ — набираешь пачку: кунаи по одному появляются между пальцами, окно показывает точно, куда полетит каждый; отпустил — бросил, хоть прямо во врага. Shift теперь только сведение, приседать ради пачки не нужно.
+- Сведение больше не пропадает, если цель далеко от взгляда.
+- Прицел одиночного броска: только уголки настоящего разброса. На F6 крестик как ванильный.
+- Бросок Итачи: подпрыгни со сведёнными вокруг целями — кунаи летят волнами, сначала в тех, кто перед тобой, потом по сторонам и сзади, с паузой между волнами. С чакрой в глазах сводиться можно и на тех, кто за стеной; у мишени для этого есть чакра. Порядок и пауза в конфиге сервера. Анимация: переворот в прыжке, волны из скрутки с кунаями между пальцами (по три в руке), приземление на руку.
+- Тренировочная мишень (из сцены с Итачи): на стену, как дартс; на ножках на пол под небольшим углом; под потолок и в углы (угол немного меняется). Стоящую можно повернуть на 45° в любую сторону. Подсказка в описании предмета.
+- Раздатчики стреляют кунаями и сюрикенами.
+- Прыжок в стену больше не обрывает бег: скольжение по стене работает и в темпе.
+- Вернулся старый отскок от стены, без стойки: прыжок в воздухе, касаясь стены. С чакрой в ногах — как раньше (сила, расход порции ног, без ограничения). Без чакры — бесплатно и слабо, как ванильный прыжок, и от одной стены один раз, пока не коснёшься земли или другой стены.
+- Листик чакры: своя стихия скрыта, пока её не покажет листик. Пропусти в него чакру (немного): он горит, режется, мнётся, мокнет или крошится, рука двигается вместе с ним; реакцию видно две секунды. Закрытая стихия в колесе подсказывает, что её покажет листик. С какого ранга выдаётся — в конфиге сервера (Чунин).
+- Тайдзюцу: противник видит, куда ты смотришь на его теле (голова поворачивается за точкой); замах начинается с нажатия и растёт, пока держишь (сильный дрожит, линия скручивает корпус и поднимает ногу, с клинком своя поза); защита ставит блок на любое нажатие, туда, куда смотришь; пустой блок опускает руки на 0,4 с. Манекен смотрит, замахивается и блокирует так же.
+- От аниматора: рывки разворачивают тело по полёту, назад в воздухе — сальто, второй и пятый рывок в воздухе крутятся вдоль полёта; бега в воздухе после первого рывка нет; в падении кисти прямые; наклон в беге до предела только на настоящей скорости; приземление на бегу пружинит, глубокий присед — только при резкой остановке или падении; анимации на стенах (бег, толчок, зацеп, вис на одной руке, взбирание, вис под блоком); бег Курамы на 1–4 хвостах и ходьба на 4; прыжки, рывки и падения под покровом 1–4 и 6 хвостов показывают зверя; ходьба на шести хвостах; подкат (лежит на земле, голова повёрнута вбок, под низким потолком держит позу) и прыжок из него.
+- Чакра: новый вид четырёх хвостов (плотные хвосты и уши, рваный красный дым вдоль хвостов и тела); покров не дёргается при ходьбе; клочья чакры в медитации прозрачнее; перчатка чакры в руке держится за кисть; точки и силуэты Птицы и глаз идут за сгибами локтей, коленей и запястий.
+
+### Что проверить
+- Кунаи: клик — один, удержание ЛКМ — пачка с точками в окне; Shift только сведение; сведение держится, когда отвёл взгляд.
+- Бросок Итачи: прыжок со сведёнными целями вокруг, волны спереди → по сторонам → сзади; сквозь стену с чакрой в глазах по мишени.
+- Мишень: на стену, на пол (прямо и 45°), под потолок, в угол; раздатчик с кунаями и сюрикенами.
+- Огненный шар от первого лица, F5 посреди выдоха, присев; глазами второго игрока.
+- Листик чакры у нового персонажа и у старого; закрытая стихия в колесе.
+- Тайдзюцу против манекена и против игрока: взгляд, замах, блок, пустой блок.
+- Отскок от стены с чакрой и без; два раза от одной стены без чакры — второй не сработает; шахта из двух стен.
+- Бросок Итачи от третьего лица: переворот, волны, приземление посреди броска, обрыв уроном; стойка с кунаем после приземления.
+- Подкат и прыжок из него с чакрой и без; ходьба и бег на 6 хвостах.
+- Рывки во все стороны с земли и в воздухе, падение, приземление, стены; покров 1–4 и 6 хвостов в прыжке и рывке; FPS рядом с несколькими персонажами в покрове 4 хвостов.
 ## 0.9.1.6-alpha — shadow clone orders and formations, over-the-shoulder view on F6, kunai crosshair, shuriken stream, projectiles knock each other down, new animations / Приказы и построения теневых клонов, вид из-за плеча на F6, прицел куная, поток сюрикенов, снаряды сбивают друг друга, новые анимации
 
 ### English
