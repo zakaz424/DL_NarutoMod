@@ -47,6 +47,9 @@ public final class MoveAnim {
     /** Быстрее этого (блоков в тик) коснулся земли — приседает, гася удар. Сколько тиков длится присед и удар. */
     private static final double LAND_SPEED = 0.9;
     private static final int LAND_TICKS = 8, HIT_TICKS = 8;
+    /** Бежит дальше — приседает только от такого падения (блоков в тик, с 7–8 блоков); несколько приземлений подряд (за CHAIN тиков) — от ещё большего. */
+    private static final double LAND_HARD = 1.1, LAND_HARDER = 1.6;
+    private static final int CHAIN = 40;
 
     /** Скорость перехода между позами (в секунду), входа в позу и выхода из неё. */
     private static final float SMOOTH = 20f, ENTER = 12f, LEAVE = 6f;
@@ -63,7 +66,7 @@ public final class MoveAnim {
 
     // ------------------------------------------------------------------ что делает свой игрок
 
-    private static int move, seq, age;
+    private static int move, seq, age, sinceLand = CHAIN;
     private static boolean grounded;
 
     /** Началось движение; то же самое подряд — анимация сначала. */
@@ -86,17 +89,20 @@ public final class MoveAnim {
         play(surface != null ? KICK : back ? FLIP : HOP);
     }
 
-    /** speed — с какой скоростью летел перед этим тиком; held — держится за стену, плывёт или летит на элитрах. */
-    static void tick(LocalPlayer p, boolean onGround, boolean held, double speed, boolean striking) {
+    /** speed — с какой скоростью летел перед этим тиком, fall — с какой падал; runs — жмёт бег: в беге приземление гасит шаг (NinjaGait.land), а не присед; held — держится за стену, плывёт или летит на элитрах. */
+    static void tick(LocalPlayer p, boolean onGround, boolean held, double speed, double fall, boolean runs, boolean striking) {
         age++;
+        if (sinceLand < CHAIN) sinceLand++;
         boolean touched = onGround && !grounded;
         grounded = onGround;
         if (held) {
             move = NONE;
             return;
         }
-        if (touched && speed >= LAND_SPEED && move != STRIKE && move != HIT && move != ROLL && move != SLIDE) {
+        boolean deep = !runs || Rhythm.focusing() || fall >= (sinceLand < CHAIN ? LAND_HARDER : LAND_HARD);
+        if (touched && deep && speed >= LAND_SPEED && move != STRIKE && move != HIT && move != ROLL && move != SLIDE) {
             play(LAND);
+            sinceLand = 0;
             return;
         }
         switch (move) {

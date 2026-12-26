@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.WeakHashMap;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -30,7 +31,7 @@ public final class NinjaLeaps {
 
     private static final class State {
         final NinjaLeap leap = new NinjaLeap();
-        float own;
+        float own, yaw;
     }
 
     private static final Map<Player, State> STATES = new WeakHashMap<>();
@@ -63,7 +64,10 @@ public final class NinjaLeaps {
             s.leap.reset();
             return;
         }
-        float yaw = p.yBodyRot * Mth.DEG_TO_RAD;
+        // Тот же поворот тела, с которым его рисует игра: иначе поза дёргается, когда тело доворачивается за взглядом.
+        float yaw = Mth.rotLerp(Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true), p.yBodyRotO, p.yBodyRot) * Mth.DEG_TO_RAD;
+        s.leap.follow((float) Math.IEEEremainder(yaw - s.yaw, Math.PI * 2));
+        s.yaw = yaw;
         double flat = dir.horizontalDistance(), ahead = -Math.sin(yaw) * dir.x + Math.cos(yaw) * dir.z, left = Math.cos(yaw) * dir.x + Math.sin(yaw) * dir.z;
         float side = flat < 0.1 ? 0f : (float) Math.atan2(left, ahead);
         float fast = (float) v.horizontalDistance() * 320f; // пиксели в секунду
@@ -103,6 +107,7 @@ public final class NinjaLeaps {
         put(m.leftLeg, k, true, g.legs[BijuGait.LEFT], BijuGait.KNEE, 1.2f, 0f);
         // Голова на конце шеи и смотрит, куда смотрела; в перекате кувыркается вместе с телом.
         m.head.setPos(Mth.lerp(k, m.head.x, g.head.at.x), Mth.lerp(k, m.head.y, g.head.at.y), Mth.lerp(k, m.head.z, g.head.at.z));
+        m.head.yRot -= k * g.neck;
         if (g.tuck > 0f) BijuPose.turn(m.head, k * g.tuck, new Quaternionf(g.head.turn));
         m.hat.copyFrom(m.head);
         m.jacket.copyFrom(m.body);
