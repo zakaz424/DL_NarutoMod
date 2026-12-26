@@ -361,7 +361,7 @@ final class FireShapes {
         for (int i = 0; i < 34; i++) {
             double f = t * (.8 + .7 * hash(i, 1)) + hash(i, 2), k = f - Math.floor(f), id = i + 71 * Math.floor(f);
             double h = hash(id, 3) * 2 - 1, a = hash(id, 4) * TAU, s = Math.sqrt(1 - h * h), o = r * (.95 + k * (.35 + 1.2 * gone));
-            p.set(at).add((float) (Math.cos(a) * s * o), (float) (h * o + k * k * r * .25), (float) (Math.sin(a) * s * o)).fma((float) (k * r * 1.3), dir);
+            p.set(at).add((float) (Math.cos(a) * s * o), (float) (h * o), (float) (Math.sin(a) * s * o)).fma((float) (k * r * 1.3), dir);
             double size = PX * (r > 1.2 ? 1.5 : 1) * (hash(id, 5) > .7 ? 1.5 : 1) * (1 - k * .5);
             if (p.lengthSquared() < 6) continue;
             square(vc, p, v.right(), v.up(), size, argb((1 - k * k) * (1 - gone), k < .3 ? HEAT[1] : k < .65 ? HEAT[2] : HEAT[4]));
