@@ -73,7 +73,7 @@ final class BijuGait {
     private static final float HANG = 9.8f, PULL = 560f, CALM = 7f, WIND = .25f, ASIDE = 70f;
 
     private final float[] x = new float[SIZE], y = new float[SIZE], v = new float[SIZE], old = new float[SIZE], goal = new float[SIZE];
-    private float phase, pace, run, speed, air, rise, lean, spare, plantL, plantR, stride, going, time, rush, climb;
+    private float phase, pace, paced, run, speed, air, rise, lean, spare, plantL, plantR, stride, going, time, rush, climb;
     private int kind;
     private boolean fresh = true, runs;
     /** Насколько таз подался к опорным лапам: сейчас и шагом счёта раньше. */
@@ -120,7 +120,8 @@ final class BijuGait {
             stride = speed * STEP / (STRIDE[kind] * reach());
             phase += stride;
             if (phase > 1000f) phase -= 1000f;
-            pace += speed * STEP / lerp(29f, 38f, clamp((speed - CREEP) / (WALK - CREEP), 0f, 1f));
+            paced = speed * STEP / (kind == BONES ? stroll() : lerp(29f, 38f, clamp((speed - CREEP) / (WALK - CREEP), 0f, 1f)));
+            pace += paced;
             if (pace > 1000f) pace -= 1000f;
             target();
             System.arraycopy(y, 0, old, 0, SIZE);
@@ -136,6 +137,15 @@ final class BijuGait {
     /** Медленнее бежит — короче прыжок галопа, а не только реже. */
     private float reach() {
         return clamp((float) Math.sqrt(Math.max(speed, 0f) / SPEED[kind]), .55f, 1.25f);
+    }
+
+    /** Шаг скелета: сколько пикселей проходит за цикл, какую его часть лапа стоит и куда смотрит цикл своих ног. */
+    private float stroll() {
+        return lerp(40f, 58f, clamp((speed - CREEP) / (WALK - CREEP), 0f, 1f));
+    }
+
+    private float stands() {
+        return lerp(.68f, .58f, clamp((speed - CREEP) / (WALK - CREEP), 0f, 1f));
     }
 
     /** На четвереньках: стоит, крадётся или скачет. */
@@ -285,6 +295,16 @@ final class BijuGait {
         set(HIP, 0f, lerp(10f + .35f * sin(time * 4.5f - .7f), 9.6f + 2.4f * sin(c - .9f) * Math.min(1f, r + .1f), w), -5f + 1.6f * (1f - g) * w);
         set(PEL, lerp(.95f, lerp(1.18f, .62f, g), w), .06f * sd * sin * w, .06f * sd * sin * w);
         set(TORSO, lerp(1.12f + .04f * breath, lerp(1.12f, 1.42f, g), w), 0f, .05f * sd * sin * w);
+        // Шагом: костяные лапы переступают по очереди, тело переваливается к той, что стоит, свои ноги семенят следом.
+        float q = w * (1f - ease(run));
+        if (q > 0f) {
+            float s = sin(PI2 * (pace - stands() - .08f)), twice = cos(2f * PI2 * (pace - .05f)), half = stroll() * .1922f;
+            blend(HIP, q, -2.2f * s, 9.7f + .9f * twice, -5f);
+            blend(PEL, q, .98f + .05f * twice, .13f * s, -.12f * s);
+            blend(TORSO, q, 1.18f + .07f * twice, -.2f * s, -.17f * s);
+            blend(FL, q, 4.5f, pawUp(pace - .3f, .62f, 3.6f, 0f), pawAhead(pace - .3f, .62f, half, -5f));
+            blend(FR, q, -4.5f, pawUp(pace - .8f, .62f, 3.6f, 0f), pawAhead(pace - .8f, .62f, half, -5f));
+        }
         goal[WL] = goal[WR] = -.12f;
         goal[FLAT_L] = goal[FLAT_R] = plantL = plantR = 0f;
     }
@@ -320,14 +340,22 @@ final class BijuGait {
 
     /** Костяные лапы: на опоре стоят на месте, потом далеко выносятся; k — доля шага счёта. */
     private void reachOut(float k) {
-        float r = reach(), w = ease(going), a = ease(air), hip = now(HIP + 2, k);
+        float r = reach(), w = ease(going), a = ease(air), hip = now(HIP + 2, k), walks = 1f - ease(run), d = stands(), creep = 1f - clamp((speed - CREEP) / (WALK - CREEP), 0f, 1f), high = lerp(9f, 14f, creep);
         for (int i = 0; i < 2; i++) {
             float s = i == LEFT ? 1f : -1f, ph = phase - stride * (1f - k) - .46f - (i == LEFT ? .1f : 0f);
             ph -= (float) Math.floor(ph);
             float up = ph < .3f ? 0f : sin((float) (Math.PI * Math.pow((ph - .3f) / .7f, .8)));
             float z = 11f + 14f * r * (ph < .3f ? 1f - 2f * ph / .3f : 2f * ease((ph - .3f) / .7f) - 1f);
-            bones[i * 4] = s * lerp(lerp(17f, 15.5f + 2.5f * up, w), 15f, a);
-            bones[i * 4 + 1] = lerp(.6f + 9.5f * up * w, 4f, a);
+            float wide = 15.5f + 2.5f * up, over = 9.5f * up;
+            if (walks > 0f) {
+                float at = pace - paced * (1f - k) + (i == LEFT ? 0f : .5f), rise = pawUp(at, d, high, creep);
+                up = lerp(up, rise / high, walks);
+                over = lerp(over, rise, walks);
+                wide = lerp(wide, 16.5f + 4f * rise / high, walks);
+                z = lerp(z, pawAhead(at, d, stroll() * d / 2f, 13f), walks);
+            }
+            bones[i * 4] = s * lerp(lerp(17f, wide, w), 15f, a);
+            bones[i * 4 + 1] = lerp(.6f + over * w, 4f, a);
             bones[i * 4 + 2] = lerp(lerp(hip + 16f + 2.5f * s, z, w), 9f, a);
             bones[i * 4 + 3] = lerp(up * w, 1f, a);
         }

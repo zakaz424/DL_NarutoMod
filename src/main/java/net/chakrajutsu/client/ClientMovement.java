@@ -2829,6 +2829,7 @@ public final class ClientMovement {
         if (slideJumpLeft > 0 || slideLeft > 0) { // прыжок из подката: выше и дальше; прыжки на чакре ниже задают скорость сами
             slideJumpLeft = 0;
             p.setDeltaMovement(net.chakrajutsu.chakra.SlideJump.boost(p.getDeltaMovement(), SLIDE_MOST));
+            MoveAnim.play(MoveAnim.JUMP);
         }
         airDashDelay = AFTER_JUMP;
         grabDelay = GRAB_AFTER_JUMP;
