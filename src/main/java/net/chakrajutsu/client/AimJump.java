@@ -136,7 +136,7 @@ final class AimJump {
 
     /** На какую высоту можно запрыгнуть. */
     private static double high(Kind kind, float legs, double reach) {
-        return kind != Kind.JUMP ? reach * CLIMB : Limbs.apex(Limbs.boostedJumpVelocity(legs, ClientMovement.swift()));
+        return kind != Kind.JUMP ? reach * CLIMB : Limbs.apex(Limbs.boostedJumpVelocity(legs, ClientMovement.nimble()));
     }
 
     /**
@@ -185,7 +185,7 @@ final class AimJump {
         for (double d = 1; d <= 2; d++) {
             if (shape(p, BlockPos.containing(to.x + way.x * d, to.y - 0.1, to.z + way.z * d)).isEmpty()) return Vec3.ZERO;
         }
-        return way.scale(CARRY * ClientMovement.swift());
+        return way.scale(CARRY * ClientMovement.nimble());
     }
 
     /** Ведёт по пути: скорость следующего тика — ровно до следующей точки. Вызывается после движения. */
@@ -351,13 +351,13 @@ final class AimJump {
     /** Как далеко вбок долетает прыжок к прицелу с самой высокой дугой (high над ногами): то же условие, что в arc. */
     private static double jumpFar(double high, double reach) {
         double g = Limbs.GRAVITY, time = 2 * Math.sqrt(2 * Math.max(0.2, high) / g);
-        return Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.swift()), reach);
+        return Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.nimble()), reach);
     }
 
     /** Цель для подсветки без дуги: путь — две точки, верх блока и цена — как у найденной дуги. */
     private static Plan straight(LocalPlayer p, Vec3 from, Vec3 to, boolean dash, float legs, double reach, double speed, double far, double high) {
         float need = dash ? (float) (legs * Math.min(1, far / reach))
-                : Math.max(Limbs.jumpLegs(Math.max(0, to.y - from.y) + 0.2 - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.swift()),
+                : Math.max(Limbs.jumpLegs(Math.max(0, to.y - from.y) + 0.2 - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.nimble()),
                         reach > 0 ? (float) (net.chakrajutsu.chakra.ServerConfig.jumpAimShare() * legs * Math.min(1, far / reach)) : 0f);
         return new Plan(top(p, to), List.of(from, to), Math.max(Limbs.BOOST_MIN, Math.min(need, legs)), reach, speed, null);
     }
@@ -381,7 +381,7 @@ final class AimJump {
         for (double apex = Math.max(dy, 0) + 0.2; apex <= high + 0.01; apex += 0.3) {
             double up = Math.sqrt(2 * apex / g), time = up + Math.sqrt(2 * (apex - dy) / g);
             // С такой высоты не долететь — выше. Прыжок к прицелу долетает и так далеко, как рывок Ctrl (reach), если она дана.
-            if (!dash && h > Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.swift()), reach)) continue;
+            if (!dash && h > Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.nimble()), reach)) continue;
             // Длина дуги — почти ломаная через верхнюю точку.
             double length = Math.hypot(h * up / time, apex) + Math.hypot(h * (1 - up / time), apex - dy);
             int n = (int) Math.ceil(dash ? Math.max(3, length / speed) : time);
@@ -398,7 +398,7 @@ final class AimJump {
                 if (!free(p, path)) continue;
                 // Прыжок дешевле рывка той же длины: доля jumpAimShare (конфиг) от его цены, но не меньше, чем стоит сама высота.
                 float need = dash ? (float) (legs * Math.min(1, far / reach))
-                        : Math.max(Limbs.jumpLegs(apex - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.swift()),
+                        : Math.max(Limbs.jumpLegs(apex - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.nimble()),
                                 reach > 0 ? (float) (net.chakrajutsu.chakra.ServerConfig.jumpAimShare() * legs * Math.min(1, far / reach)) : 0f);
                 BlockPos at = BlockPos.containing(to.x, to.y - 0.01, to.z);
                 VoxelShape shape = shape(p, at);

@@ -181,9 +181,18 @@ public final class ClientMovement {
         return Limbs.swift(ClientState.speed) * (p == null ? 1f : net.chakrajutsu.item.LegWeights.pace(p));
     }
 
-    /** Предел скорости полёта на чакре; новичка он не тормозит ниже обычного прыжка на бегу. */
+    /**
+     * 0.9.1.8 (хозяин 27.12): то же для прыжков, рывков на чакре, зацепа и прыжка к прицелу, но от «Ловкости», а не от «Скорости».
+     * Скорость остаётся за бегом, темпом, разгоном в воздухе, мерцанием и рывком к врагу.
+     */
+    static float nimble() {
+        var p = Minecraft.getInstance().player;
+        return Limbs.swift(ClientState.agility) * (p == null ? 1f : net.chakrajutsu.item.LegWeights.pace(p));
+    }
+
+    /** Предел скорости полёта на чакре; новичка он не тормозит ниже обычного прыжка на бегу. В темпе — от скорости, иначе от ловкости. */
     private static double cruiseMax() {
-        return Math.max(CRUISE_LEAST, CRUISE_MAX * swift());
+        return Math.max(CRUISE_LEAST, CRUISE_MAX * (Rhythm.tempo() ? swift() : nimble()));
     }
 
     /** Для порогов темпа и удара по скорости: ниже этого скорость бывает и без чакры, от обычного прыжка. */
@@ -234,7 +243,9 @@ public final class ClientMovement {
             return;
         }
         double keep = net.chakrajutsu.chakra.Access.airKeep(ClientState.speed, v.y > 0);
-        cruise = Limbs.airCruise(cruise * grow(), keep, cruiseLeast, cruiseMax(), PLAIN_AIR);
+        double most = cruiseMax();
+        if (cruise > most) most = Math.min(cruise, Math.max(most, cruise * 0.94)); // предел сменился (вошёл в темп или вышел): гаснет плавно, без рывка
+        cruise = Limbs.airCruise(cruise * grow(), keep, cruiseLeast, most, PLAIN_AIR);
         Rhythm.lose(keep);
         if (cruise <= 0) return; // растерял всё: дальше обычный полёт
         p.setDeltaMovement(v.x * cruise / h, v.y, v.z * cruise / h);
@@ -1093,7 +1104,7 @@ public final class ClientMovement {
 
     /** Длина рывка с такой чакрой в ногах и нынешней скоростью. */
     private static double dashDistance(float eff) {
-        return Limbs.dashDistance(eff) * swift();
+        return Limbs.dashDistance(eff) * nimble();
     }
 
     /**
@@ -1194,7 +1205,7 @@ public final class ClientMovement {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
         int ticks = Limbs.dashTicks(eff);
         double speed = (Limbs.dashDistance(eff) / ticks * Rhythm.chain() + DIVE_PER_LEGS * (eff - Limbs.BOOST_MIN)) * push;
-        dashVelocity = dir.scale(Math.min(DIVE_MAX, speed) * swift());
+        dashVelocity = dir.scale(Math.min(DIVE_MAX, speed) * nimble());
         dashLeft = ticks;
         dashFresh = sameTick;
         glide = false;
@@ -2166,7 +2177,7 @@ public final class ClientMovement {
         float legs = part();
         if (legs < Limbs.WALL_MIN) return REACH_PLAIN;
         double fill = Math.min(1.0, (legs - Limbs.WALL_MIN) / Math.max(1.0, Limbs.capacity(ClientState.control) - Limbs.WALL_MIN));
-        return Math.max(REACH_PLAIN, (REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * fill) * swift());
+        return Math.max(REACH_PLAIN, (REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * fill) * nimble());
     }
 
     /**
@@ -2423,7 +2434,7 @@ public final class ClientMovement {
             to = to.add(0, STAND_ABOVE, 0);
             dist = to.length();
         }
-        double speed = reachFast ? Math.min(2.0 * swift(), dist) : Math.min(0.35, dist);
+        double speed = reachFast ? Math.min(2.0 * nimble(), dist) : Math.min(0.35, dist);
         Vec3 v = to.scale(speed / dist);
         if (!reachFast) v = v.add(0, -0.03 * Math.min(1, reachTicks / 10.0), 0); // тянется: гравитация действует, но слабее
         p.setDeltaMovement(v);
@@ -3015,7 +3026,7 @@ public final class ClientMovement {
             cruise = takeoff(p);
         } else cruise = !keys || h < 0.05 ? 0 : Math.min(cruiseMax(), Math.max(Math.max(h, strode), ahead ? takeoff(p) : 0));
         double k = cruise > 0 ? cruise / h : 1;
-        return new Leap(new Vec3(v.x * k, Limbs.boostedJumpVelocity(legs, swift()) * pace, v.z * k), cruise, ahead ? Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p) : 0);
+        return new Leap(new Vec3(v.x * k, Limbs.boostedJumpVelocity(legs, nimble()) * pace, v.z * k), cruise, ahead ? Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p) : 0);
     }
 
     private static double takeoff(LocalPlayer p) {
@@ -3024,7 +3035,7 @@ public final class ClientMovement {
 
     /** Как далеко по ровному месту унесёт такой прыжок с бега. */
     private static double leapReach(LocalPlayer p, float legs) {
-        return Limbs.jumpReach(Limbs.boostedJumpVelocity(legs, swift()), takeoff(p), Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p), cruiseMax(), ClientState.speed);
+        return Limbs.jumpReach(Limbs.boostedJumpVelocity(legs, nimble()), takeoff(p), Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p), cruiseMax(), ClientState.speed);
     }
 
     /** Отпустил клавишу чакры движения (R) в воздухе — рывок туда, куда смотришь. */

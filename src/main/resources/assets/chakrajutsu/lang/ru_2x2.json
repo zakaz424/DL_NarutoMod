@@ -69,6 +69,7 @@
   "config.chakrajutsu.sleep_regen": "Сон: инь и ян за тик (доля)",
   "config.chakrajutsu.food_yang": "Еда: ян за единицу сытости (доля)",
   "config.chakrajutsu.food_yin": "Еда: инь за единицу сытости (доля)",
+  "config.chakrajutsu.duel_speed_window": "Тайдзюцу: быстрый нападающий сокращает окно защиты",
   "config.chakrajutsu.agility_growth": "Скорость роста ловкости",
   "config.chakrajutsu.speed_growth": "Скорость роста скорости",
   "config.chakrajutsu.fire_hold_cost": "Огненный шар: цена удержания",

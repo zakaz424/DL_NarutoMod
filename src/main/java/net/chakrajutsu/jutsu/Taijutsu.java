@@ -200,6 +200,21 @@ public final class Taijutsu {
         return Math.abs(u) <= 0.52f + LINE_REACH && v >= -LINE_REACH && v <= 2.0f + LINE_REACH;
     }
 
+    /**
+     * 0.9.1.8 (хозяин 27.12: «скорость — это бег и скорость сведения ударов в тайдзюцу»): нападающий быстрее защитника — окно защиты короче,
+     * на долю duelSpeedWindow, когда разница в 4 ранга и больше. Медленнее — окно прежнее. Удержание и задержка разреза не сокращаются; не меньше FAST_FLOOR тиков.
+     */
+    static int faster(LivingEntity a, LivingEntity d, int window) {
+        float k = net.chakrajutsu.chakra.ServerConfig.duelSpeedWindow();
+        if (k <= 0 || a == null) return window;
+        float gap = Rank.controlScale(a.getData(ModAttachments.CHAKRA).speed()) - Rank.controlScale(d.getData(ModAttachments.CHAKRA).speed());
+        float cut = k * Mth.clamp(gap / 4f, 0f, 1f);
+        if (cut <= 0) return window;
+        return Math.max(Math.min(window, FAST_FLOOR), Math.round(window * (1f - cut)));
+    }
+
+    static final int FAST_FLOOR = 8;
+
     static int window(LivingEntity defender) {
         ChakraData c = defender.getData(ModAttachments.CHAKRA);
         float sannin = Rank.SANNIN.ordinal();
@@ -456,7 +471,7 @@ public final class Taijutsu {
         int zones = kind == DuelPayload.LINE ? zones(at[0], at[1], at[2], at[3]) : 1 << zone(at[0], at[1]);
         int hold = (strong ? STRONG : 0) + (kunai && !net.chakrajutsu.item.Blades.armed(d) ? KUNAI_HOLD : 0);
         boolean slash = kunai && shot == null;
-        int window = Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0) + hold + (slash ? SLASH_TELL : 0);
+        int window = faster(a, d, Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0)) + hold + (slash ? SLASH_TELL : 0);
         ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window, shot, d.level().getGameTime(), special));
         // Последнее число — какой особый приём (0 — обычный удар): подсечку отбивают только навстречу, захват рисуется кулаком.
         send(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f, (float) special));
