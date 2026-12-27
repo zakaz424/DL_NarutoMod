@@ -696,11 +696,27 @@ public final class JutsuServer {
         return true;
     }
 
+    /** 0.9.1.8: при первом входе после обновления — срез контроля (по счётчикам техник) и строка в логе со старыми числами, чтобы можно было вернуть. */
+    static void recount(ServerPlayer p, JutsuSkill skill) {
+        ChakraData c = p.getData(ModAttachments.CHAKRA);
+        float[] from = c.recountFrom();
+        if (from == null) return;
+        double t = 0;
+        for (Jutsu j : Jutsu.values()) t += skill.count(j) * 0.004 * j.difficulty;
+        t *= p.getData(ModAttachments.GENOME).rate(net.chakrajutsu.chakra.Genome.CONTROL_CH);
+        c.recountControl(t);
+        org.slf4j.LoggerFactory.getLogger("chakrajutsu").info(String.format(java.util.Locale.ROOT,
+                "[recount 0.9.1.8] %s (%s): agility %.4f -> %.4f, control %.4f -> %.4f, strength %.4f -> %.4f, yang max %.1f -> %.1f (techniques %.4f)",
+                p.getGameProfile().getName(), p.getStringUUID(), from[0], c.agility(), from[1], c.control(), from[2], c.strength(), from[3], c.bodyMax(), t));
+        p.setData(ModAttachments.CHAKRA, c);
+    }
+
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer p) {
             // При первом входе в мир — дневник шиноби.
             JutsuSkill skill = p.getData(ModAttachments.SKILL);
+            recount(p, skill);
             if (!skill.journalGiven()) {
                 skill.setJournalGiven();
                 net.minecraft.world.item.ItemStack book = new net.minecraft.world.item.ItemStack(net.chakrajutsu.item.ModItems.JOURNAL.get());

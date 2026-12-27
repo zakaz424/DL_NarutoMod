@@ -37,7 +37,42 @@ public class ChakraData {
     public static final int MERGED_YANG = 1;
     /** Истощение пришло от ян: чакру больше не собрать, потому что ян дошёл до резерва (0.9.1.8). Тогда для цикла восстановиться должны обе половины. */
     public static final int EXHAUST_YANG = 2;
-    private int flags = MERGED_YANG;
+    /**
+     * Навыки уже пересчитаны по новой скорости прокачки (0.9.1.8, хозяин 27.12: «срежь… соответствие сделать»): ловкость и сила — как если бы
+     * всё набранное шло вчетверо медленнее; контроль — при загрузке игрока (нужны счётчики техник), см. recountControl.
+     */
+    public static final int RECOUNTED = 4;
+    private int flags = MERGED_YANG | RECOUNTED;
+    /** Старые числа до пересчёта (ловкость, контроль, сила, ян) — для строки в логе и среза контроля при входе; null — пересчёта не было. */
+    private transient float[] recountFrom;
+
+    /** Рост x += a·(1 − x/2) копит A = −2·ln(1 − x/2); то же x при k·A. Значения от 0,999 (выставлены командой) не трогает. */
+    public static float recut(float x, double k) {
+        if (x <= 0f || x >= 0.999f) return x;
+        double a = -2.0 * Math.log(1.0 - x / 2.0);
+        return (float) Math.min(x, 2.0 * (1.0 - Math.exp(-k * a / 2.0)));
+    }
+
+    /** Сколько «шагов» роста (A) лежит в значении x. */
+    public static double grown(float x) {
+        return -2.0 * Math.log(1.0 - Math.min(0.9999f, Math.max(0f, x)) / 2.0);
+    }
+
+    public float[] recountFrom() { return recountFrom; }
+
+    /**
+     * Срез контроля при входе: часть от техник (fromJutsu, уже × геном) делится на 2, остальное (вода и стены) — на 10. Возвращает, что было.
+     * Вызывается один раз, только если при загрузке был пересчёт (recountFrom не null).
+     */
+    public float recountControl(double fromJutsu) {
+        float was = control;
+        if (recountFrom == null || control <= 0f || control >= 0.999f) { recountFrom = null; return was; }
+        double a = grown(control), t = Math.min(a, Math.max(0, fromJutsu));
+        double next = t / 2.0 + (a - t) / 10.0;
+        control = (float) Math.min(control, 2.0 * (1.0 - Math.exp(-next / 2.0)));
+        recountFrom = null;
+        return was;
+    }
 
     /** Кто и когда (время мира в тиках) пугал этого игрока своей чакрой: один и тот же — не чаще раза в SCARE_COOLDOWN. */
     private final java.util.Map<String, Long> scared = new java.util.HashMap<>();
@@ -99,6 +134,15 @@ public class ChakraData {
         // Миры до 0.7.3 скорости не знали: она начинается с нынешней ловкости, чтобы опытный не стал новичком.
         this.speed = speed < 0f ? this.agility : Math.min(1f, speed);
         this.strength = Math.max(0f, Math.min(1f, strength));
+        // 0.9.1.8: один раз срезать набранное по новой (вчетверо медленнее) скорости — сперва силу, потом слияние с ян.
+        if ((flags & RECOUNTED) == 0) {
+            if (ServerConfig.recountSkills()) {
+                recountFrom = new float[] {this.agility, this.control, this.strength, bodyMax};
+                this.agility = recut(this.agility, 0.25);
+                this.strength = recut(this.strength, 0.25);
+            }
+            this.flags |= RECOUNTED;
+        }
         // 0.9.1.8 (хозяин 27.12: «соедини телесную силу и ян, это одно и то же»): один раз — сила не ниже той, что даёт прежний ян.
         if ((flags & MERGED_YANG) == 0) this.strength = Math.max(this.strength, strengthFor(bodyMax));
         this.flags |= MERGED_YANG;

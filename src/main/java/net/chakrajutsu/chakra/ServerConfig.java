@@ -92,6 +92,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.food_yang").defineInRange("foodYang", 0.025, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue FOOD_YIN = BUILDER.comment("Eating: yin recovered per point of the food's nutrition, as a share of the yin maximum.")
             .translation("config.chakrajutsu.food_yin").defineInRange("foodYin", 0.00625, 0.0, 1.0);
+    private static final ModConfigSpec.BooleanValue RECOUNT_SKILLS = BUILDER.comment("Once per character on the first load with 0.9.1.8: cut agility, control and bodily strength gained before to match the slower growth. The old numbers go to the server log.")
+            .translation("config.chakrajutsu.recount_skills").define("recountSkills", true);
     private static final ModConfigSpec.DoubleValue DUEL_SPEED_WINDOW = BUILDER.comment("Taijutsu: a faster attacker shortens the defence window by up to this share (4 speed ranks apart); 0 = off.")
             .translation("config.chakrajutsu.duel_speed_window").defineInRange("duelSpeedWindow", 0.25, 0.0, 0.9);
     private static final ModConfigSpec.DoubleValue AGILITY_GROWTH = BUILDER.comment("Agility growth speed (jumps, grabs, wall jumps, rolls, surfaces, course): 1 = as designed.")
@@ -374,6 +376,7 @@ public final class ServerConfig {
     public static float natureUpkeep() { return num(NATURE_UPKEEP); }
     public static float fireHoldCost() { return num(FIRE_HOLD); }
     public static float agilityGrowth() { return num(AGILITY_GROWTH); }
+    public static boolean recountSkills() { return !SPEC.isLoaded() || RECOUNT_SKILLS.get(); }
     public static float duelSpeedWindow() { return SPEC.isLoaded() ? DUEL_SPEED_WINDOW.get().floatValue() : 0.25f; }
     public static float speedGrowth() { return num(SPEED_GROWTH); }
     public static float sleepRegen() { return num(SLEEP_REGEN); }

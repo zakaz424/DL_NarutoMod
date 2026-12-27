@@ -69,6 +69,7 @@
   "config.chakrajutsu.sleep_regen": "Сон: инь и ян за тик (доля)",
   "config.chakrajutsu.food_yang": "Еда: ян за единицу сытости (доля)",
   "config.chakrajutsu.food_yin": "Еда: инь за единицу сытости (доля)",
+  "config.chakrajutsu.recount_skills": "Один раз пересчитать навыки, набранные до 0.9.1.8",
   "config.chakrajutsu.duel_speed_window": "Тайдзюцу: быстрый нападающий сокращает окно защиты",
   "config.chakrajutsu.agility_growth": "Скорость роста ловкости",
   "config.chakrajutsu.speed_growth": "Скорость роста скорости",
