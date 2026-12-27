@@ -35,6 +35,8 @@ public class ChakraData {
 
     /** Биты flags: телесная сила и ян слиты в один показатель (0.9.1.8) — старые данные пересчитываются один раз. */
     public static final int MERGED_YANG = 1;
+    /** Истощение пришло от ян: чакру больше не собрать, потому что ян дошёл до резерва (0.9.1.8). Тогда для цикла восстановиться должны обе половины. */
+    public static final int EXHAUST_YANG = 2;
     private int flags = MERGED_YANG;
 
     /** Кто и когда (время мира в тиках) пугал этого игрока своей чакрой: один и тот же — не чаще раза в SCARE_COOLDOWN. */
@@ -383,10 +385,16 @@ public class ChakraData {
         if (yin > 0f) k = Math.min(k, spirit / (amount * yin));
         // Ян (телесная) не уходит в чакру ниже усталости: иначе вливание доводило бы до обморока. Ниже — чакру не собрать.
         float yangFree = Math.max(0f, body - bodyCap() * YinYang.YANG_RESERVE);
+        float byYin = yin > 0f ? spirit / (amount * yin) : Float.MAX_VALUE;
         if (yang > 0f) k = Math.min(k, yangFree / (amount * yang));
         float got = amount * Math.max(0f, k);
         drainSpirit(got * yin);
         drainBody(got * yang);
+        // Трату остановил ян (инь ещё есть): это тоже истощение — чакру больше не собрать (0.9.1.8, иначе при равных инь и ян цикл не срабатывал).
+        if (got < amount * 0.999f && byYin > k + 1e-6f && yang > 0f) {
+            exhausted = true;
+            flags |= EXHAUST_YANG;
+        }
         return got;
     }
 
@@ -408,8 +416,11 @@ public class ChakraData {
      */
     public boolean tryCycleGrowth(long now) {
         if (!exhausted || spirit < spiritMax * RECOVERED_AT) return false;
+        if ((flags & EXHAUST_YANG) != 0 && body < bodyCap() * RECOVERED_AT) return false; // истощился ян — ждём и его
+        // 0.9.1.8: цикл раньше перерыва не сгорает — флаг держится, рост засчитается, когда перерыв пройдёт и запас всё ещё полон.
+        if (now - lastGrowth < CYCLE_COOLDOWN && now >= lastGrowth) return false;
         exhausted = false;
-        if (now - lastGrowth < CYCLE_COOLDOWN) return false;
+        flags &= ~EXHAUST_YANG;
         lastGrowth = now;
         growSpiritMax(spiritMax * CYCLE_GROWTH * growthFactor());
         return true;
@@ -418,7 +429,10 @@ public class ChakraData {
     /** Команды не должны засчитывать истощение. */
     public void clearExhausted() {
         exhausted = false;
+        flags &= ~EXHAUST_YANG;
     }
+
+    public boolean exhaustedByYang() { return (flags & EXHAUST_YANG) != 0; }
 
     public boolean exhausted() {
         return exhausted;
