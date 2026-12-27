@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased (draft, not built) / Черновик, не собрано
+
+### English
+
+- Groundwork for move icons near the crosshair: every tick the game knows which moves would work if you pressed their keys right now — bounce off a mob, grab or pull up (Shift), dash (Ctrl + jump), jump to the highlighted spot (Shift + jump, while Shift is held), tempo hop, dash to an enemy, jump off a wall. It asks the very checks the moves use, so the hint and the move can't disagree. Off by default (Screen → "Moves near the crosshair (draft)"); until the icons are drawn it shows faint key names.
+
+### Русский
+
+- Основа иконок движений у прицела: каждый тик игра знает, какие движения сработают, если нажать их клавиши прямо сейчас — отскок от моба, зацеп или подтягивание (Shift), рывок (Ctrl + прыжок), прыжок к подсвеченному месту (Shift + прыжок, пока зажат Shift), отскок в темпе, рывок к врагу, прыжок со стены. Спрашивает те же проверки, что и сами движения, поэтому подсказка и движение не расходятся. По умолчанию выключено (Экран → «Движения у прицела (черновик)»); пока нет иконок — бледные имена клавиш.
+
+### Что проверить
+
+- Включить «Движения у прицела»: рядом с мобом в прыжке горит пробел, у стены в падении — Shift, на земле с Тигром — Ctrl + пробел, на стене — пробел; нажал — движение произошло.
 ## 0.9.1.8-alpha — six new clone orders, second and third element, sleep and food, yin and yang growth, agility vs speed, camera flip slider / Шесть новых приказов клонам, вторая и третья стихия, сон и еда, рост инь и ян, ловкость и скорость, ползунок камеры
 
 ### English

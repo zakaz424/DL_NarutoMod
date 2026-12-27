@@ -154,6 +154,22 @@ final class TargetDash {
         return noBird;
     }
 
+    /** Проба для подсказок у прицела: то же, что find, но без мигания «нет чакры в Птице» и без следа в плане. 1 — найдёт, -1 — откажет из-за Птицы, 0 — нет цели. */
+    private static boolean dry;
+
+    static int probe(LocalPlayer p, double range, boolean behind) {
+        Plan keepPlan = plan;
+        boolean keepNoBird = noBird;
+        dry = true;
+        try {
+            return find(p, range, behind) ? 1 : noBird ? -1 : 0;
+        } finally {
+            dry = false;
+            plan = keepPlan;
+            noBird = keepNoBird;
+        }
+    }
+
     static boolean find(LocalPlayer p, double range, boolean behind) {
         plan = null;
         noBird = false;
@@ -169,7 +185,7 @@ final class TargetDash {
         // Исключение — только что брошенный захватом: знает, куда кинул (как и раньше).
         if (e != null && !eyes() && !known) {
             noBird = true;
-            refused(e);
+            if (!dry) refused(e);
             return false;
         }
         if (e != null && !known && MistClient.hidden(p, e)) e = null;

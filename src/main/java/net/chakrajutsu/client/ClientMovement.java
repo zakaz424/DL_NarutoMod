@@ -360,6 +360,7 @@ public final class ClientMovement {
             Momentum.stop();
             dry = 0;
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
+            MoveCues.clear();
             sendState();
             return;
         }
@@ -378,6 +379,7 @@ public final class ClientMovement {
             Rhythm.reset();
             Momentum.stop();
             dry = 0;
+            MoveCues.clear();
             sendState();
             return;
         }
@@ -442,6 +444,7 @@ public final class ClientMovement {
         else if (jump && !wasJump && !Rhythm.ready()) spring(p);
         grabHint = hints(p) ? grabSideHint(p) : -1;
         previewAim(p);
+        MoveCues.update(p); // после подсказок зацепа и прицела: берёт их же
         planned = p.getDeltaMovement();
         wasJump = jump;
         sendState();
@@ -714,6 +717,22 @@ public final class ClientMovement {
      * шифт — висеть, прыжок — оттолкнуться от стены. Кончилась чакра — падаешь; дошёл до края грани —
      * идёшь дальше по соседней: стена → верх блока → противоположная стена, стена → низ блока, за угол (turnEdge).
      */
+    /** На стене ступням не хватает чакры или под ними вода: со стены сходит. */
+    private static boolean feetOff() {
+        return surfaceLegs() < Limbs.WALL_MIN || water;
+    }
+
+    /** Старые клавиши: без устойчивого контроля стена держит не дольше wallHold тиков. */
+    private static boolean legacySlips(int ticksOnWall) {
+        return net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && !net.chakrajutsu.chakra.Access.wallSteady(ClientState.control)
+                && ticksOnWall > net.chakrajutsu.chakra.Access.wallHold(ClientState.control, ClientState.concentration);
+    }
+
+    /** Прыжок, нажатый сейчас на стене или потолке, оттолкнёт от неё с чакрой (или рванёт вверх по стене): те же проверки, что в tickWall. */
+    static boolean wallJumpReady(LocalPlayer p) {
+        return wallSide >= 0 && !feetOff() && wallControl() && !legacySlips(wallTicks + 1) && wallDash <= 0 && part() >= Limbs.BOOST_MIN;
+    }
+
     private static void tickWall(LocalPlayer p, boolean jump) {
         float legs = part();
         if (wallCooldown > 0) wallCooldown--;
@@ -757,7 +776,7 @@ public final class ClientMovement {
         boolean ceiling = wallSide == WallState.CEILING;
         Direction side = WallState.into(wallSide);
         Vec3 out = WallState.out(wallSide);
-        if (surfaceLegs() < Limbs.WALL_MIN || water) {
+        if (feetOff()) {
             detach(p, p.getDeltaMovement().add(out.scale(0.15)));
             return;
         }
@@ -765,8 +784,7 @@ public final class ClientMovement {
             slip(p, out);
             return;
         }
-        if (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && !net.chakrajutsu.chakra.Access.wallSteady(ClientState.control)
-                && ++wallTicks > net.chakrajutsu.chakra.Access.wallHold(ClientState.control, ClientState.concentration)) {
+        if (legacySlips(++wallTicks)) {
             slip(p, out);
             return;
         }
@@ -787,7 +805,7 @@ public final class ClientMovement {
         if (jump && !wasJump) {
             // Отскок от стены — по взгляду, с энергией рывка; взгляд в стену отражается наружу. К противнику или кунаю под прицелом — к ним,
             // с зажатым Ctrl — на уступ под прицелом, как с земли (призрачный прицел показывает куда, wallAim).
-            if (legs >= Limbs.BOOST_MIN) {
+            if (part() >= Limbs.BOOST_MIN) { // = legs; та же проверка, что в wallJumpReady
                 Vec3 dir = WallState.kickDir(wallSide, p.getLookAngle());
                 boolean aim = Minecraft.getInstance().options.keySprint.isDown() && !p.input.shiftKeyDown;
                 // Взгляд в мире, куда смотрел прицел на стене: detach возвращает камере пол, и взгляд игрока становится другим (BodyPose.settle).
@@ -1173,9 +1191,25 @@ public final class ClientMovement {
      * Противник под прицелом в дальности рывка: рывок ставит персонажа прямо перед ним, с зажатой S — за спиной, лицом
      * к нему. Чакры уходит по расстоянию, разгон и темп те же. Возвращает потраченное или −1, если рваться не к кому.
      */
+    /** Ctrl + прыжок с земли сейчас — рывок (а не обычный прыжок): Лошадь отдельно, ногам хватает чакры, кунай не в стойке защиты. */
+    static boolean dashReady(LocalPlayer p) {
+        return !StanceMove.horseOnly() && part() >= Limbs.BOOST_MIN && !KunaiStance.guards(p);
+    }
+
+    /** Насколько далеко рывок с земли ищет противника (как в onJump). */
+    private static double enemyRange(LocalPlayer p, float legs, double power) {
+        return dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * power;
+    }
+
+    /** Ctrl + прыжок с земли, нажатый сейчас: 1 — рывок к противнику, -1 — рывка не будет (к противнику нельзя без Птицы), 0 — обычный рывок; 2 — не рывок вовсе. */
+    static int dashCue(LocalPlayer p) {
+        if (!(p.onGround() || water) || wallSide >= 0 || !dashReady(p)) return 2;
+        return TargetDash.probe(p, enemyRange(p, part(), p.isSprinting() ? 1.3 : 1.0), inForward < 0);
+    }
+
     private static float dashToEnemy(LocalPlayer p, float legs, double power) {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
-        double natural = dashDistance(eff) * power;
+        double natural = enemyRange(p, legs, power);
         if (!TargetDash.find(p, natural, inForward < 0)) return -1f;
         double distance = Rhythm.ramp(natural);
         int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
@@ -2759,9 +2793,10 @@ public final class ClientMovement {
     }
 
     /** Прыжок в воздухе рядом с противником: оттолкнулся от него, как от стены. true — оттолкнулся. */
-    private static boolean spring(LocalPlayer p) {
+    /** От кого оттолкнёт прыжок, нажатый сейчас в воздухе (null — ни от кого). Без побочных действий: им же пользуются подсказки у прицела (MoveCues). */
+    static net.minecraft.world.entity.LivingEntity springTarget(LocalPlayer p) {
         if (p.onGround() || water || held() || p.isInWater() || p.isInLava() || p.isFallFlying() || p.onClimbable() || AimJump.active() || TargetDash.active()
-                || Rhythm.committed() || AirCam.active(p) || ClientState.faint || ClientState.horror || dashLeft > 0) return false;
+                || Rhythm.committed() || AirCam.active(p) || ClientState.faint || ClientState.horror || dashLeft > 0) return null;
         var box = p.getBoundingBox();
         net.minecraft.world.entity.LivingEntity from = null;
         double best = Double.MAX_VALUE;
@@ -2772,6 +2807,11 @@ public final class ClientMovement {
                 from = (net.minecraft.world.entity.LivingEntity) e;
             }
         }
+        return from;
+    }
+
+    private static boolean spring(LocalPlayer p) {
+        net.minecraft.world.entity.LivingEntity from = springTarget(p);
         if (from == null) return false;
         springFrom = from.getId();
         Vec3 away = p.position().subtract(from.position()).multiply(1, 0, 1);
@@ -2915,7 +2955,7 @@ public final class ClientMovement {
             horseJump(p, up, dash);
             return;
         }
-        if (!up && !dash || legs < Limbs.BOOST_MIN || !up && KunaiStance.guards(p)) { // в стойке с кунаем Ctrl+прыжок — обычный прыжок
+        if (!up && !dash || up && legs < Limbs.BOOST_MIN || !up && !dashReady(p)) { // в стойке с кунаем Ctrl+прыжок — обычный прыжок
             Rhythm.stop();
             double k = SoloSkills.takeTigerBoost(); // после рывка Тигра обычный прыжок сильнее
             if (k > 1.0) p.setDeltaMovement(p.getDeltaMovement().scale(k));
