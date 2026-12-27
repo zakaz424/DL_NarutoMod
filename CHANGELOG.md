@@ -7,14 +7,14 @@
 - Hanging by the hands without the Monkey (Shift grab on a wall or under a ceiling) now lasts 1.5 seconds instead of half a second before you slip off. With a charged Monkey nothing changes.
 - Landing roll in first person: the camera drops to the slide's eye height and comes back up as you stand, so you can tell you rolled. The camera does not spin; hitbox, speed and length of the roll are unchanged.
 - Walking on walls and ceilings is now a control threshold: you need chakra in the Snake as before, and control at the Genin mark. An Academy student lacks it and stands on a wall only while holding the concentration seal; let go of the seal on the wall and your feet slip off. Hanging by the hands (Shift grab) needs no control. Water and snow are unchanged.
-- Jumping off the ground while walking into a wall is a normal jump again: the wall jump no longer fires on the takeoff tick and cut the jump short.
+- The wall jump on Space outside the tempo is removed (it got in the way of ordinary vanilla movement), with and without chakra. Wall bounces stay in the tempo, as before 0.9.1.7; bouncing off enemies, the Shift grab and jumping off a wall you stand on are unchanged. Without chakra a jump next to a wall is exactly vanilla again.
 
 ### Русский
 
 - Вис на руках без Обезьяны (зацеп на Shift за стену или под потолком) теперь держится полторы секунды вместо полсекунды, потом соскальзываешь. С заряженной Обезьяной всё как было.
 - Кувырок при приземлении от первого лица: камера опускается до высоты подката и поднимается, когда встаёшь, — видно, что кувыркнулся. Камера не вращается; хитбокс, скорость и длина переката прежние.
 - Ходьба по стенам и потолку — теперь порог контроля: нужна чакра в Змее, как раньше, и контроль на метке Генина. У Академии его не хватает — на стене стоишь, только держа печать концентрации; отпустил печать на стене — ступни соскальзывают. Вис на руках (зацеп на Shift) контроля не требует. Вода и снег без изменений.
-- Прыжок с земли, идя в стену, снова обычный: отскок от стены больше не срабатывает в миг отрыва и не обрывает прыжок.
+- Отскок от блоков по пробелу вне темпа убран (мешал в обычной ванилле), и с чакрой, и без. Отскоки от стены остаются в темпе, как до 0.9.1.7; отскок от противника, зацеп на Shift и прыжок со стены, на которой стоишь, без изменений. Без чакры прыжок у стены снова точно ванильный.
 
 ### Что проверить
 

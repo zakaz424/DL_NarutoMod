@@ -373,7 +373,6 @@ public final class ClientMovement {
         boolean jump = p.input.jumping;
         strode = Math.hypot(p.getX() - p.xo, p.getZ() - p.zo);
         if (airDashDelay > 0) airDashDelay--;
-        if (kickDelay > 0) kickDelay--;
         boolean shiftPress = inShift && !shiftWas;
         shiftWas = inShift;
         tickRoll(p);
@@ -429,8 +428,7 @@ public final class ClientMovement {
         }
         // Ctrl + прыжок на лету: на земле это рывок, а здесь — только к кунаю под прицелом. Прыжок рядом с противником — отскок от него.
         if (jump && !wasJump && !p.input.shiftKeyDown && Minecraft.getInstance().options.keySprint.isDown()) airToKunai(p);
-        else if (jump && !wasJump && !Rhythm.ready() && !spring(p)) wallKick(p);
-        wallTouch(p);
+        else if (jump && !wasJump && !Rhythm.ready()) spring(p);
         grabHint = hints(p) ? grabSideHint(p) : -1;
         previewAim(p);
         planned = p.getDeltaMovement();
@@ -2749,90 +2747,6 @@ public final class ClientMovement {
                     p.getY() + 0.05, p.getZ() + (p.getRandom().nextDouble() - 0.5) * 0.5, -slideDir.x * 0.1, 0.06, -slideDir.z * 0.1);
     }
 
-    /**
-     * Старый отскок от стены (eb4724b … 05b793f, до темпа и зацепа на Shift), возвращён в 0.9.1.7 по просьбе автора: прыжок в воздухе,
-     * касаясь стены боком, — летишь туда, куда смотришь (0,8 скорости прыжка по взгляду и 0,4 вверх). Скорость — как была тогда:
-     * прибавка высоты 1,5 блока при BOOST_MIN и 3 при полных ногах (без нынешних JUMP_LEAST и ловкости); расход — порция ног, как у прыжка.
-     * Сколько раз подряд — не ограничено, как раньше. Темп (Rhythm.ready) и отскок от противника идут первыми.
-     * Автор 26.12 (карточка): «Без стойки» — работает у всех и всегда, даже без чакры в ногах. Без чакры (меньше BOOST_MIN) — бесплатно и слабо,
-     * как ванильный прыжок: по взгляду FREE_KICK · 0,8, вверх не меньше FREE_KICK; от одной стены один раз, пока не коснулся земли или другой стены.
-     */
-    static boolean WALL_KICK = true;
-    /** Без чакры: скорость по взгляду (× 0,8) и вверх (автор 27.12: был 0,42 — выходило выше обычного прыжка и выше Тигра). */
-    static final double FREE_KICK = 0.42, FREE_KICK_UP = 0.30;
-    /** С чакрой вверх не меньше обычного прыжка (на самой малой порции) и растёт с порцией; взгляд в стену или вниз подъём не гасит. */
-    static final double KICK_UP_LEAST = 0.42;
-    /**
-     * Сколько тиков после прыжка с земли отскока нет (автор 27.12, «прыгаешь идя в стену — не даёт подпрыгнуть»): в тик прыжка у стены
-     * уже не на земле, упёрся в стену, и пробел нажат заново, — отскок срабатывал сразу и подменял прыжок. Только новое нажатие уже в полёте.
-     */
-    static final int KICK_AFTER_JUMP = 4;
-    private static int kickDelay;
-    /** Стена последнего бесплатного отскока (нормаль и плоскость), null — можно от любой. */
-    private static String freeWall;
-
-    /** Единственное место условия стойки для старого отскока от стены: без стойки (выключатель WALL_KICK). */
-    static boolean wallKickStance() {
-        return WALL_KICK;
-    }
-
-    /** Какой стены касается боком: нормаль и плоскость одной строкой; null — ни одной. */
-    static String wallKey(LocalPlayer p) {
-        var box = p.getBoundingBox();
-        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-            if (p.level().noCollision(p, box.move(d.getStepX() * 0.06, 0, d.getStepZ() * 0.06))) continue;
-            double plane = d.getAxis() == net.minecraft.core.Direction.Axis.X ? (d.getStepX() > 0 ? box.maxX : box.minX) : (d.getStepZ() > 0 ? box.maxZ : box.minZ);
-            return d.getName() + Math.round(plane * 16);
-        }
-        return null;
-    }
-
-    /** Каждый тик: земля или другая стена снова разрешают бесплатный отскок. */
-    private static void wallTouch(LocalPlayer p) {
-        if (freeWall == null) return;
-        if (p.onGround()) {
-            freeWall = null;
-            return;
-        }
-        if (p.horizontalCollision) {
-            String now = wallKey(p);
-            if (now != null && !now.equals(freeWall)) freeWall = null;
-        }
-    }
-
-    static double wallKickSpeed(float legs) {
-        // Формула c66bdae: нынешний jumpExtra ниже LOW_KNEE идёт по другой кривой, здесь — прежняя прямая от BOOST_MIN до BASE_CAP.
-        double f = Math.max(0, (legs - Limbs.BOOST_MIN) / (Limbs.BASE_CAP - Limbs.BOOST_MIN));
-        return Limbs.velocityFor(Limbs.apex(Limbs.VANILLA_JUMP) + Limbs.JUMP_EXTRA_MIN + (Limbs.JUMP_EXTRA_FULL - Limbs.JUMP_EXTRA_MIN) * f);
-    }
-
-    private static boolean wallKick(LocalPlayer p) {
-        if (!wallKickStance() || kickDelay > 0 || p.onGround() || !p.horizontalCollision || wallSide >= 0 || grabSide >= 0 || water || p.isInWater() || p.isInLava()
-                || p.isFallFlying() || p.onClimbable() || held() || ClientState.faint || ClientState.horror) return false;
-        float legs = part();
-        if (legs < Limbs.BOOST_MIN) { // без чакры: слабо, бесплатно, от этой стены один раз
-            String wall = wallKey(p);
-            if (wall == null || wall.equals(freeWall)) return false;
-            freeWall = wall;
-            Vec3 v = p.getLookAngle().scale(FREE_KICK * 0.8);
-            p.setDeltaMovement(v.x, Math.max(FREE_KICK_UP, v.y), v.z);
-            p.resetFallDistance();
-            dashLeft = 0;
-            glide = false;
-            jumped = true;
-            PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.TOUCH, 0f)); // сервер: падение с нуля, как у касания стены
-            return true;
-        }
-        double speed = wallKickSpeed(legs);
-        Vec3 look = p.getLookAngle();
-        double up = Math.max(KICK_UP_LEAST * speed / wallKickSpeed(Limbs.BOOST_MIN), speed * 0.4 + Math.max(0, look.y) * speed * 0.8);
-        p.setDeltaMovement(look.x * speed * 0.8, up, look.z * speed * 0.8);
-        p.resetFallDistance();
-        dashLeft = 0;
-        glide = false;
-        boost(p, MoveBoostPayload.WALL_JUMP, legs);
-        return true;
-    }
     /** Прыжок в воздухе рядом с противником: оттолкнулся от него, как от стены. true — оттолкнулся. */
     private static boolean spring(LocalPlayer p) {
         if (p.onGround() || water || held() || p.isInWater() || p.isInLava() || p.isFallFlying() || p.onClimbable() || AimJump.active() || TargetDash.active()
@@ -2970,7 +2884,6 @@ public final class ClientMovement {
         }
         airDashDelay = AFTER_JUMP;
         grabDelay = GRAB_AFTER_JUMP;
-        kickDelay = KICK_AFTER_JUMP;
         var options = Minecraft.getInstance().options;
         boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
         float legs = part();
