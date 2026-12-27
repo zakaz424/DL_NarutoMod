@@ -88,7 +88,7 @@ public final class JutsuServer {
     /** На сколько растёт объём синей чакры за удачное применение тренируемой техники. */
     public static final float TRAINING_GROWTH = 0.5f;
     /** Прирост контроля за удачную технику (× сложность). */
-    public static final float CONTROL_PER_SUCCESS = 0.004f;
+    public static final float CONTROL_PER_SUCCESS = 0.002f; // 0.9.1.8: было 0.004 — контроль обгонял объём (хозяин 27.12)
     /** Прирост объёма за удачную технику (× сложность × замедление у предела). */
     public static final float VOLUME_PER_SUCCESS = 0.3f;
 
@@ -338,8 +338,8 @@ public final class JutsuServer {
         if (skill.training() == jutsu && skill.count(jutsu) < jutsu.requiredUses()) chakra.growSpiritMax(TRAINING_GROWTH);
         // Удачные техники развивают контроль; сложные — сильнее.
         chakra.trainControl(CONTROL_PER_SUCCESS * jutsu.difficulty);
-        // Каждая удачная техника (и уже выученная) понемногу растит объём.
-        chakra.growSpiritMax(VOLUME_PER_SUCCESS * jutsu.difficulty * chakra.growthFactor());
+        // Каждая удачная техника (и уже выученная) растит объём тем же шагом, что контроль (0.9.1.8).
+        chakra.practiceVolume(CONTROL_PER_SUCCESS * jutsu.difficulty);
         if (jutsu == Jutsu.BODY_FLICKER) chakra.trainSpeed(seals.isEmpty() ? Mobility.SPEED_QUICK_FLICKER : Mobility.SPEED_FLICKER);
         skill.recordSuccess(jutsu, seals);
         st.skillDirty = true;

@@ -203,6 +203,30 @@ public enum Rank {
         return uses;
     }
 
+    /**
+     * Точно (double), для мелких шагов роста: место на шкале (0 … 5) по меткам marks от start и обратно. Объём — по нынешним меткам
+     * (volumeMarks, с ростом chakraCurve), контроль — по CONTROL. Нужны practiceVolume / growBodyMax (0.9.1.8).
+     */
+    public static double placeOf(double v, double start, float[] marks) {
+        if (v <= start) return 0.0;
+        double lo = start;
+        for (int i = 0; i < marks.length; i++) {
+            if (v <= marks[i]) return i + (v - lo) / Math.max(1e-9, marks[i] - lo);
+            lo = marks[i];
+        }
+        return marks.length;
+    }
+
+    public static double atPlace(double s, double start, float[] marks) {
+        if (s <= 0.0) return start;
+        int i = (int) Math.min(marks.length - 1, Math.floor(s));
+        double lo = i == 0 ? start : marks[i - 1];
+        return lo + (marks[i] - lo) * Math.min(1.0, s - i);
+    }
+
+    public static double controlPlace(double c) { return placeOf(c, 0.0, CONTROL); }
+    public static double controlAtPlace(double s) { return atPlace(s, 0.0, CONTROL); }
+
     public static float volumeScale(float spiritMax) {
         return scale(spiritMax, VOLUME);
     }

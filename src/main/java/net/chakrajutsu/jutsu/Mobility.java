@@ -130,13 +130,16 @@ public final class Mobility {
             float got = chakra.drainChakra(Math.max(0f, Math.min(rate, room)) * cost, net.chakrajutsu.chakra.YinYang.MOVEMENT) / cost;
             if (torso) st.torso += got; else st.legs += got;
         } else {
-            if (st.waterWalking || snow) {
-                chakra.trainControl(0.0001f);
-                if (moving) chakra.trainAgility(AGILITY_SURFACE);
+            // Контроль и объём от воды, снега и стен — только в движении (0.9.1.8: стоя ничего не растёт); шаг в 10 раз меньше прежнего.
+            if ((st.waterWalking || snow) && moving) {
+                chakra.trainControl(SURFACE_CONTROL);
+                chakra.practiceVolume(SURFACE_CONTROL);
+                chakra.trainAgility(AGILITY_SURFACE);
             }
-            if (st.wallWalking) {
-                chakra.trainControl(0.00005f * WallTraining.boost(st));
-                if (moving) chakra.trainAgility(AGILITY_SURFACE);
+            if (st.wallWalking && moving) {
+                chakra.trainControl(WALL_CONTROL * WallTraining.boost(st));
+                chakra.practiceVolume(WALL_CONTROL * WallTraining.boost(st));
+                chakra.trainAgility(AGILITY_SURFACE);
             }
             // При низком контроле движения сбивают накопленную чакру (печать концентрации не даёт её терять).
             boolean legacy = net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys();
@@ -309,6 +312,8 @@ public final class Mobility {
     /** Скорость печати руки: у новичка ×1 и на каждой метке её опыта до ×2,5, между ними плавно (поверх ускорения от контроля). */
     private static final float[] HAND_RATE = {1f, 1.25f, 1.5f, 2f, 2.5f};
     /** Рост ловкости: усиленный прыжок/рывок, зацеп за стену, отскок от стены, шаг по воде/стене (в тик). */
+    /** Контроль (и тот же шаг объёма) за тик движения по воде/снегу и по стене. 0.9.1.8: было 0.0001 и 0.00005, стоя тоже. */
+    public static final float SURFACE_CONTROL = 0.00001f, WALL_CONTROL = 0.000005f;
     public static final float AGILITY_JUMP = 0.002f, AGILITY_GRAB = 0.003f, AGILITY_WALL_JUMP = 0.004f, AGILITY_SURFACE = 0.00003f;
     /**
      * Рост скорости: бег шиноби (в тик); отскок в темпе — × номер в серии в степени STREAK_POWER, так что одна длинная серия

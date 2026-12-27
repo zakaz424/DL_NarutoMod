@@ -237,7 +237,7 @@ public class ChakraData {
     }
 
     public void trainControl(float amount) {
-        amount *= genome.rate(Genome.CONTROL_CH);
+        amount *= genome.rate(Genome.CONTROL_CH) * ServerConfig.controlGrowth();
         control = Math.min(1f, control + amount * (1f - control * 0.5f));
     }
 
@@ -245,6 +245,7 @@ public class ChakraData {
 
     /** Новый максимальный объём синей чакры (запас обрезается по нему). */
     public void setSpiritMax(float v) {
+        volumeCarry = 0.0;
         spiritMax = Math.max(1f, v);
         spirit = clamp(spirit, spiritMax);
     }
@@ -306,6 +307,32 @@ public class ChakraData {
 
     public void addMeditation(float amount) { meditation += Math.max(0f, amount); }
     public void regenBody(float amount) { setBody(body + amount); }
+
+    /**
+     * Объём инь растёт тем же шагом, что контроль (0.9.1.8, хозяин 27.12: «объём качается намного медленнее, чем контроль»):
+     * место на шкале объёма переводится в такой же контроль, к нему прибавляется amount так же, как в trainControl, и обратно.
+     * Поэтому до Санина объём идёт вровень с контролем; от Санина к Богу шаг плавно падает до volumeGodSlow. Не уменьшается никогда.
+     */
+    public void practiceVolume(float amount) {
+        double a = amount * genome.rate(Genome.VOLUME_CH) * ServerConfig.volumeGrowth();
+        double v = practice(spiritMax + volumeCarry, a, spiritCap());
+        float f = (float) v;
+        volumeCarry = v - f; // мелкие шаги за тик у 8000 не теряются во float
+        spiritMax = Math.max(spiritMax, f);
+    }
+
+    private transient double volumeCarry, yangCarry;
+
+    /** Один шаг роста по шкале объёма (метки volumeMarks от DEFAULT_MAX; ян — те же метки в масштабе 100 к 800). */
+    static double practice(double v, double a, double cap) {
+        if (!(a > 0.0) || v >= cap) return v;
+        float[] marks = Rank.volumeMarks();
+        double s = Rank.placeOf(v, DEFAULT_MAX, marks);
+        double slow = s <= 4.0 ? 1.0 : Math.pow(Math.max(1e-6, ServerConfig.volumeGodSlow()), Math.min(1.0, (s - 4.0) / 0.1));
+        double c = Rank.controlAtPlace(s);
+        c = Math.min(1.0, c + a * slow * (1.0 - c * 0.5));
+        return Math.min(cap, Math.max(v, Rank.atPlace(Rank.controlPlace(c), DEFAULT_MAX, marks)));
+    }
 
     /** Рост духовного объёма (тренировка техник). */
     public void growSpiritMax(float amount) {

@@ -84,6 +84,12 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.nature_upkeep").defineInRange("natureUpkeep", 0.5, 0.0, 20.0);
     private static final ModConfigSpec.DoubleValue FIRE_HOLD = BUILDER.comment("Fireball: while you keep exhaling after the ball has grown, each second costs this share of the chakra poured in, per growth time (0 = free, as before 0.9.1.8).")
             .translation("config.chakrajutsu.fire_hold_cost").defineInRange("fireHoldCost", 0.5, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue CONTROL_GROWTH = BUILDER.comment("Chakra control growth speed (techniques, water, snow, walls): 1 = as designed, 0 = control does not grow.")
+            .translation("config.chakrajutsu.control_growth").defineInRange("controlGrowth", 1.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue VOLUME_GROWTH = BUILDER.comment("Yin volume growth speed from practice: 1 = keeps pace with control up to Sannin, 0 = only the exhaustion cycle and training bonus.")
+            .translation("config.chakrajutsu.volume_growth").defineInRange("volumeGrowth", 1.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue VOLUME_GOD_SLOW = BUILDER.comment("Sannin to God of shinobi: the volume growth step falls smoothly to this share within 0.1 of the scale past Sannin (1 = no slowdown).")
+            .translation("config.chakrajutsu.volume_god_slow").defineInRange("volumeGodSlow", 0.009, 0.0001, 1.0);
     private static final ModConfigSpec.DoubleValue NATURE_SWIM = BUILDER.comment("Water in the legs: extra swim speed (share).")
             .translation("config.chakrajutsu.nature_swim").defineInRange("natureSwim", 0.6, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue NATURE_JUMP = BUILDER.comment("Wind in the legs: extra jump strength.")
@@ -359,6 +365,9 @@ public final class ServerConfig {
     public static float waterWallMaxSec() { return num(WATER_WALL_MAX_SEC); }
     public static float natureUpkeep() { return num(NATURE_UPKEEP); }
     public static float fireHoldCost() { return num(FIRE_HOLD); }
+    public static float controlGrowth() { return num(CONTROL_GROWTH); }
+    public static float volumeGrowth() { return num(VOLUME_GROWTH); }
+    public static float volumeGodSlow() { return num(VOLUME_GOD_SLOW); }
     public static float natureSwim() { return num(NATURE_SWIM); }
     public static float natureJump() { return num(NATURE_JUMP); }
     public static float natureSpeed() { return num(NATURE_SPEED); }
