@@ -10,7 +10,7 @@ import net.chakrajutsu.chakra.Rank;
 
 /**
  * Пропуск печатей (План 0.9.0, этап 3). Печать техники можно не складывать, если она уже «проведена» в стойке (заряд не меньше CONDUCTED
- * вместимости). Две последние печати складываются всегда, техники из одной-двух печатей не сокращаются. Сколько печатей можно пропустить —
+ * вместимости). Первая и две последние печати складываются всегда (0.9.1.8, хозяин 27.12), техники из трёх печатей и меньше не сокращаются. Сколько печатей можно пропустить —
  * по рангу контроля. Пропуск — право: полная цепочка подходит всегда. Общее для сервера (JutsuServer.onSeals) и колеса печатей (SealWheel).
  */
 public final class SealSkip {
@@ -20,15 +20,17 @@ public final class SealSkip {
     private static final int[] SKIPS = {0, 1, 2, 3, 4, 99};
     /** Сколько последних печатей складываются всегда. */
     public static final int ALWAYS = 2;
+    /** Техника из стольких печатей и меньше не сокращается: пропускать можно только средние (не первую и не две последние). */
+    public static final int SHORT = ALWAYS + 1;
 
     public static int skips(float control) {
         return SKIPS[Rank.forControl(control).ordinal()];
     }
 
-    /** Подходит ли ввод технике: печати по порядку, пропущенные — только проведённые, не из двух последних, не больше skips. */
+    /** Подходит ли ввод технике: печати по порядку, пропущенные — только проведённые, не первая и не из двух последних, не больше skips. */
     public static boolean matches(Jutsu j, List<HandSeal> in, Set<HandSeal> conducted, int skips) {
         List<Set<HandSeal>> seq = j.sequence();
-        if (seq.size() <= ALWAYS) return j.matches(in);
+        if (seq.size() <= SHORT) return j.matches(in);
         return walk(seq, in, 0, 0, skips, conducted);
     }
 
@@ -39,7 +41,7 @@ public final class SealSkip {
     }
 
     private static boolean skippable(List<Set<HandSeal>> seq, int i, Set<HandSeal> conducted) {
-        if (i >= seq.size() - ALWAYS) return false;
+        if (i == 0 || i >= seq.size() - ALWAYS) return false;
         for (HandSeal s : seq.get(i)) if (conducted.contains(s)) return true;
         return false;
     }
@@ -61,7 +63,7 @@ public final class SealSkip {
     public static Set<HandSeal> next(Jutsu j, List<HandSeal> prefix, Set<HandSeal> conducted, int skips) {
         Set<HandSeal> out = EnumSet.noneOf(HandSeal.class);
         List<Set<HandSeal>> seq = j.sequence();
-        if (seq.size() <= ALWAYS) skips = 0;
+        if (seq.size() <= SHORT) skips = 0;
         collect(seq, prefix, 0, 0, skips, conducted, out);
         return out;
     }
@@ -91,7 +93,7 @@ public final class SealSkip {
         return out;
     }
 
-    /** Все допустимые вводы техники: каждая её печать — сложенная (любая из допустимых) или пропущенная, кроме двух последних. */
+    /** Все допустимые вводы техники: каждая её печать — сложенная (любая из допустимых) или пропущенная, кроме первой и двух последних. */
     static List<List<HandSeal>> inputs(Jutsu j) {
         List<List<HandSeal>> out = new java.util.ArrayList<>();
         expand(j.sequence(), 0, new java.util.ArrayList<>(), out);
@@ -108,7 +110,7 @@ public final class SealSkip {
             expand(seq, i + 1, cur, out);
             cur.remove(cur.size() - 1);
         }
-        if (seq.size() > ALWAYS && i < seq.size() - ALWAYS) expand(seq, i + 1, cur, out);
+        if (seq.size() > SHORT && i > 0 && i < seq.size() - ALWAYS) expand(seq, i + 1, cur, out);
     }
 
     private SealSkip() {}
