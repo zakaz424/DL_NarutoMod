@@ -26,7 +26,7 @@ import net.chakrajutsu.jutsu.StanceServer;
 
 /**
  * Листик чакры (0.9.1.7, автор 26.12): держишь ПКМ ~2 с — вливаешь в него чакру. С контролем ниже порога (ServerConfig.chakraPaperRank, Чунин)
- * лист только дрожит и остаётся целым. С порога — отзывается стихией персонажа (огонь — горит, ветер — режется, молния — мнётся, земля — крошится,
+ * лист только дрожит и остаётся целым; с геномом «Третья стихия» порога нет (0.9.1.9, SecondNature.revealsNow). С порога — отзывается стихией персонажа (огонь — горит, ветер — режется, молния — мнётся, земля — крошится,
  * вода — намокает): вид листа меняется на пару секунд, свой звук и своё движение в руке (ClientSetup), без ванильных частиц; стихия открывается
  * в колесе Alt, лист тратится. Стихия до того скрыта даже от клиента (Nature.forClient).
  */
@@ -75,7 +75,7 @@ public class ChakraPaperItem extends Item {
         if (!(user instanceof ServerPlayer p)) return stack;
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
         chakra.drainChakra(COST, YinYang.HAND); // немного чакры в любом случае
-        if (Rank.forControl(chakra.control()).ordinal() < ServerConfig.chakraPaperRank().ordinal()) {
+        if (!SecondNature.revealsNow(chakra.control(), p.getData(ModAttachments.GENOME))) {
             p.displayClientMessage(Component.translatable("item.chakrajutsu.chakra_paper.tremble"), true);
             p.getCooldowns().addCooldown(this, 20);
             return stack;
@@ -145,6 +145,13 @@ public class ChakraPaperItem extends Item {
         return Nature.byId(stack.getOrDefault(KunaiLook.PAPER_NATURE.get(), 0) % GONE);
     }
 
+    /** Только на клиенте: выпал ли геном «Третья стихия» (ClientState.genomeActive приходит с сервера). */
+    private static final class ClientGenome {
+        static boolean nature() {
+            return (net.chakrajutsu.client.ClientState.genomeActive & net.chakrajutsu.chakra.Genome.Kind.NATURE.bit()) != 0;
+        }
+    }
+
     private static SoundEvent sound(Nature n) {
         return switch (n) {
             case FIRE -> SoundEvents.FIRECHARGE_USE;
@@ -157,6 +164,7 @@ public class ChakraPaperItem extends Item {
     }
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext ctx, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("item.chakrajutsu.chakra_paper.hint").withStyle(ChatFormatting.GRAY));
+        boolean genome = net.neoforged.fml.loading.FMLEnvironment.dist.isClient() && ClientGenome.nature();
+        lines.add(Component.translatable(genome ? "item.chakrajutsu.chakra_paper.hint_genome" : "item.chakrajutsu.chakra_paper.hint").withStyle(ChatFormatting.GRAY));
     }
 }

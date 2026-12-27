@@ -581,5 +581,6 @@
   "config.chakrajutsu.drill_fail": "Control exercise: error that breaks it",
   "config.chakrajutsu.drill_fail_seconds": "Control exercise: seconds of error before it breaks",
   "config.chakrajutsu.drill_idle": "Control exercise: seconds without moving the flow",
-  "config.chakrajutsu.drill_clean_after": "Control exercise: seconds without a mistake for the bonus"
+  "config.chakrajutsu.drill_clean_after": "Control exercise: seconds without a mistake for the bonus",
+  "item.chakrajutsu.chakra_paper.hint_genome": "Hold right-click and pour chakra in: the paper shows your element (your genome lets you try it right away). Shift + right-click picks an element to train"
 }

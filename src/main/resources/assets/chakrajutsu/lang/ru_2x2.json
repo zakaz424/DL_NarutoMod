@@ -253,5 +253,6 @@
   "config.chakrajutsu.drill_fail": "Упражнения на контроль: ошибка, при которой срыв",
   "config.chakrajutsu.drill_fail_seconds": "Упражнения на контроль: секунд ошибки до срыва",
   "config.chakrajutsu.drill_idle": "Упражнения на контроль: секунд без движения потока",
-  "config.chakrajutsu.drill_clean_after": "Упражнения на контроль: секунд без ошибки до прибавки"
+  "config.chakrajutsu.drill_clean_after": "Упражнения на контроль: секунд без ошибки до прибавки",
+  "item.chakrajutsu.chakra_paper.hint_genome": "Держи ПКМ и влей чакру: лист покажет твою стихию (геном позволяет попробовать сразу). Shift + ПКМ — выбрать стихию для тренировки"
 }

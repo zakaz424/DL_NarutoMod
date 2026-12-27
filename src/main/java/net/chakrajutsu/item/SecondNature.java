@@ -30,6 +30,14 @@ public final class SecondNature {
         return 2 + (g.active(Genome.Kind.NATURE) ? 1 : 0);
     }
 
+    /**
+     * Покажет ли лист свою (первую) стихию: с контролем от chakraPaperRank, а с геномом «Третья стихия» — сразу (0.9.1.9, автор 27.12:
+     * «когда у тебя выпала + стихия, то сразу можно листик попробовать»). Пороги второй и третьей стихий от генома не зависят.
+     */
+    public static boolean revealsNow(float control, Genome g) {
+        return g.active(Genome.Kind.NATURE) || Rank.forControl(control).ordinal() >= ServerConfig.chakraPaperRank().ordinal();
+    }
+
     public static int openCount(int packed) {
         return Integer.bitCount(Nature.open(packed) & ~1); // бит 0 — обычная чакра (NONE), не стихия
     }
