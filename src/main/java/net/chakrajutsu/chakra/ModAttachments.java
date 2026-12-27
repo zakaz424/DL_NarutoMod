@@ -48,6 +48,12 @@ public final class ModAttachments {
                     .build());
 
     /** Печати боевой стойки по номерам (chakra.Stance); по умолчанию — один Тигр. */
+    /** Тренировка второй стихии листиком (0.9.1.8): [выбранная стихия, удачных попыток огня, ветра, молнии, земли, воды]. Переживает смерть. */
+    public static final Supplier<AttachmentType<java.util.List<Integer>>> NATURE_TRAIN = ATTACHMENTS.register("nature_train",
+            () -> AttachmentType.builder(() -> java.util.List.of(0, 0, 0, 0, 0, 0))
+                    .serialize(com.mojang.serialization.Codec.INT.listOf())
+                    .copyOnDeath()
+                    .build());
     public static final Supplier<AttachmentType<java.util.List<Integer>>> STANCE = ATTACHMENTS.register("stance",
             () -> AttachmentType.builder(() -> Stance.ids(Stance.DEFAULT))
                     .serialize(com.mojang.serialization.Codec.INT.listOf())

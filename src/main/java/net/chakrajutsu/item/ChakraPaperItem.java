@@ -43,6 +43,19 @@ public class ChakraPaperItem extends Item {
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (stack.has(KunaiLook.PAPER_UNTIL.get())) return InteractionResultHolder.pass(stack); // ещё показывает отклик
+        // Shift + ПКМ: выбрать стихию для тренировки (0.9.1.8). Лист при этом не вливают — и клиент, и сервер решают одинаково, по одной клавише.
+        if (player.isShiftKeyDown()) {
+            if (player instanceof ServerPlayer sp) {
+                int packed = sp.getData(ModAttachments.NATURE);
+                var g = sp.getData(ModAttachments.GENOME);
+                if (SecondNature.can(sp)) {
+                    Nature t = SecondNature.cycle(sp);
+                    if (t != Nature.NONE) sp.displayClientMessage(Component.translatable("item.chakrajutsu.chakra_paper.target", t.displayName()), true);
+                } else sp.displayClientMessage(Component.translatable(SecondNature.full(packed, g) ? "item.chakrajutsu.chakra_paper.full_short" : "item.chakrajutsu.chakra_paper.not_yet"), true);
+            }
+            player.getCooldowns().addCooldown(this, 6);
+            return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+        }
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(stack);
     }
@@ -68,6 +81,9 @@ public class ChakraPaperItem extends Item {
             return stack;
         }
         int was = p.getData(ModAttachments.NATURE);
+        // Тренировка новой стихии (0.9.1.8): выбрана закрытая и сейчас можно — попытка вместо показа своей.
+        Nature train = SecondNature.can(p) ? SecondNature.target(p) : Nature.NONE;
+        if (train != Nature.NONE) return trainOnce(stack, level, p, train);
         int packed = Nature.ensureAffinity(was, p.getRandom().nextInt(1000));
         Nature n = Nature.affinity(packed);
         boolean known = Nature.isOpen(Nature.open(packed), n);
@@ -75,8 +91,37 @@ public class ChakraPaperItem extends Item {
         if (packed != was) p.setData(ModAttachments.NATURE, packed);
         StanceServer.syncNature(p);
         level.playSound(null, p.getX(), p.getY(), p.getZ(), sound(n), SoundSource.PLAYERS, 0.7f, 1.1f);
-        p.displayClientMessage(Component.translatable(known ? "item.chakrajutsu.chakra_paper.again" : "item.chakrajutsu.chakra_paper.shown", n.displayName()), true);
+        boolean full = known && SecondNature.full(packed, p.getData(ModAttachments.GENOME));
+        p.displayClientMessage(Component.translatable(full ? "item.chakrajutsu.chakra_paper.full" : known ? "item.chakrajutsu.chakra_paper.again" : "item.chakrajutsu.chakra_paper.shown", n.displayName()), true);
         // Лист тратится, но пару секунд в руке ещё виден его отклик: последний — сам, иначе — оставшиеся листы.
+        boolean spent = !p.getAbilities().instabuild;
+        if (spent) stack.shrink(1);
+        ItemStack show = stack.isEmpty() ? new ItemStack(this) : stack;
+        show.set(KunaiLook.PAPER_NATURE.get(), n.ordinal() + (stack.isEmpty() ? GONE : 0));
+        show.set(KunaiLook.PAPER_UNTIL.get(), level.getGameTime() + SHOW_TICKS);
+        return show;
+    }
+
+    /** Попытка тренировки: лист цел, пока стихия не открылась; на последней — отклик новой стихией и лист тратится. */
+    private ItemStack trainOnce(ItemStack stack, Level level, ServerPlayer p, Nature n) {
+        SecondNature.Result r = SecondNature.attempt(p, n);
+        p.getCooldowns().addCooldown(this, 20);
+        if (r == SecondNature.Result.NO_CHAKRA) {
+            p.displayClientMessage(Component.translatable("item.chakrajutsu.chakra_paper.no_chakra"), true);
+            return stack;
+        }
+        int open = SecondNature.openCount(p.getData(ModAttachments.NATURE));
+        if (r == SecondNature.Result.PROGRESS) {
+            int done = SecondNature.done(p, n), need = SecondNature.triesFor(open);
+            float k = Math.min(1f, done / (float) need);
+            level.playSound(null, p.getX(), p.getY(), p.getZ(), sound(n), SoundSource.PLAYERS, 0.15f + 0.45f * k, 0.8f + 0.3f * k);
+            p.displayClientMessage(SecondNature.progress(n, done, need), true);
+            return stack;
+        }
+        StanceServer.syncNature(p);
+        level.playSound(null, p.getX(), p.getY(), p.getZ(), sound(n), SoundSource.PLAYERS, 0.8f, 1.2f);
+        level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.4f, 1.6f);
+        p.displayClientMessage(Component.translatable("item.chakrajutsu.chakra_paper.opened", n.displayName()), true);
         boolean spent = !p.getAbilities().instabuild;
         if (spent) stack.shrink(1);
         ItemStack show = stack.isEmpty() ? new ItemStack(this) : stack;

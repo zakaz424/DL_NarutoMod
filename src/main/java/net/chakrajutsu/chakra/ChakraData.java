@@ -423,6 +423,12 @@ public class ChakraData {
         return most;
     }
 
+    /** Хватит ли сейчас собрать amount чакры (инь и ян в доле yin; ян — сверх резерва усталости), ничего не списывая. */
+    public boolean canGather(float amount, float yin) {
+        float yang = 1f - yin, yangFree = Math.max(0f, body - bodyCap() * YinYang.YANG_RESERVE);
+        return (yin <= 0f || spirit >= amount * yin) && (yang <= 0f || yangFree >= amount * yang);
+    }
+
     public float drainChakra(float amount, float yin) {
         if (amount <= 0f) return 0f;
         float yang = 1f - yin, k = 1f;
