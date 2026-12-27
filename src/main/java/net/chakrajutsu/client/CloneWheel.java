@@ -194,7 +194,9 @@ public final class CloneWheel {
         }
         if (who > clones.size()) who = 0;
         CloneEntity chosen = who > 0 ? clones.get(who - 1) : null;
-        draw(g, mc, g.guiWidth() / 2, g.guiHeight() / 2, r, hovered, who, clones.size(), (float) vx, (float) vy, Util.getMillis() - openedAt);
+        // Нижняя подпись не должна налезать на сердца и сытость (полоса HUD ~50 точек снизу): колесо поднимается, верх не уходит за экран.
+        int cy = Math.max(r + 23, Math.min(g.guiHeight() / 2, g.guiHeight() - 52 - r - 21));
+        draw(g, mc, g.guiWidth() / 2, cy, r, hovered, who, clones.size(), (float) vx, (float) vy, Util.getMillis() - openedAt);
         // Выбранный клон отмечен кольцом в мире (только у хозяина: это его экран).
         if (chosen != null) {
             float[] s = HudStyle.screen(chosen.position().add(0, chosen.getBbHeight() + 0.45, 0), 0f);
