@@ -16,8 +16,8 @@ import net.minecraft.network.chat.Component;
  * активных: у главного отмеченного шанс выше вдвое, у двух других — в полтора раза (концепт, «Стартовый набор»), но без гарантии. Остальные выключены. Переиграть — только через Бога Смерти
  * или Путь Ада (В46), пока — командой оператора.
  *
- * Кеккей генкай — пока заглушка: его сильная сторона ничего не даёт, не выдаётся, штрафа к здоровью нет. «Третья стихия» (0.9.1.8, id NATURE не менялся): позволяет
- * натренировать листиком третью стихию с Санина (SecondNature); его зеркало (природная энергия) — пока заглушка.
+ * Кеккей генкай и вторая стихия — пока заглушки: их сильная сторона ничего не даёт, кеккей генкай не выдаётся, штрафа к здоровью нет.
+ * (Вторую стихию с 0.9.1.8 открывают тренировкой листиком все — SecondNature; геном для неё пока ничего не даёт: третья будет слиянием двух, позже.)
  */
 public record Genome(int active, int preferred, boolean drawn, String kekkeiGenkai) {
     /** Восемь геномов из концепта, по порядку списка. */
@@ -67,7 +67,7 @@ public record Genome(int active, int preferred, boolean drawn, String kekkeiGenk
     public static final int PAIRS = 8;
     public static final int ALL = (1 << Kind.values().length) - 1;
     /** Заглушки: пока не работают, поэтому не выпадают и не предлагаются (ServerConfig.genomeStubs возвращает их). Вместе с зеркалами. */
-    public static final int STUBS = Kind.KEKKEI_GENKAI.bit() | Kind.VITALITY.bit() | Kind.SAGE.bit(); // «Вторая стихия» работает с 0.9.1.8 (SecondNature)
+    public static final int STUBS = Kind.KEKKEI_GENKAI.bit() | Kind.NATURE.bit() | Kind.VITALITY.bit() | Kind.SAGE.bit();
 
     /** Маска с зеркалами всех геномов маски. */
     public static int mirrors(int mask) {

@@ -250,10 +250,6 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.second_nature_rank").define("secondNatureRank", "jonin");
     private static final ModConfigSpec.IntValue SECOND_NATURE_TRIES = BUILDER.comment("Second element: successful chakra paper attempts needed (each costs 15% of the full chakra).")
             .translation("config.chakrajutsu.second_nature_tries").defineInRange("secondNatureTries", 30, 1, 1000);
-    private static final ModConfigSpec.ConfigValue<String> THIRD_NATURE_RANK = BUILDER.comment("Third element (only with the Third nature genome): least chakra control rank for training it with the chakra paper.")
-            .translation("config.chakrajutsu.third_nature_rank").define("thirdNatureRank", "sannin");
-    private static final ModConfigSpec.IntValue THIRD_NATURE_TRIES = BUILDER.comment("Third element: successful chakra paper attempts needed.")
-            .translation("config.chakrajutsu.third_nature_tries").defineInRange("thirdNatureTries", 30, 1, 1000);
     private static final ModConfigSpec.ConfigValue<String> CHAKRA_PAPER_RANK = BUILDER.comment("Chakra paper: least chakra control rank at which the paper shows the element (academy, genin, chunin, jonin, sannin, god). Below it the paper only trembles.")
             .translation("config.chakrajutsu.chakra_paper_rank").define("chakraPaperRank", "chunin");
     private static final ModConfigSpec.BooleanValue PROJECTILE_CLASH = BUILDER.comment("Thrown kunai and shuriken knock oncoming projectiles (kunai, shuriken, arrows, bolts, tridents) out of the air: both fly apart and fall.")
@@ -336,14 +332,6 @@ public final class ServerConfig {
     }
 
     public static int secondNatureTries() { return SPEC.isLoaded() ? SECOND_NATURE_TRIES.get() : 30; }
-
-    public static net.chakrajutsu.chakra.Rank thirdNatureRank() {
-        if (!SPEC.isLoaded()) return net.chakrajutsu.chakra.Rank.SANNIN;
-        try { return net.chakrajutsu.chakra.Rank.valueOf(THIRD_NATURE_RANK.get().trim().toUpperCase(java.util.Locale.ROOT)); }
-        catch (IllegalArgumentException e) { return net.chakrajutsu.chakra.Rank.SANNIN; }
-    }
-
-    public static int thirdNatureTries() { return SPEC.isLoaded() ? THIRD_NATURE_TRIES.get() : 30; }
 
     public static net.chakrajutsu.chakra.Rank chakraPaperRank() {
         if (!SPEC.isLoaded()) return net.chakrajutsu.chakra.Rank.CHUNIN;

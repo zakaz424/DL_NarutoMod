@@ -1,1 +1,1 @@
-{ "type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": [{ "tag": "minecraft:leaves" }, { "item": "chakrajutsu:chakra_steel_ingot" }], "result": { "id": "chakrajutsu:chakra_paper", "count": 4 } }
+{ "type": "minecraft:crafting_shapeless", "category": "misc", "ingredients": [{ "item": "minecraft:paper" }, { "item": "chakrajutsu:chakra_steel_ingot" }], "result": { "id": "chakrajutsu:chakra_paper", "count": 4 } }

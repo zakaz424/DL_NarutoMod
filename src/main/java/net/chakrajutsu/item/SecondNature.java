@@ -14,7 +14,7 @@ import net.chakrajutsu.chakra.ServerConfig;
 import net.chakrajutsu.chakra.YinYang;
 
 /**
- * Тренировка новой стихии листиком чакры (0.9.1.8, хозяин 27.12: «две стихии должны быть по дефолту, + стихия в геноме дает третью»).
+ * Тренировка второй стихии листиком чакры (0.9.1.8, хозяин 27.12: «две стихии должны быть по дефолту»; третья будет слиянием двух — позже).
  * Своя открыта, открытых меньше, чем доступно (allowed), и контроль не ниже порога — Shift + ПКМ листиком выбирает закрытую стихию, ПКМ (2 с)
  * — попытка: 15% полного запаса чакры; нужное число удачных попыток открывает её. У каждой стихии свой счёт, всё переживает смерть.
  * Открытое командой не закрывается и не мешает.
@@ -25,22 +25,22 @@ public final class SecondNature {
 
     private SecondNature() {}
 
-    /** Сколько стихий персонаж может открыть сам: две всем, «Третья стихия» — ещё одну. Особенная (в будущем) — отсюда же. */
+    /** Сколько стихий персонаж может открыть сам: две всем. Третья (слияние двух, геном) и особенная — в будущем, отсюда же. */
     public static int allowed(Genome g) {
-        return 2 + (g.active(Genome.Kind.NATURE) ? 1 : 0);
+        return 2;
     }
 
     public static int openCount(int packed) {
         return Integer.bitCount(Nature.open(packed));
     }
 
-    /** Порог контроля для следующей стихии: вторая — secondNatureRank, третья — thirdNatureRank. */
+    /** Порог контроля для следующей стихии (пока бывает только вторая). */
     public static Rank rankFor(int open) {
-        return open >= 2 ? ServerConfig.thirdNatureRank() : ServerConfig.secondNatureRank();
+        return ServerConfig.secondNatureRank();
     }
 
     public static int triesFor(int open) {
-        return open >= 2 ? ServerConfig.thirdNatureTries() : ServerConfig.secondNatureTries();
+        return ServerConfig.secondNatureTries();
     }
 
     /** Может ли тренировать новую стихию сейчас: своя открыта, открытых меньше доступного, контроль не ниже порога. */
