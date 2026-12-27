@@ -240,6 +240,7 @@ public final class BodyPose {
 
     private static Blend update(Player p) {
         Blend b = BLENDS.computeIfAbsent(p.getId(), k -> new Blend());
+        heal(p);
         long now = Util.getMillis();
         float dt = b.last == 0 ? 1f : Math.min(0.1f, (now - b.last) / 1000f);
         b.last = now;
@@ -279,6 +280,7 @@ public final class BodyPose {
             hold = null;
         }
         Quaternionf now = b.frame(), turned = b.wall.path().mul(new Quaternionf(now).conjugate()).normalize();
+        if (!turned.isFinite()) { warnOnce("turn", b.wall.path() + " " + now); turned.identity(); } // вырожденный путь — без поворота, а не NaN в теле
         if (turned.w < 0) turned.set(-turned.x, -turned.y, -turned.z, -turned.w);
         // Пол ↔ потолок — кувырок через бок: вперёд остаётся впереди (WallFrame.turn).
         b.total = 2f * (float) Math.acos(Math.min(1f, turned.w));
@@ -335,8 +337,31 @@ public final class BodyPose {
             b.slide(moved.toVector3f());
         }
         if (b.side >= 0 || !camActive) return;
+        if (!Float.isFinite(localYaw) || !Float.isFinite(localPitch)) { // NaN отсюда уходил в yBodyRot, и тело не рисовалось (0.9.1.8)
+            warnOnce("settle", localYaw + " " + localPitch);
+            localYaw = Float.isFinite(p.getYRot()) ? p.getYRot() : 0f;
+            localPitch = Float.isFinite(p.getXRot()) ? p.getXRot() : 0f;
+        }
         face(p, localYaw, localPitch);
         p.yBodyRot = p.yBodyRotO = localYaw;
+    }
+
+    /**
+     * Углы тела и головы конечные. Раз попав в yBodyRot, NaN сам не уходит (ваниль доворачивает тело от прежнего значения),
+     * а модель с NaN в повороте не рисуется вовсе: игрок невидим, пока новый переход на стену не перезапишет угол (хозяин 27.12, 0.9.1.7).
+     */
+    static void heal(Player p) {
+        if (Float.isFinite(p.yBodyRot) && Float.isFinite(p.yBodyRotO) && Float.isFinite(p.yHeadRot) && Float.isFinite(p.yHeadRotO)) return;
+        warnOnce("body", p.getName().getString() + " body " + p.yBodyRot + "/" + p.yBodyRotO + " head " + p.yHeadRot + "/" + p.yHeadRotO);
+        float yaw = Float.isFinite(p.getYRot()) ? p.getYRot() : 0f;
+        p.yBodyRot = p.yBodyRotO = p.yHeadRot = p.yHeadRotO = yaw;
+    }
+
+    private static final java.util.Set<String> WARNED = new java.util.HashSet<>();
+
+    /** Одна строка в лог на каждый вид сбоя за сессию. */
+    private static void warnOnce(String what, String detail) {
+        if (WARNED.add(what)) org.slf4j.LoggerFactory.getLogger(net.chakrajutsu.ChakraJutsuMod.MODID).warn("Body pose got NaN ({}): {}; reset", what, detail);
     }
 
     private static void face(LocalPlayer p, float yaw, float pitch) {
