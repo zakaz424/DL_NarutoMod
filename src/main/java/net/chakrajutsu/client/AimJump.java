@@ -266,6 +266,7 @@ final class AimJump {
         if (!able || plan != null) near = null;
         else if (p.tickCount % 2 == 0) {
             Plan found = findLimited(p, Kind.KUNAI, legs, reach, speed);
+            if (found != null) found = real(p, found, Kind.KUNAI, legs);
             near = found == null ? null : found.kunai;
         }
     }
@@ -452,6 +453,31 @@ final class AimJump {
         }
     }
 
+    /**
+     * Подсветка обещает только то, что сделает нажатие (хозяин 27.12, 0.9.1.7: у новичка светилась листва, до которой прыжок не долетал).
+     * Дешёвый поиск нашёл первую цель, до которой хватает «высоты × дали»; для неё один раз ищется настоящая дуга, как в start, и тот же
+     * промах (astray). Раньше неё дешёвая проверка отсеяла все цели, а у них и дуги нет, — значит, start выберет эту же. Дуги нет, проверок
+     * не хватило (PREVIEW_BUDGET) или промах уводит с опоры — не светим. Светится место, где ступни правда встанут.
+     */
+    private static Plan real(LocalPlayer p, Plan cand, Kind kind, float legs) {
+        if (kind == Kind.JUMP ? !StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.SNAKE) : !StanceMove.tiger()) return null; // как в start
+        Vec3 to = cand.path.get(cand.path.size() - 1);
+        boolean kunai = cand.kunai != null;
+        budget = PREVIEW_BUDGET;
+        try {
+            Plan arc = route(p, to, kind, legs, cand.reach, kunai ? cand.reach * CLIMB_KUNAI : high(kind, legs, cand.reach), cand.speed, kunai ? CLIMB_KUNAI : CLIMB);
+            if (arc == null || budget < 0) return null;
+            if (kunai) return arc.at(cand.top, cand.kunai);
+            Plan went = astray(p, arc.at(cand.top, null), kind, legs);
+            if (budget < 0) return null; // промах не досчитан: start с большим запасом может лететь иначе
+            Vec3 land = went.path.get(went.path.size() - 1);
+            if (p.level().noCollision(p, body(p, land).move(0, -0.1, 0))) return null; // под ступнями пусто — упадёт мимо
+            return went.at(top(p, land), null);
+        } finally {
+            budget = Integer.MAX_VALUE;
+        }
+    }
+
     /** Цель подсвечена, пока зажат Shift или Ctrl на земле и чакры хватает, в окне ритма и в самом полёте. */
     static void preview(LocalPlayer p, boolean ready, Kind kind, float legs, double reach, double speed) {
         if (rest > 0) rest--;
@@ -464,12 +490,11 @@ final class AimJump {
             if (key.equals(lastKey) && ++sinceSearch < REFRESH) return; // ничего не сдвинулось — прошлый ответ в силе
             lastKey = key;
             sinceSearch = 0;
-            shown = findLimited(p, kind, legs, reach, speed);
+            Plan cand = findLimited(p, kind, legs, reach, speed);
+            shown = cand == null ? null : real(p, cand, kind, legs);
             if (shown != null) {
-                // Рывок к кунаю — прицел на самом кунае; промах неопытного — точка рядом с целью, без поиска дуги туда (0.9.0.12).
-                Vec3 to = shown.path.get(shown.path.size() - 1);
-                double off = shown.kunai != null ? 0 : Access.miss(ClientState.agility, ClientState.control) * missFar;
-                goal = shown.kunai != null ? KunaiSpots.center(shown.kunai) : off < 0.05 ? to : to.add(Math.cos(missAngle) * off, 0, Math.sin(missAngle) * off);
+                // Рывок к кунаю — прицел на самом кунае; иначе — там, где прыжок правда кончится (с промахом неопытного).
+                goal = shown.kunai != null ? KunaiSpots.center(shown.kunai) : shown.path.get(shown.path.size() - 1);
             }
         }
     }
