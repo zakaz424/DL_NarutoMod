@@ -131,8 +131,11 @@ public final class ShadowClones {
         if (m.jutsu() >= 0) for (CloneEntity c : to) c.jutsuAllowed(m.jutsu() == 1);
         if (m.order() < 0) return to.size();
         Order o = Order.byId(m.order());
-        if (o == Order.SURROUND) {
-            if (!net.chakrajutsu.chakra.ServerConfig.cloneSurround()) return 0;
+        if (!net.chakrajutsu.brain.Brain.enabled(o)) {
+            p.displayClientMessage(Component.translatable("msg.chakrajutsu.order_off"), true);
+            return 0;
+        }
+        if (o == Order.SURROUND || o == Order.DECOY) {
             net.minecraft.world.entity.LivingEntity t = null;
             if (p.level().getEntity(m.target()) instanceof net.minecraft.world.entity.LivingEntity e && targetable(p, e, ORDER_REACH)) t = e;
             if (t == null && p.getLastHurtMob() != null && p.tickCount - p.getLastHurtMobTimestamp() < 200 && targetable(p, p.getLastHurtMob(), net.chakrajutsu.brain.Brain.SURROUND_LEASH)) t = p.getLastHurtMob();
@@ -140,7 +143,12 @@ public final class ShadowClones {
                 p.displayClientMessage(Component.translatable("msg.chakrajutsu.no_surround_target"), true);
                 return 0;
             }
-            for (CloneEntity c : to) surround(c, t);
+            for (CloneEntity c : to) {
+                if (o == Order.DECOY) {
+                    c.order(Order.DECOY);
+                    c.brain().focus(t);
+                } else surround(c, t);
+            }
             return to.size();
         }
         for (CloneEntity c : to) {
@@ -148,6 +156,31 @@ public final class ShadowClones {
             c.brain().focus(null);
         }
         return to.size();
+    }
+
+    /**
+     * Подброс (0.9.1.8, хозяин 25.12: «если у клона хватает чакры ко мне подпрыгнуть — вместо первого рывка в воздухе»). Цена — инь клона,
+     * хозяин не тратит ни чакры, ни рывка. С земли: клон рядом (до TOSS_GROUND_REACH) подкидывает при прыжке; в воздухе: клон до TOSS_AIR_REACH
+     * подпрыгивает к хозяину и толкает его по взгляду. Толчок делает клиент сам (CloneToss), сервер проверяет и списывает.
+     */
+    public static final float TOSS_COST = 3f;
+    public static final double TOSS_GROUND_REACH = 3.0, TOSS_AIR_REACH = 8.0, TOSS_UP = 0.55, TOSS_FORWARD = 0.35, TOSS_PUSH = 1.3, TOSS_PUSH_UP = 0.35;
+
+    public static boolean toss(ServerPlayer p, int cloneId, boolean air) {
+        if (!net.chakrajutsu.chakra.ServerConfig.cloneToss()) return false;
+        if (!(p.level().getEntity(cloneId) instanceof CloneEntity c) || !c.shadow() || c.order() != Order.TOSS
+                || c.ownerId().filter(p.getUUID()::equals).isEmpty()) return false;
+        if (c.distanceTo(p) > (air ? TOSS_AIR_REACH : TOSS_GROUND_REACH) + 2.0 || !c.spendYin(TOSS_COST)) return false;
+        c.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        net.minecraft.world.phys.Vec3 to = p.position().subtract(c.position());
+        if (air && to.lengthSqr() > 1e-4) c.setDeltaMovement(to.normalize().scale(Math.min(1.2, to.length() * 0.25)).add(0, 0.55, 0));
+        else c.setDeltaMovement(c.getDeltaMovement().add(0, 0.3, 0));
+        c.hurtMarked = true;
+        var st = p.getData(net.chakrajutsu.chakra.ModAttachments.CAST);
+        st.boostSoften = Math.max(st.boostSoften, 6f);
+        st.boostUntil = Math.max(st.boostUntil, p.level().getGameTime() + 80);
+        p.level().playSound(null, c.getX(), c.getY(), c.getZ(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.5f, 1.0f);
+        return true;
     }
 
     static boolean targetable(ServerPlayer p, net.minecraft.world.entity.LivingEntity e, double reach) {

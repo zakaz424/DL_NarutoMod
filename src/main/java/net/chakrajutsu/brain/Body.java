@@ -32,4 +32,10 @@ public interface Body {
     void attack(LivingEntity target);
 
     void lookAt(LivingEntity target);
+
+    /** Остальные с тем же приказом у того же ведущего, по номеру в строю (сам — тоже в списке). */
+    default java.util.List<LivingEntity> mates() { return java.util.List.of(self()); }
+
+    /** Присесть (засада) или встать. */
+    default void crouch(boolean on) {}
 }

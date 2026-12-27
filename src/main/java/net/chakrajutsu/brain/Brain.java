@@ -72,12 +72,33 @@ public class Brain {
 
     protected void think(Body b) {
         LivingEntity self = b.self(), leader = b.leader();
-        if (b.order() == Order.SURROUND) {
-            if (surround(b, self, leader)) return;
+        Order o = b.order();
+        if (!enabled(o)) { // выключили в настройках, пока приказ висел — снова охрана
             focus = null;
-            b.reorder(Order.GUARD);
+            b.reorder(o = Order.GUARD);
         }
-        boolean guard = b.order() == Order.GUARD && net.chakrajutsu.chakra.ServerConfig.cloneGuard();
+        if (o != Order.AMBUSH) b.crouch(false);
+        switch (o) {
+            case SURROUND -> {
+                if (surround(b, self, leader)) return;
+                focus = null;
+                b.reorder(o = Order.GUARD);
+            }
+            case DECOY -> {
+                if (decoy(b, self, leader)) return;
+                focus = null;
+                b.reorder(o = Order.GUARD);
+            }
+            case WEDGE, CHAIN, SCATTER -> {
+                if (shape(b, self, leader, o)) return;
+            }
+            case AMBUSH -> {
+                if (ambush(b, self, leader)) return;
+            }
+            default -> {}
+        }
+        // Подброс: в остальном как охрана; сам подброс просит хозяин (CloneToss).
+        boolean guard = (o == Order.GUARD || o == Order.TOSS) && net.chakrajutsu.chakra.ServerConfig.cloneGuard();
         target = choose(b, self, leader, guard);
         if (target != null) {
             b.lookAt(target);
@@ -90,6 +111,267 @@ public class Brain {
         }
         Vec3 place = guard ? guardPlace(b, leader) : Formation.RING.place(leader, b.slot(), b.slots());
         go(b, self, leader, place);
+    }
+
+    /** Включён ли приказ в настройках сервера. */
+    public static boolean enabled(Order o) {
+        return switch (o) {
+            case SURROUND -> net.chakrajutsu.chakra.ServerConfig.cloneSurround();
+            case DECOY -> net.chakrajutsu.chakra.ServerConfig.cloneDecoy();
+            case TOSS -> net.chakrajutsu.chakra.ServerConfig.cloneToss();
+            case WEDGE -> net.chakrajutsu.chakra.ServerConfig.cloneWedge();
+            case CHAIN -> net.chakrajutsu.chakra.ServerConfig.cloneChain();
+            case SCATTER -> net.chakrajutsu.chakra.ServerConfig.cloneScatter();
+            case AMBUSH -> net.chakrajutsu.chakra.ServerConfig.cloneAmbush();
+            default -> true;
+        };
+    }
+
+    // ---------------------------------------------------------------- 0.9.1.8: новые формации
+
+    /** Приманка: остальные ждут за спиной цели на таком расстоянии; приманка «завязала бой», если ближе DECOY_CLOSE столько тиков. */
+    public static final double DECOY_BEHIND = 3.5, DECOY_CLOSE = 3.0;
+    public static final int DECOY_LURE = 20, DECOY_LURE_FOCUSED = 8;
+    /** Цепь: шаг, кого перехватывают (от своего места) и дальше какого не гонят. */
+    public static final double CHAIN_STEP = 2.0, CHAIN_REACH = 4.0, CHAIN_LEASH = 5.0;
+    /** Рассредоточиться: расстояние между соседями, в каком радиусе от своего места каждый ищет свою цель. */
+    public static final double SCATTER_GAP = 7.0, SCATTER_REACH = 8.0;
+    /** Засада: где искать укрытие (от ведущего), на каком расстоянии враг поднимает всех; как часто пересматривать укрытие; после боя — когда снова прятаться. */
+    public static final double AMBUSH_SEARCH = 12, AMBUSH_SPRING = 4;
+    public static final int AMBUSH_RETHINK = 40, AMBUSH_CALM = 60;
+
+    /** Когда дан нынешний приказ (время мира): засада срабатывает только от того, что было после него. */
+    private long orderedAt = Long.MIN_VALUE / 2;
+    private int lured, calm;
+    private boolean out;
+    private long hiddenAt = Long.MIN_VALUE / 2;
+    private Vec3 cover;
+    private long coverAt = Long.MIN_VALUE / 2;
+    /** Засада поднялась (время мира) — по ведущему, чтобы вставали все вместе. */
+    private static final Map<LivingEntity, Long> SPRUNG = new WeakHashMap<>();
+    /** Занятые укрытия: чтобы двое не лезли за один куст. */
+    private static final Map<LivingEntity, Vec3> COVERS = new WeakHashMap<>();
+    /** Безопасное место: тот же расчёт не повторять каждый тик. */
+    private Vec3 lastWant, lastSafe;
+    private long safeAt;
+
+    public void ordered(long now) {
+        orderedAt = now;
+        lured = calm = 0;
+        out = false;
+        cover = null;
+        coverAt = Long.MIN_VALUE / 2;
+    }
+
+    public boolean hidden() {
+        return !out && cover != null;
+    }
+
+    private Vec3 safe(LivingEntity self, Vec3 want, Vec3 fallback) {
+        long now = self.level().getGameTime();
+        if (lastWant != null && lastWant.distanceToSqr(want) < 0.5 && now - safeAt < 10) return lastSafe;
+        lastWant = want;
+        lastSafe = Formation.safe(self.level(), want, fallback);
+        safeAt = now;
+        return lastSafe;
+    }
+
+    /** Свой: теневой клон того же ведущего (или сам ведущий). */
+    public static boolean ours(net.minecraft.world.entity.Entity e, LivingEntity leader) {
+        if (e == null || leader == null) return false;
+        return e == leader || e instanceof net.chakrajutsu.entity.CloneEntity c && c.ownerId().filter(leader.getUUID()::equals).isPresent();
+    }
+
+    /** Враг: монстр или тот, кто целится в ведущего либо в его клона. */
+    public static boolean hostile(LivingEntity e, LivingEntity leader) {
+        if (e == null || !e.isAlive() || ours(e, leader) || e instanceof net.minecraft.world.entity.player.Player) return false;
+        return e instanceof net.minecraft.world.entity.monster.Enemy || e instanceof Mob m && ours(m.getTarget(), leader);
+    }
+
+    /** Цель ведущего: кто его бьёт или кого он бьёт (последние 10 с). */
+    private LivingEntity leaderTarget(Body b, LivingEntity leader) {
+        LivingEntity t = leader.getLastHurtByMob();
+        if (fits(b, t, leader) && leader.tickCount - leader.getLastHurtByMobTimestamp() < 200) return t;
+        t = leader.getLastHurtMob();
+        if (fits(b, t, leader) && leader.tickCount - leader.getLastHurtMobTimestamp() < 200) return t;
+        return null;
+    }
+
+    /**
+     * Приманка: первый в строю лезет на цель в лоб и отвлекает её (моб переключается на него), остальные ждут дугой за спиной цели
+     * и бьют все сразу, когда приманка завязала бой. false — цели нет, назад в охрану.
+     */
+    boolean decoy(Body b, LivingEntity self, LivingEntity leader) {
+        if (leader == null || focus == null || !focus.isAlive() || focus.isRemoved() || focus.level() != self.level()
+                || focus.distanceToSqr(leader) > SURROUND_LEASH * SURROUND_LEASH) return false;
+        if (fits(b, hurtBy, self) && hurtBy != focus) {
+            target = hurtBy;
+            b.lookAt(hurtBy);
+            b.attack(hurtBy);
+            return true;
+        }
+        hurtBy = null;
+        target = focus;
+        b.lookAt(focus);
+        int slot = b.slot(), slots = b.slots();
+        if (slot == 0) {
+            if (focus instanceof Mob m && !ours(m.getTarget(), leader) && m.distanceToSqr(self) < 64) m.setTarget(self);
+            b.attack(focus);
+            return true;
+        }
+        java.util.List<LivingEntity> mates = b.mates();
+        LivingEntity bait = mates.isEmpty() ? null : mates.get(0);
+        boolean busy = bait != null && bait != self && bait.isAlive() && bait.distanceToSqr(focus) < DECOY_CLOSE * DECOY_CLOSE;
+        lured = busy ? lured + 1 : 0;
+        boolean focused = focus instanceof Mob m && ours(m.getTarget(), leader) && m.getTarget() != leader;
+        if (lured >= (focused ? DECOY_LURE_FOCUSED : DECOY_LURE) || bait == null || !bait.isAlive()) {
+            b.attack(focus);
+            return true;
+        }
+        Vec3 from = bait != null ? bait.position() : leader.position();
+        Vec3 place = Formation.arc(focus, from, slot - 1, Math.max(1, slots - 1), DECOY_BEHIND + focus.getBbWidth() / 2, 220, 0);
+        go(b, self, leader, safe(self, place, self.position()));
+        return true;
+    }
+
+    /** Клин, Цепь, Рассредоточиться: место по формации, цель — по её правилу. */
+    boolean shape(Body b, LivingEntity self, LivingEntity leader, Order o) {
+        if (leader == null) return false;
+        int slot = b.slot(), slots = b.slots();
+        Vec3 want = switch (o) {
+            case WEDGE -> Formation.wedge(leader, slot, slots);
+            case CHAIN -> Formation.chain(leader, slot, slots, CHAIN_STEP);
+            default -> Formation.scatter(leader, slot, slots, SCATTER_GAP);
+        };
+        Vec3 spot = safe(self, want, leader.position());
+        LivingEntity t = null;
+        if (fits(b, hurtBy, self)) t = hurtBy;
+        else hurtBy = null;
+        if (t == null) t = switch (o) {
+            case WEDGE -> wedgeTarget(b, self, leader);
+            case CHAIN -> chainTarget(b, self, leader, spot);
+            default -> scatterTarget(b, self, leader, spot);
+        };
+        target = t;
+        if (t != null) {
+            b.lookAt(t);
+            b.attack(t);
+            return true;
+        }
+        go(b, self, leader, spot);
+        return true;
+    }
+
+    /** Клин: цель ведущего бьют сначала ближние к ней (половина строя), остальные держат угол. Бьют самого ведущего — все. */
+    private LivingEntity wedgeTarget(Body b, LivingEntity self, LivingEntity leader) {
+        LivingEntity t = leaderTarget(b, leader);
+        if (t == null || t.distanceToSqr(leader) > GUARD_LEASH * GUARD_LEASH * 2.25) return null;
+        if (t == leader.getLastHurtByMob() && leader.tickCount - leader.getLastHurtByMobTimestamp() < 40) return t;
+        double mine = self.distanceToSqr(t);
+        int closer = 0;
+        for (LivingEntity m : b.mates()) if (m != self && m.isAlive() && m.distanceToSqr(t) < mine) closer++;
+        return closer < Math.max(1, (b.slots() + 1) / 2) ? t : null;
+    }
+
+    /** Цепь: перехват тех, кто подошёл к своему месту ближе CHAIN_REACH; дальше CHAIN_LEASH от места не гонят. */
+    private LivingEntity chainTarget(Body b, LivingEntity self, LivingEntity leader, Vec3 spot) {
+        if (target != null && target.isAlive() && fits(b, target, leader) && target.distanceToSqr(spot) < CHAIN_LEASH * CHAIN_LEASH) return target;
+        LivingEntity best = null;
+        double bd = CHAIN_REACH * CHAIN_REACH;
+        for (LivingEntity e : self.level().getEntitiesOfClass(LivingEntity.class, new AABB(BlockPos(spot)).inflate(CHAIN_REACH), e -> hostile(e, leader))) {
+            double d = e.distanceToSqr(spot);
+            if (d < bd && fits(b, e, leader)) { bd = d; best = e; }
+        }
+        return best;
+    }
+
+    /** Рассредоточиться: каждый берёт свою ближайшую цель у своего места; занятые другими — только если свободных нет. */
+    private LivingEntity scatterTarget(Body b, LivingEntity self, LivingEntity leader, Vec3 spot) {
+        LivingEntity hit = leader.getLastHurtByMob();
+        if (fits(b, hit, leader) && leader.tickCount - leader.getLastHurtByMobTimestamp() < 40 && hit.distanceToSqr(self) < SCATTER_REACH * SCATTER_REACH) return hit;
+        java.util.Set<LivingEntity> taken = new java.util.HashSet<>();
+        for (LivingEntity m : b.mates()) if (m != self && m instanceof Mob mob && mob.getTarget() != null) taken.add(mob.getTarget());
+        LivingEntity free = null, any = null;
+        double fd = Double.MAX_VALUE, ad = Double.MAX_VALUE;
+        for (LivingEntity e : self.level().getEntitiesOfClass(LivingEntity.class, new AABB(BlockPos(spot)).inflate(SCATTER_REACH), e -> hostile(e, leader))) {
+            if (!fits(b, e, leader)) continue;
+            double d = e.distanceToSqr(spot);
+            if (d > SCATTER_REACH * SCATTER_REACH) continue;
+            if (d < ad) { ad = d; any = e; }
+            if (!taken.contains(e) && d < fd) { fd = d; free = e; }
+        }
+        return free != null ? free : any;
+    }
+
+    private static net.minecraft.core.BlockPos BlockPos(Vec3 v) {
+        return net.minecraft.core.BlockPos.containing(v);
+    }
+
+    /**
+     * Засада: каждый занимает своё укрытие (до AMBUSH_SEARCH от ведущего) вне линии взгляда врага, приседает и замирает. Все вместе нападают,
+     * когда враг подошёл ближе AMBUSH_SPRING к кому-то из них, ведущий ударил или задели кого-то из них. После боя снова прячутся.
+     */
+    boolean ambush(Body b, LivingEntity self, LivingEntity leader) {
+        if (leader == null) return false;
+        long now = self.level().getGameTime();
+        LivingEntity near = nearestHostile(self, self.position(), AMBUSH_SPRING, leader, b);
+        boolean struck = leader.getLastHurtMob() != null && leader.tickCount - leader.getLastHurtMobTimestamp() < 3;
+        if (near != null || fits(b, hurtBy, self) || struck) SPRUNG.put(leader, now);
+        long sprung = SPRUNG.getOrDefault(leader, Long.MIN_VALUE);
+        if (!out && sprung >= Math.max(orderedAt, hiddenAt)) out = true;
+        if (out) {
+            b.crouch(false);
+            LivingEntity t = fits(b, hurtBy, self) ? hurtBy : null;
+            if (t == null) hurtBy = null;
+            if (t == null) t = leaderTarget(b, leader);
+            if (t == null) t = nearestHostile(self, self.position(), ENGAGE, leader, b);
+            target = t;
+            if (t != null) {
+                calm = 0;
+                b.lookAt(t);
+                b.attack(t);
+                return true;
+            }
+            if (++calm < AMBUSH_CALM) {
+                b.stop();
+                return true;
+            }
+            out = false; // тихо: снова в укрытия
+            hiddenAt = now + 1;
+            cover = null;
+        }
+        target = null;
+        if (cover == null || now - coverAt >= AMBUSH_RETHINK) {
+            coverAt = now;
+            LivingEntity enemy = nearestHostile(leader, leader.position(), 24, leader, b);
+            Vec3 found = Formation.cover(self.level(), leader.position(), self.position(), enemy, AMBUSH_SEARCH, taken(self));
+            cover = found != null ? found : self.position();
+            COVERS.put(self, cover);
+        }
+        if (self.position().distanceToSqr(cover) > 0.36) {
+            b.crouch(false);
+            b.moveTo(cover, self.distanceToSqr(leader) > 64 ? 1.4 : 1.15);
+        } else {
+            b.stop();
+            b.crouch(true);
+        }
+        return true;
+    }
+
+    private static java.util.List<Vec3> taken(LivingEntity self) {
+        java.util.List<Vec3> out = new java.util.ArrayList<>();
+        for (var e : COVERS.entrySet()) if (e.getKey() != self && e.getKey().isAlive()) out.add(e.getValue());
+        return out;
+    }
+
+    private LivingEntity nearestHostile(LivingEntity around, Vec3 at, double r, LivingEntity leader, Body b) {
+        LivingEntity best = null;
+        double bd = r * r;
+        for (LivingEntity e : around.level().getEntitiesOfClass(LivingEntity.class, new AABB(BlockPos(at)).inflate(r), e -> hostile(e, leader))) {
+            double d = e.distanceToSqr(at);
+            if (d < bd && fits(b, e, leader)) { bd = d; best = e; }
+        }
+        return best;
     }
 
     /** Окружение; false — окружать некого (цель пропала или ушла), пора назад в охрану. */

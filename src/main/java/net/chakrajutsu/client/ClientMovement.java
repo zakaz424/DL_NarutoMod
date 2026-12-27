@@ -2919,6 +2919,7 @@ public final class ClientMovement {
             Rhythm.stop();
             double k = SoloSkills.takeTigerBoost(); // после рывка Тигра обычный прыжок сильнее
             if (k > 1.0) p.setDeltaMovement(p.getDeltaMovement().scale(k));
+            CloneToss.ground(p); // свой клон на «Подбросе» рядом — подкидывает (0.9.1.8)
             return;
         }
         if (up) {
@@ -3068,6 +3069,12 @@ public final class ClientMovement {
         }
         boolean spare = AirDash.left() > 0; // рывков в воздухе столько, сколько даёт ловкость
         if (!spare && !halt) return;
+        // Подброс клоном (0.9.1.8): вместо первого рывка в воздухе, если свой клон на «Подбросе» может допрыгнуть; рывок и чакра целы.
+        if (spare && !halt && !down && !AirDash.used() && CloneToss.air(p)) {
+            airDashDelay = AFTER_DASH;
+            MoveAnim.instead(MoveAnim.PUSH);
+            return;
+        }
         if (spare) AirDash.spend();
         Vec3 look = p.getLookAngle();
         AirDash.puff(p, look);

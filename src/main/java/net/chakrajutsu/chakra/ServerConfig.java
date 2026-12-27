@@ -224,6 +224,18 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.weights_toss_seconds").defineInRange("weightsTossSeconds", 10, 0, 600);
     private static final ModConfigSpec.IntValue WEIGHTS_SHAKE_COOLDOWN = BUILDER.comment("Leg weights dropped: seconds before the next drop can shake the ground again.")
             .translation("config.chakrajutsu.weights_shake_cooldown").defineInRange("weightsShakeCooldown", 10, 0, 600);
+    private static final ModConfigSpec.BooleanValue CLONE_DECOY = BUILDER.comment("Order wheel: Decoy - one clone goes at the target head-on and draws it, the rest wait behind it and strike together once it is busy.")
+            .translation("config.chakrajutsu.clone_decoy").define("cloneDecoy", true);
+    private static final ModConfigSpec.BooleanValue CLONE_TOSS = BUILDER.comment("Order wheel: Toss - a clone near you throws you up when you jump, or leaps to you and pushes you instead of your first air dash (costs the clone's chakra).")
+            .translation("config.chakrajutsu.clone_toss").define("cloneToss", true);
+    private static final ModConfigSpec.BooleanValue CLONE_WEDGE = BUILDER.comment("Order wheel: Wedge - clones stand in a V ahead of you with a gap in your line of sight; the nearest strike your target first.")
+            .translation("config.chakrajutsu.clone_wedge").define("cloneWedge", true);
+    private static final ModConfigSpec.BooleanValue CLONE_CHAIN = BUILDER.comment("Order wheel: Chain - a line across your view on both sides; they stop whoever tries to pass and do not chase far.")
+            .translation("config.chakrajutsu.clone_chain").define("cloneChain", true);
+    private static final ModConfigSpec.BooleanValue CLONE_SCATTER = BUILDER.comment("Order wheel: Scatter - spread 6-8 blocks apart around you so one technique cannot hit them all; each takes its own nearest target.")
+            .translation("config.chakrajutsu.clone_scatter").define("cloneScatter", true);
+    private static final ModConfigSpec.BooleanValue CLONE_AMBUSH = BUILDER.comment("Order wheel: Ambush - take cover out of the enemy's sight, crouch and wait; all strike together when an enemy comes close, you strike or one of them is hit.")
+            .translation("config.chakrajutsu.clone_ambush").define("cloneAmbush", true);
     private static final ModConfigSpec.BooleanValue CLONE_GUARD = BUILDER.comment("Shadow clones on Guard stand in a ring all around you, step between you and whoever comes at you and stay close while you weave seals; off = the old half ring behind you.")
             .translation("config.chakrajutsu.clone_guard").define("cloneGuard", true);
     private static final ModConfigSpec.BooleanValue CLONE_SURROUND = BUILDER.comment("Order wheel: shadow clones can be ordered to Surround a target - they stand evenly around it and strike in turn from different sides.")
@@ -318,6 +330,12 @@ public final class ServerConfig {
     /** Порядок волн: из конфига, а после команды /chakrajutsu kunaiwaves — её выбор (без перезапуска). */
     public static boolean kunaiWaveRandom() { return waveRandomNow != null ? waveRandomNow : SPEC.isLoaded() && "random".equals(KUNAI_WAVE_ORDER.get()); }
     public static void setKunaiWaveRandom(boolean random) { waveRandomNow = random; if (SPEC.isLoaded()) KUNAI_WAVE_ORDER.set(random ? "random" : "front_sides_back"); }
+    public static boolean cloneDecoy() { return !SPEC.isLoaded() || CLONE_DECOY.get(); }
+    public static boolean cloneToss() { return !SPEC.isLoaded() || CLONE_TOSS.get(); }
+    public static boolean cloneWedge() { return !SPEC.isLoaded() || CLONE_WEDGE.get(); }
+    public static boolean cloneChain() { return !SPEC.isLoaded() || CLONE_CHAIN.get(); }
+    public static boolean cloneScatter() { return !SPEC.isLoaded() || CLONE_SCATTER.get(); }
+    public static boolean cloneAmbush() { return !SPEC.isLoaded() || CLONE_AMBUSH.get(); }
     public static boolean cloneGuard() { return !SPEC.isLoaded() || CLONE_GUARD.get(); }
     public static boolean projectileClash() { return !SPEC.isLoaded() || PROJECTILE_CLASH.get(); }
     public static double clashRadius() { return SPEC.isLoaded() ? CLASH_RADIUS.get() : 0.9; }

@@ -27,7 +27,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  *   <li>Колесо не открывает экран: ходить можно. Мышь водит курсор колеса, камера стоит.</li>
  *   <li>Колесо мыши — кому приказ: всем или одному клону (силуэт в центре, сам клон в мире отмечен кольцом — видит только хозяин).</li>
  *   <li>Выбор — на отпускании H; ПКМ — отмена. Курсор в центре — ничего.</li>
- *   <li>Сектора: Охрана, Окружение. Приманка и Подброс появятся, когда заработают; переключатель техник в пакете есть, сектора пока нет.</li>
+ *   <li>Сектора (0.9.1.8): Охрана, Окружение, Приманка, Подброс, Клин, Цепь, Рассредоточиться, Засада; переключатель техник в пакете есть, сектора пока нет.</li>
  *   <li>Своих теневых клонов нет — колесо не открывается, подсказка над хотбаром.</li>
  *   <li>В медитации H как раньше — рассеивает (там позже будет окно клонов).</li>
  * </ul>
@@ -37,9 +37,15 @@ public final class CloneWheel {
     static final long HOLD_MS = 250;
     /** Доля радиуса: ближе к центру — ничего не выбрано. */
     static final double INNER = 0.42;
-    /** Сектора по порядку: слева Охрана, справа Окружение. */
-    static final Order[] SECTORS = {Order.GUARD, Order.SURROUND};
-    static final String[] NAMES = {"wheel.chakrajutsu.clone_guard", "wheel.chakrajutsu.clone_surround"};
+    /** Сектора по часовой стрелке, первый сверху (0.9.1.8: восемь приказов). */
+    static final Order[] SECTORS = {Order.GUARD, Order.SURROUND, Order.DECOY, Order.TOSS, Order.WEDGE, Order.CHAIN, Order.SCATTER, Order.AMBUSH};
+    static final String[] NAMES = {"wheel.chakrajutsu.clone_guard", "wheel.chakrajutsu.clone_surround", "wheel.chakrajutsu.clone_decoy",
+            "wheel.chakrajutsu.clone_toss", "wheel.chakrajutsu.clone_wedge", "wheel.chakrajutsu.clone_chain", "wheel.chakrajutsu.clone_scatter",
+            "wheel.chakrajutsu.clone_ambush"};
+    /** Середина сектора k (радианы, экран: y вниз, первый — сверху). */
+    static double mid(int k) {
+        return -Math.PI / 2 + Math.PI * 2 * k / SECTORS.length;
+    }
 
     /** cancelled — отменил ПКМ: до отпускания H колесо снова не откроется. */
     private static boolean held, open, hinted, cancelled;
@@ -156,7 +162,7 @@ public final class CloneWheel {
     }
 
     static int radius(int height) {
-        return Math.min(78, (int) (height * 0.24));
+        return Math.min(88, (int) (height * 0.27));
     }
 
     private static void updateCursor(Minecraft mc, int r) {
@@ -172,7 +178,8 @@ public final class CloneWheel {
         vx = nx;
         vy = ny;
         double l = Math.sqrt(vx * vx + vy * vy);
-        hovered = l < (hovered >= 0 ? INNER - 0.05 : INNER) ? -1 : vx < 0 ? 0 : 1;
+        hovered = l < (hovered >= 0 ? INNER - 0.05 : INNER) ? -1
+                : Math.floorMod((int) Math.round((Math.atan2(vy, vx) + Math.PI / 2) / (Math.PI * 2 / SECTORS.length)), SECTORS.length);
     }
 
     public static void render(GuiGraphics g, DeltaTracker delta) {
@@ -203,10 +210,10 @@ public final class CloneWheel {
         var m = g.pose().last().pose();
         float in = (float) INNER, rr = r * (0.9f + 0.1f * pop);
         for (int s = 0; s < SECTORS.length; s++) {
-            double mid = s == 0 ? Math.PI : 0, half = Math.toRadians(84);
+            double mid = mid(s), half = Math.PI / SECTORS.length - Math.toRadians(1.5);
             boolean hov = s == hovered;
             int fill = SpeedLines.argb(hov ? 0.62f : 0.5f, 0x060708), edge = SpeedLines.argb(hov ? 0.95f : 0.45f, hov ? HudStyle.AMBER : 0xE8F0FF);
-            int n = 12;
+            int n = 4;
             for (int k = 0; k < n; k++) {
                 double a0 = mid - half + 2 * half * k / n, a1 = mid - half + 2 * half * (k + 1) / n;
                 SealWheel.band(vc, m, cx, cy, rr, rr, a0, a1, in, 1f, fill, fill);
@@ -215,18 +222,18 @@ public final class CloneWheel {
             }
         }
         g.flush();
-        // Значки строя: Охрана — точки кругом вокруг своей (зелёной) точки; Окружение — кругом вокруг красной.
+        // Значки строя в секторах; подписи — снаружи кольца, против своего сектора.
+        float iconR = rr * (in + 1f) / 2f;
         for (int s = 0; s < SECTORS.length; s++) {
-            float ix = cx + (s == 0 ? -1 : 1) * rr * 0.7f, iy = cy - 6;
+            double sm = mid(s);
+            float ix = cx + (float) Math.cos(sm) * iconR, iy = cy + (float) Math.sin(sm) * iconR;
             boolean hov = s == hovered;
-            float a = (hov ? 1f : 0.75f) * pop;
-            int center = s == 0 ? HudStyle.GREEN : HudStyle.RED;
-            dot(g, ix, iy, 2, center, a);
-            for (int k = 0; k < 6; k++) {
-                double ang = Math.PI * 2 * k / 6 + (s == 1 ? (age % 4000) / 4000.0 * Math.PI * 2 * 0.25 : 0);
-                dot(g, ix + (float) Math.cos(ang) * 7.5f, iy + (float) Math.sin(ang) * 7.5f, 1, HudStyle.CHAKRA_LIGHT, a);
-            }
-            HudStyle.label(g, mc.font, Component.translatable(NAMES[s]), ix, iy + 13, hov ? HudStyle.AMBER : HudStyle.CHAKRA, 0.9f * pop, age);
+            icon(g, SECTORS[s], ix, iy, (hov ? 1f : 0.75f) * pop, age);
+            Component name = Component.translatable(NAMES[s]);
+            float w = mc.font.width(name) + 8, lr = rr + 9f;
+            float lx = cx + (float) Math.cos(sm) * lr + (float) Math.signum(Math.round(Math.cos(sm) * 100)) * w / 2f;
+            float ly = cy + (float) Math.sin(sm) * lr - 6 + (float) Math.signum(Math.round(Math.sin(sm) * 100)) * 6;
+            HudStyle.label(g, mc.font, name, lx, ly, hov ? HudStyle.AMBER : HudStyle.CHAKRA, (hov ? 0.95f : 0.7f) * pop, age);
         }
         // Центр: кому приказ. Все — ряд силуэтов; один — крупный силуэт, под ним точки (какой по счёту), без цифр.
         if (who == 0) {
@@ -240,6 +247,58 @@ public final class CloneWheel {
         // Курсор колеса.
         HudStyle.point(HudStyle.on(g), cx + cursorX * rr, cy + cursorY * rr, 3f, HudStyle.rgb(hovered >= 0 ? HudStyle.AMBER : HudStyle.CHAKRA), -1, 0f, 0.9f, false);
         g.flush();
+    }
+
+    /** Значок строя: зелёная точка — хозяин, красная — враг, голубые — клоны. */
+    private static void icon(GuiGraphics g, Order o, float x, float y, float a, long age) {
+        int me = HudStyle.GREEN, foe = HudStyle.RED, c = HudStyle.CHAKRA_LIGHT;
+        switch (o) {
+            case GUARD -> {
+                dot(g, x, y, 2, me, a);
+                for (int k = 0; k < 6; k++) dot(g, x + (float) Math.cos(Math.PI * k / 3) * 7f, y + (float) Math.sin(Math.PI * k / 3) * 7f, 1, c, a);
+            }
+            case SURROUND -> {
+                dot(g, x, y, 2, foe, a);
+                double turn = (age % 4000) / 4000.0 * Math.PI * 0.5;
+                for (int k = 0; k < 6; k++) dot(g, x + (float) Math.cos(Math.PI * k / 3 + turn) * 7f, y + (float) Math.sin(Math.PI * k / 3 + turn) * 7f, 1, c, a);
+            }
+            case DECOY -> { // одна точка перед врагом, остальные за его спиной
+                dot(g, x, y, 2, foe, a);
+                dot(g, x, y + 6, 1, c, a);
+                for (int k = -1; k <= 1; k++) dot(g, x + k * 4, y - 6, 1, c, a * 0.8f);
+            }
+            case TOSS -> { // клон снизу, хозяин взлетает
+                dot(g, x, y + 6, 1, c, a);
+                dot(g, x, y - 5, 2, me, a);
+                for (int k = 0; k < 3; k++) dot(g, x, y + 2 - k * 2.5f, 1, me, a * 0.35f);
+            }
+            case WEDGE -> { // угол впереди хозяина, просвет по центру
+                dot(g, x, y + 5, 2, me, a);
+                for (int k = 1; k <= 2; k++) {
+                    dot(g, x - 3.5f * k, y + 3 - 4f * k, 1, c, a);
+                    dot(g, x + 3.5f * k, y + 3 - 4f * k, 1, c, a);
+                }
+            }
+            case CHAIN -> {
+                dot(g, x, y, 2, me, a);
+                for (int k = 1; k <= 2; k++) {
+                    dot(g, x - 4.5f * k, y, 1, c, a);
+                    dot(g, x + 4.5f * k, y, 1, c, a);
+                }
+            }
+            case SCATTER -> {
+                dot(g, x, y, 2, me, a);
+                for (int k = 0; k < 4; k++) dot(g, x + (float) Math.cos(Math.PI / 4 + Math.PI * k / 2) * 9f, y + (float) Math.sin(Math.PI / 4 + Math.PI * k / 2) * 9f, 1, c, a);
+            }
+            case AMBUSH -> { // враг идёт мимо, клоны притаились за укрытиями
+                dot(g, x, y - 4, 2, foe, a);
+                for (int k = -1; k <= 1; k += 2) {
+                    g.fill(Math.round(x + k * 7) - 2, Math.round(y + 2), Math.round(x + k * 7) + 2, Math.round(y + 3), SpeedLines.argb(a * 0.7f, 0xE8F0FF));
+                    dot(g, x + k * 7, y + 5, 1, c, a * 0.6f);
+                }
+            }
+            default -> dot(g, x, y, 2, me, a);
+        }
     }
 
     private static void dot(GuiGraphics g, float x, float y, int half, int color, float a) {
