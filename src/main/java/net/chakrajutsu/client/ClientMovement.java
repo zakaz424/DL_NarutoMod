@@ -2736,7 +2736,10 @@ public final class ClientMovement {
      * как ванильный прыжок: по взгляду FREE_KICK · 0,8, вверх не меньше FREE_KICK; от одной стены один раз, пока не коснулся земли или другой стены.
      */
     static boolean WALL_KICK = true;
-    static final double FREE_KICK = 0.42;
+    /** Без чакры: скорость по взгляду (× 0,8) и вверх (автор 27.12: был 0,42 — выходило выше обычного прыжка и выше Тигра). */
+    static final double FREE_KICK = 0.42, FREE_KICK_UP = 0.30;
+    /** С чакрой вверх не меньше обычного прыжка (на самой малой порции) и растёт с порцией; взгляд в стену или вниз подъём не гасит. */
+    static final double KICK_UP_LEAST = 0.42;
     /**
      * Сколько тиков после прыжка с земли отскока нет (автор 27.12, «прыгаешь идя в стену — не даёт подпрыгнуть»): в тик прыжка у стены
      * уже не на земле, упёрся в стену, и пробел нажат заново, — отскок срабатывал сразу и подменял прыжок. Только новое нажатие уже в полёте.
@@ -2790,7 +2793,7 @@ public final class ClientMovement {
             if (wall == null || wall.equals(freeWall)) return false;
             freeWall = wall;
             Vec3 v = p.getLookAngle().scale(FREE_KICK * 0.8);
-            p.setDeltaMovement(v.x, Math.max(FREE_KICK, v.y), v.z);
+            p.setDeltaMovement(v.x, Math.max(FREE_KICK_UP, v.y), v.z);
             p.resetFallDistance();
             dashLeft = 0;
             glide = false;
@@ -2799,7 +2802,9 @@ public final class ClientMovement {
             return true;
         }
         double speed = wallKickSpeed(legs);
-        p.setDeltaMovement(p.getLookAngle().scale(speed * 0.8).add(0, speed * 0.4, 0));
+        Vec3 look = p.getLookAngle();
+        double up = Math.max(KICK_UP_LEAST * speed / wallKickSpeed(Limbs.BOOST_MIN), speed * 0.4 + Math.max(0, look.y) * speed * 0.8);
+        p.setDeltaMovement(look.x * speed * 0.8, up, look.z * speed * 0.8);
         p.resetFallDistance();
         dashLeft = 0;
         glide = false;
