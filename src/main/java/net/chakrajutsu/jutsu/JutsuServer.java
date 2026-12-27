@@ -561,6 +561,13 @@ public final class JutsuServer {
         ate(p.getData(ModAttachments.CHAKRA), food.nutrition());
     }
 
+    /** Кусок торта, поставленного блоком (0.9.1.9, CakeEatMixin): как еда с той же сытостью, что даёт кусок (ванильные 2). */
+    public static final int CAKE_SLICE = 2;
+
+    public static void ateCake(ServerPlayer p) {
+        ate(p.getData(ModAttachments.CHAKRA), CAKE_SLICE);
+    }
+
     static void ate(ChakraData c, int nutrition) {
         c.regenBody(c.bodyMax() * net.chakrajutsu.chakra.ServerConfig.foodYang() * nutrition);
         c.regenSpirit(c.spiritMax() * net.chakrajutsu.chakra.ServerConfig.foodYin() * nutrition);
