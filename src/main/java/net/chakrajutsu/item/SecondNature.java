@@ -31,7 +31,7 @@ public final class SecondNature {
     }
 
     public static int openCount(int packed) {
-        return Integer.bitCount(Nature.open(packed));
+        return Integer.bitCount(Nature.open(packed) & ~1); // бит 0 — обычная чакра (NONE), не стихия
     }
 
     /** Порог контроля для следующей стихии (пока бывает только вторая). */
