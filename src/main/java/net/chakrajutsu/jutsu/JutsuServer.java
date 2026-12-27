@@ -398,6 +398,7 @@ public final class JutsuServer {
         }
 
         Mobility.tick(player, chakra, st, moving);
+        ControlDrill.tick(player, chakra); // 0.9.1.9: упражнения на контроль (пока без управления)
         DevChakra.tick(player, now);
         ModCommands.tickSense(player, now);
         markMax(player, chakra, st, level, now);

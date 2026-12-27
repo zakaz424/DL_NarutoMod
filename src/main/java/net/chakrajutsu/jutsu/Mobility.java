@@ -131,14 +131,20 @@ public final class Mobility {
             if (torso) st.torso += got; else st.legs += got;
         } else {
             // Контроль и объём от воды, снега и стен — только в движении (0.9.1.8: стоя ничего не растёт); шаг в 10 раз меньше прежнего.
+            // Идёт упражнение на контроль (0.9.1.9): контроль и объём растут от него, вода и стены к нему не прибавляют; ловкость — как была.
+            boolean drill = ControlDrill.active(p);
             if ((st.waterWalking || snow) && moving) {
-                chakra.trainControl(SURFACE_CONTROL);
-                chakra.practiceVolume(SURFACE_CONTROL);
+                if (!drill) {
+                    chakra.trainControl(SURFACE_CONTROL);
+                    chakra.practiceVolume(SURFACE_CONTROL);
+                }
                 chakra.trainAgility(AGILITY_SURFACE);
             }
             if (st.wallWalking && moving) {
-                chakra.trainControl(WALL_CONTROL * WallTraining.boost(st));
-                chakra.practiceVolume(WALL_CONTROL * WallTraining.boost(st));
+                if (!drill) {
+                    chakra.trainControl(WALL_CONTROL * WallTraining.boost(st));
+                    chakra.practiceVolume(WALL_CONTROL * WallTraining.boost(st));
+                }
                 chakra.trainAgility(AGILITY_SURFACE);
             }
             // При низком контроле движения сбивают накопленную чакру (печать концентрации не даёт её терять).
