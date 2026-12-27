@@ -343,7 +343,15 @@ public final class Access {
     /** До метки Генина без печати концентрации не пройти; у неё чакра уходит в SURFACE_DRAIN раз быстрее, чем с печатью, к Джонину — так же. */
     private static final float SURFACE_FROM = 1f, SURFACE_FREE = 3f, SURFACE_DRAIN = 3f;
 
-    /** Держат ли ступни на воде и стене: с печатью — всегда, без неё — от метки Генина (сам контроль, усталость не в счёт). */
+    /**
+     * Стены и потолок (автор 27.12): просто порог контроля — сам контроль (без усталости) с прибавкой печати концентрации не ниже метки Генина.
+     * У Академии без печати не хватает, с печатью хватает (она прибавляет больше, чем нужно до Генина). Чакру даёт Змея, это проверяют отдельно.
+     */
+    public static boolean walksWalls(float control, boolean concentration) {
+        return Limbs.effectiveControl(control, concentration) >= Rank.controlMark(Rank.GENIN);
+    }
+
+    /** Держат ли ступни на воде (и снеге): с печатью — всегда, без неё — от метки Генина (сам контроль, усталость не в счёт). */
     public static boolean walksSurfaces(float control, boolean concentration) {
         return concentration || Rank.controlScale(control) >= SURFACE_FROM;
     }

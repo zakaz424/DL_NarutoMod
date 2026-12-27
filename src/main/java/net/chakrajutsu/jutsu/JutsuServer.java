@@ -230,7 +230,9 @@ public final class JutsuServer {
         st.concentration = (flags & MovementStatePayload.CONCENTRATION) != 0;
         st.waterWalking = (flags & MovementStatePayload.WATER) != 0;
         st.lavaWalking = st.waterWalking && (flags & MovementStatePayload.LAVA) != 0;
-        st.wallWalking = (flags & MovementStatePayload.WALL) != 0;
+        // Стены и потолок — только при достаточном контроле (до Генина с печатью концентрации), как считает клиент (ClientMovement.wallControl).
+        st.wallWalking = (flags & MovementStatePayload.WALL) != 0 && (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys()
+                || net.chakrajutsu.chakra.Access.walksWalls(player.getData(ModAttachments.CHAKRA).control(), st.concentration));
         int side = st.wallWalking ? (flags >> MovementStatePayload.SIDE_SHIFT) & 7 : 0;
         if (side > net.chakrajutsu.chakra.WallState.CEILING + 1) side = 0;
         if (side != st.wallSide) {

@@ -304,7 +304,19 @@ public final class ClientMovement {
         return net.chakrajutsu.chakra.Access.take(legs(), ClientState.control, Portion.set(), Portion.share());
     }
 
-    /** Ступни держат на воде и стене: с печатью концентрации или от метки Генина в контроле. */
+    /** Хватает ли контроля стоять на стене и потолке (Access.walksWalls); старые клавиши — как раньше (там соскальзывание по wallHold). */
+    static boolean wallControl() {
+        return ClientState.legacyKeys || net.chakrajutsu.chakra.Access.walksWalls(ClientState.control, ClientState.concentration);
+    }
+
+    /** Хотел встать на стену, а контроля не хватает: та же подсказка без цифр, что у воды. */
+    private static void hintWall(LocalPlayer p) {
+        if (p.tickCount - lastHintTick < 60) return;
+        lastHintTick = p.tickCount;
+        p.displayClientMessage(Component.translatable("msg.chakrajutsu.need_concentration"), true);
+    }
+
+    /** Ступни держат на воде: с печатью концентрации или от метки Генина в контроле. */
     private static boolean canSurf() {
         return net.chakrajutsu.chakra.Access.walksSurfaces(ClientState.control, ClientState.concentration);
     }
@@ -709,9 +721,11 @@ public final class ClientMovement {
                     && !Minecraft.getInstance().options.keySprint.isDown();
             pushTicks = into ? pushTicks + 1 : 0;
             if (into && pushTicks >= 4 && surfaceLegs() >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
-                // На стену встают и на Академии, даже без печати концентрации: ступни там скоро соскользнут (slip).
-                attach(p, p.getDirection().get2DDataValue());
-                p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
+                // Встаёт, только если хватает контроля (до Генина — с печатью концентрации), автор 27.12.
+                if (wallControl()) {
+                    attach(p, p.getDirection().get2DDataValue());
+                    p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
+                } else hintWall(p);
             }
             // Зацеп в воздухе (отдельно от хождения по стене): летишь возле стены с зажатым Shift — нажатым сейчас или заранее.
             if (grabSide >= 0) {
@@ -736,6 +750,10 @@ public final class ClientMovement {
         Vec3 out = WallState.out(wallSide);
         if (surfaceLegs() < Limbs.WALL_MIN || water) {
             detach(p, p.getDeltaMovement().add(out.scale(0.15)));
+            return;
+        }
+        if (!wallControl()) { // отпустил печать концентрации, а контроля без неё не хватает — ступни соскальзывают
+            slip(p, out);
             return;
         }
         if (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && !net.chakrajutsu.chakra.Access.wallSteady(ClientState.control)
@@ -951,7 +969,7 @@ public final class ClientMovement {
         if (p.onGround()) {
             // Сошёл со стены на уступ и упёрся в следующую стену, не отпуская движение: сразу на неё, и на бегу (хозяин 23.12).
             Vec3 way = new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo);
-            if (p.horizontalCollision && (inForward != 0 || inStrafe != 0) && surfaceLegs() >= Limbs.WALL_MIN) {
+            if (p.horizontalCollision && (inForward != 0 || inStrafe != 0) && surfaceLegs() >= Limbs.WALL_MIN && wallControl()) {
                 Direction d = way.lengthSqr() > 1.0E-5 ? Direction.getNearest(way.x, 0, way.z) : p.getDirection();
                 if (tallWallAt(p, d) && roomOnWall(p, d)) {
                     attach(p, d.get2DDataValue());
@@ -2535,6 +2553,10 @@ public final class ClientMovement {
     /** Ctrl на зацепе: с чакрой в ногах встаёт на стену или потолок и идёт по ним. */
     private static boolean walkFromGrab(LocalPlayer p, Direction d) {
         if (surfaceLegs() < Limbs.WALL_MIN) return false;
+        if (!wallControl()) { // висеть можно и без контроля, а встать и пойти — нет
+            hintWall(p);
+            return false;
+        }
         int side = grabSide;
         if (side == WallState.CEILING) {
             Vec3 to = WallState.transition(p, p.position(), -1, side);

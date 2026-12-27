@@ -6,16 +6,22 @@
 
 - Hanging by the hands without the Monkey (Shift grab on a wall or under a ceiling) now lasts 1.5 seconds instead of half a second before you slip off. With a charged Monkey nothing changes.
 - Landing roll in first person: the camera drops to the slide's eye height and comes back up as you stand, so you can tell you rolled. The camera does not spin; hitbox, speed and length of the roll are unchanged.
+- Walking on walls and ceilings is now a control threshold: you need chakra in the Snake as before, and control at the Genin mark. An Academy student lacks it and stands on a wall only while holding the concentration seal; let go of the seal on the wall and your feet slip off. Hanging by the hands (Shift grab) needs no control. Water and snow are unchanged.
+- Jumping off the ground while walking into a wall is a normal jump again: the wall jump no longer fires on the takeoff tick and cut the jump short.
 
 ### Русский
 
 - Вис на руках без Обезьяны (зацеп на Shift за стену или под потолком) теперь держится полторы секунды вместо полсекунды, потом соскальзываешь. С заряженной Обезьяной всё как было.
 - Кувырок при приземлении от первого лица: камера опускается до высоты подката и поднимается, когда встаёшь, — видно, что кувыркнулся. Камера не вращается; хитбокс, скорость и длина переката прежние.
+- Ходьба по стенам и потолку — теперь порог контроля: нужна чакра в Змее, как раньше, и контроль на метке Генина. У Академии его не хватает — на стене стоишь, только держа печать концентрации; отпустил печать на стене — ступни соскальзывают. Вис на руках (зацеп на Shift) контроля не требует. Вода и снег без изменений.
+- Прыжок с земли, идя в стену, снова обычный: отскок от стены больше не срабатывает в миг отрыва и не обрывает прыжок.
 
 ### Что проверить
 
 - Без Обезьяны: зацеп за стену и под потолком держится примерно 1,5 с; с Обезьяной висишь, пока есть заряд.
 - Кувырок от первого лица: камера плавно вниз и обратно, без рывка при переходе в подкат, бег или прыжок; под низким потолком не заходит в блок; от третьего лица и на F6 как раньше.
+- Стены: Академия без печати не встаёт (подсказка «Не хватает контроля»), с печатью встаёт, отпустил на стене — соскальзывает; Генин без печати ходит; пустая Змея не держит никого; потолок так же.
+- Прыжок с земли, идя в стену лицом и под углом: не ниже такого же прыжка без стены.
 
 ## 0.9.1.7-alpha — taijutsu you can read, kunai volley on held LMB, Itachi's throw, training target, chakra leaf, Great Fireball, new animations / Тайдзюцу, которое видно, пачка кунаев на удержание ЛКМ, бросок Итачи, мишень, листик чакры, огненный шар, новые анимации
 
