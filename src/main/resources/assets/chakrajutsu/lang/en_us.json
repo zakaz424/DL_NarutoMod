@@ -576,5 +576,10 @@
   "config.chakrajutsu.move_cues": "Moves near the crosshair (draft)",
   "config.chakrajutsu.move_cues.tooltip": "Shows next to the crosshair which moves would work right now: bounce off a mob, grab, dash, jump to the crosshair, tempo hop, dash to an enemy, jump off a wall. Key names until the icons are drawn.",
   "config.chakrajutsu.drill_growth": "Control exercise growth",
-  "config.chakrajutsu.drill_clean": "Control exercise: clean streak bonus"
+  "config.chakrajutsu.drill_clean": "Control exercise: clean streak bonus",
+  "config.chakrajutsu.drill_clean_error": "Control exercise: allowed error",
+  "config.chakrajutsu.drill_fail": "Control exercise: error that breaks it",
+  "config.chakrajutsu.drill_fail_seconds": "Control exercise: seconds of error before it breaks",
+  "config.chakrajutsu.drill_idle": "Control exercise: seconds without moving the flow",
+  "config.chakrajutsu.drill_clean_after": "Control exercise: seconds without a mistake for the bonus"
 }

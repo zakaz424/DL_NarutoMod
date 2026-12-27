@@ -86,6 +86,16 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.drill_growth").defineInRange("drillGrowth", 0.0002, 0.0, 0.01);
     private static final ModConfigSpec.DoubleValue DRILL_CLEAN = BUILDER.comment("Control exercises: growth multiplier after 10 seconds in a row without a mistake.")
             .translation("config.chakrajutsu.drill_clean").defineInRange("drillClean", 1.5, 1.0, 5.0);
+    private static final ModConfigSpec.DoubleValue DRILL_CLEAN_ERROR = BUILDER.comment("Control exercises: how far the flow may be from the wandering level (0..1) and still count as no mistake; only then it grows.")
+            .translation("config.chakrajutsu.drill_clean_error").defineInRange("drillCleanError", 0.12, 0.01, 1.0);
+    private static final ModConfigSpec.DoubleValue DRILL_FAIL = BUILDER.comment("Control exercises: the exercise breaks when the flow is further than this from the level...")
+            .translation("config.chakrajutsu.drill_fail").defineInRange("drillFail", 0.35, 0.02, 1.0);
+    private static final ModConfigSpec.DoubleValue DRILL_FAIL_SECONDS = BUILDER.comment("...for longer than this many seconds in a row.")
+            .translation("config.chakrajutsu.drill_fail_seconds").defineInRange("drillFailSeconds", 1.0, 0.05, 30.0);
+    private static final ModConfigSpec.DoubleValue DRILL_IDLE = BUILDER.comment("Control exercises: a flow not moved for this many seconds gives no growth.")
+            .translation("config.chakrajutsu.drill_idle").defineInRange("drillIdle", 3.0, 0.5, 60.0);
+    private static final ModConfigSpec.DoubleValue DRILL_CLEAN_AFTER = BUILDER.comment("Control exercises: seconds in a row without a mistake before the clean bonus (drillClean) applies.")
+            .translation("config.chakrajutsu.drill_clean_after").defineInRange("drillCleanAfter", 10.0, 0.0, 600.0);
     private static final ModConfigSpec.DoubleValue VOLUME_GROWTH = BUILDER.comment("Yin volume growth speed from practice: 1 = keeps pace with control up to Sannin, 0 = only the exhaustion cycle and training bonus.")
             .translation("config.chakrajutsu.volume_growth").defineInRange("volumeGrowth", 1.0, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue VOLUME_GOD_SLOW = BUILDER.comment("Sannin to God of shinobi: the volume growth step falls smoothly to this share within 0.1 of the scale past Sannin (1 = no slowdown).")
@@ -435,6 +445,11 @@ public final class ServerConfig {
     public static float controlGrowth() { return num(CONTROL_GROWTH); }
     public static float drillGrowth() { return num(DRILL_GROWTH); }
     public static float drillClean() { return num(DRILL_CLEAN); }
+    public static float drillCleanError() { return num(DRILL_CLEAN_ERROR); }
+    public static float drillFail() { return num(DRILL_FAIL); }
+    public static float drillFailSeconds() { return num(DRILL_FAIL_SECONDS); }
+    public static float drillIdle() { return num(DRILL_IDLE); }
+    public static float drillCleanAfter() { return num(DRILL_CLEAN_AFTER); }
     public static float volumeGrowth() { return num(VOLUME_GROWTH); }
     public static float volumeGodSlow() { return num(VOLUME_GOD_SLOW); }
     public static float natureSwim() { return num(NATURE_SWIM); }

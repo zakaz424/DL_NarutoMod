@@ -17,8 +17,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 /**
  * 0.9.1.9: упражнения на контроль чакры — листик на лбу, дерево, вода (автор 27.12). Пока только сервер: как ими управлять, автор ещё не решил,
  * поэтому ни клавиш, ни прилипания листа, ни вида здесь нет. Игрок держит поток чакры (0…1) у нужного уровня, а нужный уровень медленно гуляет.
- * Пока поток близко к нему и игрок его правда ведёт (поток менялся за последние IDLE секунд), растут контроль и объём инь: drillGrowth в секунду,
- * после CLEAN_AFTER секунд подряд без ошибки — × drillClean. Ушёл слишком далеко и держится там FAIL_HOLD тиков — упражнение срывается.
+ * Пока поток близко к нему и игрок его правда ведёт (поток сдвигали за последние drillIdle секунд), растут контроль и объём инь: drillGrowth в секунду,
+ * после drillCleanAfter секунд подряд без ошибки — × drillClean. Ушёл слишком далеко и держится там drillFailSeconds — упражнение срывается.
  * Пока идёт упражнение, обычный прирост контроля и объёма от воды, снега и стен не складывается с ним (ловкость от них растёт как была).
  * Состояние не сохраняется: выход, смерть и смена измерения его снимают.
  */
@@ -28,9 +28,9 @@ public final class ControlDrill {
     }
 
     public enum Kind {
-        LEAF(0.9), TREE(0.6), WATER(1.2);
+        LEAF(0.6), TREE(0.9), WATER(1.2);
 
-        /** Насколько быстро гуляет нужный уровень: лист самый непоседливый после воды, дерево спокойнее. */
+        /** Насколько быстро гуляет нужный уровень: листик (с Академии) спокойнее всех, дерево быстрее, вода быстрее всего. */
         final double wander;
 
         Kind(double wander) {
@@ -42,11 +42,11 @@ public final class ControlDrill {
         STOPPED, FAILED
     }
 
-    /** Ошибка (|поток − нужный|), до которой упражнение идёт чисто, и та, на которой оно срывается, если держится FAIL_HOLD тиков. */
-    public static final float CLEAN = 0.12f, FAIL = 0.35f;
-    public static final int FAIL_HOLD = 20;
-    /** Столько секунд подряд без ошибки — и рост ускоряется. Поток не менялся дольше IDLE секунд — роста нет: стоять, не ведя поток, нельзя. */
-    public static final float CLEAN_AFTER = 10f, IDLE = 3f;
+    /*
+     * Пороги — в настройках сервера (ServerConfig): drillCleanError — ошибка (|поток − нужный|), до которой упражнение идёт без ошибки;
+     * drillFail и drillFailSeconds — срыв, если ошибка больше столько секунд подряд; drillCleanAfter — столько секунд подряд без ошибки,
+     * и рост ускоряется; drillIdle — поток не сдвигали дольше этого, и роста нет.
+     */
     /** Сдвиг потока меньше этого (от места прошлого сдвига) — не сдвиг. */
     public static final float MOVE_EPS = 0.002f;
 
@@ -63,7 +63,7 @@ public final class ControlDrill {
             phaseA = r.nextDouble() * Math.PI * 2;
             phaseB = r.nextDouble() * Math.PI * 2;
             target = level(0);
-            idleSeconds = IDLE; // пока игрок не тронул поток — роста нет
+            idleSeconds = ServerConfig.drillIdle(); // пока игрок не тронул поток — роста нет
         }
 
         /** Нужный уровень в тик t: две медленные волны (период ~25 и ~9 секунд при wander 1), не выходит за 0,1…0,9. */
@@ -118,8 +118,8 @@ public final class ControlDrill {
 
     /** Сколько роста за тик дал бы ход упражнения при такой серии без ошибок (0, если сейчас ошибка или поток не ведут). */
     static float step(Drill d) {
-        if (d.error > CLEAN || d.idleSeconds >= IDLE) return 0f;
-        float perSecond = ServerConfig.drillGrowth() * (d.cleanSeconds >= CLEAN_AFTER ? ServerConfig.drillClean() : 1f);
+        if (d.error > ServerConfig.drillCleanError() || d.idleSeconds >= ServerConfig.drillIdle()) return 0f;
+        float perSecond = ServerConfig.drillGrowth() * (d.cleanSeconds >= ServerConfig.drillCleanAfter() ? ServerConfig.drillClean() : 1f);
         return perSecond / 20f;
     }
 
@@ -131,10 +131,10 @@ public final class ControlDrill {
         d.target = d.level(d.age);
         d.error = Math.abs(d.flow - d.target);
         d.idleSeconds += 0.05f;
-        if (d.error > FAIL) {
-            if (++d.over >= FAIL_HOLD) return stop(p, End.FAILED);
+        if (d.error > ServerConfig.drillFail()) {
+            if (++d.over >= Math.max(1, Math.round(ServerConfig.drillFailSeconds() * 20f))) return stop(p, End.FAILED);
         } else d.over = 0;
-        d.cleanSeconds = d.error <= CLEAN ? d.cleanSeconds + 0.05f : 0f;
+        d.cleanSeconds = d.error <= ServerConfig.drillCleanError() ? d.cleanSeconds + 0.05f : 0f;
         float a = step(d);
         if (a > 0f) {
             chakra.trainControl(a);

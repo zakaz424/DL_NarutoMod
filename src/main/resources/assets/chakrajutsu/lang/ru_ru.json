@@ -576,5 +576,10 @@
   "config.chakrajutsu.move_cues": "Движения у прицела (черновик)",
   "config.chakrajutsu.move_cues.tooltip": "Показывает у прицела, какие движения сработают прямо сейчас: отскок от моба, зацеп, рывок, прыжок к прицелу, отскок в темпе, рывок к врагу, прыжок со стены. Пока имена клавиш, иконки будут позже.",
   "config.chakrajutsu.drill_growth": "Рост от упражнений на контроль",
-  "config.chakrajutsu.drill_clean": "Упражнения на контроль: прибавка за чистую серию"
+  "config.chakrajutsu.drill_clean": "Упражнения на контроль: прибавка за чистую серию",
+  "config.chakrajutsu.drill_clean_error": "Упражнения на контроль: допустимая ошибка",
+  "config.chakrajutsu.drill_fail": "Упражнения на контроль: ошибка, при которой срыв",
+  "config.chakrajutsu.drill_fail_seconds": "Упражнения на контроль: секунд ошибки до срыва",
+  "config.chakrajutsu.drill_idle": "Упражнения на контроль: секунд без движения потока",
+  "config.chakrajutsu.drill_clean_after": "Упражнения на контроль: секунд без ошибки до прибавки"
 }
