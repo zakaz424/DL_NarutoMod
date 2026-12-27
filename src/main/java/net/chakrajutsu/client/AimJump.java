@@ -119,10 +119,14 @@ final class AimJump {
 
     /** Промах неопытного: путь в точку рядом с целью. Туда не пролететь — ближе к цели, совсем никак — точно на неё. К кунаю — всегда точно. */
     private static Plan astray(LocalPlayer p, Plan found, Kind kind, float legs) {
+        return astray(p, found, kind, legs, missAngle, missFar);
+    }
+
+    private static Plan astray(LocalPlayer p, Plan found, Kind kind, float legs, double angle, double far) {
         double most = Access.miss(ClientState.agility, ClientState.control);
         if (most < 0.05 || found.kunai != null) return found;
         Vec3 to = found.path.get(found.path.size() - 1);
-        double angle = missAngle, off = most * missFar;
+        double off = most * far;
         for (double part = 1; part > 0.2; part /= 2) {
             Vec3 near = to.add(Math.cos(angle) * off * part, 0, Math.sin(angle) * off * part);
             Plan path = route(p, near, kind, legs, found.reach, high(kind, legs, found.reach), found.speed);
@@ -468,14 +472,29 @@ final class AimJump {
             Plan arc = route(p, to, kind, legs, cand.reach, kunai ? cand.reach * CLIMB_KUNAI : high(kind, legs, cand.reach), cand.speed, kunai ? CLIMB_KUNAI : CLIMB);
             if (arc == null || budget < 0) return null;
             if (kunai) return arc.at(cand.top, cand.kunai);
-            Plan went = astray(p, arc.at(cand.top, null), kind, legs);
-            if (budget < 0) return null; // промах не досчитан: start с большим запасом может лететь иначе
-            Vec3 land = went.path.get(went.path.size() - 1);
-            if (p.level().noCollision(p, body(p, land).move(0, -0.1, 0))) return null; // под ступнями пусто — упадёт мимо
-            return went.at(top(p, land), null);
+            Plan aimed = arc.at(cand.top, null);
+            // 0.9.1.8 (хозяин 27.12: «чтоб не показывало, куда можешь прыгнуть, если есть шанс промахнуться»): худшие промахи — полный
+            // Access.miss в 8 сторон — все должны встать туда же (тот же блок или соседний на той же высоте, не дальше блока). Иначе метки нет.
+            if (Access.miss(ClientState.agility, ClientState.control) >= 0.05) {
+                for (int i = 0; i < SURE_SIDES; i++) {
+                    Plan went = astray(p, aimed, kind, legs, Math.PI * 2 * i / SURE_SIDES, 1.0);
+                    if (budget < 0 || !same(p, went.path.get(went.path.size() - 1), to)) return null;
+                }
+            }
+            if (p.level().noCollision(p, body(p, to).move(0, -0.1, 0))) return null; // под ступнями пусто — упадёт мимо
+            return aimed.at(top(p, to), null);
         } finally {
             budget = Integer.MAX_VALUE;
         }
+    }
+
+    /** Сколько худших промахов проверяет подсветка. */
+    static final int SURE_SIDES = 8;
+
+    /** Промах кончится там же: не дальше блока по горизонтали, на той же высоте и с опорой под ступнями. */
+    static boolean same(LocalPlayer p, Vec3 land, Vec3 mark) {
+        double dx = land.x - mark.x, dz = land.z - mark.z;
+        return dx * dx + dz * dz <= 1.0 + 1e-6 && Math.abs(land.y - mark.y) < 0.5 && !p.level().noCollision(p, body(p, land).move(0, -0.1, 0));
     }
 
     /** Цель подсвечена, пока зажат Shift или Ctrl на земле и чакры хватает, в окне ритма и в самом полёте. */
