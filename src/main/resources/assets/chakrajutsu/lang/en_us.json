@@ -59,6 +59,7 @@
   "config.chakrajutsu.fall_ox_share": "Fall taken by Snake with Ox (share)",
   "config.chakrajutsu.fall_ox_cost": "Snake fall price with Ox (times)",
   "config.chakrajutsu.fall_dog_cost": "Snake fall price with Dog (times)",
+  "config.chakrajutsu.fire_hold_cost": "Fireball: hold cost",
   "config.chakrajutsu.nature_upkeep": "Nature in a point: chakra per second",
   "config.chakrajutsu.nature_swim": "Water in the legs: extra swim speed",
   "config.chakrajutsu.nature_jump": "Wind in the legs: extra jump",

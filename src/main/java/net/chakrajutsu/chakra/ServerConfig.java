@@ -82,6 +82,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.fall_dog_cost").defineInRange("fallDogCost", 0.5, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue NATURE_UPKEEP = BUILDER.comment("Nature in body points: chakra per second the point spends while its effect works.")
             .translation("config.chakrajutsu.nature_upkeep").defineInRange("natureUpkeep", 0.5, 0.0, 20.0);
+    private static final ModConfigSpec.DoubleValue FIRE_HOLD = BUILDER.comment("Fireball: while you keep exhaling after the ball has grown, each second costs this share of the chakra poured in, per growth time (0 = free, as before 0.9.1.8).")
+            .translation("config.chakrajutsu.fire_hold_cost").defineInRange("fireHoldCost", 0.5, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue NATURE_SWIM = BUILDER.comment("Water in the legs: extra swim speed (share).")
             .translation("config.chakrajutsu.nature_swim").defineInRange("natureSwim", 0.6, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue NATURE_JUMP = BUILDER.comment("Wind in the legs: extra jump strength.")
@@ -356,6 +358,7 @@ public final class ServerConfig {
     public static float waterWallMinSec() { return num(WATER_WALL_MIN_SEC); }
     public static float waterWallMaxSec() { return num(WATER_WALL_MAX_SEC); }
     public static float natureUpkeep() { return num(NATURE_UPKEEP); }
+    public static float fireHoldCost() { return num(FIRE_HOLD); }
     public static float natureSwim() { return num(NATURE_SWIM); }
     public static float natureJump() { return num(NATURE_JUMP); }
     public static float natureSpeed() { return num(NATURE_SPEED); }
