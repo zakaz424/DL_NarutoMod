@@ -68,8 +68,8 @@ public final class MoveCues {
     /** Значок вместе с контуром; строки идут через ROW точек. */
     /** Справа от прицела: порция чакры стоит на +12 (с меткой в 3 точки), строки начинаются за ней. */
     public static final int ICON = 12, ROW = 14, RIGHT = 17;
-    /** Значок плотнее имени клавиши: цветная картинка с тёмным контуром читается и на снегу, и ночью, но не спорит с прицелом. */
-    static final float ICON_ALPHA = 0.7f, KEY_ALPHA = 0.5f;
+    /** Значок и имя клавиши одной плотности: читаются и на снегу, и ночью, но не спорят с прицелом. */
+    static final float ICON_ALPHA = 0.7f, KEY_ALPHA = 0.7f;
 
     private static final EnumSet<Cue> NOW = EnumSet.noneOf(Cue.class);
     private static final Map<Cue, Boolean> HAS_PICTURE = new EnumMap<>(Cue.class);
@@ -137,21 +137,34 @@ public final class MoveCues {
     static void row(GuiGraphics g, Cue c, int x, int y) {
         icon(g, c, x, y, ICON_ALPHA);
         int kx = x + ICON + 3, ky = y + (ICON - KeyIcon.HEIGHT) / 2;
-        for (KeyMapping k : c.keys()) {
-            key(g, k, kx, ky);
-            kx += KeyIcon.quietWidth(k) + 3;
+        KeyMapping[] keys = c.keys();
+        for (int i = 0; i < keys.length; i++) {
+            if (i > 0) { // «Shift + Space»
+                text(g, "+", kx, ky);
+                kx += Minecraft.getInstance().font.width("+") + 3;
+            }
+            key(g, keys[i], kx, ky);
+            kx += KeyIcon.quietWidth(keys[i]) + 3;
         }
     }
 
     /** Имя клавиши с тенью в точку: бледное, но на снегу не пропадает (белое на белом без тени не прочесть). */
     static void key(GuiGraphics g, KeyMapping k, int x, int y) {
-        if (!KeyIcon.mouse(k)) g.drawString(Minecraft.getInstance().font, KeyIcon.label(k), x + 1, y + 3, SpeedLines.argb(KEY_ALPHA * 0.7f, 0x0A0E14), false);
-        KeyIcon.quiet(g, k, x, y, KEY_ALPHA);
+        if (KeyIcon.mouse(k)) KeyIcon.quiet(g, k, x, y, KEY_ALPHA);
+        else text(g, KeyIcon.label(k), x, y);
+    }
+
+    /** Бледная подпись с тенью в точку, как KeyIcon.quiet. */
+    private static void text(GuiGraphics g, String s, int x, int y) {
+        var font = Minecraft.getInstance().font;
+        g.drawString(font, s, x + 1, y + 3, SpeedLines.argb(KEY_ALPHA * 0.7f, 0x0A0E14), false);
+        g.drawString(font, s, x, y + 2, SpeedLines.argb(KEY_ALPHA, 0xD8E8F4), false);
     }
 
     static int rowWidth(Cue c) {
         int w = ICON;
-        for (KeyMapping k : c.keys()) w += 3 + KeyIcon.quietWidth(k);
+        KeyMapping[] keys = c.keys();
+        for (int i = 0; i < keys.length; i++) w += 3 + KeyIcon.quietWidth(keys[i]) + (i > 0 ? Minecraft.getInstance().font.width("+") + 3 : 0);
         return w;
     }
 
