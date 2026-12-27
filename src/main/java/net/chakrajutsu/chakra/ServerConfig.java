@@ -82,10 +82,16 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.fire_hold_cost").defineInRange("fireHoldCost", 0.5, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue CONTROL_GROWTH = BUILDER.comment("Chakra control growth speed (techniques, water, snow, walls): 1 = as designed, 0 = control does not grow.")
             .translation("config.chakrajutsu.control_growth").defineInRange("controlGrowth", 1.0, 0.0, 10.0);
-    private static final ModConfigSpec.DoubleValue DRILL_GROWTH = BUILDER.comment("Control exercises (leaf, tree, water): control and yin volume gained per second while the flow is kept near the wandering level.")
+    private static final ModConfigSpec.DoubleValue DRILL_GROWTH = BUILDER.comment("Control exercises (leaf, tree, water): control gained per second while the flow is kept near the wandering level (volume grows from the chakra spent).")
             .translation("config.chakrajutsu.drill_growth").defineInRange("drillGrowth", 0.0002, 0.0, 0.01);
     private static final ModConfigSpec.DoubleValue DRILL_CLEAN = BUILDER.comment("Control exercises: growth multiplier after 10 seconds in a row without a mistake.")
             .translation("config.chakrajutsu.drill_clean").defineInRange("drillClean", 1.5, 1.0, 5.0);
+    private static final ModConfigSpec.DoubleValue DRILL_COST = BUILDER.comment("Control exercises: chakra per second at full flow (temporary: a novice's full reserve lasts about 3 minutes).")
+            .translation("config.chakrajutsu.drill_cost").defineInRange("drillCost", 2.0, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue DRILL_IDLE_SHARE = BUILDER.comment("Control exercises: standing with the leaf without steering the flow grows control at this share of the usual rate.")
+            .translation("config.chakrajutsu.drill_idle_share").defineInRange("drillIdleShare", 0.15, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue SURFACE_STAND_SHARE = BUILDER.comment("Standing still on water or a wall (no exercise) grows control at this share of the growth while moving.")
+            .translation("config.chakrajutsu.surface_stand_share").defineInRange("surfaceStandShare", 0.15, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue DRILL_CLEAN_ERROR = BUILDER.comment("Control exercises: how far the flow may be from the wandering level (0..1) and still count as no mistake; only then it grows.")
             .translation("config.chakrajutsu.drill_clean_error").defineInRange("drillCleanError", 0.12, 0.01, 1.0);
     private static final ModConfigSpec.DoubleValue DRILL_FAIL = BUILDER.comment("Control exercises: the exercise breaks when the flow is further than this from the level...")
@@ -446,6 +452,9 @@ public final class ServerConfig {
     public static float drillGrowth() { return num(DRILL_GROWTH); }
     public static float drillClean() { return num(DRILL_CLEAN); }
     public static float drillCleanError() { return num(DRILL_CLEAN_ERROR); }
+    public static float drillCost() { return num(DRILL_COST); }
+    public static float drillIdleShare() { return num(DRILL_IDLE_SHARE); }
+    public static float surfaceStandShare() { return num(SURFACE_STAND_SHARE); }
     public static float drillFail() { return num(DRILL_FAIL); }
     public static float drillFailSeconds() { return num(DRILL_FAIL_SECONDS); }
     public static float drillIdle() { return num(DRILL_IDLE); }

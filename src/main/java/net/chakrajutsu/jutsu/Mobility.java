@@ -109,6 +109,7 @@ public final class Mobility {
         if (st.lotus) surface = 0f; // в медитации на воде ступни спокойны: чакра из них не уходит
         // Лава держит, но жжёт: персонаж горит, пока идёт по ней, и ещё немного после. Огнестойкость спасает, как обычно.
         if (st.lavaWalking && !p.fireImmune()) p.igniteForSeconds(LAVA_BURN);
+        if (surface > 0f && ControlDrill.active(p)) surface = 0f; // упражнение: Змея держит без своего расхода, платит поток
         if (surface > 0f) {
             float more = net.chakrajutsu.chakra.Access.surfaceDrain(chakra.controlNow(), st.concentration) - (st.charging ? 1f : 0f);
             float rest = StanceEffects.surface(st, surface * (1.2f - Limbs.effectiveControl(chakra.controlNow(), true)) * more); // платит Змея
@@ -131,21 +132,17 @@ public final class Mobility {
             if (torso) st.torso += got; else st.legs += got;
         } else {
             // Контроль и объём от воды, снега и стен — только в движении (0.9.1.8: стоя ничего не растёт); шаг в 10 раз меньше прежнего.
-            // Идёт упражнение на контроль (0.9.1.9): контроль и объём растут от него, вода и стены к нему не прибавляют; ловкость — как была.
+            // Идёт упражнение на контроль (0.9.1.9): контроль растёт от него, вода и стены к нему не прибавляют; ловкость — как была.
+            // Объём от воды и стен напрямую больше не растёт: они тратят чакру, объём идёт от траты (JutsuServer). Стоя — доля surfaceStandShare.
             boolean drill = ControlDrill.active(p);
-            if ((st.waterWalking || snow) && moving) {
-                if (!drill) {
-                    chakra.trainControl(SURFACE_CONTROL);
-                    chakra.practiceVolume(SURFACE_CONTROL);
-                }
-                chakra.trainAgility(AGILITY_SURFACE);
+            float stand = net.chakrajutsu.chakra.ServerConfig.surfaceStandShare();
+            if (st.waterWalking || snow) {
+                if (!drill) chakra.trainControl(SURFACE_CONTROL * (moving ? 1f : stand));
+                if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
-            if (st.wallWalking && moving) {
-                if (!drill) {
-                    chakra.trainControl(WALL_CONTROL * WallTraining.boost(st));
-                    chakra.practiceVolume(WALL_CONTROL * WallTraining.boost(st));
-                }
-                chakra.trainAgility(AGILITY_SURFACE);
+            if (st.wallWalking) {
+                if (!drill) chakra.trainControl(WALL_CONTROL * WallTraining.boost(st) * (moving ? 1f : stand));
+                if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
             // При низком контроле движения сбивают накопленную чакру (печать концентрации не даёт её терять).
             boolean legacy = net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys();

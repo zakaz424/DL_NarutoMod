@@ -52,7 +52,6 @@ public final class WallTraining {
         CastState st = player.getData(ModAttachments.CAST);
         float up = Float.isFinite(climbed) ? Math.max(0f, Math.min(CLIMB_MAX, climbed)) : 0f;
         player.getData(ModAttachments.CHAKRA).trainControl(PER_BLOCK * up * boost(st));
-        player.getData(ModAttachments.CHAKRA).practiceVolume(PER_BLOCK * up * boost(st));
         st.wallMarked = false;
         st.slipAt = player.level().getGameTime();
     }

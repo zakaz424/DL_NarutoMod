@@ -209,6 +209,12 @@ public final class JutsuServer {
             st.eyesCharging = pressed;
             return;
         }
+        if (ControlDrill.active(player) && kind != ChakraInfusePayload.TECHNIQUE) {
+            // Листик на лбу (0.9.1.9): R ведёт только поток упражнения, стойку не заряжает.
+            ControlDrill.push(player, pressed);
+            st.charging = false;
+            return;
+        }
         st.castForward = forward;
         st.castStrafe = strafe;
         boolean any = kind == ChakraInfusePayload.ANY, technique = any || kind == ChakraInfusePayload.TECHNIQUE;
