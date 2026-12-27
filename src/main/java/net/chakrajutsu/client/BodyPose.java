@@ -76,12 +76,12 @@ public final class BodyPose {
         }
 
         Quaternionf frame() {
-            return new Quaternionf().rotationAxis(total * t, axis).mul(base);
+            return unit(new Quaternionf().rotationAxis(total * t, axis).mul(base));
         }
 
         /** Чем поворот кончится. */
         Quaternionf goal() {
-            return new Quaternionf().rotationAxis(total, axis).mul(base);
+            return unit(new Quaternionf().rotationAxis(total, axis).mul(base));
         }
 
         /** Стоит на полу, и поворот закончен. */
@@ -93,6 +93,16 @@ public final class BodyPose {
         float left() {
             return 1f - t;
         }
+    }
+
+    /**
+     * Поворот единичной длины. mulPose с неединичным кватернионом масштабирует модель на |q|²: на каждом сходе со стены ошибка float
+     * возводилась в квадрат, и через 20–50 сходов тело сжималось в точку (невидимое) или раздувалось, потом NaN (хозяин 27.12, 0.9.1.7).
+     * Вырожденный (не конечный или почти нулевой) — без поворота.
+     */
+    static Quaternionf unit(Quaternionf q) {
+        float l = q.lengthSquared();
+        return Float.isFinite(l) && l > 0.25f ? q.normalize() : q.identity();
     }
 
     private static final float PI = (float) Math.PI;
@@ -241,6 +251,8 @@ public final class BodyPose {
     private static Blend update(Player p) {
         Blend b = BLENDS.computeIfAbsent(p.getId(), k -> new Blend());
         heal(p);
+        float len = b.base.lengthSquared();
+        if (!(Math.abs(len - 1f) < 1.0E-3f)) { warnOnce("scale", p.getName().getString() + " base length² " + len); unit(b.base); }
         long now = Util.getMillis();
         float dt = b.last == 0 ? 1f : Math.min(0.1f, (now - b.last) / 1000f);
         b.last = now;
@@ -309,6 +321,7 @@ public final class BodyPose {
             // Обошёл блок по нескольким граням — тело вышло повёрнутым вокруг вертикали: этот поворот уходит во взгляд.
             Quaternionf turn = b.goal();
             b.base.mul(new Quaternionf(turn).conjugate());
+            unit(b.base); // без этого длина base возводилась в квадрат на каждом сходе: модель сжималась в точку или раздувалась (хозяин 27.12)
             if (self && camActive) localYaw = yawOf(turn.transform(dir(localYaw, 0f)));
             b.wall.upright();
         }
