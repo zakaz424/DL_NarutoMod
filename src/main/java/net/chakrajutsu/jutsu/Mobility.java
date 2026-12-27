@@ -992,9 +992,11 @@ public final class Mobility {
                 || src.is(DamageTypes.STARVE) || src.is(DamageTypes.IN_WALL)) return;
         // Стихия атаки сильнее стихии щита Собаки — часть урона идёт мимо щита (ElementPierce).
         float share = GUARD_SHARE * ElementPierce.keep(ElementPierce.attack(src, p), BodyNature.of(st, HandSeal.DOG));
-        float absorb = Math.min(event.getNewDamage() * share, st.torso / GUARD_COST);
+        // Земля в щите (0.9.1.8): тот же урон держит дешевле по чакре (natureEarthShield).
+        float cost = GUARD_COST * (BodyNature.of(st, HandSeal.DOG) == net.chakrajutsu.chakra.Nature.EARTH && !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() ? 1f - net.chakrajutsu.chakra.ServerConfig.natureEarthShield() : 1f);
+        float absorb = Math.min(event.getNewDamage() * share, st.torso / cost);
         event.setNewDamage(event.getNewDamage() - absorb);
-        st.torso = Math.max(0f, st.torso - absorb * GUARD_COST);
+        st.torso = Math.max(0f, st.torso - absorb * cost);
         StanceEffects.thorns(p, src, absorb); BodyNature.fireShield(p, st, src, absorb);
         ChakraFlashes.shield(p, src, st.torso, vessel(p.getData(ModAttachments.CHAKRA), StanceServer.stance(p), HandSeal.DOG, Limbs.hold(p.getData(ModAttachments.CHAKRA).controlNow())));
         net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8 + (int) Math.min(20f, absorb * 2f), 0.4, 0.5, 0.4, 0.02);

@@ -77,6 +77,8 @@
   "config.chakrajutsu.nature_upkeep": "Стихия в точке: чакры в секунду",
   "config.chakrajutsu.nature_swim": "Вода в ногах: прибавка к плаванию",
   "config.chakrajutsu.nature_jump": "Ветер в ногах: прибавка к прыжку",
+  "config.chakrajutsu.nature_dig": "Земля в руке: быстрее копаешь",
+  "config.chakrajutsu.nature_earth_shield": "Земля в щите: защита дешевле",
   "config.chakrajutsu.nature_speed": "Молния в ногах: прибавка к скорости",
   "config.chakrajutsu.aim_short": "Даль прицельных прыжка и рывка без Птицы (доля)",
   "config.chakrajutsu.jump_aim_share": "Цена прыжка Shift к прицелу, доля от рывка",

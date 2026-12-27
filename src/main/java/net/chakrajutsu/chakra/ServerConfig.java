@@ -104,6 +104,10 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.nature_swim").defineInRange("natureSwim", 0.6, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue NATURE_JUMP = BUILDER.comment("Wind in the legs: extra jump strength.")
             .translation("config.chakrajutsu.nature_jump").defineInRange("natureJump", 0.12, 0.0, 2.0);
+    private static final ModConfigSpec.DoubleValue NATURE_DIG = BUILDER.comment("Earth in the hand (Monkey): digs faster, up to this extra share at a full point (from 30% of it at the lowest charge).")
+            .translation("config.chakrajutsu.nature_dig").defineInRange("natureDig", 1.0, 0.0, 5.0);
+    private static final ModConfigSpec.DoubleValue NATURE_EARTH_SHIELD = BUILDER.comment("Earth in the shield (Dog): the same damage costs this share less chakra.")
+            .translation("config.chakrajutsu.nature_earth_shield").defineInRange("natureEarthShield", 0.25, 0.0, 0.9);
     private static final ModConfigSpec.DoubleValue NATURE_SPEED = BUILDER.comment("Lightning in the legs: extra movement speed (share).")
             .translation("config.chakrajutsu.nature_speed").defineInRange("natureSpeed", 0.2, 0.0, 3.0);
     private static final ModConfigSpec.DoubleValue WATER_WALL_MIN = BUILDER.comment("Water wall after a slide on water: height (blocks) after a slow slide.")
@@ -388,6 +392,8 @@ public final class ServerConfig {
     public static float natureSwim() { return num(NATURE_SWIM); }
     public static float natureJump() { return num(NATURE_JUMP); }
     public static float natureSpeed() { return num(NATURE_SPEED); }
+    public static float natureDig() { return num(NATURE_DIG); }
+    public static float natureEarthShield() { return num(NATURE_EARTH_SHIELD); }
     public static float fallSnakeShare() { return num(FALL_SNAKE); }
     public static float fallOxShare() { return num(FALL_OX); }
     public static float fallOxCost() { return num(FALL_OX_COST); }

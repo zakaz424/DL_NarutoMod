@@ -151,6 +151,8 @@ public class CastState {
     public float duelAttack, duelLine, duelDefense;
     /** Подброс тайдзюцу (AirCombo) снова доступен с этого тика. */
     public long launchReadyAt;
+    /** Земля в руке: в каком тике уже заплачено за копание (EarthHands). */
+    public long earthDigPaid = Long.MIN_VALUE;
     /** Оглушён апперкотом до этого тика. */
     public long stunUntil;
     /** Сытость на начало боя: в бою голод не тратится. */
