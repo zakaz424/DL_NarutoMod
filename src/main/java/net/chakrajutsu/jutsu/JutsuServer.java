@@ -387,6 +387,7 @@ public final class JutsuServer {
                     chakra.regenSpirit(regen);
                     if (meditating(player, st)) meditationYang(chakra, regen);
                 }
+                if (player.isSleeping()) sleepRegen(chakra, regen);
             }
         }
         if (!player.isAlive()) return;
@@ -526,6 +527,42 @@ public final class JutsuServer {
         boolean still = dx * dx + dz * dz < 1.0e-4;
         st.stillTicks = still && player.isShiftKeyDown() && player.onGround() ? st.stillTicks + 1 : 0;
         return !still;
+    }
+
+    /**
+     * Сон восстанавливает обе энергии (0.9.1.8, хозяин 27.12: «сон и еда должны восстанавливать телесную и духовную»): каждая — sleepRegen
+     * своего максимума за тик при любой сытости; инь — не медленнее прежнего (already — что уже дало обычное восстановление). Ян — до bodyCap.
+     */
+    static void sleepRegen(ChakraData chakra, float already) {
+        float share = net.chakrajutsu.chakra.ServerConfig.sleepRegen();
+        chakra.regenSpirit(Math.max(0f, chakra.spiritMax() * share - already));
+        chakra.regenBody(chakra.bodyMax() * share);
+    }
+
+    /** Проспал ночь (ночь пропущена): обе энергии до полного. Перерыв цикла истощения по gameTime этим не проматывается. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onNightSkipped(net.neoforged.neoforge.event.level.SleepFinishedTimeEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        for (ServerPlayer p : level.players()) {
+            if (!p.isSleeping()) continue;
+            ChakraData c = p.getData(ModAttachments.CHAKRA);
+            c.setSpirit(c.spiritMax());
+            c.setBody(c.bodyCap());
+        }
+    }
+
+    /** Доел: ян + foodYang × питательность (доля максимума), инь + foodYin × питательность. По самой еде, а не по тому, что влезло в шкалу. */
+    @net.neoforged.bus.api.SubscribeEvent
+    public static void onAte(net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        net.minecraft.world.food.FoodProperties food = event.getItem().getFoodProperties(p);
+        if (food == null || food.nutrition() <= 0) return;
+        ate(p.getData(ModAttachments.CHAKRA), food.nutrition());
+    }
+
+    static void ate(ChakraData c, int nutrition) {
+        c.regenBody(c.bodyMax() * net.chakrajutsu.chakra.ServerConfig.foodYang() * nutrition);
+        c.regenSpirit(c.spiritMax() * net.chakrajutsu.chakra.ServerConfig.foodYin() * nutrition);
     }
 
     private static float spiritRegen(ServerPlayer player, CastState st) {

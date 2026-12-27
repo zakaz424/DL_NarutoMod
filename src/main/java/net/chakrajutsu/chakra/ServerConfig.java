@@ -86,6 +86,12 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.volume_growth").defineInRange("volumeGrowth", 1.0, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue VOLUME_GOD_SLOW = BUILDER.comment("Sannin to God of shinobi: the volume growth step falls smoothly to this share within 0.1 of the scale past Sannin (1 = no slowdown).")
             .translation("config.chakrajutsu.volume_god_slow").defineInRange("volumeGodSlow", 0.009, 0.0001, 1.0);
+    private static final ModConfigSpec.DoubleValue SLEEP_REGEN = BUILDER.comment("Sleeping: yin and yang each recover this share of their maximum per tick (never slower than before 0.9.1.8). A night slept through fills both.")
+            .translation("config.chakrajutsu.sleep_regen").defineInRange("sleepRegen", 0.0025, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue FOOD_YANG = BUILDER.comment("Eating: yang recovered per point of the food's nutrition, as a share of the yang maximum (steak 8 x 0.025 = 20%).")
+            .translation("config.chakrajutsu.food_yang").defineInRange("foodYang", 0.025, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue FOOD_YIN = BUILDER.comment("Eating: yin recovered per point of the food's nutrition, as a share of the yin maximum.")
+            .translation("config.chakrajutsu.food_yin").defineInRange("foodYin", 0.00625, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue NATURE_SWIM = BUILDER.comment("Water in the legs: extra swim speed (share).")
             .translation("config.chakrajutsu.nature_swim").defineInRange("natureSwim", 0.6, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue NATURE_JUMP = BUILDER.comment("Wind in the legs: extra jump strength.")
@@ -361,6 +367,9 @@ public final class ServerConfig {
     public static float waterWallMaxSec() { return num(WATER_WALL_MAX_SEC); }
     public static float natureUpkeep() { return num(NATURE_UPKEEP); }
     public static float fireHoldCost() { return num(FIRE_HOLD); }
+    public static float sleepRegen() { return num(SLEEP_REGEN); }
+    public static float foodYang() { return num(FOOD_YANG); }
+    public static float foodYin() { return num(FOOD_YIN); }
     public static float controlGrowth() { return num(CONTROL_GROWTH); }
     public static float volumeGrowth() { return num(VOLUME_GROWTH); }
     public static float volumeGodSlow() { return num(VOLUME_GOD_SLOW); }
