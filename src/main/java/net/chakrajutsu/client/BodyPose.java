@@ -145,7 +145,9 @@ public final class BodyPose {
     }
 
     static float pitchOf(Vector3f d) {
-        return (float) Math.toDegrees(Math.asin(Math.max(-1f, Math.min(1f, -d.y / d.length()))));
+        float len = d.length();
+        if (!(len > 1.0E-6f)) return 0f; // нулевой вектор — 0, а не NaN (из сжатого поворота NaN застывал взгляд)
+        return (float) Math.toDegrees(Math.asin(Math.max(-1f, Math.min(1f, -d.y / len))));
     }
 
     /** Ориентация камеры Minecraft для углов (как Camera.setRotation). */
@@ -537,6 +539,7 @@ public final class BodyPose {
     private static boolean sane(Blend b) {
         Quaternionf f = b.frame();
         return Float.isFinite(f.x) && Float.isFinite(f.y) && Float.isFinite(f.z) && Float.isFinite(f.w) && Float.isFinite(b.t)
+                && Math.abs(b.base.lengthSquared() - 1f) < 1.0E-2f && Math.abs(f.lengthSquared() - 1f) < 1.0E-2f
                 && Float.isFinite(localYaw) && Float.isFinite(localPitch) && (hold == null || Float.isFinite(hold.x + hold.y + hold.z)) && Float.isFinite(lift);
     }
 
@@ -602,7 +605,12 @@ public final class BodyPose {
             return;
         }
         float[] a = cameraAngles(f, localYaw, localPitch);
-        if (!Float.isFinite(a[0]) || !Float.isFinite(a[1]) || !Float.isFinite(a[2])) return; // лучше кадр без крена, чем зависшая игра
+        if (!Float.isFinite(a[0]) || !Float.isFinite(a[1]) || !Float.isFinite(a[2])) {
+            // Не return: тогда камера стояла, а мышь крутила только невидимый взгляд (у друга хозяина 27.12 «перестала крутить»). Кадр — по самой грани.
+            warnOnce("camera", a[0] + " " + a[1] + " " + a[2]);
+            a = cameraAngles(b.side >= 0 ? frame(b.side) : new Quaternionf(), localYaw, localPitch);
+            if (!Float.isFinite(a[0]) || !Float.isFinite(a[1]) || !Float.isFinite(a[2])) { event.setYaw(localYaw); event.setPitch(localPitch); return; }
+        }
         event.setYaw(a[0]);
         event.setPitch(a[1]);
         event.setRoll(event.getRoll() + a[2]);
