@@ -43,6 +43,11 @@ import org.joml.Vector3f;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class BodyPose {
     private static final float WALL_TIME = 0.25f, RUN_TIME = 0.15f, SIT_TIME = 0.45f;
+
+    /** Время переворота на стену: у своего игрока — по ползунку «Скорость переворота камеры» (100% = WALL_TIME), у чужих — как есть. */
+    static float wallTime(net.minecraft.world.entity.Entity e) {
+        return e == net.minecraft.client.Minecraft.getInstance().player ? WALL_TIME * 100f / ClientConfig.flipSpeed() : WALL_TIME;
+    }
     /** Лотос: насколько ниже таз (модель) и глаза (камера), в блоках. */
     static final float SIT_DROP = 0.59f;
     private static final float LEAN = (float) Math.toRadians(25);
@@ -266,7 +271,7 @@ public final class BodyPose {
             b.slide(new Vector3f(b.lean).sub(lean));
             b.lean = lean;
         }
-        float rate = PI / 2 / WALL_TIME * (b.total > PI * 0.6f ? 1.5f : 1f); // переворот на 180° — чуть быстрее
+        float rate = PI / 2 / wallTime(p) * (b.total > PI * 0.6f ? 1.5f : 1f); // переворот на 180° — чуть быстрее
         b.t = b.total < 1.0E-3f ? 1f : Math.min(1f, b.t + dt * rate / b.total);
         b.run = approach(b.run, MoveAnim.weight(p) > 0.3f && b.side < 0 ? 0 : t[1], dt / RUN_TIME); // в полёте — поза движения
         b.sit = approach(b.sit, Lotus.sitting(p) ? 1f : 0f, dt / SIT_TIME);
@@ -456,7 +461,7 @@ public final class BodyPose {
             eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
         } else if (side != eyeSide || show != eyeShow) {
             // Опора сменилась: глаза плавно переезжают из прежней точки в новую.
-            eyeTime = WALL_TIME * (side + eyeSide == WallState.CEILING - 1 ? 1.33f : 1f);
+            eyeTime = wallTime(e) * (side + eyeSide == WallState.CEILING - 1 ? 1.33f : 1f);
             eyeSide = side;
             eyeDelta = lastEye.subtract(eye);
             if (eyeDelta.lengthSqr() > 16) eyeDelta = net.minecraft.world.phys.Vec3.ZERO;

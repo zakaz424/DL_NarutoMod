@@ -29,6 +29,32 @@ final class ViewScreen extends ModMenuScreen {
         Distance d = new Distance(x + 12 + i % 2 * (W / 2 - 10), y + 100 + i / 2 * 21, W / 2 - 14);
         d.setTooltip(Tooltip.create(Component.translatable("config.chakrajutsu.shoulder_dist.tooltip")));
         addRenderableWidget(d);
+        i++;
+        Flip f = new Flip(x + 12 + i % 2 * (W / 2 - 10), y + 100 + i / 2 * 21, W / 2 - 14);
+        f.setTooltip(Tooltip.create(Component.translatable("config.chakrajutsu.flip_speed.tooltip")));
+        addRenderableWidget(f);
+    }
+
+    /** Ползунок скорости переворота камеры на стене (0.9.1.8): 25–300%, шаг 5%. */
+    static final class Flip extends net.minecraft.client.gui.components.AbstractSliderButton {
+        Flip(int x, int y, int w) {
+            super(x, y, w, 18, Component.empty(), (ClientConfig.flipSpeed() - ClientConfig.FLIP_MIN) / (double) (ClientConfig.FLIP_MAX - ClientConfig.FLIP_MIN));
+            updateMessage();
+        }
+
+        int now() {
+            return Math.round((float) net.minecraft.util.Mth.lerp(value, ClientConfig.FLIP_MIN, ClientConfig.FLIP_MAX) / 5f) * 5;
+        }
+
+        @Override
+        protected void updateMessage() {
+            setMessage(Component.translatable("config.chakrajutsu.flip_speed", now() + "%"));
+        }
+
+        @Override
+        protected void applyValue() {
+            ClientConfig.flipSpeed(now());
+        }
     }
 
     /** Ползунок дальности камеры из-за плеча (0.9.1.6): запоминается в chakrajutsu-client.toml. */

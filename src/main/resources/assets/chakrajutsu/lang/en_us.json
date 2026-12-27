@@ -1,5 +1,7 @@
 {
   "config.chakrajutsu.shoulder_dist.tooltip": "How far behind you the over-the-shoulder camera stands. Further keeps the cloak tails out of the way; walls still pull it in.",
+  "config.chakrajutsu.flip_speed": "Camera flip speed: %s",
+  "config.chakrajutsu.flip_speed.tooltip": "How fast the camera and your body turn onto, off and between walls and the ceiling. 100% is as before (a quarter of a second), 25% is slower (a second), 300% is almost instant. Only your own view; movement and other players do not change.",
   "config.chakrajutsu.shoulder_dist": "Shoulder camera distance: %s",
   "config.chakrajutsu.shoulder_cam.tooltip": "The view key (F6 by default) puts the camera over your shoulder; press again to return. The aim is a mark in the world where your eyes look.",
   "key.chakrajutsu.shoulder_view": "Over-the-shoulder view",

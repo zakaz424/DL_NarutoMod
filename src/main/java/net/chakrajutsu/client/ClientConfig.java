@@ -75,7 +75,13 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.spot_wall_alpha").defineInRange("spotWallAlpha", 0.4, 0.05, 1.0);
     private static final ModConfigSpec.DoubleValue SHOULDER_DIST = BUILDER.comment("Over-the-shoulder view: how far behind the camera stands (blocks); further keeps the tailed-beast cloak tails out of the way. Walls still pull it in.")
             .translation("config.chakrajutsu.shoulder_dist").defineInRange("shoulderDistance", SHOULDER_DIST_DEFAULT, SHOULDER_DIST_MIN, SHOULDER_DIST_MAX);
+    /** Скорость переворота камеры и своего тела при переходе на стену, с неё, на потолок и между стенами, % (0.9.1.8, хозяин 27.12). */
+    static final int FLIP_MIN = 25, FLIP_MAX = 300, FLIP_DEFAULT = 100;
+    private static final ModConfigSpec.IntValue FLIP_SPEED = BUILDER.comment("Camera flip speed onto, off and between walls and the ceiling, percent: 100 = 0.25 s, 25 = 1 s, 300 = about 0.08 s. Only your own view and body; the movement itself does not change.")
+            .translation("config.chakrajutsu.flip_speed").defineInRange("cameraFlipSpeed", FLIP_DEFAULT, FLIP_MIN, FLIP_MAX);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static int flipSpeed() { return SPEC.isLoaded() ? FLIP_SPEED.get() : FLIP_DEFAULT; }
+    static void flipSpeed(int to) { put(FLIP_SPEED, Math.max(FLIP_MIN, Math.min(FLIP_MAX, to))); }
     public static double shoulderDistance() { return SPEC.isLoaded() ? SHOULDER_DIST.get() : SHOULDER_DIST_DEFAULT; }
     static void shoulderDistance(double to) { put(SHOULDER_DIST, Math.max(SHOULDER_DIST_MIN, Math.min(SHOULDER_DIST_MAX, to))); }
     public static double aimRange() { return SPEC.isLoaded() ? AIM_RANGE.get() : 48.0; }
