@@ -361,6 +361,7 @@ public final class ClientMovement {
         boolean jump = p.input.jumping;
         strode = Math.hypot(p.getX() - p.xo, p.getZ() - p.zo);
         if (airDashDelay > 0) airDashDelay--;
+        if (kickDelay > 0) kickDelay--;
         boolean shiftPress = inShift && !shiftWas;
         shiftWas = inShift;
         tickRoll(p);
@@ -2736,6 +2737,12 @@ public final class ClientMovement {
      */
     static boolean WALL_KICK = true;
     static final double FREE_KICK = 0.42;
+    /**
+     * Сколько тиков после прыжка с земли отскока нет (автор 27.12, «прыгаешь идя в стену — не даёт подпрыгнуть»): в тик прыжка у стены
+     * уже не на земле, упёрся в стену, и пробел нажат заново, — отскок срабатывал сразу и подменял прыжок. Только новое нажатие уже в полёте.
+     */
+    static final int KICK_AFTER_JUMP = 4;
+    private static int kickDelay;
     /** Стена последнего бесплатного отскока (нормаль и плоскость), null — можно от любой. */
     private static String freeWall;
 
@@ -2775,7 +2782,7 @@ public final class ClientMovement {
     }
 
     private static boolean wallKick(LocalPlayer p) {
-        if (!wallKickStance() || p.onGround() || !p.horizontalCollision || wallSide >= 0 || grabSide >= 0 || water || p.isInWater() || p.isInLava()
+        if (!wallKickStance() || kickDelay > 0 || p.onGround() || !p.horizontalCollision || wallSide >= 0 || grabSide >= 0 || water || p.isInWater() || p.isInLava()
                 || p.isFallFlying() || p.onClimbable() || held() || ClientState.faint || ClientState.horror) return false;
         float legs = part();
         if (legs < Limbs.BOOST_MIN) { // без чакры: слабо, бесплатно, от этой стены один раз
@@ -2936,6 +2943,7 @@ public final class ClientMovement {
         }
         airDashDelay = AFTER_JUMP;
         grabDelay = GRAB_AFTER_JUMP;
+        kickDelay = KICK_AFTER_JUMP;
         var options = Minecraft.getInstance().options;
         boolean up = options.keyShift.isDown(), dash = options.keySprint.isDown();
         float legs = part();
