@@ -192,7 +192,7 @@ public final class Mobility {
                             net.chakrajutsu.chakra.ServerConfig.horseTigerRunLeast(), net.chakrajutsu.chakra.ServerConfig.horseTigerRunMost());
                 if (moving) {
                     chakra.trainSpeed(SPEED_RUN);
-                    chakra.growBodyMax(net.chakrajutsu.chakra.ServerConfig.yangRun() / 20f); // ян растёт от бега
+                    chakra.trainStrength(net.chakrajutsu.chakra.ServerConfig.bodyRun() / 20f); // телесная сила (ян) растёт от бега на чакре
                 }
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 if (p.level().getGameTime() > st.hopUntil) { // в темпе (отскоки идут) бег чакру не тратит (хозяин 23.12)

@@ -303,17 +303,6 @@ public final class StanceEffects {
         p.level().playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_JUMP, SoundSource.PLAYERS, 0.6f, 1.6f);
     }
 
-    /** Ян качается от ударов и от полученного урона (хозяин 23.12). */
-    @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void yang(LivingIncomingDamageEvent event) {
-        if (event.isCanceled()) return;
-        DamageSource src = event.getSource();
-        if (event.getEntity() instanceof ServerPlayer hurt && event.getAmount() > 0f && src.getEntity() != hurt)
-            hurt.getData(ModAttachments.CHAKRA).growBodyMax(ServerConfig.yangHurt() * Math.min(event.getAmount(), hurt.getMaxHealth()));
-        if (src.getDirectEntity() instanceof ServerPlayer p && src.getEntity() == p && src.is(DamageTypes.PLAYER_ATTACK) && event.getEntity() != p)
-            p.getData(ModAttachments.CHAKRA).growBodyMax(ServerConfig.yangHit());
-    }
-
     /** Удар вблизи: Кабан прибавляет урон и отбрасывает. Тигр — только для движения и к урону ничего не прибавляет (хозяин 24.12, 0.9.0.16). */
     @SubscribeEvent
     public static void onMelee(LivingIncomingDamageEvent event) {

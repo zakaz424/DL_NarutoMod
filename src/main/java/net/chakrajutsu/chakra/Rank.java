@@ -233,11 +233,11 @@ public enum Rank {
 
     /** Ян: те же метки, что у инь, в масштабе 100 к 800. */
     public static Rank forYang(float bodyMax) {
-        return forVolume(bodyMax * ChakraData.SPIRIT_CAP / ChakraData.DEFAULT_MAX);
+        return forVolume(bodyMax); // 0.9.1.8: ян на тех же метках, что инь (было × 800/100 — 111 давало Джонина)
     }
 
     public static float yangAt(float scale) {
-        return volumeAt(scale) * ChakraData.DEFAULT_MAX / ChakraData.SPIRIT_CAP;
+        return volumeAt(scale);
     }
 
     public static Rank forVolume(float spiritMax) {

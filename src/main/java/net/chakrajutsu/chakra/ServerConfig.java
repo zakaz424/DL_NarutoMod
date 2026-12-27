@@ -50,12 +50,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.ram_return_seconds").defineInRange("ramReturnSeconds", 30.0, 1.0, 3600.0);
     private static final ModConfigSpec.DoubleValue IDLE_LEAK = BUILDER.comment("Stance points at rest leak this share of their capacity per second at zero control; it falls with control and is zero for the God of shinobi.")
             .translation("config.chakrajutsu.idle_leak").defineInRange("idleLeak", 0.003, 0.0, 1.0);
-    private static final ModConfigSpec.DoubleValue YANG_RUN = BUILDER.comment("Yang (bodily) volume growth per second of running.")
-            .translation("config.chakrajutsu.yang_run").defineInRange("yangRun", 0.01, 0.0, 100.0);
-    private static final ModConfigSpec.DoubleValue YANG_HIT = BUILDER.comment("Yang (bodily) volume growth per melee hit landed.")
-            .translation("config.chakrajutsu.yang_hit").defineInRange("yangHit", 0.05, 0.0, 100.0);
-    private static final ModConfigSpec.DoubleValue YANG_HURT = BUILDER.comment("Yang (bodily) volume growth per point of damage taken.")
-            .translation("config.chakrajutsu.yang_hurt").defineInRange("yangHurt", 0.02, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue BODY_RUN = BUILDER.comment("Bodily strength (yang) growth per second of running on chakra. Strength and yang are one stat since 0.9.1.8; melee hits, wounds in a fight and grabs grow it too.")
+            .translation("config.chakrajutsu.body_run").defineInRange("bodyRun", 0.0002, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue WB_MIN = BUILDER.comment("Wind blade from a kunai: longest blade (blocks) at zero control.")
             .translation("config.chakrajutsu.wind_blade_min").defineInRange("windBladeMin", 1.0, 0.0, 16.0);
     private static final ModConfigSpec.DoubleValue WB_MAX = BUILDER.comment("Wind blade: longest blade (blocks) for a God of shinobi.")
@@ -383,9 +379,7 @@ public final class ServerConfig {
     public static float windBladeCost() { return num(WB_COST); }
     public static float windBladeUpkeep() { return num(WB_UPKEEP); }
     public static float windBladeDamage() { return num(WB_DAMAGE); }
-    public static float yangRun() { return num(YANG_RUN); }
-    public static float yangHit() { return num(YANG_HIT); }
-    public static float yangHurt() { return num(YANG_HURT); }
+    public static float bodyRun() { return num(BODY_RUN); }
     public static float idleLeak() { return num(IDLE_LEAK); }
     public static float ramReturnSeconds() { return num(RAM_RETURN_SECONDS); }
 

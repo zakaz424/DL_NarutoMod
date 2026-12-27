@@ -29,8 +29,13 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("strength", 0f).forGetter(d -> d.strength),
             Codec.FLOAT.optionalFieldOf("shuriken", 0f).forGetter(d -> d.shuriken),
             Codec.unboundedMap(Codec.STRING, Codec.FLOAT).optionalFieldOf("arts", java.util.Map.of()).forGetter(ChakraData::artMap),
-            Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("scared", java.util.Map.of()).forGetter(d -> d.scared)
+            Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("scared", java.util.Map.of()).forGetter(d -> d.scared),
+            Codec.INT.optionalFieldOf("flags", 0).forGetter(d -> d.flags)
     ).apply(i, ChakraData::new));
+
+    /** Биты flags: телесная сила и ян слиты в один показатель (0.9.1.8) — старые данные пересчитываются один раз. */
+    public static final int MERGED_YANG = 1;
+    private int flags = MERGED_YANG;
 
     /** Кто и когда (время мира в тиках) пугал этого игрока своей чакрой: один и тот же — не чаще раза в SCARE_COOLDOWN. */
     private final java.util.Map<String, Long> scared = new java.util.HashMap<>();
@@ -80,8 +85,9 @@ public class ChakraData {
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth,
                       float meditation, float agility, float handFocus, float speed, float strength, float shuriken,
-                      java.util.Map<String, Float> arts, java.util.Map<String, Long> scared) {
+                      java.util.Map<String, Float> arts, java.util.Map<String, Long> scared, int flags) {
         this(spirit, spiritMax, body, bodyMax, control);
+        this.flags = flags;
         this.scared.putAll(scared);
         this.exhausted = exhausted;
         this.lastGrowth = lastGrowth;
@@ -91,6 +97,12 @@ public class ChakraData {
         // Миры до 0.7.3 скорости не знали: она начинается с нынешней ловкости, чтобы опытный не стал новичком.
         this.speed = speed < 0f ? this.agility : Math.min(1f, speed);
         this.strength = Math.max(0f, Math.min(1f, strength));
+        // 0.9.1.8 (хозяин 27.12: «соедини телесную силу и ян, это одно и то же»): один раз — сила не ниже той, что даёт прежний ян.
+        if ((flags & MERGED_YANG) == 0) this.strength = Math.max(this.strength, strengthFor(bodyMax));
+        this.flags |= MERGED_YANG;
+        float share = bodyMax > 0f ? body / bodyMax : 1f;
+        this.bodyMax = yangFor(this.strength);
+        this.body = clamp(share * this.bodyMax, this.bodyMax);
         this.shuriken = Math.max(0f, Math.min(1f, shuriken));
         for (Art a : Art.values()) {
             Float v = arts.get(a.key);
@@ -140,13 +152,29 @@ public class ChakraData {
 
     public float strength() { return strength; }
 
-    /** Прирост телесной силы замедляется к пределу (как у ловкости). */
+    /** Прирост телесной силы замедляется к пределу (как у ловкости). С ней растёт и ян (bodyMax) — это один показатель (0.9.1.8). */
     public void trainStrength(float amount) {
         amount *= genome.rate(Genome.STRENGTH_CH);
-        strength = Math.min(1f, strength + amount * (1f - strength * 0.5f));
+        setStrength(strength + amount * (1f - strength * 0.5f));
     }
 
-    public void setStrength(float v) { strength = Math.max(0f, Math.min(1f, v)); }
+    public void setStrength(float v) {
+        strength = Math.max(0f, Math.min(1f, v));
+        float before = bodyMax;
+        bodyMax = yangFor(strength);
+        // Доля запаса не прыгает: вырос максимум — запас растёт той же долей.
+        if (before > 0f && bodyMax != before) body = clamp(body * bodyMax / before, bodyCap());
+    }
+
+    /** Объём ян по телесной силе: место силы на шкале контроля → то же место на шкале объёма (ранг силы = ранг ян). */
+    public static float yangFor(float strength) {
+        return (float) Math.min(yangCap(), Rank.atPlace(Rank.controlPlace(strength), DEFAULT_MAX, Rank.volumeMarks()));
+    }
+
+    /** Обратное: какая сила даёт такой объём ян. */
+    public static float strengthFor(float bodyMax) {
+        return (float) Math.min(1.0, Rank.controlAtPlace(Rank.placeOf(bodyMax, DEFAULT_MAX, Rank.volumeMarks())));
+    }
 
     public float shuriken() { return shuriken; }
 
@@ -262,17 +290,12 @@ public class ChakraData {
         return spiritCap();
     }
 
-    /** Ян качается отдельно от инь (хозяин 23.12): бег, удары, полученный урон (ServerConfig). Шаг растёт с самим объёмом. */
-    public void growBodyMax(float amount) {
-        if (amount <= 0f) return;
-        bodyMax = Math.min(yangCap(), bodyMax + amount * Rank.volumeBoost(bodyMax)); // шаг растёт, как у инь
-    }
-
     /** Во сколько раз ян больше начальной. */
     public float yangBoost() { return Rank.volumeBoost(bodyMax); } // восстановление ян растёт, как у инь
 
+    /** Объём ян задаётся через телесную силу (0.9.1.8: один показатель). */
     public void setBodyMax(float v) {
-        bodyMax = Math.max(1f, v);
+        setStrength(strengthFor(Math.max(1f, v)));
         body = clamp(body, bodyCap());
     }
 

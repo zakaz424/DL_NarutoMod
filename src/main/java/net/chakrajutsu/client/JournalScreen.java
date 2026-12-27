@@ -44,12 +44,11 @@ public class JournalScreen extends Screen {
         List<Line> chakra = new ArrayList<>();
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.control"), Rank.forControl(ClientState.control)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.volume"), Rank.forVolume(ClientState.spiritMax)));
-        chakra.add(new Line(Component.translatable("journal.chakrajutsu.body"), Rank.forVolume(ClientState.bodyMax))); // ян — телесная, рядом с инь
+        chakra.add(new Line(Component.translatable("journal.chakrajutsu.body"), Rank.forStrength(ClientState.strength))); // телесная сила (ян) — одна строка (0.9.1.8)
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.meditation"), Rank.forMeditation(ClientState.meditation)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.hand_focus"), Rank.forHandFocus(ClientState.handFocus)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.agility"), Rank.forAgility(ClientState.agility)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.speed"), Rank.forSpeed(ClientState.speed)));
-        chakra.add(new Line(Component.translatable("journal.chakrajutsu.strength"), Rank.forStrength(ClientState.strength)));
         chakra.add(new Line(Component.translatable("journal.chakrajutsu.shuriken"), Rank.forShuriken(ClientState.shuriken)));
         pages.add(chakra);
 
