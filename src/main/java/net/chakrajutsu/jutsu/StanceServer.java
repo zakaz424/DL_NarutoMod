@@ -76,6 +76,7 @@ public final class StanceServer {
     static void sync(ServerPlayer p) {
         syncStance(p);
         syncNature(p);
+        net.chakrajutsu.chakra.NatureFusion.sync(p);
     }
 
     // ------------------------------------------------------------------ команда

@@ -49,6 +49,12 @@ public final class ModAttachments {
 
     /** Печати боевой стойки по номерам (chakra.Stance); по умолчанию — один Тигр. */
     /** Тренировка второй стихии листиком (0.9.1.8): [выбранная стихия, удачных попыток огня, ветра, молнии, земли, воды]. Переживает смерть. */
+    /** Четвёртая стихия — выбранное слияние (NatureFusion.Fusion.id), "" — не выбрано. Старые сохранения его не имеют: будет "". */
+    public static final Supplier<AttachmentType<String>> FUSION = ATTACHMENTS.register("fusion",
+            () -> AttachmentType.builder(() -> "")
+                    .serialize(com.mojang.serialization.Codec.STRING, s -> !s.isEmpty())
+                    .copyOnDeath()
+                    .build());
     public static final Supplier<AttachmentType<java.util.List<Integer>>> NATURE_TRAIN = ATTACHMENTS.register("nature_train",
             () -> AttachmentType.builder(() -> java.util.List.of(0, 0, 0, 0, 0, 0))
                     .serialize(com.mojang.serialization.Codec.INT.listOf())

@@ -35,6 +35,9 @@ public final class ModNetwork {
                 else ClientState.stance = payload.seals();
             });
         });
+        registrar.playToClient(FusionPayload.TYPE, FusionPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> ClientState.fusion = payload.id());
+        });
         registrar.playToClient(PointsPayload.TYPE, PointsPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.points(payload));
         });
