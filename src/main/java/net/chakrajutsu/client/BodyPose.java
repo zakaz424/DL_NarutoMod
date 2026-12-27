@@ -256,7 +256,23 @@ public final class BodyPose {
         b.t = b.total < 1.0E-3f ? 1f : Math.min(1f, b.t + dt * rate / b.total);
         b.run = approach(b.run, MoveAnim.weight(p) > 0.3f && b.side < 0 ? 0 : t[1], dt / RUN_TIME); // в полёте — поза движения
         b.sit = approach(b.sit, Lotus.sitting(p) ? 1f : 0f, dt / SIT_TIME);
+        // Отсечка по коробке: хитбокс стоит отвесно над ступнями, а модель на стене и потолке лежит поперёк него, на зацепе сдвинута.
+        // Коробка уходит за край экрана раньше тела — и видимое тело не рисовалось. На стене, в переходе и на зацепе не отсекаем.
+        cull(p, b);
         return b;
+    }
+
+    private static void cull(Player p, Blend b) {
+        boolean grab = p instanceof net.minecraft.client.player.AbstractClientPlayer cp && HandAnimation.grabSide(cp) >= 0;
+        p.noCulling = b != null && !b.upright() || target(p)[0] >= 0 || grab;
+    }
+
+    /** Отсечку решают до отрисовки (а update зовётся из неё): для всех игроков — каждый тик. */
+    @SubscribeEvent
+    public static void onTickCull(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        for (Player p : mc.level.players()) cull(p, BLENDS.get(p.getId()));
     }
 
     /**
