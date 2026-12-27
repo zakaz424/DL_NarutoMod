@@ -36,7 +36,7 @@ public final class SpeedStrike {
     public static final int COOLDOWN = 5;
     /** Насколько названная клиентом скорость может превышать увиденную сервером. */
     public static final float SPEED_SLACK = 1.25f;
-    private static final float AGILITY = 0.002f;
+    private static final float AGILITY = 0.0005f; // 0.9.1.8: было 0.002
 
     private static final AttributeModifier FULL_SWING = new AttributeModifier(ChakraJutsuMod.id("speed_strike"), 100, AttributeModifier.Operation.ADD_VALUE);
 

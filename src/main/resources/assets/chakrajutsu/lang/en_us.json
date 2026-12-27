@@ -65,6 +65,8 @@
   "config.chakrajutsu.sleep_regen": "Sleep: yin and yang per tick (share)",
   "config.chakrajutsu.food_yang": "Food: yang per nutrition point (share)",
   "config.chakrajutsu.food_yin": "Food: yin per nutrition point (share)",
+  "config.chakrajutsu.agility_growth": "Agility growth speed",
+  "config.chakrajutsu.speed_growth": "Speed growth speed",
   "config.chakrajutsu.fire_hold_cost": "Fireball: hold cost",
   "config.chakrajutsu.nature_upkeep": "Nature in a point: chakra per second",
   "config.chakrajutsu.nature_swim": "Water in the legs: extra swim speed",

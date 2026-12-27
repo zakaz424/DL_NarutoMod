@@ -92,6 +92,10 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.food_yang").defineInRange("foodYang", 0.025, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue FOOD_YIN = BUILDER.comment("Eating: yin recovered per point of the food's nutrition, as a share of the yin maximum.")
             .translation("config.chakrajutsu.food_yin").defineInRange("foodYin", 0.00625, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue AGILITY_GROWTH = BUILDER.comment("Agility growth speed (jumps, grabs, wall jumps, rolls, surfaces, course): 1 = as designed.")
+            .translation("config.chakrajutsu.agility_growth").defineInRange("agilityGrowth", 1.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue SPEED_GROWTH = BUILDER.comment("Speed growth speed (running, tempo hops, flicker): 1 = as designed.")
+            .translation("config.chakrajutsu.speed_growth").defineInRange("speedGrowth", 1.0, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue NATURE_SWIM = BUILDER.comment("Water in the legs: extra swim speed (share).")
             .translation("config.chakrajutsu.nature_swim").defineInRange("natureSwim", 0.6, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue NATURE_JUMP = BUILDER.comment("Wind in the legs: extra jump strength.")
@@ -367,6 +371,8 @@ public final class ServerConfig {
     public static float waterWallMaxSec() { return num(WATER_WALL_MAX_SEC); }
     public static float natureUpkeep() { return num(NATURE_UPKEEP); }
     public static float fireHoldCost() { return num(FIRE_HOLD); }
+    public static float agilityGrowth() { return num(AGILITY_GROWTH); }
+    public static float speedGrowth() { return num(SPEED_GROWTH); }
     public static float sleepRegen() { return num(SLEEP_REGEN); }
     public static float foodYang() { return num(FOOD_YANG); }
     public static float foodYin() { return num(FOOD_YIN); }

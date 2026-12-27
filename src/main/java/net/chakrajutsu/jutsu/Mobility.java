@@ -64,7 +64,7 @@ public final class Mobility {
     /** Подкат лежит не дольше стольких тиков без вести от клиента. Отскок от противника: толчок ему вниз, не чаще раза в SPRING_GAP тиков. */
     private static final int SLIDE_MOST = 60, SPRING_GAP = 5;
     private static final double SPRING_PUSH = 0.5;
-    public static final float AGILITY_ROLL = 0.0015f;
+    public static final float AGILITY_ROLL = 0.000375f; // 0.9.1.8: вчетверо медленнее (было 0.0015)
 
     /** Сервер: хватает ли чакры в глазах на бросок с ударом или за спину; хватает — она уходит. */
     static boolean spendEyes(CastState st) {
@@ -314,12 +314,13 @@ public final class Mobility {
     /** Рост ловкости: усиленный прыжок/рывок, зацеп за стену, отскок от стены, шаг по воде/стене (в тик). */
     /** Контроль (и тот же шаг объёма) за тик движения по воде/снегу и по стене. 0.9.1.8: было 0.0001 и 0.00005, стоя тоже. */
     public static final float SURFACE_CONTROL = 0.00001f, WALL_CONTROL = 0.000005f;
-    public static final float AGILITY_JUMP = 0.002f, AGILITY_GRAB = 0.003f, AGILITY_WALL_JUMP = 0.004f, AGILITY_SURFACE = 0.00003f;
+    // 0.9.1.8 (хозяин 27.12: ловкость докачивалась слишком быстро): вчетверо медленнее — было 0.002 / 0.003 / 0.004 / 0.00003.
+    public static final float AGILITY_JUMP = 0.0005f, AGILITY_GRAB = 0.00075f, AGILITY_WALL_JUMP = 0.001f, AGILITY_SURFACE = 0.0000075f;
     /**
      * Рост скорости: бег шиноби (в тик); отскок в темпе — × номер в серии в степени STREAK_POWER, так что одна длинная серия
      * даёт куда больше, чем столько же отскоков порознь; мерцание печатями и двойным нажатием.
      */
-    public static final float SPEED_RUN = 0.00001f, SPEED_HOP = 0.0001f, SPEED_FLICKER = 0.003f, SPEED_QUICK_FLICKER = 0.001f;
+    public static final float SPEED_RUN = 0.00001f, SPEED_HOP = 0.000025f /* 0.9.1.8: было 0.0001 */, SPEED_FLICKER = 0.003f, SPEED_QUICK_FLICKER = 0.001f;
     private static final double STREAK_POWER = 1.5;
     /** Длиннее серия уже не прибавляет больше; перерыв дольше STREAK_GAP тиков начинает новую. */
     private static final int STREAK_MAX = 12, STREAK_GAP = 60;

@@ -192,7 +192,7 @@ public class ChakraData {
 
     /** Прирост скорости замедляется к пределу (как у контроля и ловкости). */
     public void trainSpeed(float amount) {
-        amount *= genome.rate(Genome.SPEED_CH);
+        amount *= genome.rate(Genome.SPEED_CH) * ServerConfig.speedGrowth();
         speed = Math.min(1f, speed + amount * gain(speed) * (1f - speed * 0.5f));
     }
 
@@ -202,7 +202,7 @@ public class ChakraData {
 
     /** Прирост ловкости замедляется к пределу (как у контроля). */
     public void trainAgility(float amount) {
-        amount *= genome.rate(Genome.AGILITY_CH);
+        amount *= genome.rate(Genome.AGILITY_CH) * ServerConfig.agilityGrowth();
         agility = Math.min(1f, agility + amount * gain(agility) * (1f - agility * 0.5f));
     }
 
