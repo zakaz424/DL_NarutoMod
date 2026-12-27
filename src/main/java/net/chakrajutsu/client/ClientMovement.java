@@ -1201,11 +1201,6 @@ public final class ClientMovement {
         return dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * power;
     }
 
-    /** Ctrl + прыжок с земли, нажатый сейчас: 1 — рывок к противнику, -1 — рывка не будет (к противнику нельзя без Птицы), 0 — обычный рывок; 2 — не рывок вовсе. */
-    static int dashCue(LocalPlayer p) {
-        if (!(p.onGround() || water) || wallSide >= 0 || !dashReady(p)) return 2;
-        return TargetDash.probe(p, enemyRange(p, part(), p.isSprinting() ? 1.3 : 1.0), inForward < 0);
-    }
 
     private static float dashToEnemy(LocalPlayer p, float legs, double power) {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
@@ -2688,6 +2683,14 @@ public final class ClientMovement {
     }
 
     /** Перекат: Shift у самой земли; на касании — кувырок вперёд, скорость сохраняется. */
+    /** В воздухе, и Shift сейчас вызовет перекат: падение есть что гасить, земля в ближайшие ROLL_LEAD тиков (для tickRoll и подсказки у прицела). */
+    static boolean rollWindow(LocalPlayer p) {
+        boolean air = !p.onGround() && !water && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && !held() && !p.onClimbable();
+        if (!air || rollPending || AimJump.active() || TargetDash.active() || AirCam.active(p) || ClientState.faint) return false;
+        if (p.fallDistance < ROLL_FALL && p.getDeltaMovement().horizontalDistance() < ROLL_SPEED) return false;
+        return landsIn(p, ROLL_LEAD) >= 0;
+    }
+
     private static void tickRoll(LocalPlayer p) {
         if (rollLeft > 0) rollLeft--;
         boolean air = !p.onGround() && !water && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && !held() && !p.onClimbable();
@@ -2700,10 +2703,7 @@ public final class ClientMovement {
         }
         wasAir = true;
         lastFall = p.fallDistance;
-        if (rollPending || !inShift || AimJump.active() || TargetDash.active() || AirCam.active(p) || ClientState.faint) return;
-        Vec3 v = p.getDeltaMovement();
-        if (p.fallDistance < ROLL_FALL && v.horizontalDistance() < ROLL_SPEED) return;
-        if (landsIn(p, ROLL_LEAD) < 0) return;
+        if (rollPending || !inShift || !rollWindow(p)) return;
         rollPending = true;
         p.resetFallDistance();
         PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.ROLL, 0f));
@@ -2763,8 +2763,7 @@ public final class ClientMovement {
             } else endSlide(p);
             return;
         }
-        if (!press || !p.onGround() && !water || p.isInWater() || held() || !p.isSprinting() || strode < SLIDE_MIN || Duel.active() || ClientEvents.charging()
-                || AimJump.active() || TargetDash.active() || ClientState.faint || ClientState.horror) return;
+        if (!press || !slideReady(p)) return;
         Vec3 flat = new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo);
         slideDir = flat.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, p.getYRot()) : flat.normalize();
         double base = Math.max(strode, Momentum.active() ? planned.horizontalDistance() : 0);
@@ -2776,6 +2775,12 @@ public final class ClientMovement {
         p.setForcedPose(net.minecraft.world.entity.Pose.SLIDING);
         PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.SLIDE, 1f));
         p.playSound(SoundEvents.BREEZE_SLIDE, 0.6f, 0.9f);
+    }
+
+    /** Shift, нажатый сейчас, начнёт подкат (те же условия, что в tickSlide; для подсказки у прицела). */
+    static boolean slideReady(LocalPlayer p) {
+        return slideLeft == 0 && (p.onGround() || water) && !p.isInWater() && !held() && p.isSprinting() && strode >= SLIDE_MIN && !Duel.active() && !ClientEvents.charging()
+                && !AimJump.active() && !TargetDash.active() && !ClientState.faint && !ClientState.horror;
     }
 
     private static void endSlide(LocalPlayer p) {

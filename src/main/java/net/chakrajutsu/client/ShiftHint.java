@@ -21,7 +21,7 @@ final class ShiftHint {
 
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui || ClientState.hudOff || !ClientConfig.Switch.SHIFT_HINT.on()) {
+        if (mc.player == null || mc.options.hideGui || ClientState.hudOff || !ClientConfig.Switch.SHIFT_HINT.on() || MoveCues.owns()) { // значки движений рисуют это сами
             shown = 0f;
             return;
         }
@@ -46,6 +46,24 @@ final class ShiftHint {
     static void draw(GuiGraphics g, net.minecraft.client.KeyMapping key, int x, int y, int turn, float shown) {
         KeyIcon.quiet(g, key, x, y, shown * QUIET);
         wall(g, x + KeyIcon.quietWidth(key) + 4, y + 2, turn, shown * QUIET);
+    }
+
+    /** Для MoveCues: черта стены и уголок в ту сторону, где зацепит Shift. */
+    static void corner(GuiGraphics g, net.minecraft.world.entity.player.Player p, int x, int y, float alpha) {
+        int now = ClientMovement.grabHint();
+        if (now >= 0) side = now;
+        wall(g, x, y, turn(p.getYRot(), side), alpha);
+    }
+
+    /** Для MoveCues: на стене Shift + ПКМ — зацеп за её блок, той же строкой, что была здесь. */
+    static void wallRow(GuiGraphics g, net.minecraft.world.entity.player.Player p, int x, int y, float alpha) {
+        Minecraft mc = Minecraft.getInstance();
+        int ws = ClientMovement.wallSide();
+        if (ws >= 0) side = ws;
+        KeyIcon.quiet(g, mc.options.keyShift, x, y, alpha);
+        int x2 = x + KeyIcon.quietWidth(mc.options.keyShift) + 3;
+        KeyIcon.quiet(g, mc.options.keyUse, x2, y, alpha);
+        wall(g, x2 + KeyIcon.quietWidth(mc.options.keyUse) + 4, y + 2, turn(p.getYRot(), side), alpha);
     }
 
     /** Где стена относительно взгляда: 0 впереди, 1 справа, 2 сзади, 3 слева, 4 — потолок (или низ блока), 5 — верх блока внизу. */

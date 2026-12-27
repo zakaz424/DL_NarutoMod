@@ -574,7 +574,7 @@
   "config.chakrajutsu.chakra_paper_rank": "Chakra paper: control rank",
   "item.chakrajutsu.training_target.hint": "Place on a wall, the floor or a ceiling. Shift + right-click with an empty hand turns a standing one by 45°",
   "config.chakrajutsu.move_cues": "Moves near the crosshair (draft)",
-  "config.chakrajutsu.move_cues.tooltip": "Shows next to the crosshair which moves would work right now: bounce off a mob, grab, dash, jump to the crosshair, tempo hop, dash to an enemy, jump off a wall. Key names until the icons are drawn.",
+  "config.chakrajutsu.move_cues.tooltip": "Shows right of the crosshair which moves would work right now, with their key: bounce off a mob, grab or pull up, jump to the crosshair, jump off a wall. Replaces the faint Shift hint. Empty frames until the icons are drawn.",
   "config.chakrajutsu.drill_growth": "Control exercise growth",
   "config.chakrajutsu.drill_clean": "Control exercise: clean streak bonus",
   "config.chakrajutsu.drill_clean_error": "Control exercise: allowed error",
