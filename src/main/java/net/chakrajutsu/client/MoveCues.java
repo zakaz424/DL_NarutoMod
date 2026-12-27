@@ -20,36 +20,34 @@ import net.chakrajutsu.ChakraJutsuMod;
  * Отвечает теми же проверками, что и сами движения (ClientMovement.springTarget, grabHint, wallJumpReady, slideReady, rollWindow, подсветка
  * прыжка к прицелу, Rhythm.prey), а не их копией, чтобы не разошлись. Рывкам значки не нужны — у них кресты, отскоку в темпе — виньетка.
  * Справа от прицела, по строке на движение: значок 12×12 (с контуром, без дробного масштаба) и бледное имя клавиши рядом; эти строки
- * заменяют прежнюю подпись Shift (ShiftHint), двух подписей разом нет. Пока картинок нет (размер не утверждён) — на их месте бледная рамка.
- * Считается, только когда подсказки включены (по умолчанию выключены): иначе тик ничего не стоит.
+ * заменяют прежнюю подпись Shift (ShiftHint), двух подписей разом нет. Картинки — textures/gui/move (художник); нет картинки — бледная рамка.
+ * Считается, только когда подсказки включены (по умолчанию включены, выключатель в «Экране»): выключены — тик ничего не стоит.
  */
 public final class MoveCues {
     private MoveCues() {
     }
 
-    /** Движение, его картинка (textures/gui/move/<icon>.png) и показывать ли его: последние три заложены, но автор их не подтвердил. */
+    /** Движение и его картинка (textures/gui/move/<icon>.png). */
     public enum Cue {
         /** Прыжок в воздухе рядом с противником — оттолкнуться от него. */
-        SPRING("move_mob", true),
+        SPRING("move_mob"),
         /** Shift в воздухе — зацеп за стену или уступ, подтягивание. */
-        GRAB("move_pull", true),
+        GRAB("move_pull"),
         /** Shift + прыжок с земли — прыжок к подсвеченному месту (Змея). */
-        AIM_JUMP("move_jump", true),
+        AIM_JUMP("move_jump"),
         /** Прыжок на стене или потолке — оттолкнуться от неё. */
-        WALL_JUMP("move_wall", true),
+        WALL_JUMP("move_wall"),
         /** Shift на бегу — подкат. */
-        SLIDE("move_slide", false),
+        SLIDE("move_slide"),
         /** Shift перед самым приземлением — перекат. */
-        ROLL("move_roll", false),
+        ROLL("move_roll"),
         /** ЛКМ по подсвеченному противнику — удар с налёта. */
-        STRIKE("move_strike", false);
+        STRIKE("move_strike");
 
         public final String icon;
-        public final boolean shown;
 
-        Cue(String icon, boolean shown) {
+        Cue(String icon) {
             this.icon = icon;
-            this.shown = shown;
         }
 
         public KeyMapping[] keys() {
@@ -68,21 +66,19 @@ public final class MoveCues {
     }
 
     /** Значок вместе с контуром; строки идут через ROW точек. */
-    public static final int ICON = 12, ROW = 14, RIGHT = 14;
-    private static final float QUIET = 0.42f;
+    /** Справа от прицела: порция чакры стоит на +12 (с меткой в 3 точки), строки начинаются за ней. */
+    public static final int ICON = 12, ROW = 14, RIGHT = 17;
+    /** Значок плотнее имени клавиши: цветная картинка с тёмным контуром читается и на снегу, и ночью, но не спорит с прицелом. */
+    static final float ICON_ALPHA = 0.7f, KEY_ALPHA = 0.5f;
 
     private static final EnumSet<Cue> NOW = EnumSet.noneOf(Cue.class);
     private static final Map<Cue, Boolean> HAS_PICTURE = new EnumMap<>(Cue.class);
-    /** Для проверок: считать и при выключенной подсказке, и невыключенные значки тоже. */
+    /** Для проверок: считать и при выключенной подсказке. */
     static boolean force;
     public static long nanos;
 
     static boolean enabled() {
         return force || ClientConfig.Switch.MOVE_CUES.on();
-    }
-
-    private static boolean wanted(Cue c) {
-        return c.shown || force;
     }
 
     /** Что сработает сейчас. Пусто, когда подсказки выключены. */
@@ -103,9 +99,10 @@ public final class MoveCues {
         if (ClientMovement.grabHint() >= 0) NOW.add(Cue.GRAB);
         if (Minecraft.getInstance().options.keyShift.isDown() && aimJumpReady(p)) NOW.add(Cue.AIM_JUMP);
         if (ClientMovement.wallJumpReady(p)) NOW.add(Cue.WALL_JUMP);
-        if (wanted(Cue.SLIDE) && ClientMovement.slideReady(p)) NOW.add(Cue.SLIDE);
-        if (wanted(Cue.ROLL) && ClientMovement.rollWindow(p)) NOW.add(Cue.ROLL);
-        if (wanted(Cue.STRIKE) && Rhythm.prey() != null) NOW.add(Cue.STRIKE);
+        if (ClientMovement.slideReady(p)) NOW.add(Cue.SLIDE);
+        if (ClientMovement.rollWindow(p)) NOW.add(Cue.ROLL);
+        // ЛКМ ударит с налёта (Rhythm.onClientTickPre): подсвеченный противник есть, не в стойке с кунаем и не в бою (там ЛКМ — удар боя).
+        if (Rhythm.prey() != null && !KunaiStance.guards(p) && !Duel.active()) NOW.add(Cue.STRIKE);
         nanos += System.nanoTime() - t0;
     }
 
@@ -128,23 +125,28 @@ public final class MoveCues {
         if (!owns() || mc.options.hideGui || ClientState.hudOff || mc.player == null || mc.screen != null) return;
         int x = g.guiWidth() / 2 + RIGHT, y = g.guiHeight() / 2 - ICON / 2;
         for (Cue c : NOW) {
-            if (!c.shown) continue;
-            row(g, c, x, y, QUIET);
-            if (c == Cue.GRAB) ShiftHint.corner(g, mc.player, x + rowWidth(c) + 4, y + (ICON - 7) / 2, QUIET);
+            row(g, c, x, y);
+            if (c == Cue.GRAB) ShiftHint.corner(g, mc.player, x + rowWidth(c) + 4, y + (ICON - 7) / 2, KEY_ALPHA);
             y += ROW;
         }
         // На стене Shift + ПКМ по её блоку — зацеп (прежняя подсказка ShiftHint), строкой под значками.
-        if (ClientConfig.Switch.SHIFT_HINT.on() && ClientMovement.wallGrabTarget(mc.player) != null) ShiftHint.wallRow(g, mc.player, x, y + (ICON - KeyIcon.HEIGHT) / 2, QUIET);
+        if (ClientConfig.Switch.SHIFT_HINT.on() && ClientMovement.wallGrabTarget(mc.player) != null) ShiftHint.wallRow(g, mc.player, x + ICON + 3, y + (ICON - KeyIcon.HEIGHT) / 2, KEY_ALPHA);
     }
 
     /** Одна строка: значок и клавиши справа от него. */
-    static void row(GuiGraphics g, Cue c, int x, int y, float alpha) {
-        icon(g, c, x, y, alpha);
+    static void row(GuiGraphics g, Cue c, int x, int y) {
+        icon(g, c, x, y, ICON_ALPHA);
         int kx = x + ICON + 3, ky = y + (ICON - KeyIcon.HEIGHT) / 2;
         for (KeyMapping k : c.keys()) {
-            KeyIcon.quiet(g, k, kx, ky, alpha);
+            key(g, k, kx, ky);
             kx += KeyIcon.quietWidth(k) + 3;
         }
+    }
+
+    /** Имя клавиши с тенью в точку: бледное, но на снегу не пропадает (белое на белом без тени не прочесть). */
+    static void key(GuiGraphics g, KeyMapping k, int x, int y) {
+        if (!KeyIcon.mouse(k)) g.drawString(Minecraft.getInstance().font, KeyIcon.label(k), x + 1, y + 3, SpeedLines.argb(KEY_ALPHA * 0.7f, 0x0A0E14), false);
+        KeyIcon.quiet(g, k, x, y, KEY_ALPHA);
     }
 
     static int rowWidth(Cue c) {
@@ -160,7 +162,7 @@ public final class MoveCues {
             g.flush();
             return;
         }
-        int col = SpeedLines.argb(alpha * 0.8f, 0xD8E8F4);
+        int col = SpeedLines.argb(alpha * 0.5f, 0xD8E8F4);
         g.fill(x, y, x + ICON, y + 1, col);
         g.fill(x, y + ICON - 1, x + ICON, y + ICON, col);
         g.fill(x, y + 1, x + 1, y + ICON - 1, col);

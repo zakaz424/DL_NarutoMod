@@ -22,7 +22,7 @@ final class KeyIcon {
         return key.getTranslatedKeyMessage().getString();
     }
 
-    private static boolean mouse(KeyMapping key) {
+    static boolean mouse(KeyMapping key) {
         return key.getKey().getType() == InputConstants.Type.MOUSE && key.getKey().getValue() <= 2;
     }
 

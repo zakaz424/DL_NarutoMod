@@ -25,8 +25,8 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.chakra_lines").define("chakraLines", true);
     private static final ModConfigSpec.BooleanValue SEAL_GUIDE = BUILDER.comment("Alpha/beta help: in meditation (lotus) show what each seal gives in the stance.")
             .translation("config.chakrajutsu.seal_guide").define("sealGuide", true);
-    private static final ModConfigSpec.BooleanValue MOVE_CUES = BUILDER.comment("Right of the crosshair: which moves would work right now, with their key (draft; replaces the Shift hint, empty frames until the icons are drawn).")
-            .translation("config.chakrajutsu.move_cues").define("moveCues", false);
+    private static final ModConfigSpec.BooleanValue MOVE_CUES = BUILDER.comment("Right of the crosshair: which moves would work right now, an icon with its key (replaces the Shift hint).")
+            .translation("config.chakrajutsu.move_cues").define("moveCues", true);
     private static final ModConfigSpec.BooleanValue CLONE_WHEEL = BUILDER.comment("H held: the order wheel for shadow clones (a short press still dispels them); off = H only dispels.")
             .translation("config.chakrajutsu.clone_wheel").define("cloneWheel", true);
     private static final ModConfigSpec.BooleanValue POINT_CHARGE = BUILDER.comment("RMB on a seal of your stance in the seal wheel: while held, chakra flows only into that point (trial, 0.9.1.5).")
