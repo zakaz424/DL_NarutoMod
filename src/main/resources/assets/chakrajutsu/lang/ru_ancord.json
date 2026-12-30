@@ -1,9 +1,9 @@
 {
-  "config.chakrajutsu.nature_badge": "Значок стихии у схемы",
+  "config.chakrajutsu.nature_badge": "Значок стихии",
   "config.chakrajutsu.nature_badge.tooltip": "Шестиугольник выбранной стихии над схемой тела. Для обычной чакры ничего не показывает.",
-  "config.chakrajutsu.nature_lines": "Линии слияний в колесе стихий",
+  "config.chakrajutsu.nature_lines": "Линии слияний",
   "config.chakrajutsu.nature_lines.tooltip": "Тонкие линии от каждого слияния к стихиям, из которых оно складывается.",
-  "config.chakrajutsu.nature_arrows": "Стрелки силы в колесе стихий",
+  "config.chakrajutsu.nature_arrows": "Стрелки силы стихий",
   "config.chakrajutsu.nature_arrows.tooltip": "Стрелки между пятью стихиями: остриё указывает на ту, которую стихия побеждает.",
   "hud.chakrajutsu.fusion.later": "%s · позже",
   "fusion.chakrajutsu.lava": "Лава",

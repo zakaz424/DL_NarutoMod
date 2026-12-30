@@ -1,9 +1,9 @@
 {
-  "config.chakrajutsu.nature_badge": "Element badge by the scheme",
+  "config.chakrajutsu.nature_badge": "Element badge",
   "config.chakrajutsu.nature_badge.tooltip": "The hexagon of the selected element above the body scheme. Nothing for plain chakra.",
-  "config.chakrajutsu.nature_lines": "Fusion lines in the element wheel",
+  "config.chakrajutsu.nature_lines": "Fusion lines",
   "config.chakrajutsu.nature_lines.tooltip": "Thin lines from each fusion to the elements it is made of.",
-  "config.chakrajutsu.nature_arrows": "Strength arrows in the element wheel",
+  "config.chakrajutsu.nature_arrows": "Element arrows",
   "config.chakrajutsu.nature_arrows.tooltip": "Arrows between the five elements: the tip points at the one that element beats.",
   "hud.chakrajutsu.fusion.later": "%s · later",
   "fusion.chakrajutsu.lava": "Lava",

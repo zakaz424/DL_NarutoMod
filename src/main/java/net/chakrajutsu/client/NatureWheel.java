@@ -27,7 +27,7 @@ public final class NatureWheel {
      * Выбранная стихия видна сразу (автор 30.12): невыбранные HEX_OFF и прозрачность ALPHA_OFF, выбранная HEX_ON, белая шестиугольная рамка
      * и свечение цвета стихии; закрытые ещё тусклее (ALPHA_CLOSED) и с замком.
      */
-    static final float HEX_OFF = 22f, HEX_ON = 34f, ALPHA_OFF = 0.75f, ALPHA_ON = 0.95f, ALPHA_CLOSED = 0.3f;
+    static final float HEX_OFF = 22f, HEX_ON = 34f, ALPHA_OFF = 0.75f, ALPHA_ON = 0.95f, ALPHA_CLOSED = 0.45f;
     /** Слияния (данные, NatureFusion.Fusion): раскладку внешнего круга выбирает автор, пока они не рисуются. */
     static final net.chakrajutsu.chakra.NatureFusion.Fusion[] FUSIONS = net.chakrajutsu.chakra.NatureFusion.Fusion.values();
     /** Красное мигание отказа. */
@@ -250,7 +250,7 @@ public final class NatureWheel {
             Nature n = i < 0 ? Nature.NONE : AROUND[i];
             float[] p = at(n, cx, cy);
             if (n == selected) HudStyle.hexFrame(g, p[0], p[1], HEX_ON / 2f + 1.5f, new float[]{1f, 1f, 1f}, 0.9f * appear, 1.5f);
-            else if (!Nature.isOpen(open, n)) HudStyle.lock(g, p[0], p[1] + 1f, 0.85f * appear);
+            else if (!Nature.isOpen(open, n)) HudStyle.lock(g, p[0] + HEX_OFF / 2f - F_LOCK / 2f, p[1] + HEX_OFF / 2f - F_LOCK / 2f, 0.85f * appear); // в углу, как у слияний: иероглиф виден
         }
         for (var f : FUSIONS) {
             if (!F_ANGLE.containsKey(f)) continue;
