@@ -33,6 +33,8 @@ final class FistPose {
     private static final float CHAIN = .35f, REST = 1f;
     /** Кисть не ближе к плечу; нога от бедра достаёт досюда по земле. */
     private static final float NEAR = 6.4f, REACH = 10.8f;
+    /** Быстрее этого (пиксели в секунду) ноги идут шагом. */
+    private static final float WALK = 20f;
 
     /** Один удар: замах с t0, отпустил в open, придёт в c. */
     private static final class Move {
@@ -173,7 +175,7 @@ final class FistPose {
 
     void hurt(float now, float u, float v, boolean big) {
         boolean soon = !hurts.isEmpty() && now - hurts.get(hurts.size() - 1).t < CHAIN;
-        hurts.add(new Hurt(now, u, v, big ? 1.25f : soon ? .45f : .8f, big));
+        hurts.add(new Hurt(now, u, v, big ? 1.1f : soon ? .45f : .8f, big));
         if (hurts.size() > 4) hurts.remove(0);
     }
 
@@ -343,17 +345,24 @@ final class FistPose {
             rest[HEAD] = lerp(clamp(lookPitch, -.9f, 1.2f), rest[HEAD], seen);
             rest[HEAD + 1] = lerp(clamp(lookYaw, -1.2f, 1.2f), rest[HEAD + 1], seen);
         }
-        Move past = null, next = null, after = null;
+        Move past = null, next = null, then = null, after = null;
+        float busy = 0f;
+        int side = 0;
         for (Move m : moves) {
             if (t < m.t0) continue;
             if (m.off != NEVER) {
                 rest = mix(rest, wind(m, t), seg(t, m.t0, m.t0 + IN, OUT) * (1f - seg(t, m.off, m.off + BACK)));
             } else if (m.c <= t) past = m;
-            else if (next == null) next = m;
-            else if (after == null) after = m;
+            else if (m.c == NEVER) { // ждёт ответа противника: виден последний замах
+                float k = seg(t, m.t0, m.t0 + IN, OUT);
+                rest = mix(rest, wind(m, t), k);
+                busy = Math.max(busy, k);
+                side = m.a;
+                after = m;
+            } else if (next == null) next = m;
+            else if (then == null) then = m;
         }
-        float busy = 0f;
-        int side = 0;
+        if (then != null) after = then;
         if (next != null) {
             float[] w = wind(next, t);
             if (after != null && !next.foot) { // следующий удар уже ждёт: вторая рука тоже готова
@@ -361,8 +370,8 @@ final class FistPose {
                 blend(w, next.a < 0 ? HL : HR, -next.a * 5f, 15.6f, 8.2f, k);
                 blend(w, next.a < 0 ? EL : ER, -next.a * .5f, -.85f, -.15f, k);
             }
-            busy = seg(t, next.t0, next.t0 + IN, OUT);
-            rest = mix(rest, w, busy);
+            busy = Math.max(busy, seg(t, next.t0, next.t0 + IN, OUT));
+            rest = mix(rest, w, seg(t, next.t0, next.t0 + IN, OUT) * (after == null || after == then ? 1f : seg(t, next.issued, next.issued + .08f)));
             side = next.a;
         }
         float[] p = rest;
@@ -549,6 +558,9 @@ final class FistPose {
         set(b, HR, lerp(Math.min(-3.2f, x - .6f), -3.6f, wl), lerp(y + 4.4f, 18.6f, wl), lerp(6f, 6.6f, wl));
         set(b, EL, .35f, -1f, .35f);
         set(b, ER, -.35f, -1f, .35f);
+        // Поднята всегда одна нога: удар прямо между ними встречает левая.
+        wl = x >= 0f ? 1f : 0f;
+        sg = wl * 2f - 1f;
         set(g, HIP, -1.9f * sg, 10.9f, -2.6f);
         set(g, PEL, -.12f, lerp(.2f, -.3f, wl), 0f);
         set(g, TORSO, .24f, lerp(.15f, -.35f, wl), -.12f * sg);
@@ -574,13 +586,13 @@ final class FistPose {
     float[] hurtPose(float u, float v, float m) {
         float x = -u * 16f, hi = high(v), lo = 1f - seg(v, .55f, .8f);
         float[] s = stance(0f, 1.1f, 0f), h = s.clone(), b = s.clone(), g = s.clone();
-        set(h, HIP, 0f, 10f, -4.5f);
-        set(h, PEL, -.25f, -.35f, 0f);
-        set(h, TORSO, -.55f, -.45f - .04f * x, .08f);
+        set(h, HIP, 0f, 9.8f, -3f);
+        set(h, PEL, -.15f, -.35f, 0f);
+        set(h, TORSO, -.42f, -.45f - .04f * x, .08f);
         set(h, HEAD, -.75f, -.3f - .05f * x, .15f);
         set(h, HL, 9.5f, 17f, 4f);
         set(h, HR, -9.5f, 15f, -1f);
-        set(h, FL, 3.4f, 1.6f, 3f);
+        set(h, FL, 3.4f, 0f, 2.5f);
         set(h, FR, -3.4f, 0f, -8f);
         set(h, EL, .6f, .2f, -.7f);
         set(h, ER, -.6f, .2f, -.7f);
@@ -621,6 +633,12 @@ final class FistPose {
         return (float) Math.hypot(a.x - b.x, a.z - b.z);
     }
 
+    /** Место ступни на ходу: под тазом, левая чуть впереди, чтобы ноги не задевали друг друга. */
+    private Vector3f under(float[] p, int i, float ahead, float speed) {
+        float s = i == 0 ? 1f : -1f, z = s * (1.2f + 2.2f * Math.abs(vx) / speed);
+        return want(p, i, ahead).lerp(new Vector3f(p[HIP] + s * 2.6f + vx * ahead, 0f, p[HIP + 2] + z + vz * ahead + root(time + ahead)), seg(speed, WALK - 5f, WALK + 25f));
+    }
+
     /** Ступня стоит в мире, пока таз не уйдёт от неё, потом переступает по воздуху; обе сразу отрываются, только если нога уже не достаёт. */
     private void walk(float h, float dx, float dz, float turned) {
         float c = (float) Math.cos(turned), s = (float) Math.sin(turned);
@@ -637,7 +655,16 @@ final class FistPose {
             up[i] = want(soon, i, .02f).y > 1.3f;
             off[i] = up[i] && feet[i].mode == GOES ? 0f : feet[i].mode != ON ? -1f : Math.max(flat(want(soon, i, .02f), feet[i].at), flat(want(later, i, .07f), feet[i].at));
         }
-        int first = off[0] >= off[1] ? 0 : 1;
+        float speed = (float) Math.hypot(vx, vz);
+        // Идёт: ноги шагают по очереди под телом, а не догоняют стойку; половина шага — half, стопа приходит на столько впереди своего места.
+        boolean walks = speed > WALK;
+        float stands = clamp(13.5f / Math.max(speed, 1f), .16f, .3f), half = speed * stands * .5f;
+        float[] behind = new float[2];
+        if (walks) for (int i = 0; i < 2; i++) {
+            Vector3f n = under(raw(t), i, 0f, speed);
+            behind[i] = -((feet[i].at.x - n.x) * vx + (feet[i].at.z - n.z) * vz) / speed;
+        }
+        int first = walks ? behind[0] >= behind[1] ? 0 : 1 : off[0] >= off[1] ? 0 : 1;
         for (int n = 0; n < 2; n++) {
             int i = n == 0 ? first : 1 - first;
             Foot f = feet[i], o = feet[1 - i];
@@ -646,6 +673,18 @@ final class FistPose {
                 f.mode = AIR;
                 f.t0 = t;
                 f.off.set(f.at).sub(want(raw(t), i, 0f));
+                continue;
+            }
+            if (walks) {
+                if (behind[i] <= half * .9f || o.mode != ON && behind[i] < half * 1.5f) continue;
+                float d = Math.min(.2f, stands * .9f);
+                f.mode = GOES;
+                f.t0 = t;
+                f.d = d;
+                f.from.set(f.at);
+                f.to.set(under(raw(t + d), i, d, speed)).add(vx / speed * half, 0f, vz / speed * half);
+                f.to.y = 0f;
+                f.h = clamp(1.1f + .16f * 2f * half, 1.4f, 3.4f);
                 continue;
             }
             float stretch = flat(hip(i, .03f), f.at);
