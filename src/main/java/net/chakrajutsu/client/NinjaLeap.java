@@ -57,22 +57,22 @@ class NinjaLeap {
     private static final float[] BALL = {0, 7, -4.5f, 1.75f, 0, .1f, 2.35f, .1f, .1f, 5.4f, 4.4f, 4.5f, -5.4f, 4.4f, 4.5f, 2.6f, 2.2f, -1.5f, -2.6f, 2.2f, -2.5f, 0, 0, 2.75f, 0, 1, .2f, 0};
     private static final float[] OUT = {0, 6.6f, -3, .95f, -.1f, 0, 1.3f, .05f, 0, 8, 10, -6, -8, 10, -6, 2.4f, 0, 3.5f, -2.4f, 1.5f, -6.5f, 0, 0, .1f, 0, .5f, -.5f, -.7f};
     /** Рывок с земли: сжался, потом стелется почти лёжа, толчковая нога вытянута назад. */
-    private static final float[] PRESS = {0, 7.8f, -3, .75f, 0, 0, .8f, 0, 0, 7, 12, -8, -7, 12, -8, 2.2f, 1.5f, -9, -2.2f, 0, 2, 0, 0, 0, 0, .6f, .5f, -.3f};
-    private static final float[] GLIDE = {0, 7.8f, -2, 1.12f, 0, 0, 1.12f, 0, 0, 6.8f, 12.5f, -3.5f, -6.8f, 12.5f, -3.5f, 1.9f, 3.6f, -13, -1.9f, 3.5f, 3.5f, 0, 0, 0, 0, .6f, .5f, -.3f};
+    private static final float[] PRESS = {0, 7.8f, -3, .6f, 0, 0, .62f, 0, 0, 7.2f, 14.5f, -7.5f, -7.2f, 14.5f, -7.5f, 2.2f, 1.5f, -9, -2.2f, 0, 2, 0, 0, 0, 0, .6f, .5f, -.3f};
+    private static final float[] GLIDE = {0, 8.9f, -2, .7f, 0, 0, .7f, 0, 0, 7, 17, -5.4f, -7, 17, -5.4f, 1.9f, 3.6f, -13, -1.9f, 3.5f, 3.5f, 0, 0, .05f, 0, .6f, .5f, -.3f};
     /** Рывок спиной вперёд: лицом к противнику, таз уходит назад, руки и ноги запаздывают. */
     private static final float[] RETREAT = {0, 8.6f, -1.5f, .5f, 0, 0, .72f, 0, 0, 7.5f, 13, 6, -7, 11, 7.5f, 2.6f, .4f, 7.5f, -2.4f, 2.4f, 1.5f, 0, 0, 0, 0, .7f, .3f, -.5f};
     private static final float[] RETREAT_AIR = {0, 12, -1, .3f, 0, 0, .5f, 0, 0, 8.5f, 16.5f, 6, -8, 14.5f, 7, 2.6f, 2.2f, 6.5f, -2.4f, 5.5f, 4, 0, 0, 0, 0, .7f, .3f, -.5f};
     /** Рывок в воздухе: поджался, вытолкнулся от облачка струной. Дальше фигура: летит стрелой, колено поджато; винт, сальто с выносом ноги, крылья, сверло. */
     private static final float[] GATHER = {0, 12, -1, .5f, 0, 0, .7f, 0, 0, 6.5f, 12, 9, -6.5f, 12, 9, 2.4f, 6.2f, 2.5f, -2.4f, 5.4f, .5f, 0, 0, .15f, 0, .5f, -.5f, -.7f};
-    private static final float[] SHOT = {0, 12.4f, 0, .05f, 0, 0, .02f, 0, 0, 7.5f, 11.5f, -2, -7.5f, 11.5f, -2, 1.9f, -.3f, -.8f, -1.9f, -.1f, -1.6f, 0, 0, -.5f, 1, .6f, .5f, -.3f};
-    private static final float[] SOAR = {0, 12, 0, .1f, 0, 0, .06f, 0, 0, 7, 11.8f, -3.2f, -7, 11.8f, -3.2f, 1.9f, 7.4f, 5.6f, -1.9f, -.1f, -2.4f, 0, 0, -.5f, 1, .6f, .5f, -.3f};
-    private static final float[] SCREW = {0, 12, 0, 0, 0, 0, 0, 0, 0, -2.6f, 18.5f, 4.6f, 2.6f, 17, 4.8f, 1.5f, -.2f, -.3f, -1.5f, -.2f, .3f, 0, 0, -.15f, PI2 / 4f, 1, -.4f, .1f};
-    private static final float[] ARROW = {0, 12, 0, 0, 0, 0, 0, 0, 0, 9, 13.5f, -3, -9, 13.5f, -3, 2.8f, .2f, -1.5f, -2.8f, .6f, 1, 0, 0, -.55f, 1, .6f, .5f, -.3f};
+    private static final float[] SHOT = {0, 12.4f, 0, .1f, 0, 0, .12f, 0, 0, 7.2f, 13.4f, -5, -7.2f, 13.4f, -5, 1.9f, -.3f, -.8f, -1.9f, -.1f, -1.6f, 0, 0, -.3f, .55f, .6f, .5f, -.3f};
+    private static final float[] SOAR = {0, 12, 0, .12f, 0, 0, .12f, 0, 0, 7.2f, 14.2f, -6, -7.2f, 14.2f, -6, 1.9f, 7.4f, 5.6f, -1.9f, -.1f, -2.4f, 0, 0, -.3f, .58f, .6f, .5f, -.3f};
+    private static final float[] SCREW = {0, 12, 0, 0, 0, 0, 0, 0, 0, -2.6f, 18.5f, 4.6f, 2.6f, 17, 4.8f, 1.5f, -.2f, -.3f, -1.5f, -.2f, .3f, 0, 0, -.15f, 1.1f, 1, -.4f, .1f};
+    private static final float[] ARROW = {0, 12, 0, 0, 0, 0, 0, 0, 0, 9, 13.5f, -3, -9, 13.5f, -3, 2.8f, .2f, -1.5f, -2.8f, .6f, 1, 0, 0, -.35f, .62f, .6f, .5f, -.3f};
     private static final float[] CURL = {0, 9, -3, 1, 0, 0, 1.65f, 0, 0, 4.8f, 6, 5.5f, -4.8f, 6, 5.5f, 2.3f, 3.8f, 0, -2.3f, 3.8f, -.8f, 0, 0, 1.9f, .75f, 1, .2f, 0};
     private static final float[] HURDLE = {0, 12, 0, .3f, .1f, 0, .4f, .15f, 0, 11.5f, 16.5f, 4, -10.5f, 15.5f, -5.5f, 2.2f, 4.5f, -9, -2.2f, 8.2f, 9.5f, 0, 0, -.2f, .25f, .5f, .5f, -.5f};
-    private static final float[] WINGS = {0, 12, 0, -.12f, 0, 0, -.2f, 0, 0, 15.2f, 22.6f, -1.8f, -15.2f, 22.6f, -1.8f, 2.2f, .6f, -3, -2.2f, 1.6f, -3.8f, 0, 0, -.8f, 1.32f, .1f, -.6f, -.6f};
+    private static final float[] WINGS = {0, 12, 0, -.12f, 0, 0, -.2f, 0, 0, 15.2f, 22.6f, -1.8f, -15.2f, 22.6f, -1.8f, 2.2f, .6f, -3, -2.2f, 1.6f, -3.8f, 0, 0, -.5f, .85f, .1f, -.6f, -.6f};
     private static final float[] COCK = {0, 12, 0, 0, -.25f, 0, .05f, -.6f, 0, 6.5f, 16, 4, -7.5f, 17, -7, 2.2f, 3, -1.5f, -2.2f, 1.5f, 1, 0, 0, -.3f, 0, .8f, -.3f, -.5f};
-    private static final float[] DRILL = {0, 12.2f, 0, 0, .12f, -.14f, 0, .28f, -.4f, 8.2f, 10.6f, -1.6f, -4.4f, 36, 1.2f, 1.6f, -.3f, -.4f, -1.6f, -.1f, .4f, 0, 0, -.2f, PI2 / 4f, .8f, .05f, -.45f};
+    private static final float[] DRILL = {0, 12.2f, 0, 0, .12f, -.14f, 0, .28f, -.4f, 8.2f, 10.6f, -1.6f, -4.4f, 36, 1.2f, 1.6f, -.3f, -.4f, -1.6f, -.1f, .4f, 0, 0, -.2f, 1.15f, .8f, .05f, -.45f};
     /** Докрутил: раскинул руки и ноги, вращение погасло; дальше падает, как из прыжка. */
     private static final float[] SPREAD = {0, 12, 0, .15f, 0, 0, .12f, 0, 0, 14.5f, 20.5f, 1, -14.5f, 20.5f, 1, 4.6f, 2.4f, 1.5f, -4.6f, 3.4f, -2.5f, 0, 0, .1f, .5f, .4f, .8f, -.4f};
     /** Сколько секунд поджат перед толчком. Обороты винта, сальто и сверла: с какой секунды после толчка и сколько длятся. */
@@ -82,7 +82,7 @@ class NinjaLeap {
     private static final float[] STRIDE = {0, 12, 0, .7f, -.05f, 0, .76f, .04f, 0, 7.4f, 14.5f, -8, -7.4f, 14.5f, -8, 1.9f, 6, -12.5f, -2, 7, 10.5f, 0, 0, 0, 0, .6f, .5f, -.3f};
     private static final float[] REACH = {0, 11.6f, -1, .55f, 0, 0, .62f, 0, 0, 7.6f, 15, -7.5f, -7.6f, 15, -7.5f, 1.9f, 7, -8, -2, .8f, 9.5f, 0, 0, 0, 0, .6f, .5f, -.3f};
     /** Наклон в отскоке (радианы) — от скорости: лёгкий на SLOW пикселях в секунду, самый низкий только на пределе полёта, 2,2 блока за тик (Бог шиноби). */
-    private static final float SLOW = 70f, FASTEST = 704f, LEAN = .35f, LEAN_MAX = .95f;
+    private static final float SLOW = 70f, FASTEST = 704f, LEAN = .28f, LEAN_MAX = .68f;
     /** Отскок влево: клонится туда, куда летит, толчковая нога тянется следом. */
     private static final float[] ASIDE = {.5f, 11.6f, 0, .25f, 0, -.42f, .35f, .05f, -.6f, 11, 12.5f, -4.5f, -6, 20, -5.5f, 8, 6.5f, 1.5f, -9.5f, .8f, -1, 0, 0, 0, 0, .6f, .3f, -.6f};
     private static final float[] ASIDE_FAR = {0, 12, 0, .3f, 0, -.38f, .4f, .05f, -.5f, 12.5f, 14.5f, -4.5f, -9, 20.5f, -5, 8.5f, 5.5f, 1.5f, -9.5f, 4, -3.5f, 0, 0, 0, 0, .6f, .3f, -.6f};
@@ -355,7 +355,7 @@ class NinjaLeap {
                 then(OUT, t, RISE, STAND);
             }
             case DASH -> {
-                mix(PRESS, backward ? RETREAT : GLIDE, part(t, .02f, .07f));
+                mix(PRESS, backward ? RETREAT : GLIDE, part(t, .02f, .12f));
             }
             case PUSH -> {
                 shot(u);
@@ -378,6 +378,7 @@ class NinjaLeap {
             case PUSH + 3 -> {
                 shot(u);
                 then(WINGS, u, .1f, .2f);
+                if (lies()) goal[TIP] = lerp(goal[TIP], 1.32f, part(u, .1f, .2f)); // спиной вперёд лежит на спине
                 float w = part(u, .15f, .3f);
                 goal[PEL + 2] += .09f * w * (float) Math.sin(u * 8f);
                 goal[TORSO + 2] += .12f * w * (float) Math.sin(u * 8f - .5f);
@@ -435,15 +436,15 @@ class NinjaLeap {
         leftLeads = other;
     }
 
-    /** Клонит корпус до lean вместо нарисованного наклона; руки остаются позади корпуса. */
+    /** Клонит корпус до lean вместо нарисованного наклона; руки прямые назад на высоте плеч, как в беге. */
     private void bow(float lean) {
-        float d = lean - goal[TORSO], c = (float) Math.cos(d), sin = (float) Math.sin(d);
-        goal[PEL] += d;
+        goal[PEL] += lean - goal[TORSO];
         goal[TORSO] = lean;
+        float y = goal[HIP + 1] + 5f * ((float) Math.cos(goal[PEL]) + (float) Math.cos(lean)), z = goal[HIP + 2] + 5f * ((float) Math.sin(goal[PEL]) + (float) Math.sin(lean));
         for (int hand : new int[]{HL, HR}) {
-            float y = goal[hand + 1] - 12f, z = goal[hand + 2];
-            goal[hand + 1] = 12f + y * c - z * sin;
-            goal[hand + 2] = y * sin + z * c;
+            goal[hand] = hand == HL ? 7f : -7f;
+            goal[hand + 1] = y - 1f;
+            goal[hand + 2] = z - 10.2f;
         }
     }
 
