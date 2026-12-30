@@ -146,7 +146,7 @@ final class SealHands {
     /** Глаз: где он в пространстве SealPose и насколько клонится вниз; поле зрения руки в игре — 70 градусов. */
     private static final Matrix4f VIEW = eye(1.79f, 1f / 16f, 0f, -.3f);
     /** Рисунок печати дальше от глаз и ниже: не закрывает прицел. */
-    private static final Matrix4f VIEW_PICTURE = eye(1.79f, 1f / 16f, -.34f, -.5f);
+    private static final Matrix4f VIEW_PICTURE = eye(1.79f, 1f / 16f, -.39f, -.5f);
 
     private static Matrix4f view() {
         return ClientConfig.sealArms() == Look.PICTURE ? VIEW_PICTURE : VIEW;
