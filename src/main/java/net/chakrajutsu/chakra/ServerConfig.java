@@ -314,7 +314,7 @@ public final class ServerConfig {
     /** По порядку Jutsu: ранг, порог контроля, N. Контроль: Генин 0,1, Чунин 0,3, Джонин 0,55, Санин 0,85. */
     private static final double[][] JUTSU_DEFAULTS = {
             {3, 0.3, 32}, {2, 0.05, 24}, {1, 0, 20}, {2, 0.3, 24}, {3, 0.3, 32}, {4, 0.3, 40}, {3, 0.3, 32},
-            {1, 0, 20}, {4, 0.3, 40}, {4, 0.3, 40}, {4, 0.3, 40}, {5, 0.85, 60}, {5, 0.55, 60}};
+            {1, 0, 20}, {4, 0.3, 40}, {4, 0.3, 40}, {4, 0.3, 40}, {5, 0.85, 60}, {5, 0.55, 60}, {1, 0, 20}};
     static {
         BUILDER.push("jutsuRanks");
         for (net.chakrajutsu.jutsu.Jutsu j : net.chakrajutsu.jutsu.Jutsu.values()) {

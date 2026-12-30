@@ -631,5 +631,8 @@
   "hint.chakrajutsu.seal_lmb": "LMB: %s",
   "hint.chakrajutsu.seal_rmb": "RMB: %s",
   "config.chakrajutsu.seal_hint": "LMB and RMB hint",
-  "config.chakrajutsu.seal_hint.tooltip": "Under the seal wheel: what the pointed seal gives on LMB (single seal) and on RMB (stance point)."
+  "config.chakrajutsu.seal_hint.tooltip": "Under the seal wheel: what the pointed seal gives on LMB (single seal) and on RMB (stance point).",
+  "jutsu.chakrajutsu.transformation": "Henge: Transformation",
+  "item.chakrajutsu.scroll_transformation": "Scroll: Transformation",
+  "msg.chakrajutsu.transform_none": "Look at a creature you have already defeated"
 }

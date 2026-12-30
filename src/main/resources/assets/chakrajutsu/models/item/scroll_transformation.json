@@ -1,0 +1,13 @@
+{
+  "loader": "neoforge:separate_transforms", "gui_light": "front",
+  "base": { "parent": "minecraft:item/generated", "textures": { "layer0": "chakrajutsu:item/scroll" } },
+  "perspectives": {
+    "firstperson_righthand": { "parent": "chakrajutsu:item/scroll_hand" },
+    "firstperson_lefthand": { "parent": "chakrajutsu:item/scroll_hand" },
+    "thirdperson_righthand": { "parent": "chakrajutsu:item/scroll_hand" },
+    "thirdperson_lefthand": { "parent": "chakrajutsu:item/scroll_hand" },
+    "ground": { "parent": "chakrajutsu:item/scroll_hand" },
+    "fixed": { "parent": "chakrajutsu:item/scroll_hand" },
+    "head": { "parent": "chakrajutsu:item/scroll_hand" }
+  }
+}

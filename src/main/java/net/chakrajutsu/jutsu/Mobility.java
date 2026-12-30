@@ -1115,11 +1115,13 @@ public final class Mobility {
 
     /** Клавиша «рассеять клонов»: свои двойники, где бы в этом мире ни были, исчезают в дыму. Чакра в теле и печати остаются. */
     public static void dispelClones(ServerPlayer p) {
+        Transform.end(p);
         for (CloneEntity clone : CloneEntity.of(p)) clone.dispel(); // сам рассеял — остаток чакры возвращается (удар у теневого только списал бы ян)
     }
 
     /** Кнопка рассеивания: свои клоны исчезают, туман рассеивается, своя земляная стена рядом осыпается, печати распадаются. */
     public static void dispel(ServerPlayer p) {
+        Transform.end(p); // клавиша рассеивания снимает и Превращение
         ServerLevel level = p.serverLevel();
         UUID id = p.getUUID();
         dispelClones(p);

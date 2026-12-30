@@ -91,6 +91,7 @@ public final class PalmJutsu {
 
     /** Зажата ПКМ на Обезьяне с пустой рукой (Mobility.onHandPose). */
     public static void begin(ServerPlayer p) {
+        Transform.end(p);
         Held h = HELD.get(p.getUUID());
         if (h != null) { // шар уже в руке — ПКМ снова растит его (только Расенган: Чидори вливается печатями)
             if (h.jutsu == Jutsu.RASENGAN) h.charging = true;

@@ -472,8 +472,8 @@ public final class SealWheel {
         if (hovered >= 0 && ClientConfig.Switch.SEAL_HINT.on() && time - hoverStart > HINT_DELAY_MS) {
             String id = HandSeal.values()[hovered].name().toLowerCase(java.util.Locale.ROOT);
             long age = time - hoverStart - HINT_DELAY_MS;
-            // В пустом круге посередине, под строкой набранных печатей: под колесом при масштабе 3 места нет (там подсказки клавиш).
-            float by = cy + 20;
+            // У верхнего края экрана: под колесом при масштабе 3 место занято подсказками клавиш, в центре — кольцо Креста и набранные печати.
+            float by = 4;
             HudStyle.label(g, font, Component.translatable("hint.chakrajutsu.seal_lmb", Component.translatable("solo.chakrajutsu." + id)), cx, by, HudStyle.TEXT, 0.9f, age);
             HudStyle.label(g, font, Component.translatable("hint.chakrajutsu.seal_rmb", Component.translatable("guide.chakrajutsu." + id)), cx, by + HudStyle.LABEL_H + 2, HudStyle.TEXT_CHAKRA, 0.9f, age);
         }

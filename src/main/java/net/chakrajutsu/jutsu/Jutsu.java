@@ -67,7 +67,9 @@ public enum Jutsu {
      * ПКМ на Обезьяне остаётся только Расенгану.
      */
     RASENGAN("rasengan", List.of(), 40f, 200f, 5, 40, net.chakrajutsu.chakra.Rank.SANNIN, PalmJutsu::castRasengan),
-    CHIDORI("chidori", seq(HandSeal.OX, HandSeal.HARE, HandSeal.MONKEY, HandSeal.DRAGON, HandSeal.RAT, HandSeal.BIRD, HandSeal.OX, HandSeal.SNAKE, HandSeal.DOG, HandSeal.TIGER, HandSeal.MONKEY), 45f, 220f, 5, 40, net.chakrajutsu.chakra.Rank.JONIN, PalmJutsu::castChidori);
+    CHIDORI("chidori", seq(HandSeal.OX, HandSeal.HARE, HandSeal.MONKEY, HandSeal.DRAGON, HandSeal.RAT, HandSeal.BIRD, HandSeal.OX, HandSeal.SNAKE, HandSeal.DOG, HandSeal.TIGER, HandSeal.MONKEY), 45f, 220f, 5, 40, net.chakrajutsu.chakra.Rank.JONIN, PalmJutsu::castChidori),
+    /** 17. Хенге: Превращение (0.9.1.9). Собака → Кабан → Баран; облик существа, которое ты побеждал, на 60–180 с (Transform). 10–30; ранг E; N20. */
+    TRANSFORM("transformation", seq(HandSeal.DOG, HandSeal.BOAR, HandSeal.RAM), 10f, 30f, 1, 20, Transform::cast);
 
     /** Печати подмены — менять здесь (шаг — печать или EnumSet нескольких допустимых). */
     private static final class Seals {
@@ -206,6 +208,7 @@ public enum Jutsu {
 
     public void cast(ServerPlayer player, float infused) {
         SoloSeals.onTechnique(player);
+        if (this != TRANSFORM) Transform.end(player); // другая техника снимает облик
         if (this == SHADOW_CLONE) ShadowClones.infusedNow = infused;
         if (this == FIRE_FIREBALL) FireBreath.infusedNow = infused;
         Overfill.during(Overfill.ratioOf(this, infused), () -> effect.cast(player, power(infused)));

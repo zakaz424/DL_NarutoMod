@@ -299,5 +299,8 @@
   "hint.chakrajutsu.seal_lmb": "ЛКМ: %s",
   "hint.chakrajutsu.seal_rmb": "ПКМ: %s",
   "config.chakrajutsu.seal_hint": "Подсказка ЛКМ и ПКМ",
-  "config.chakrajutsu.seal_hint.tooltip": "Под колесом печатей: что даёт печать под курсором по ЛКМ (одиночная) и по ПКМ (точка в стойке)."
+  "config.chakrajutsu.seal_hint.tooltip": "Под колесом печатей: что даёт печать под курсором по ЛКМ (одиночная) и по ПКМ (точка в стойке).",
+  "jutsu.chakrajutsu.transformation": "Хенге: Превращение",
+  "item.chakrajutsu.scroll_transformation": "Свиток: Превращение",
+  "msg.chakrajutsu.transform_none": "Посмотри на существо, которое ты уже побеждал"
 }
