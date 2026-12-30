@@ -68,18 +68,22 @@ final class TechniquesScreen extends ModMenuScreen {
         Component mark = rank.text();
         g.drawString(font, mark, x + W - 32 - font.width(mark), y, JournalScreen.RANK_COLOR[rank.ordinal()], false);
         Component over = null;
-        int cx = x + ICON / 2, cy = y + 12 + ICON / 2;
+        // 0.9.1.9: длинная цепочка (Чидори, 11 печатей) сжимается, чтобы уместиться в лист.
+        int icons = 0;
+        for (var step : j.sequence()) icons += step.size();
+        int step = Math.min(STEP, (W - 30) / Math.max(1, icons)), icon = Math.min(ICON, step - 4);
+        int cx = x + icon / 2, cy = y + 12 + ICON / 2;
         for (int s = 0; s < j.sequence().size(); s++) {
-            if (s > 0) arrow(g, cx - STEP / 2 - 2, cy);
+            if (s > 0) arrow(g, cx - step / 2 - 2, cy);
             boolean second = false;
             for (HandSeal seal : j.sequence().get(s)) {
                 if (second) {
-                    g.fill(cx - STEP / 2, cy - 8, cx - STEP / 2 + 1, cy + 8, FADED);
+                    g.fill(cx - step / 2, cy - 8, cx - step / 2 + 1, cy + 8, FADED);
                 }
                 second = true;
-                SealIcons.draw(g, seal.ordinal(), cx, cy, ICON);
-                if (Math.abs(mouseX - cx) <= ICON / 2 && Math.abs(mouseY - cy) <= ICON / 2) over = seal.displayName();
-                cx += STEP;
+                SealIcons.draw(g, seal.ordinal(), cx, cy, icon);
+                if (Math.abs(mouseX - cx) <= icon / 2 && Math.abs(mouseY - cy) <= icon / 2) over = seal.displayName();
+                cx += step;
             }
         }
         return over;

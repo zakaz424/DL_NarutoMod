@@ -86,14 +86,14 @@ public final class PalmJutsu {
 
     /** Какая техника получилась бы с этой стихией. null — только заряд ладони. */
     public static Jutsu forNature(Nature n) {
-        return n == Nature.NONE ? Jutsu.RASENGAN : n == Nature.LIGHTNING ? Jutsu.CHIDORI : null;
+        return n == Nature.NONE ? Jutsu.RASENGAN : null; // Чидори с 0.9.1.9 — цепочкой из 11 печатей, не Обезьяной
     }
 
     /** Зажата ПКМ на Обезьяне с пустой рукой (Mobility.onHandPose). */
     public static void begin(ServerPlayer p) {
         Held h = HELD.get(p.getUUID());
-        if (h != null) { // шар уже в руке — ПКМ снова растит его
-            h.charging = true;
+        if (h != null) { // шар уже в руке — ПКМ снова растит его (только Расенган: Чидори вливается печатями)
+            if (h.jutsu == Jutsu.RASENGAN) h.charging = true;
             return;
         }
         Jutsu j = forNature(StanceServer.nature(p));
