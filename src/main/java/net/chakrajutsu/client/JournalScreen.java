@@ -68,7 +68,7 @@ public class JournalScreen extends Screen {
 
         List<Line> jutsu = new ArrayList<>();
         for (Jutsu j : Jutsu.values()) {
-            if (ClientState.isUnlocked(j)) jutsu.add(new Line(j.displayName(), Rank.forJutsu(ClientState.count(j), j.requiredUses())));
+            if (ClientState.isUnlocked(j)) jutsu.add(new Line(Component.literal(j.rankLetter() + "  ").append(j.displayName()), Rank.forJutsu(ClientState.count(j), j.requiredUses())));
         }
         pages.add(jutsu);
         page = Math.min(page, pages.size() - 1);

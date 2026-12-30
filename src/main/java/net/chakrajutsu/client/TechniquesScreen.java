@@ -64,7 +64,7 @@ final class TechniquesScreen extends ModMenuScreen {
     /** Название, метка и печати слева направо; вместо одной печати можно другую — обе через черту. Возвращает название печати под курсором. */
     private Component row(GuiGraphics g, Jutsu j, int x, int y, int mouseX, int mouseY) {
         Rank rank = Rank.forJutsu(ClientState.count(j), j.requiredUses());
-        g.drawString(font, j.displayName(), x, y, INK, false);
+        g.drawString(font, Component.literal(j.rankLetter() + "  ").append(j.displayName()), x, y, INK, false); // 0.9.1.9: буква ранга
         Component mark = rank.text();
         g.drawString(font, mark, x + W - 32 - font.width(mark), y, JournalScreen.RANK_COLOR[rank.ordinal()], false);
         Component over = null;

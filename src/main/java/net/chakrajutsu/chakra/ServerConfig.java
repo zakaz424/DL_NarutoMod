@@ -104,8 +104,6 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.drill_clean_after").defineInRange("drillCleanAfter", 10.0, 0.0, 600.0);
     private static final ModConfigSpec.DoubleValue VOLUME_GROWTH = BUILDER.comment("Yin volume growth speed from practice: 1 = keeps pace with control up to Sannin, 0 = only the exhaustion cycle and training bonus.")
             .translation("config.chakrajutsu.volume_growth").defineInRange("volumeGrowth", 1.0, 0.0, 10.0);
-    private static final ModConfigSpec.DoubleValue VOLUME_GOD_SLOW = BUILDER.comment("Sannin to God of shinobi: the volume growth step falls smoothly to this share within 0.1 of the scale past Sannin (1 = no slowdown).")
-            .translation("config.chakrajutsu.volume_god_slow").defineInRange("volumeGodSlow", 0.009, 0.0001, 1.0);
     private static final ModConfigSpec.DoubleValue SLEEP_REGEN = BUILDER.comment("Sleeping: yin and yang each recover this share of their maximum per tick (never slower than before 0.9.1.8). A night slept through fills both.")
             .translation("config.chakrajutsu.sleep_regen").defineInRange("sleepRegen", 0.0025, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue FOOD_YANG = BUILDER.comment("Eating: yang recovered per point of the food's nutrition, as a share of the yang maximum (steak 8 x 0.025 = 20%).")
@@ -300,6 +298,33 @@ public final class ServerConfig {
             SOLO_SECONDS[i] = BUILDER.comment("Single seal " + n + ": how long the effect lasts, seconds.").defineInRange(n + "Seconds", SOLO_DEFAULTS[i][2], 0.0, 600.0);
         }
     }
+    // Ранги техник (0.9.1.9): ранг E1…S6 (осечка 10% × ранг), порог контроля (ниже — техника не получается), сколько удачных раз до освоения.
+    private static final ModConfigSpec.IntValue[] JUTSU_RANK = new ModConfigSpec.IntValue[net.chakrajutsu.jutsu.Jutsu.values().length], JUTSU_USES = new ModConfigSpec.IntValue[JUTSU_RANK.length];
+    private static final ModConfigSpec.DoubleValue[] JUTSU_CONTROL = new ModConfigSpec.DoubleValue[JUTSU_RANK.length];
+    /** По порядку Jutsu: ранг, порог контроля, N. Контроль: Генин 0,1, Чунин 0,3, Джонин 0,55, Санин 0,85. */
+    private static final double[][] JUTSU_DEFAULTS = {
+            {3, 0.3, 32}, {2, 0.05, 24}, {1, 0, 20}, {2, 0.3, 24}, {3, 0.3, 32}, {4, 0.3, 40}, {3, 0.3, 32},
+            {1, 0, 20}, {4, 0.3, 40}, {4, 0.3, 40}, {4, 0.3, 40}, {5, 0.85, 60}, {5, 0.55, 60}};
+    static {
+        BUILDER.push("jutsuRanks");
+        for (net.chakrajutsu.jutsu.Jutsu j : net.chakrajutsu.jutsu.Jutsu.values()) {
+            int i = j.ordinal();
+            double[] d = i < JUTSU_DEFAULTS.length ? JUTSU_DEFAULTS[i] : new double[] {3, 0.3, 32};
+            String n = j.key();
+            JUTSU_RANK[i] = BUILDER.comment("Technique " + n + ": rank 1-6 (E, D, C, B, A, S); misfire on the first try = 10% x rank.").defineInRange(n + "Rank", (int) d[0], 1, 6);
+            JUTSU_CONTROL[i] = BUILDER.comment("Technique " + n + ": control it needs (Genin 0.1, Chunin 0.3, Jonin 0.55, Sannin 0.85); below it the technique does not come out. The concentration seal does not count.").defineInRange(n + "Control", d[1], 0.0, 1.0);
+            JUTSU_USES[i] = BUILDER.comment("Technique " + n + ": successful uses to master it (N).").defineInRange(n + "Uses", (int) d[2], 1, 10000);
+        }
+        BUILDER.pop();
+    }
+    private static final ModConfigSpec.DoubleValue RASENGAN_HELPED_CONTROL = BUILDER.comment("Rasengan held with a shadow clone: control it needs instead (Jonin 0.55).").defineInRange("rasenganHelpedControl", 0.55, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue CONTROL_PER_SEAL = BUILDER.comment("A successful technique grows control by this x rank x seals folded (skipped seals do not count).").defineInRange("controlPerSeal", 0.0004, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue VOLUME_PER_SPENT = BUILDER.comment("Chakra volume grows from all chakra spent (yin + yang): practice step = this x spent / yin volume. Chakra given back is taken off.").defineInRange("volumePerSpent", 0.02, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue SPEND_WINDOW = BUILDER.comment("Volume from spending: at most one full yin volume of spending counts per this many seconds.").defineInRange("spendWindowSeconds", 300.0, 1.0, 36000.0);
+    private static final ModConfigSpec.DoubleValue INTELLECT_MASTERY = BUILDER.comment("Intellect genome: techniques are mastered this many times faster (1.5 = a fireball in 22 uses instead of 32).").defineInRange("intellectMastery", 1.5, 0.1, 10.0);
+    private static final ModConfigSpec.DoubleValue NO_SCROLL_MASTERY = BUILDER.comment("Without the scroll unrolled, until a quarter of N, each success counts this much.").defineInRange("noScrollMastery", 0.5, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue SCROLL_ROLL_SHARE = BUILDER.comment("The scroll rolls itself up at this share of N; unrolled again later, a success grows nothing.").defineInRange("scrollRollShare", 0.25, 0.0, 1.0);
+    private static final ModConfigSpec.IntValue SCROLL_HINT_USES = BUILDER.comment("Scroll: for this many first successes the wheel leads seal by seal; then the seals blink in order when the wheel opens; then only how many of each.").defineInRange("scrollHintUses", 3, 0, 1000);
     private static final ModConfigSpec.DoubleValue SOLO_GOD_COOLDOWN = BUILDER.comment("Single seals: share of the cooldown left at the Shinobi God level of the seal (lerps from 1 at the start).").defineInRange("godCooldown", 0.5, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue SOLO_TIGER_DISTANCE = BUILDER.comment("Single seal tiger: dash length, blocks.").defineInRange("tigerDistance", 6.0, 0.0, 32.0);
     private static final ModConfigSpec.IntValue SOLO_TIGER_TICKS = BUILDER.comment("Single seal tiger: the dash takes this many ticks (fewer = faster over the same length).").defineInRange("tigerDashTicks", 4, 1, 40);
@@ -460,7 +485,17 @@ public final class ServerConfig {
     public static float drillIdle() { return num(DRILL_IDLE); }
     public static float drillCleanAfter() { return num(DRILL_CLEAN_AFTER); }
     public static float volumeGrowth() { return num(VOLUME_GROWTH); }
-    public static float volumeGodSlow() { return num(VOLUME_GOD_SLOW); }
+    public static int jutsuRank(net.chakrajutsu.jutsu.Jutsu j) { return whole(JUTSU_RANK[j.ordinal()]); }
+    public static float jutsuControl(net.chakrajutsu.jutsu.Jutsu j) { return num(JUTSU_CONTROL[j.ordinal()]); }
+    public static int jutsuUses(net.chakrajutsu.jutsu.Jutsu j) { return whole(JUTSU_USES[j.ordinal()]); }
+    public static float rasenganHelpedControl() { return num(RASENGAN_HELPED_CONTROL); }
+    public static float controlPerSeal() { return num(CONTROL_PER_SEAL); }
+    public static float volumePerSpent() { return num(VOLUME_PER_SPENT); }
+    public static float spendWindowSeconds() { return num(SPEND_WINDOW); }
+    public static float intellectMastery() { return num(INTELLECT_MASTERY); }
+    public static float noScrollMastery() { return num(NO_SCROLL_MASTERY); }
+    public static float scrollRollShare() { return num(SCROLL_ROLL_SHARE); }
+    public static int scrollHintUses() { return whole(SCROLL_HINT_USES); }
     public static float natureSwim() { return num(NATURE_SWIM); }
     public static float natureJump() { return num(NATURE_JUMP); }
     public static float natureSpeed() { return num(NATURE_SPEED); }
@@ -492,6 +527,10 @@ public final class ServerConfig {
         float[] out = new float[5];
         for (int i = 0; i < 5; i++) out[i] = (float) (double) l.get(i);
         return out;
+    }
+
+    private static int whole(ModConfigSpec.IntValue v) {
+        return SPEC.isLoaded() ? v.get() : v.getDefault();
     }
 
     private static float num(ModConfigSpec.DoubleValue v) {

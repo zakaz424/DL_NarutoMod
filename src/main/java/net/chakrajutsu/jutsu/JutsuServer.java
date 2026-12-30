@@ -85,12 +85,6 @@ public final class JutsuServer {
     public static final float BODY_REGEN_FULL = 0.05f, BODY_REGEN_FED = 0.015f;
     /** Сколько тиков сложенные печати «держатся» без вливания чакры. */
     public static final int PREPARED_TIMEOUT = 200;
-    /** На сколько растёт объём синей чакры за удачное применение тренируемой техники. */
-    public static final float TRAINING_GROWTH = 0.5f;
-    /** Прирост контроля за удачную технику (× сложность). */
-    public static final float CONTROL_PER_SUCCESS = 0.002f; // 0.9.1.8: было 0.004 — контроль обгонял объём (хозяин 27.12)
-    /** Прирост объёма за удачную технику (× сложность × замедление у предела). */
-    public static final float VOLUME_PER_SUCCESS = 0.3f;
 
     public static void onScrollUse(ServerPlayer player, Jutsu jutsu) {
         JutsuSkill skill = player.getData(ModAttachments.SKILL);
@@ -186,6 +180,11 @@ public final class JutsuServer {
             CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 8, 0.25, 0.1, 0.25, 0.01);
             return;
         }
+        if (!controlEnough(player, jutsu, jutsu.controlNeed())) {
+            // 0.9.1.9: порог контроля жёсткий — ниже техника не получается; печати сложились, но чакра не тратится.
+            CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 8, 0.25, 0.1, 0.25, 0.01);
+            return;
+        }
         st.prepared = jutsu;
         st.preparedSeals = List.copyOf(seals);
         st.preparedAt = level.getGameTime();
@@ -262,6 +261,16 @@ public final class JutsuServer {
         st.lotus = lotus;
     }
 
+    /**
+     * Порог контроля техники (0.9.1.9): контроль сейчас (с усталостью и Драконом, без печати концентрации) не ниже need. Ниже — короткая
+     * подсказка «нужен Чунин» и false.
+     */
+    public static boolean controlEnough(ServerPlayer player, Jutsu jutsu, float need) {
+        if (player.getData(ModAttachments.CHAKRA).controlNow() + 1e-6f >= need) return true;
+        player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control", Jutsu.rankFor(need).text()), true);
+        return false;
+    }
+
     private static void release(ServerPlayer player, CastState st) {
         Jutsu jutsu = st.prepared;
         List<HandSeal> seals = st.preparedSeals;
@@ -273,7 +282,7 @@ public final class JutsuServer {
             ChakraData chakra = player.getData(ModAttachments.CHAKRA);
             if (net.chakrajutsu.chakra.ServerConfig.elementMustMatch() && !jutsu.natureFits(StanceServer.nature(player))) {
                 // Стихия не та (или обычная чакра): форма не складывается — пшик, половина влитой чакры рассеивается.
-                chakra.regenSpirit(infused * jutsu.costFactor(player) * 0.5f);
+                chakra.refund(infused * jutsu.costFactor(player) * 0.5f);
                 player.displayClientMessage(Component.translatable("msg.chakrajutsu.wrong_nature", jutsu.nature().displayName()), true);
                 CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 14, 0.3, 0.2, 0.3, 0.03);
                 player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.9f);
@@ -281,7 +290,7 @@ public final class JutsuServer {
             }
             if (player.getRandom().nextFloat() < skill.misfireChance(jutsu)) {
                 // Осечка: половина влитой чакры рассеивается, остальное возвращается.
-                chakra.regenSpirit(infused * jutsu.costFactor(player) * 0.5f);
+                chakra.refund(infused * jutsu.costFactor(player) * 0.5f);
                 player.displayClientMessage(Component.translatable("msg.chakrajutsu.misfire"), true);
                 CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 14, 0.3, 0.2, 0.3, 0.03);
                 player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.6f, 0.9f);
@@ -330,6 +339,11 @@ public final class JutsuServer {
         succeed(player, st, jutsu, List.of());
     }
 
+    /** Техника удалась со сложенными печатями seals (для проверок и техник, что складывают их не через onSeals). */
+    public static void succeededWith(ServerPlayer player, Jutsu jutsu, List<HandSeal> seals) {
+        succeed(player, player.getData(ModAttachments.CAST), jutsu, seals);
+    }
+
     /** Техника без печатей удалась (Расенган, Чидори): то же, что после печатей. */
     public static void succeeded(ServerPlayer player, Jutsu jutsu) {
         succeed(player, player.getData(ModAttachments.CAST), jutsu, List.of());
@@ -340,15 +354,32 @@ public final class JutsuServer {
         Dojutsu.flash(player);
         JutsuSkill skill = player.getData(ModAttachments.SKILL);
         ChakraData chakra = player.getData(ModAttachments.CHAKRA);
-        // Пока техника тренируется, внутренний объём чакры растёт быстрее.
-        if (skill.training() == jutsu && skill.count(jutsu) < jutsu.requiredUses()) chakra.growSpiritMax(TRAINING_GROWTH);
-        // Удачные техники развивают контроль; сложные — сильнее.
-        chakra.trainControl(CONTROL_PER_SUCCESS * jutsu.difficulty);
-        // Каждая удачная техника (и уже выученная) растит объём тем же шагом, что контроль (0.9.1.8).
-        chakra.practiceVolume(CONTROL_PER_SUCCESS * jutsu.difficulty);
+        // 0.9.1.9: контроль — от сложенных печатей (пропущенные не считаются) и ранга; объём растёт от потраченной чакры (ChakraData.tickSpend).
+        chakra.trainControl(net.chakrajutsu.chakra.ServerConfig.controlPerSeal() * jutsu.rank() * seals.size());
         if (jutsu == Jutsu.BODY_FLICKER) chakra.trainSpeed(seals.isEmpty() ? Mobility.SPEED_QUICK_FLICKER : Mobility.SPEED_FLICKER);
-        skill.recordSuccess(jutsu, seals);
+        skill.recordSuccess(jutsu, seals, masteryGain(player, skill, jutsu));
+        rollScroll(player, skill, jutsu);
         st.skillDirty = true;
+    }
+
+    /**
+     * Сколько владения даёт удачная техника (0.9.1.9): до scrollRollShare × N со свитком — 1, без — noScrollMastery; дальше без свитка — 1,
+     * а развёрнутый снова свиток не растит ничего. Геном «Интеллект» — × intellectMastery.
+     */
+    static float masteryGain(ServerPlayer player, JutsuSkill skill, Jutsu jutsu) {
+        boolean scroll = skill.training() == jutsu;
+        boolean early = skill.progress(jutsu) < net.chakrajutsu.chakra.ServerConfig.scrollRollShare() * jutsu.requiredUses();
+        float gain = early ? scroll ? 1f : net.chakrajutsu.chakra.ServerConfig.noScrollMastery() : scroll ? 0f : 1f;
+        if (player.getData(ModAttachments.GENOME).active(net.chakrajutsu.chakra.Genome.Kind.INTELLECT)) gain *= net.chakrajutsu.chakra.ServerConfig.intellectMastery();
+        return gain;
+    }
+
+    /** Дошёл до scrollRollShare × N со свитком — свиток сам сворачивается. */
+    static void rollScroll(ServerPlayer player, JutsuSkill skill, Jutsu jutsu) {
+        if (skill.training() != jutsu || skill.progress(jutsu) < net.chakrajutsu.chakra.ServerConfig.scrollRollShare() * jutsu.requiredUses()) return;
+        skill.setTraining(null);
+        player.displayClientMessage(Component.translatable("msg.chakrajutsu.scroll_rolled", jutsu.displayName()), true);
+        player.playNotifySound(SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0f, 1.2f);
     }
 
     @SubscribeEvent
@@ -397,11 +428,8 @@ public final class JutsuServer {
             }
         }
         if (!player.isAlive()) return;
-        if (chakra.tryCycleGrowth(now)) {
-            // Объём вырос после истощения: тихий глубокий вдох, без чисел.
-            player.playNotifySound(SoundEvents.BREEZE_INHALE, SoundSource.PLAYERS, 0.5f, 0.6f);
-            CloneEcho.gather(player, CORE, 6, 1.6, 9, 1.6);
-        }
+        // 0.9.1.9: объём растёт от потраченной чакры (цикл «истощение → восстановление» больше не растит объём).
+        if (now % 20 == 0) chakra.tickSpend(now);
 
         Mobility.tick(player, chakra, st, moving);
         ControlDrill.tick(player, chakra); // 0.9.1.9: упражнения на контроль (пока без управления)
@@ -432,9 +460,8 @@ public final class JutsuServer {
         if (st.prepared == Jutsu.SHADOW_CLONE) ShadowClones.onInfuse(player, wasInfused, st.infused);
         boolean forming = !st.formed && st.infused >= st.prepared.minChakra * 0.5f;
         if (forming) st.formed = true;
-        if (forming && player.getRandom().nextFloat()
-                < Access.slip(net.chakrajutsu.chakra.Limbs.effectiveControl(chakra.controlNow(), st.concentration), st.prepared.minControl)) {
-            // Контроля для этой техники мало, и в этот раз чакра не удержала форму: техника срывается, влитое теряется.
+        if (forming && !controlEnough(player, st.prepared, st.prepared.controlNeed())) {
+            // Контроль упал ниже порога (усталость), пока шло вливание: чакра не удерживает форму, техника срывается, влитое теряется.
             boolean training = player.getData(ModAttachments.SKILL).training() == st.prepared;
             st.reset();
             player.displayClientMessage(Component.translatable(training ? "msg.chakrajutsu.unstable_training" : "msg.chakrajutsu.unstable"), true);
@@ -472,7 +499,7 @@ public final class JutsuServer {
             player.displayClientMessage(Component.translatable("msg.chakrajutsu.overflow"), true);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.0f, 1.0f);
         }
-        float taken = chakra.drainBody(amount);
+        float taken = chakra.spendBody(amount);
         float damage = taken * player.getMaxHealth() / Math.max(1f, chakra.bodyMax());
         float health = player.getHealth() - damage;
         if (chakra.body() <= 0f || health <= 0f) {
@@ -716,7 +743,7 @@ public final class JutsuServer {
         float[] from = c.recountFrom();
         if (from == null) return;
         double t = 0;
-        for (Jutsu j : Jutsu.values()) t += skill.count(j) * 0.004 * j.difficulty;
+        for (Jutsu j : Jutsu.values()) t += skill.count(j) * 0.004 * j.difficulty; // 0.9.1.8: прежняя сложность из таблицы, не ранг
         t *= p.getData(ModAttachments.GENOME).rate(net.chakrajutsu.chakra.Genome.CONTROL_CH);
         c.recountControl(t);
         org.slf4j.LoggerFactory.getLogger("chakrajutsu").info(String.format(java.util.Locale.ROOT,

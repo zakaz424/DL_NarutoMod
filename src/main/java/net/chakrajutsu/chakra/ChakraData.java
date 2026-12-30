@@ -380,7 +380,7 @@ public class ChakraData {
     /**
      * Объём инь растёт тем же шагом, что контроль (0.9.1.8, хозяин 27.12: «объём качается намного медленнее, чем контроль»):
      * место на шкале объёма переводится в такой же контроль, к нему прибавляется amount так же, как в trainControl, и обратно.
-     * Поэтому до Санина объём идёт вровень с контролем; от Санина к Богу шаг плавно падает до volumeGodSlow. Не уменьшается никогда.
+     * 0.9.1.9: шаг приходит от потраченной чакры (spend, tickSpend), замедления у Бога больше нет. Не уменьшается никогда.
      */
     public void practiceVolume(float amount) {
         double a = amount * genome.rate(Genome.VOLUME_CH) * ServerConfig.volumeGrowth();
@@ -397,9 +397,8 @@ public class ChakraData {
         if (!(a > 0.0) || v >= cap) return v;
         float[] marks = Rank.volumeMarks();
         double s = Rank.placeOf(v, DEFAULT_MAX, marks);
-        double slow = s <= 4.0 ? 1.0 : Math.pow(Math.max(1e-6, ServerConfig.volumeGodSlow()), Math.min(1.0, (s - 4.0) / 0.1));
         double c = Rank.controlAtPlace(s);
-        c = Math.min(1.0, c + a * slow * (1.0 - c * 0.5));
+        c = Math.min(1.0, c + a * (1.0 - c * 0.5));
         return Math.min(cap, Math.max(v, Rank.atPlace(Rank.controlPlace(c), DEFAULT_MAX, marks)));
     }
 
@@ -439,7 +438,7 @@ public class ChakraData {
         if (yang > 0f) k = Math.min(k, yangFree / (amount * yang));
         float got = amount * Math.max(0f, k);
         drainSpirit(got * yin);
-        drainBody(got * yang);
+        pendingSpent += drainBody(got * yang);
         // Трату остановил ян (инь ещё есть): это тоже истощение — чакру больше не собрать (0.9.1.8, иначе при равных инь и ян цикл не срабатывал).
         if (got < amount * 0.999f && byYin > k + 1e-6f && yang > 0f) {
             exhausted = true;
@@ -451,6 +450,7 @@ public class ChakraData {
     public float drainSpirit(float amount) {
         float taken = Math.max(0f, Math.min(amount, spirit));
         spirit -= taken;
+        pendingSpent += taken;
         if (taken > 0 && spirit < spiritMax * EXHAUST_BELOW) exhausted = true;
         return taken;
     }
@@ -475,6 +475,43 @@ public class ChakraData {
         growSpiritMax(spiritMax * CYCLE_GROWTH * growthFactor());
         return true;
     }
+
+    // ---- 0.9.1.9: объём растёт от всей потраченной чакры (инь + ян), автор и балансер 27.12.
+    /** Потрачено с прошлого шага (минус возвраты), сколько уже засчитано в этом окне и когда окно началось. */
+    private transient float pendingSpent, windowCounted;
+    private transient long windowStart = Long.MIN_VALUE;
+
+    /** Ян потрачен на технику (не урон и не усталость): тоже растит объём. */
+    public float spendBody(float amount) {
+        float taken = drainBody(amount);
+        pendingSpent += taken;
+        return taken;
+    }
+
+    /** Возврат чакры (осечка, не та стихия): вычитается из потраченного. */
+    public float refund(float amount) {
+        float got = regenSpirit(amount);
+        pendingSpent -= got;
+        return got;
+    }
+
+    /** Раз в секунду: потраченное за неё переводится в рост объёма (volumePerSpent × потрачено / spiritMax), не больше одного spiritMax за окно. */
+    public void tickSpend(long now) {
+        long window = Math.max(20L, Math.round(ServerConfig.spendWindowSeconds() * 20.0));
+        if (windowStart == Long.MIN_VALUE || now - windowStart >= window || now < windowStart) {
+            windowStart = now;
+            windowCounted = 0f;
+        }
+        if (pendingSpent <= 0f) return; // возврат больше траты — не в долг, просто ничего
+        float counted = Math.min(pendingSpent, Math.max(0f, spiritMax - windowCounted));
+        pendingSpent = 0f;
+        if (counted <= 0f) return;
+        windowCounted += counted;
+        practiceVolume(ServerConfig.volumePerSpent() * counted / Math.max(1f, spiritMax));
+    }
+
+    /** Для проверок: сколько потрачено и ещё не переведено в объём. */
+    public float pendingSpent() { return pendingSpent; }
 
     /** Команды не должны засчитывать истощение. */
     public void clearExhausted() {

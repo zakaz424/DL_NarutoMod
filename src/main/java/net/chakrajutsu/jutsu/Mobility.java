@@ -1102,7 +1102,7 @@ public final class Mobility {
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
         chakra.trainControl(DISPEL_CONTROL * (amount / 20f));
         float cost = amount * DISPEL_BODY_COST;
-        float deficit = cost - chakra.drainBody(cost);
+        float deficit = cost - chakra.spendBody(cost);
         if (deficit > 0f) {
             float health = p.getHealth() - deficit * p.getMaxHealth() / Math.max(1f, chakra.bodyMax());
             if (health <= 0f) {

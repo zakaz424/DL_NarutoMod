@@ -582,5 +582,9 @@
   "config.chakrajutsu.drill_fail_seconds": "Упражнения на контроль: секунд ошибки до срыва",
   "config.chakrajutsu.drill_idle": "Упражнения на контроль: секунд без движения потока",
   "config.chakrajutsu.drill_clean_after": "Упражнения на контроль: секунд без ошибки до прибавки",
-  "item.chakrajutsu.chakra_paper.hint_genome": "Держи ПКМ и влей чакру: лист покажет твою стихию (геном позволяет попробовать сразу). Shift + ПКМ — выбрать стихию для тренировки"
+  "item.chakrajutsu.chakra_paper.hint_genome": "Держи ПКМ и влей чакру: лист покажет твою стихию (геном позволяет попробовать сразу). Shift + ПКМ — выбрать стихию для тренировки",
+  "msg.chakrajutsu.need_control": "Контроля мало: нужен %s",
+  "msg.chakrajutsu.scroll_rolled": "Свиток «%s» сворачивается: дальше сам",
+  "tooltip.chakrajutsu.scroll.rank": "Ранг %s",
+  "tooltip.chakrajutsu.scroll.need": "Нужен контроль: %s"
 }
