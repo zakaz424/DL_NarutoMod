@@ -267,7 +267,9 @@ public final class JutsuServer {
      */
     public static boolean controlEnough(ServerPlayer player, Jutsu jutsu, float need) {
         if (player.getData(ModAttachments.CHAKRA).controlNow() + 1e-6f >= need) return true;
-        player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control", Jutsu.rankFor(need).text()), true);
+        // Порог ниже Генина (мерцание, 0,05) — середина Академии, не ранг: без ложного «нужен Генин».
+        if (need < Rank.controlMark(Rank.GENIN)) player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control_train", jutsu.displayName()), true);
+        else player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control", Jutsu.rankFor(need).text()), true);
         return false;
     }
 
@@ -320,6 +322,8 @@ public final class JutsuServer {
                 || player.isSpectator() || player.isPassenger() || !player.isAlive() || up && player.getAbilities().mayfly) return;
         if (!skill.isUnlocked(jutsu)) return;
         float mastery = Rank.jutsuScale(skill.count(jutsu), jutsu.requiredUses()), reach = Access.flickerReach(mastery);
+        // 0.9.1.9: порог мерцания одно правило и для двойного нажатия; ниже — как без мерцания (обычные рывки движения идут своим путём) и подсказка.
+        if (!controlEnough(player, jutsu, jutsu.controlNeed())) return;
         float control = player.getData(ModAttachments.CHAKRA).control(), price = jutsu.legPrice(control);
         if (reach <= 0f || !Limbs.flickerReady(st.legs, control)) {
             Mobility.quickCharge(player, st, mastery);
@@ -355,7 +359,9 @@ public final class JutsuServer {
         JutsuSkill skill = player.getData(ModAttachments.SKILL);
         ChakraData chakra = player.getData(ModAttachments.CHAKRA);
         // 0.9.1.9: контроль — от сложенных печатей (пропущенные не считаются) и ранга; объём растёт от потраченной чакры (ChakraData.tickSpend).
-        chakra.trainControl(net.chakrajutsu.chakra.ServerConfig.controlPerSeal() * jutsu.rank() * seals.size());
+        // Без цепочки (теневой клон — Крест, Расенган) засчитывается jutsuSealsCounted; мерцание без печатей — 0.
+        int folded = seals.isEmpty() ? net.chakrajutsu.chakra.ServerConfig.jutsuSealsCounted(jutsu) : seals.size();
+        chakra.trainControl(net.chakrajutsu.chakra.ServerConfig.controlPerSeal() * jutsu.rank() * folded);
         if (jutsu == Jutsu.BODY_FLICKER) chakra.trainSpeed(seals.isEmpty() ? Mobility.SPEED_QUICK_FLICKER : Mobility.SPEED_FLICKER);
         skill.recordSuccess(jutsu, seals, masteryGain(player, skill, jutsu));
         rollScroll(player, skill, jutsu);

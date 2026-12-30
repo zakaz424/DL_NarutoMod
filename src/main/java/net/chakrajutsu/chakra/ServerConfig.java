@@ -301,6 +301,8 @@ public final class ServerConfig {
     // Ранги техник (0.9.1.9): ранг E1…S6 (осечка 10% × ранг), порог контроля (ниже — техника не получается), сколько удачных раз до освоения.
     private static final ModConfigSpec.IntValue[] JUTSU_RANK = new ModConfigSpec.IntValue[net.chakrajutsu.jutsu.Jutsu.values().length], JUTSU_USES = new ModConfigSpec.IntValue[JUTSU_RANK.length];
     private static final ModConfigSpec.DoubleValue[] JUTSU_CONTROL = new ModConfigSpec.DoubleValue[JUTSU_RANK.length];
+    /** Техника без цепочки печатей: сколько печатей засчитать в рост контроля (теневой клон — Крест, 1; Расенган — 3). */
+    private static final ModConfigSpec.IntValue[] JUTSU_SEALS_COUNTED = new ModConfigSpec.IntValue[JUTSU_RANK.length];
     /** По порядку Jutsu: ранг, порог контроля, N. Контроль: Генин 0,1, Чунин 0,3, Джонин 0,55, Санин 0,85. */
     private static final double[][] JUTSU_DEFAULTS = {
             {3, 0.3, 32}, {2, 0.05, 24}, {1, 0, 20}, {2, 0.3, 24}, {3, 0.3, 32}, {4, 0.3, 40}, {3, 0.3, 32},
@@ -314,6 +316,8 @@ public final class ServerConfig {
             JUTSU_RANK[i] = BUILDER.comment("Technique " + n + ": rank 1-6 (E, D, C, B, A, S); misfire on the first try = 10% x rank.").defineInRange(n + "Rank", (int) d[0], 1, 6);
             JUTSU_CONTROL[i] = BUILDER.comment("Technique " + n + ": control it needs (Genin 0.1, Chunin 0.3, Jonin 0.55, Sannin 0.85); below it the technique does not come out. The concentration seal does not count.").defineInRange(n + "Control", d[1], 0.0, 1.0);
             JUTSU_USES[i] = BUILDER.comment("Technique " + n + ": successful uses to master it (N).").defineInRange(n + "Uses", (int) d[2], 1, 10000);
+            int counted = j == net.chakrajutsu.jutsu.Jutsu.SHADOW_CLONE ? 1 : j == net.chakrajutsu.jutsu.Jutsu.RASENGAN ? 3 : 0;
+            JUTSU_SEALS_COUNTED[i] = BUILDER.comment("Technique " + n + ": when cast without folded seals, this many seals count for control growth (0 = none).").defineInRange(n + "SealsCounted", counted, 0, 64);
         }
         BUILDER.pop();
     }
@@ -488,6 +492,7 @@ public final class ServerConfig {
     public static int jutsuRank(net.chakrajutsu.jutsu.Jutsu j) { return whole(JUTSU_RANK[j.ordinal()]); }
     public static float jutsuControl(net.chakrajutsu.jutsu.Jutsu j) { return num(JUTSU_CONTROL[j.ordinal()]); }
     public static int jutsuUses(net.chakrajutsu.jutsu.Jutsu j) { return whole(JUTSU_USES[j.ordinal()]); }
+    public static int jutsuSealsCounted(net.chakrajutsu.jutsu.Jutsu j) { return whole(JUTSU_SEALS_COUNTED[j.ordinal()]); }
     public static float rasenganHelpedControl() { return num(RASENGAN_HELPED_CONTROL); }
     public static float controlPerSeal() { return num(CONTROL_PER_SEAL); }
     public static float volumePerSpent() { return num(VOLUME_PER_SPENT); }
