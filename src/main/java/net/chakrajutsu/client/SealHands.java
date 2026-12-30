@@ -145,6 +145,13 @@ final class SealHands {
 
     /** Глаз: где он в пространстве SealPose и насколько клонится вниз; поле зрения руки в игре — 70 градусов. */
     private static final Matrix4f VIEW = eye(1.79f, 1f / 16f, 0f, 0f);
+    /** Рисунок печати дальше от глаз и ниже: не закрывает прицел. */
+    private static final Matrix4f VIEW_PICTURE = eye(1.79f, 1f / 16f, -.34f, -.5f);
+
+    private static Matrix4f view() {
+        return ClientConfig.sealArms() == Look.PICTURE ? VIEW_PICTURE : VIEW;
+    }
+
     /** Картинка в колесе: те же руки, середина кистей в середине картинки. */
     private static final float ICON = .05f;
 
@@ -170,11 +177,11 @@ final class SealHands {
 
     /** only — одна рука (1 — правая, −1 — левая), 0 — обе. */
     static void renderEyes(PoseStack ps, MultiBufferSource buffers, int light, int overlay, PlayerSkin look, boolean sleeves, int only) {
-        draw(ps.last(), VIEW, buffers, light, overlay, look, sleeves, EYES.pose, seen, null, only);
+        draw(ps.last(), view(), buffers, light, overlay, look, sleeves, EYES.pose, seen, null, only);
     }
 
     static void toGloveEyes(PoseStack ps, int side, boolean slim) {
-        ps.last().pose().mul(VIEW).mul(SealPose.glove(seen[side > 0 ? SealPose.RIGHT : SealPose.LEFT], side > 0, slim)).scale(16f);
+        ps.last().pose().mul(view()).mul(SealPose.glove(seen[side > 0 ? SealPose.RIGHT : SealPose.LEFT], side > 0, slim)).scale(16f);
     }
 
     /** Печать картинкой в колесе: середина рук на высоте middle. */
@@ -198,7 +205,10 @@ final class SealHands {
             for (int i = 0; i < 2; i++) {
                 if (only != 0 && (i == SealPose.RIGHT) != only > 0) continue;
                 Vector3f start = null, joint;
-                if (from == null) joint = SealPose.behind(h[i], i);
+                if (from == null) {
+                    joint = SealPose.behind(h[i], i);
+                    if (pose != null && pose.plate) joint.sub(h[i].at).mul(2.2f).add(h[i].at); // рисунок дальше: предплечье всё равно уходит за край кадра
+                }
                 else {
                     Vector3f[] bones = SealPose.elbow(from[i], h[i].at, h[i].elbow);
                     start = bones[0];

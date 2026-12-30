@@ -146,12 +146,12 @@ public final class TeethItem {
         ps.popPose();
     }
 
-    /** От первого лица: у нижнего края кадра, переносится из руки ко рту вместе с подъёмом рук (raise 0…1). */
-    static void renderFirstPerson(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, ItemStack s, float raise) {
+    /** От первого лица: у нижнего края кадра, переносится из руки ко рту вместе с подъёмом рук (raise 0…1). low 0…1 — складываются печати: широкий предмет (книга, блок) опущен, чтобы не закрывать кисти. */
+    static void renderFirstPerson(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, ItemStack s, float raise, float low) {
         if (s.isEmpty()) return;
         float t = Math.min(1f, raise);
         ps.pushPose();
-        ps.translate(0.42f * (1f - t), -0.5f + 0.31f * t, -0.45f + 0.09f * t);
+        ps.translate(0.42f * (1f - t), -0.5f + 0.31f * t - (Float.isNaN(grip(s)) ? 0.1f * low : 0f), -0.45f + 0.09f * t);
         // Во рту на него смотрят сверху: лежит почти плашмя под самым лицом, а не стоит картинкой к экрану.
         ps.mulPose(Axis.XP.rotationDegrees(-25f - 50f * t));
         ps.scale(SIZE_FIRST, SIZE_FIRST, SIZE_FIRST);

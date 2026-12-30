@@ -238,8 +238,9 @@ public final class DuelRig {
                     dv = -0.45f;
                 }
                 float len = (float) Math.hypot(du, dv), cx = tx((u0 + u1) * 0.5f), cy = ty((v0 + v1) * 0.5f), ax = du / len, ay = -dv / len;
+                // Замах сбоку от головы, а не перед лицом.
                 float open = -ax; // откуда идёт клинок: −1 — справа от себя
-                wind = s.copy().hip(0f, 13.8f, 0.8f).torso(0.12f, 0.35f - 0.6f * open, 0f).right(clamp(cx - ax * 10f, -10f, 7f), clamp(cy - ay * 10f, -9f, 15f), -2.5f).left(3.5f, 3f, -7f).set(ER, -1f, 0.2f, 0.4f);
+                wind = s.copy().hip(0f, 13.8f, 0.8f).torso(0.12f, 0.35f - 0.6f * open, 0f).right(ax > 0f ? -10.5f : clamp(cx - ax * 10f, 2f, 7f), clamp(cy - ay * 10f, -4f, 15f), ax > 0f ? 2.5f : -7.5f).left(3.5f, 3f, -7f).set(ER, -1f, 0.2f, 0.4f);
                 mid = s.copy().lunge(lunge * 0.8f).torso(0.2f, 0.1f, 0f).right(cx - ax * 5f, cy - ay * 5f, -13f - lunge * 0.8f).set(ER, -1f, 0.5f, 0.2f);
                 hit = s.copy().lunge(lunge).torso(0.26f, -0.25f + 0.5f * open, 0f).right(cx + ax * 4f, cy + ay * 4f, -14f - lunge).left(5f, 5f, -2f - lunge).set(ER, -0.8f, 0.8f, 0.2f);
                 follow = hit.copy().torso(0.3f, -0.35f + 0.9f * open, 0.1f * ax).right(clamp(cx + ax * 11f, -11f, 8f), clamp(cy + ay * 11f, -8f, 17f), -6f - lunge);
