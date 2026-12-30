@@ -236,11 +236,58 @@ final class HudStyle {
                 float dx = x1 - x0, dy = y1 - y0, len = Mth.sqrt(dx * dx + dy * dy), nx = -dy / len * wd / 2f, ny = dx / len * wd / 2f;
                 float ex = dx / len * wd / 2f, ey = dy / len * wd / 2f; // чуть за вершину, чтобы углы были закрыты
                 int argb = ((int) (Mth.clamp(a, 0f, 1f) * 255) << 24) | ((int) (col[0] * 255) << 16) | ((int) (col[1] * 255) << 8) | (int) (col[2] * 255);
-                vc.addVertex(m, x0 - ex + nx, y0 - ey + ny, 0f).setColor(argb);
-                vc.addVertex(m, x0 - ex - nx, y0 - ey - ny, 0f).setColor(argb);
-                vc.addVertex(m, x1 + ex - nx, y1 + ey - ny, 0f).setColor(argb);
-                vc.addVertex(m, x1 + ex + nx, y1 + ey + ny, 0f).setColor(argb);
+                poly(vc, m, argb, x0 - ex + nx, y0 - ey + ny, x0 - ex - nx, y0 - ey - ny, x1 + ex - nx, y1 + ey - ny, x1 + ex + nx, y1 + ey + ny);
             }
+        }
+    }
+
+    private static int argb(float[] c, float a) {
+        return ((int) (Mth.clamp(a, 0f, 1f) * 255) << 24) | ((int) (c[0] * 255) << 16) | ((int) (c[1] * 255) << 8) | (int) (c[2] * 255);
+    }
+
+    /** Отрезок толщиной width; edge > 0 — сначала тёмная кайма шире на 2·edge. */
+    static void line(GuiGraphics g, float x0, float y0, float x1, float y1, float width, float[] c, float alpha, float edge) {
+        var vc = g.bufferSource().getBuffer(RenderType.gui());
+        Matrix4f m = g.pose().last().pose();
+        float dx = x1 - x0, dy = y1 - y0, len = Mth.sqrt(dx * dx + dy * dy);
+        if (len < 0.01f) return;
+        float nx = -dy / len * width / 2f, ny = dx / len * width / 2f;
+        int col = argb(c, alpha);
+        poly(vc, m, col, x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 - nx, y1 - ny, x1 + nx, y1 + ny);
+    }
+
+    /** Треугольник (как четырёхугольник с повтором вершины). */
+    private static void tri(VertexConsumer vc, Matrix4f m, float ax, float ay, float bx, float by, float cx, float cy, int col) {
+        poly(vc, m, col, ax, ay, bx, by, cx, cy, cx, cy);
+    }
+
+    /** Четырёхугольник в обе стороны обхода: какая сторона ни отсекается, он виден. */
+    private static void poly(VertexConsumer vc, Matrix4f m, int col, float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy) {
+        vc.addVertex(m, ax, ay, 0f).setColor(col);
+        vc.addVertex(m, bx, by, 0f).setColor(col);
+        vc.addVertex(m, cx, cy, 0f).setColor(col);
+        vc.addVertex(m, dx, dy, 0f).setColor(col);
+        vc.addVertex(m, dx, dy, 0f).setColor(col);
+        vc.addVertex(m, cx, cy, 0f).setColor(col);
+        vc.addVertex(m, bx, by, 0f).setColor(col);
+        vc.addVertex(m, ax, ay, 0f).setColor(col);
+    }
+
+    /** Стрелка от (x0, y0) остриём в (x1, y1): древко width, остриё длиной headLen и шириной headW; под ней тёмный контур в точку. */
+    static void arrowLine(GuiGraphics g, float x0, float y0, float x1, float y1, float width, float headLen, float headW, float[] c, float[] edge, float alpha) {
+        var vc = g.bufferSource().getBuffer(RenderType.gui());
+        Matrix4f m = g.pose().last().pose();
+        float dx = x1 - x0, dy = y1 - y0, len = Mth.sqrt(dx * dx + dy * dy);
+        if (len < headLen + 1f) return;
+        float ux = dx / len, uy = dy / len, px = -uy, py = ux;
+        for (int pass = 0; pass < 2; pass++) {
+            float e = pass == 0 ? 1f : 0f;
+            int col = pass == 0 ? argb(edge, alpha * 0.85f) : argb(c, alpha);
+            float bx = x1 - ux * headLen, by = y1 - uy * headLen, hw = width / 2f + e;
+            float sx = x0 - ux * e, sy = y0 - uy * e;
+            poly(vc, m, col, sx + px * hw, sy + py * hw, sx - px * hw, sy - py * hw, bx - px * hw, by - py * hw, bx + px * hw, by + py * hw);
+            float w2 = headW / 2f + e * 1.6f, tx = x1 + ux * e * 1.6f, ty = y1 + uy * e * 1.6f, bbx = bx - ux * e, bby = by - uy * e;
+            tri(vc, m, tx, ty, bbx + px * w2, bby + py * w2, bbx - px * w2, bby - py * w2, col);
         }
     }
 
