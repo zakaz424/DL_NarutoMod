@@ -606,6 +606,7 @@
   "item.chakrajutsu.chakra_paper.hint_genome": "Hold right-click and pour chakra in: the paper shows your element (your genome lets you try it right away). Shift + right-click picks an element to train",
   "msg.chakrajutsu.need_control_train": "Not enough control for %s yet: train your chakra control",
   "msg.chakrajutsu.need_control": "Not enough control: needs %s",
+  "msg.chakrajutsu.need_control_tiger": "Not enough control: needs %s (or a single Tiger right before the technique)",
   "msg.chakrajutsu.scroll_rolled": "The %s scroll rolls itself up: on your own now",
   "tooltip.chakrajutsu.scroll.rank": "Rank %s",
   "tooltip.chakrajutsu.scroll.need": "Needs control: %s",

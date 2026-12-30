@@ -606,6 +606,7 @@
   "item.chakrajutsu.chakra_paper.hint_genome": "Держи ПКМ и влей чакру: лист покажет твою стихию (геном позволяет попробовать сразу). Shift + ПКМ — выбрать стихию для тренировки",
   "msg.chakrajutsu.need_control_train": "Контроля пока мало для техники «%s», тренируй контроль чакры",
   "msg.chakrajutsu.need_control": "Контроля мало: нужен %s",
+  "msg.chakrajutsu.need_control_tiger": "Контроля мало: нужен %s (или одиночный Тигр перед техникой)",
   "msg.chakrajutsu.scroll_rolled": "Свиток «%s» сворачивается: дальше сам",
   "tooltip.chakrajutsu.scroll.rank": "Ранг %s",
   "tooltip.chakrajutsu.scroll.need": "Нужен контроль: %s",
