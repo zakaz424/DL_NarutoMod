@@ -169,6 +169,12 @@ public final class ModNetwork {
         registrar.playToClient(WaterWallPayload.TYPE, WaterWallPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.WaterWallClient.add(payload.x(), payload.y(), payload.z(), payload.height(), payload.ticks()));
         });
+        registrar.playBidirectional(TransformFormsPayload.TYPE, TransformFormsPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.Transform.choose(player, payload.chosen());
+                else net.chakrajutsu.client.TransformRender.forms(payload.forms(), payload.chosen());
+            });
+        });
         registrar.playToClient(TransformPayload.TYPE, TransformPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.TransformRender.set(payload.entityId(), payload.form()));
         });

@@ -37,6 +37,15 @@ public final class TransformRender {
         else FORMS.put(entityId, form);
     }
 
+    /** Облики для списка техник и выбранный (с сервера). */
+    public static java.util.List<String> killed = java.util.List.of();
+    public static String chosen = "";
+
+    public static void forms(java.util.List<String> forms, String now) {
+        killed = java.util.List.copyOf(forms);
+        chosen = now;
+    }
+
     public static String form(int entityId) {
         return FORMS.getOrDefault(entityId, "");
     }

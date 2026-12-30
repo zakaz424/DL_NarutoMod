@@ -634,5 +634,7 @@
   "config.chakrajutsu.seal_hint.tooltip": "Под колесом печатей: что даёт печать под курсором по ЛКМ (одиночная) и по ПКМ (точка в стойке).",
   "jutsu.chakrajutsu.transformation": "Хенге: Превращение",
   "item.chakrajutsu.scroll_transformation": "Свиток: Превращение",
-  "msg.chakrajutsu.transform_none": "Посмотри на существо, которое ты уже побеждал"
+  "msg.chakrajutsu.transform_none": "Посмотри на существо, которое ты уже побеждал",
+  "screen.chakrajutsu.transform_empty": "Победи существо, чтобы перенять его облик",
+  "screen.chakrajutsu.transform_chosen": "Облик: %s"
 }

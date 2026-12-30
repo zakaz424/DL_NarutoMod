@@ -59,7 +59,9 @@ public final class Transform {
             CloneEcho.particles(p, ParticleTypes.SMOKE, p.getX(), p.getY() + 1, p.getZ(), 10, 0.3, 0.4, 0.3, 0.02);
             return;
         }
+        boolean fresh = !id.equals(p.getPersistentData().getString(LAST));
         p.getPersistentData().putString(LAST, id);
+        if (fresh) sendForms(p);
         long until = p.level().getGameTime() + Math.round(Mth.lerp(t, MIN_SECONDS, MAX_SECONDS) * 20);
         FORMS.put(p.getUUID(), new Form(id, until));
         puff(p);
@@ -85,6 +87,46 @@ public final class Transform {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.get(rl);
         if (type.is(Tags.EntityTypes.BOSSES) || type == EntityType.PLAYER) return false;
         return p.getStats().getValue(Stats.ENTITY_KILLED.get(type)) > 0;
+    }
+
+    /** Все облики, доступные игроку: живые существа, которых он убивал, без боссов. По порядку реестра. */
+    public static java.util.List<String> forms(ServerPlayer p) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (EntityType<?> type : BuiltInRegistries.ENTITY_TYPE) {
+            if (!net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(type)) continue; // только живые
+            String id = BuiltInRegistries.ENTITY_TYPE.getKey(type).toString();
+            if (allowed(p, id)) out.add(id);
+        }
+        return out;
+    }
+
+    public static void sendForms(ServerPlayer p) {
+        PacketDistributor.sendToPlayer(p, new net.chakrajutsu.network.TransformFormsPayload(forms(p), p.getPersistentData().getString(LAST)));
+    }
+
+    /** Выбрал облик в списке техник: запоминается (и после выхода), берётся, когда под прицелом никого. */
+    public static void choose(ServerPlayer p, String id) {
+        if (!allowed(p, id)) return;
+        p.getPersistentData().putString(LAST, id);
+        sendForms(p);
+    }
+
+    @SubscribeEvent
+    public static void login(PlayerEvent.PlayerLoggedInEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) sendForms(p);
+    }
+
+    /** После смерти выбранный облик остаётся. */
+    @SubscribeEvent
+    public static void copy(PlayerEvent.Clone e) {
+        String last = e.getOriginal().getPersistentData().getString(LAST);
+        if (!last.isEmpty()) e.getEntity().getPersistentData().putString(LAST, last);
+    }
+
+    /** Убил новое существо — список обликов обновится (статистика начисляется уже после события). */
+    @SubscribeEvent
+    public static void killed(LivingDeathEvent e) {
+        if (e.getSource().getEntity() instanceof ServerPlayer p && !(e.getEntity() instanceof Player)) p.server.execute(() -> sendForms(p));
     }
 
     public static boolean active(Player p) {
