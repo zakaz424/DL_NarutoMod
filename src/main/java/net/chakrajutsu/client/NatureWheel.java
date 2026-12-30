@@ -160,6 +160,21 @@ public final class NatureWheel {
         return new float[]{cx + (float) Math.cos(a) * F_RADIUS, cy + (float) Math.sin(a) * F_RADIUS};
     }
 
+    /** Курсор в кольце основных стихий (не в центре и не дальше их круга): ближайшая по углу. Для подписи закрытых; выбор это не меняет. */
+    private static Nature pointedBase(Minecraft mc) {
+        double scale = mc.getWindow().getGuiScale();
+        double dx = (mc.mouseHandler.xpos() - originX) / scale / wheelScale, dy = (mc.mouseHandler.ypos() - originY) / scale / wheelScale, r = Math.sqrt(dx * dx + dy * dy);
+        if (r < RADIUS * 0.5 || r >= RADIUS + HEX_OFF) return Nature.NONE;
+        double ang = Math.toDegrees(Math.atan2(dy, dx)) + 90.0;
+        Nature best = Nature.NONE;
+        double bestD = 999;
+        for (int i = 0; i < AROUND.length; i++) {
+            double d = Math.abs(net.minecraft.util.Mth.wrapDegrees(ang - i * 360.0 / AROUND.length));
+            if (d < bestD) { bestD = d; best = AROUND[i]; }
+        }
+        return best;
+    }
+
     /** Наведено на слияние: курсор дальше круга основных, ближайшее по углу. Выбор это не меняет. */
     private static net.chakrajutsu.chakra.NatureFusion.Fusion hoveredFusion(Minecraft mc) {
         double scale = mc.getWindow().getGuiScale();
@@ -259,9 +274,11 @@ public final class NatureWheel {
             HudStyle.lock(g, p[0] + size / 2f - F_LOCK / 2f, p[1] + size / 2f - F_LOCK / 2f, (f == fHover ? 1f : 0.8f) * appear);
         }
         g.flush();
-        // Подписи поверх линий: Вода и Ветер над шестиугольником, остальные снизу.
+        // Подписи поверх линий: Вода и Ветер над шестиугольником, остальные снизу. Постоянно — только у открытых (автор 30.12), закрытая — при наведении.
+        Nature pointed = pointedBase(mc);
         for (int i = -1; i < AROUND.length; i++) {
             Nature n = i < 0 ? Nature.NONE : AROUND[i];
+            if (!Nature.isOpen(open, n) && n != pointed && n != refused) continue;
             float[] p = at(n, cx, cy);
             float x = p[0], y;
             if (n == Nature.WATER || n == Nature.WIND) {
