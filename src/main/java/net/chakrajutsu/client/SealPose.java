@@ -100,6 +100,9 @@ final class SealPose {
                     6, 12, 2, .07f, -.704f, -.07f, .704f, .5f, -1, 0}, // down
     };
 
+    /** От первого лица: насколько опустить кисти печати, чтобы прицел был над ними (у Кабана — между руками). */
+    private static final float[] DROP = {5.8f, 5.7f, 5.4f, 5.4f, 1.7f, 0.9f, 4.8f, 5.3f, 5.8f, 3.7f, 4.1f, 4.5f};
+
     /** Рисунок печати вместо кистей (настройка): куда приходят предплечья от середины рисунка — правое (x, y), левое (x, y). */
     private static final float[][] PLATE = {{-4.9f, -.5f, 4.9f, -4.3f}, {-4.9f, .5f, 4.6f, -3.8f}, {-3.7f, -3.6f, 3.7f, -3.6f}, {-4.9f, 1.9f, 4.9f, -2.6f},
             {-4.9f, .2f, 4.9f, .2f}, {-3.6f, -3.2f, 3.6f, -3.2f}, {-5, -.9f, 5, -.9f}, {-3.4f, -3.9f, 3.6f, -2.6f}, {-4.9f, .1f, 4.9f, -.1f},
@@ -149,7 +152,9 @@ final class SealPose {
             return h;
         }
         float[] v = (eyes ? EYE : POSE)[pose];
-        return new Hand[]{new Hand().set(v, 0), new Hand().set(v, 10)};
+        Hand[] h = {new Hand().set(v, 0), new Hand().set(v, 10)};
+        if (eyes && pose < DROP.length) for (Hand q : h) q.at.add(0f, -.949f * DROP[pose], -.316f * DROP[pose]);
+        return h;
     }
 
     // ---- переходы

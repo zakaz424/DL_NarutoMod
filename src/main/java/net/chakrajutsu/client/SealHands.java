@@ -144,7 +144,7 @@ final class SealHands {
     // ---- от первого лица
 
     /** Глаз: где он в пространстве SealPose и насколько клонится вниз; поле зрения руки в игре — 70 градусов. */
-    private static final Matrix4f VIEW = eye(1.79f, 1f / 16f, 0f, 0f);
+    private static final Matrix4f VIEW = eye(1.79f, 1f / 16f, 0f, -.3f);
     /** Рисунок печати дальше от глаз и ниже: не закрывает прицел. */
     private static final Matrix4f VIEW_PICTURE = eye(1.79f, 1f / 16f, -.34f, -.5f);
 
@@ -207,7 +207,7 @@ final class SealHands {
                 Vector3f start = null, joint;
                 if (from == null) {
                     joint = SealPose.behind(h[i], i);
-                    if (pose != null && pose.plate) joint.sub(h[i].at).mul(2.2f).add(h[i].at); // рисунок дальше: предплечье всё равно уходит за край кадра
+                    if (pose != null) joint.sub(h[i].at).mul(pose.plate ? 2.2f : 1.7f).add(h[i].at); // руки дальше от глаз: предплечье всё равно уходит за край кадра
                 }
                 else {
                     Vector3f[] bones = SealPose.elbow(from[i], h[i].at, h[i].elbow);
