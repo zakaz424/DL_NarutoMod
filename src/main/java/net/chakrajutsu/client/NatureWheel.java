@@ -23,6 +23,13 @@ public final class NatureWheel {
     private static final Nature[] AROUND = {Nature.FIRE, Nature.WIND, Nature.LIGHTNING, Nature.EARTH, Nature.WATER};
     /** Радиус круга стихий и метки в пикселях интерфейса; ближе CENTER (доля радиуса) к середине — обычная чакра. */
     private static final float RADIUS = 58f, MARK = 12f, HEX = 24f, CENTER = 0.45f, CURSOR_LIMIT = 1.3f;
+    /**
+     * Выбранная стихия видна сразу (автор 30.12): невыбранные HEX_OFF и прозрачность ALPHA_OFF, выбранная HEX_ON, белая шестиугольная рамка
+     * и свечение цвета стихии; закрытые ещё тусклее (ALPHA_CLOSED) и с замком.
+     */
+    static final float HEX_OFF = 22f, HEX_ON = 34f, ALPHA_OFF = 0.6f, ALPHA_ON = 0.95f, ALPHA_CLOSED = 0.3f;
+    /** Слияния (данные, NatureFusion.Fusion): раскладку внешнего круга выбирает автор, пока они не рисуются. */
+    static final net.chakrajutsu.chakra.NatureFusion.Fusion[] FUSIONS = net.chakrajutsu.chakra.NatureFusion.Fusion.values();
     /** Красное мигание отказа. */
     private static long refusedAt;
     private static Nature refused = Nature.NONE;
@@ -116,9 +123,10 @@ public final class NatureWheel {
             Nature n = i < 0 ? Nature.NONE : AROUND[i];
             double a = -Math.PI / 2 + i * Math.PI * 2 / AROUND.length;
             float x = i < 0 ? cx : cx + (float) Math.cos(a) * RADIUS, y = i < 0 ? cy : cy + (float) Math.sin(a) * RADIUS;
-            boolean free = Nature.isOpen(open, n), hover = n == hovered;
-            float size = HEX * (hover ? 1.15f : 1f);
-            HudStyle.image(g, hex(n), x - size / 2f, y - size / 2f, size, size, appear * (free ? 0.95f : 0.35f), false);
+            boolean free = Nature.isOpen(open, n), hover = n == hovered, on = n == selected;
+            float size = (on ? HEX_ON : HEX_OFF) * (hover && !on ? 1.12f : 1f);
+            if (on) HudStyle.on(g).put(HudStyle.GLOW, x, y, HEX_ON * 2.2f, tint(n), 0.55f * appear);
+            HudStyle.image(g, hex(n), x - size / 2f, y - size / 2f, size, size, appear * (on ? ALPHA_ON : free ? ALPHA_OFF : ALPHA_CLOSED), false);
         }
         g.flush();
         var ink = HudStyle.on(g);
@@ -129,14 +137,22 @@ public final class NatureWheel {
             boolean free = Nature.isOpen(open, n);
             if (n == hovered && (flicked || refused == Nature.NONE)) HudStyle.ring(ink, x, y, HEX * 1.25f, HudStyle.rgb(HudStyle.AMBER), 0.85f * appear); // выберется при отпускании, центр тоже
             if (n == refused && Util.getMillis() - refusedAt < 450) HudStyle.ring(ink, x, y, HEX * 1.25f, HudStyle.rgb(HudStyle.RED), 0.9f * appear);
-            if (n == selected) HudStyle.ring(ink, x, y, HEX * 1.45f, HudStyle.rgb(HudStyle.GREEN), 0.9f * appear);
+        }
+        g.flush();
+        // Выбранная — белая шестиугольная рамка; закрытые — замок.
+        for (int i = -1; i < AROUND.length; i++) {
+            Nature n = i < 0 ? Nature.NONE : AROUND[i];
+            double a = -Math.PI / 2 + i * Math.PI * 2 / AROUND.length;
+            float x = i < 0 ? cx : cx + (float) Math.cos(a) * RADIUS, y = i < 0 ? cy : cy + (float) Math.sin(a) * RADIUS;
+            if (n == selected) HudStyle.hexFrame(g, x, y, HEX_ON / 2f + 1.5f, new float[]{1f, 1f, 1f}, 0.9f * appear, 1.5f);
+            else if (!Nature.isOpen(open, n)) HudStyle.lock(g, x, y + 1f, 0.85f * appear);
         }
         g.flush();
         // Подписи — под метками, у центра тоже.
         for (int i = -1; i < AROUND.length; i++) {
             Nature n = i < 0 ? Nature.NONE : AROUND[i];
             double a = -Math.PI / 2 + i * Math.PI * 2 / AROUND.length;
-            float x = i < 0 ? cx : cx + (float) Math.cos(a) * RADIUS, y = (i < 0 ? cy : cy + (float) Math.sin(a) * RADIUS) + MARK + 4f;
+            float x = i < 0 ? cx : cx + (float) Math.cos(a) * RADIUS, y = (i < 0 ? cy : cy + (float) Math.sin(a) * RADIUS) + (n == selected ? HEX_ON : HEX_OFF) / 2f + 4f;
             boolean free = Nature.isOpen(open, n);
             HudStyle.label(g, mc.font, n.displayName(), x, y, n == hovered ? HudStyle.TEXT_GOLD : HudStyle.TEXT, appear * (free ? 1f : 0.45f), now - openedAt);
         }
@@ -145,6 +161,18 @@ public final class NatureWheel {
         if (refused != Nature.NONE && now - refusedAt < 2500)
             HudStyle.label(g, mc.font, Component.translatable("hud.chakrajutsu.nature.closed"), cx, cy + RADIUS + MARK + 22f, HudStyle.TEXT, appear, now - refusedAt);
         g.flush();
+    }
+
+    /** Цвет стихии для свечения выбранной (как у её шестиугольника). */
+    static float[] tint(Nature n) {
+        return HudStyle.rgb(switch (n) {
+            case FIRE -> 0xFF6A2A;
+            case WIND -> 0x9BE37A;
+            case LIGHTNING -> 0xFFE45C;
+            case EARTH -> 0xC8945A;
+            case WATER -> 0x4FA8FF;
+            default -> HudStyle.CHAKRA;
+        });
     }
 
     private static final net.minecraft.resources.ResourceLocation[] HEXES = new net.minecraft.resources.ResourceLocation[Nature.values().length];

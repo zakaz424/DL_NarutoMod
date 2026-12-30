@@ -221,6 +221,42 @@ final class HudStyle {
         quad(g.bufferSource().getBuffer(type), g.pose().last().pose(), x + w / 2f, y + h / 2f, w, h, 0f, WHITE, alpha);
     }
 
+    /**
+     * Шестиугольная рамка (вершина сверху, как у шестиугольников стихий) радиусом r до вершины, толщиной width; под ней тёмная кайма.
+     */
+    static void hexFrame(GuiGraphics g, float cx, float cy, float r, float[] c, float alpha, float width) {
+        var vc = g.bufferSource().getBuffer(RenderType.gui());
+        Matrix4f m = g.pose().last().pose();
+        for (int pass = 0; pass < 2; pass++) {
+            float wd = pass == 0 ? width + 2f : width, a = pass == 0 ? alpha * 0.7f : alpha;
+            float[] col = pass == 0 ? new float[]{0.02f, 0.03f, 0.05f} : c;
+            for (int i = 0; i < 6; i++) {
+                double a0 = -Math.PI / 2 + i * Math.PI / 3, a1 = a0 + Math.PI / 3;
+                float x0 = cx + (float) Math.cos(a0) * r, y0 = cy + (float) Math.sin(a0) * r, x1 = cx + (float) Math.cos(a1) * r, y1 = cy + (float) Math.sin(a1) * r;
+                float dx = x1 - x0, dy = y1 - y0, len = Mth.sqrt(dx * dx + dy * dy), nx = -dy / len * wd / 2f, ny = dx / len * wd / 2f;
+                float ex = dx / len * wd / 2f, ey = dy / len * wd / 2f; // чуть за вершину, чтобы углы были закрыты
+                int argb = ((int) (Mth.clamp(a, 0f, 1f) * 255) << 24) | ((int) (col[0] * 255) << 16) | ((int) (col[1] * 255) << 8) | (int) (col[2] * 255);
+                vc.addVertex(m, x0 - ex + nx, y0 - ey + ny, 0f).setColor(argb);
+                vc.addVertex(m, x0 - ex - nx, y0 - ey - ny, 0f).setColor(argb);
+                vc.addVertex(m, x1 + ex - nx, y1 + ey - ny, 0f).setColor(argb);
+                vc.addVertex(m, x1 + ex + nx, y1 + ey + ny, 0f).setColor(argb);
+            }
+        }
+    }
+
+    /** Маленький замок с тёмной каймой: серединой в (cx, cy), высотой около 8 точек. */
+    static void lock(GuiGraphics g, float cx, float cy, float alpha) {
+        int x = Math.round(cx) - 3, y = Math.round(cy) - 4, a = (int) (Mth.clamp(alpha, 0f, 1f) * 255) << 24;
+        int dark = a | 0x05080c, light = a | 0xd8dde6;
+        g.fill(x - 1, y + 3, x + 7, y + 10, dark); // кайма корпуса
+        g.fill(x, y - 1, x + 6, y + 4, dark);       // кайма дужки
+        g.fill(x + 1, y, x + 5, y + 1, light);      // дужка сверху
+        g.fill(x + 1, y, x + 2, y + 4, light);
+        g.fill(x + 4, y, x + 5, y + 4, light);
+        g.fill(x, y + 4, x + 6, y + 9, light);      // корпус
+        g.fill(x + 2, y + 5, x + 4, y + 7, dark);   // скважина
+    }
+
     /** Куда ложатся картинки меток: сразу на экран (on) или в список до конца кадра (Duel). */
     interface Ink {
         void put(int tex, float x, float y, float w, float h, float rot, float[] c, float a);
