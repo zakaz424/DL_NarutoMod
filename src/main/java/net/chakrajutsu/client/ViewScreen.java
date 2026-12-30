@@ -18,7 +18,10 @@ final class ViewScreen extends ModMenuScreen {
     void fill(int x, int y) {
         addRenderableWidget(CycleButton.builder(SealIcons.Style::getTranslatedName).withValues(SealIcons.Style.values()).withInitialValue(ClientConfig.sealStyle())
                 .withTooltip(v -> Tooltip.create(Component.translatable("config.chakrajutsu.seal_style.tooltip")))
-                .create(x + 12, y + 8, W - 24, 18, Component.translatable("config.chakrajutsu.seal_style"), (b, v) -> ClientConfig.sealStyle(v)));
+                .create(x + 12, y + 8, W / 2 - 14, 18, Component.translatable("config.chakrajutsu.seal_style"), (b, v) -> ClientConfig.sealStyle(v)));
+        addRenderableWidget(CycleButton.builder(SealHands.Look::getTranslatedName).withValues(SealHands.Look.values()).withInitialValue(ClientConfig.sealArms())
+                .withTooltip(v -> Tooltip.create(Component.translatable("config.chakrajutsu.seal_arms.tooltip")))
+                .create(x + 2 + W / 2, y + 8, W / 2 - 14, 18, Component.translatable("config.chakrajutsu.seal_arms"), (b, v) -> ClientConfig.sealArms(v)));
         ClientConfig.Switch[] all = ClientConfig.Switch.values();
         for (int i = 0; i < all.length; i++) {
             ClientConfig.Switch s = all[i];

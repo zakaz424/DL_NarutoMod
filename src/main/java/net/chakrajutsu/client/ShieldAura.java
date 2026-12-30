@@ -536,7 +536,8 @@ public final class ShieldAura {
                 if (FirstPersonBody.drawing && !(side > 0 ? m.rightArm : m.leftArm).visible) continue; // от первого лица — только видимые руки модели
                 ps.pushPose();
                 ModelPart arm = side > 0 ? m.rightArm : m.leftArm;
-                arm.translateAndRotate(ps);
+                if (folded != null) SealHands.toGlove(ps, whose, side, slim);
+                else arm.translateAndRotate(ps);
                 BendPart b = (BendPart) (Object) arm;
                 if (!seal && folded == null) { // перчатка держится за кисть: идёт за сгибом локтя и запястья
                     hinge(ps, b.chakrajutsu$bendAt(), b.chakrajutsu$bendAngle());
