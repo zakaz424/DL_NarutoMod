@@ -104,8 +104,8 @@ public final class HandAnimation {
     static float[] sealHands(PlayerModel<?> m, AbstractClientPlayer p, float ageInTicks) {
         int[] pose = poseOf(p);
         if (pose[0] == 0 || pose[0] == HandPosePayload.GRAB || pose[0] == HandPosePayload.HAND_FOCUS) return null;
-        SealArmsLayer.sealArms(m, pose, ageInTicks, oneHand(p));
-        return WRIST[poseIndex(pose[0], pose[1])];
+        SealArmsLayer.sealArms(m, p, pose, ageInTicks, oneHand(p));
+        return WRIST[RAISED]; // кисть перчатка находит сама: SealHands.toGlove
     }
 
     static float[] focusWrist() {
@@ -120,6 +120,8 @@ public final class HandAnimation {
 
     /** Текущая (плавно догоняющая) поза от первого лица и момент последнего кадра. */
     private static final float[] shown = POSES[RAISED].clone();
+    /** В кадре руки печати (SealHands), а не чакра в руке и не зацеп. */
+    private static boolean folded;
     private static float raise; // 0 — руки опущены, 1 — подняты
     private static float teeth; // 0 — предмет в руке, 1 — в зубах (движение на чакре)
     private static long lastFrame;
@@ -212,6 +214,9 @@ public final class HandAnimation {
             int grab = grabSide(player);
             away = grab >= 0 && grab != net.chakrajutsu.chakra.WallState.CEILING
                     && Math.abs(grabTurn(player, net.minecraft.core.Direction.from2DDataValue(grab).toYRot())) > GRAB_TURN / 2;
+            boolean folds = SealHands.eyes(SealHands.draws(pose[0]) ? poseIndex(pose[0], pose[1]) : SealPose.DOWN, pose[0] == HandPosePayload.INFUSING);
+            if (pose[0] != HandPosePayload.NONE) folded = SealHands.draws(pose[0]);
+            else if (folded && !folds) raise = 0f; // руки печати уже ушли из кадра: сразу обычная рука
             raise += ((pose[0] != 0 && !(away && pose[0] == HandPosePayload.GRAB) ? 1f : 0f) - raise) * Math.min(1f, dt * 14f);
             float[] target = POSES[poseIndex(pose[0], pose[1])];
             float k = Math.min(1f, dt * 25f); // ~0,1 с на смену позы
@@ -272,6 +277,7 @@ public final class HandAnimation {
         }
         // Зацеп: обе руки, левая — точное зеркало правой (хозяин 23.12, 0.9.0.4).
         int only = pose[0] == HandPosePayload.GRAB ? 0 : oneHand(player);
+        boolean seals = folded && (pose[0] == HandPosePayload.NONE || SealHands.draws(pose[0]));
         if (only == 0 && pose[0] == HandPosePayload.HAND_FOCUS) only = 1;
         if (pose[0] == HandPosePayload.HAND_FOCUS) {
             // Чакра течёт в ладонь: лёгкая дрожь и синие искры у кисти.
@@ -297,8 +303,20 @@ public final class HandAnimation {
         boolean sleeves = player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.RIGHT_SLEEVE);
         // В зацепе печать складывает одна рука, а вторая держится за стену.
         boolean holds = pose[0] != HandPosePayload.GRAB && pose[0] != HandPosePayload.NONE && grabSide(player) >= 0 && !away;
+        if (seals) {
+            PoseStack ps = event.getPoseStack();
+            SealHands.renderEyes(ps, event.getMultiBufferSource(), event.getPackedLight(), net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, player.getSkin(), sleeves, only);
+            if (ShieldAura.handCharged(player)) for (int side = 1; side >= -1; side -= 2) {
+                if (only != 0 && side != only) continue;
+                ps.pushPose();
+                SealHands.toGloveEyes(ps, side, slim);
+                HandGlow.draw(event.getMultiBufferSource().getBuffer(ShieldAura.AURA), ps, side, slim, WRIST[RAISED], player, 0f, true);
+                ps.popPose();
+            }
+        }
         for (int side = 1; side >= -1; side -= 2) {
             boolean grips = holds && side != only;
+            if (seals && !grips) continue;
             if (only != 0 && side != only && !grips) continue;
             PoseStack ps = event.getPoseStack();
             ps.pushPose();
@@ -493,6 +511,12 @@ public final class HandAnimation {
         return t == null ? 0f : Math.max(-1f, Math.min(1f, t.shown / GRAB_TURN));
     }
 
+    /** Печать только что кончилась, а стоит он как обычно: руки ещё опускаются. Начал бежать, бить или прыгнул — опускать нечего. */
+    private static boolean sinks(AbstractClientPlayer p) {
+        return SealHands.leaving(p) && poseOf(p)[0] == HandPosePayload.NONE && BodyPose.run(p) <= 0.02f && !KunaiStance.active(p) && DuelAnim.weight(p) <= 0f
+                && MoveAnim.weight(p) <= 0f && ItachiThrow.weight(p) <= 0f && BijuPose.four(p) <= 0f && BodyPose.sit(p) <= 0f && !p.swinging && !p.isUsingItem();
+    }
+
     /** Зацеп: корпус лицом к стене; что вернуть после кадра. */
     private static float savedBody, savedBodyO;
     private static boolean leaned;
@@ -504,7 +528,11 @@ public final class HandAnimation {
         // Лотос: прямые ноги прячем, скрещённые рисует слой.
         if (BodyPose.sit(player) > 0.5f) m.leftLeg.visible = m.rightLeg.visible = m.leftPants.visible = m.rightPants.visible = false;
         int mode = poseOf(player)[0];
-        if (mode == HandPosePayload.NONE) return;
+        if (mode == HandPosePayload.NONE) {
+            // Печать кончилась: руки ещё опускаются, их дорисует слой.
+            if (sinks(player)) m.rightArm.visible = m.rightSleeve.visible = m.leftArm.visible = m.leftSleeve.visible = false;
+            return;
+        }
         int grab = grabSide(player);
         if (grab >= 0 && grab != net.chakrajutsu.chakra.WallState.CEILING && BodyPose.run(player) <= 0.02f) {
             float yaw = net.minecraft.core.Direction.from2DDataValue(grab).toYRot();
@@ -555,6 +583,7 @@ public final class HandAnimation {
         int[] pose = poseOf(p);
         int mode = pose[0], grab = mode == HandPosePayload.NONE ? -1 : grabSide(p);
         boolean seals = mode != HandPosePayload.NONE && mode != HandPosePayload.GRAB;
+        if (grab < 0 && (SealHands.draws(mode) || mode == HandPosePayload.NONE && SealHands.leaving(p))) SealHands.live(m, p);
         if (grab >= 0) {
             float climb = p == Minecraft.getInstance().player ? Math.max(0f, ClientMovement.climb()) : 0f;
             boolean ceiling = grab == net.chakrajutsu.chakra.WallState.CEILING;
@@ -579,7 +608,7 @@ public final class HandAnimation {
             busy[1] = leftAims ? 1f : lift[1];
             runArms(m, BodyPose.run(p), rightAims, leftAims, lift[0], lift[1], (float) Math.sin(now / 45.0));
         } else if (!seals) return;
-        if (seals) SealArmsLayer.sealArms(m, pose, p.tickCount, oneHand(p));
+        if (seals) SealArmsLayer.sealArms(m, p, pose, p.tickCount, oneHand(p));
         m.rightSleeve.copyFrom(m.rightArm);
         m.leftSleeve.copyFrom(m.leftArm);
     }
@@ -678,45 +707,42 @@ public final class HandAnimation {
                 KunaiStance.render(ps, buffers, light, player, m);
                 return;
             }
+            if (sinks(player) && !FirstPersonBody.drawing) {
+                float[][] was = new float[2][];
+                for (int i = 0; i < 2; i++) was[i] = keep(i == 0 ? m.rightArm : m.leftArm);
+                SealHands.place(m, player, SealPose.DOWN, 0, false);
+                SealHands.render(ps, buffers, light, LivingEntityRenderer.getOverlayCoords(player, 0f), player.getSkin(),
+                        player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_SLEEVE), player, 0);
+                for (int i = 0; i < 2; i++) restore(i == 0 ? m.rightArm : m.leftArm, was[i]); // предмет и броня — уже на обычной руке
+                return;
+            }
             if (pose[0] == 0 || pose[0] == HandPosePayload.GRAB) return; // бег и зацеп ставит arms: их рисует сама модель
             if (FirstPersonBody.drawing) return; // от первого лица руки печатей экранные (onRenderHand)
             renderSeal(ps, buffers, light, player.getSkin(), player.isModelPartShown(net.minecraft.world.entity.player.PlayerModelPart.LEFT_SLEEVE),
-                    LivingEntityRenderer.getOverlayCoords(player, 0f), m, pose, ageInTicks, oneHand(player));
+                    LivingEntityRenderer.getOverlayCoords(player, 0f), m, player, pose, ageInTicks, oneHand(player));
         }
 
         /** Руки складывают печать pose {режим, печать} — у игрока и у его двойников; only — одна рука (1 — правая, −1 — левая), 0 — обе. */
         static void renderSeal(PoseStack ps, MultiBufferSource buffers, int light, PlayerSkin look, boolean sleeves, int overlay,
-                               PlayerModel<?> m, int[] pose, float ageInTicks, int only) {
-            sealArms(m, pose, ageInTicks, only);
+                               PlayerModel<?> m, net.minecraft.world.entity.LivingEntity who, int[] pose, float ageInTicks, int only) {
+            sealArms(m, who, pose, ageInTicks, only);
             if (pose[0] == HandPosePayload.HAND_FOCUS) {
                 int side = only < 0 ? -1 : 1;
                 renderSplit(ps, buffers, light, look, sleeves, overlay, m, side > 0 ? WRIST[HAND_FOCUS] : WRIST[RAISED], side > 0 ? WRIST[RAISED] : WRIST[HAND_FOCUS], only);
                 return;
             }
-            float[] w = WRIST[poseIndex(pose[0], pose[1])];
-            renderSplit(ps, buffers, light, look, sleeves, overlay, m, w, w, only);
+            SealHands.render(ps, buffers, light, overlay, look, sleeves, who, only);
         }
 
         /** Плечи в печати: рисует их слой, но ставятся они и на самой модели — по ней идут рукава брони. */
-        static void sealArms(PlayerModel<?> m, int[] pose, float ageInTicks, int only) {
+        static void sealArms(PlayerModel<?> m, net.minecraft.world.entity.LivingEntity who, int[] pose, float ageInTicks, int only) {
             if (pose[0] == HandPosePayload.HAND_FOCUS) {
                 // Печать чакры в руке: рука поднята перед грудью ладонью ребром, вторая — как обычно.
                 int side = only < 0 ? -1 : 1;
                 set(side > 0 ? m.rightArm : m.leftArm, -1.45f + m.head.xRot * 0.3f + 0.02f * (float) Math.sin(ageInTicks * 2.1f), -0.42f * side, 0.05f * side);
                 return;
             }
-            float[] p = POSES[poseIndex(pose[0], pose[1])];
-            // Руки к груди: подняты вперёд, кисти сведены к центру. Поза печати меняет наклон и разворот.
-            float pitch = -1.15f + p[1] * 1.2f + (float) Math.toRadians(p[4]) * 0.5f;
-            float yaw = 0.62f - p[0] * 3f;
-            float roll = (float) Math.toRadians(p[3]) * 0.15f;
-            if (pose[0] == HandPosePayload.INFUSING) {
-                pitch += 0.03f * (float) Math.sin(ageInTicks * 2.7f);
-                yaw += 0.02f * (float) Math.sin(ageInTicks * 3.3f);
-            }
-            pitch += m.head.xRot * 0.3f; // немного следуют за взглядом
-            if (only >= 0) set(m.rightArm, pitch, -yaw, roll);
-            if (only <= 0) set(m.leftArm, pitch, yaw, -roll);
+            SealHands.place(m, who, poseIndex(pose[0], pose[1]), only, pose[0] == HandPosePayload.INFUSING);
         }
 
         /** Руки с отдельными кистями: предплечья в позе модели, кисти повёрнуты в запястье на печать. */
@@ -735,6 +761,17 @@ public final class HandAnimation {
             }
         }
 
+
+        private static float[] keep(ModelPart p) {
+            BendPart b = (BendPart) (Object) p;
+            return new float[]{p.x, p.y, p.z, p.xRot, p.yRot, p.zRot, b.chakrajutsu$bendAngle(), b.chakrajutsu$bendAt(), b.chakrajutsu$over(), b.chakrajutsu$wrist(), b.chakrajutsu$wristAt()};
+        }
+
+        private static void restore(ModelPart p, float[] v) {
+            p.setPos(v[0], v[1], v[2]);
+            p.setRotation(v[3], v[4], v[5]);
+            ((BendPart) (Object) p).chakrajutsu$cubes(v[6], v[7], v[8], v[9], v[10]);
+        }
 
         private static void set(ModelPart part, float x, float y, float z) {
             part.xRot = x;

@@ -99,18 +99,12 @@ final class SealIcons {
 
     /** Обе руки в позе печати — те же позы, что у персонажа от первого лица. */
     static void pose(PoseStack ps, MultiBufferSource buffers, PlayerSkin skin, boolean sleeves, int seal) {
-        boolean slim = skin.model() == PlayerSkin.Model.SLIM;
-        float[] p = HandAnimation.POSES[seal], w = HandAnimation.WRIST[seal];
-        float rad = (float) (Math.PI / 180);
-        for (int side = 1; side >= -1; side -= 2) {
-            ps.pushPose();
-            HandAnimation.placeArm(ps, side, p, 0f, slim);
-            SplitArms.Arm arm = SplitArms.get(side > 0, slim);
-            arm.reset(side > 0 ? -5f : 5f, slim ? 2.5f : 2f);
-            arm.wrist(w[0] * rad, side * w[1] * rad, side * w[2] * rad);
-            arm.render(ps, buffers, skin.texture(), LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, sleeves);
-            ps.popPose();
-        }
+        SealHands.icon(ps, buffers, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, skin, sleeves, seal, MIDDLE);
+    }
+
+    /** Пиксельный рисунок рук в печати. */
+    static ResourceLocation picture(int seal) {
+        return PIXEL_HANDS[seal];
     }
 
     /** Что сделают кнопки мыши в колесе — в правом нижнем углу, клавишами, которые назначены сейчас. */

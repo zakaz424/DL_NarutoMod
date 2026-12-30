@@ -43,6 +43,8 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.portion").define("portion", true);
     private static final ModConfigSpec.EnumValue<SealIcons.Style> SEAL_STYLE = BUILDER.comment("Seal pictures in the wheel: animals, your own arms in your skin, or pixel hands.")
             .translation("config.chakrajutsu.seal_style").defineEnum("sealStyle", SealIcons.Style.ANIMALS);
+    private static final ModConfigSpec.EnumValue<SealHands.Look> SEAL_ARMS = BUILDER.comment("Hands of characters weaving seals: a silhouette of the model's own cubes, or the drawn seal in place of the hands.")
+            .translation("config.chakrajutsu.seal_arms").defineEnum("sealArms", SealHands.Look.SILHOUETTE);
     private static final ModConfigSpec.EnumValue<BloodColor.Preset> MY_BLOOD = BUILDER.comment("Colour of your own blood. Others see it if they turned on \"theirBlood\".")
             .translation("config.chakrajutsu.my_blood").defineEnum("myBlood", BloodColor.Preset.DARK_RED);
     private static final ModConfigSpec.ConfigValue<String> MY_BLOOD_HEX = BUILDER.comment("Colour for myBlood = CUSTOM, RRGGBB.")
@@ -128,6 +130,14 @@ public final class ClientConfig {
 
     static void sealStyle(SealIcons.Style to) {
         put(SEAL_STYLE, to);
+    }
+
+    static SealHands.Look sealArms() {
+        return SPEC.isLoaded() ? SEAL_ARMS.get() : SealHands.Look.SILHOUETTE;
+    }
+
+    static void sealArms(SealHands.Look to) {
+        put(SEAL_ARMS, to);
     }
 
     static BloodColor.Preset myPreset() {
