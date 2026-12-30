@@ -55,6 +55,8 @@ public final class SealWheel {
     private static final List<HandSeal> sequence = new ArrayList<>();
     private static int hovered = -1, locked = -1, errorSeal = -1;
     private static long hoverStart, errorAt, lockedAt;
+    /** Через сколько после наведения на печать показывать подсказку ЛКМ / ПКМ: быстрые проходы мышью её не мигают. */
+    static final long HINT_DELAY_MS = 350;
     private static SpeedLines speedLines;
     /** Положение мыши (в пикселях окна) в момент, принятый за центр колеса. */
     private static double originX, originY;
@@ -466,6 +468,15 @@ public final class SealWheel {
             if (lines > 1) g.drawCenteredString(font, net.chakrajutsu.chakra.Rank.forSeal(uses(i)).text(), Math.round(x), text + 10, 0xFF000000 | rankColor(uses(i)));
         }
         SealIcons.hints(g, !net.chakrajutsu.jutsu.HandStrike.weapon(mc.player).isEmpty());
+        // Навёл на печать: под колесом две строки — что даёт ЛКМ (одиночная) и ПКМ (точка в стойке). 0.9.1.9, выключается в «Экране».
+        if (hovered >= 0 && ClientConfig.Switch.SEAL_HINT.on() && time - hoverStart > HINT_DELAY_MS) {
+            String id = HandSeal.values()[hovered].name().toLowerCase(java.util.Locale.ROOT);
+            long age = time - hoverStart - HINT_DELAY_MS;
+            // У верхнего края экрана: под колесом при масштабе 3 место занято подсказками клавиш, в центре — кольцо Креста и набранные печати.
+            float by = 4;
+            HudStyle.label(g, font, Component.translatable("hint.chakrajutsu.seal_lmb", Component.translatable("solo.chakrajutsu." + id)), cx, by, HudStyle.TEXT, 0.9f, age);
+            HudStyle.label(g, font, Component.translatable("hint.chakrajutsu.seal_rmb", Component.translatable("guide.chakrajutsu." + id)), cx, by + HudStyle.LABEL_H + 2, HudStyle.TEXT_CHAKRA, 0.9f, age);
+        }
 
         // Виртуальный курсор.
         if (!ClientState.concentration) {

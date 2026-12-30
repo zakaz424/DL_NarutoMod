@@ -25,6 +25,14 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.chakra_lines").define("chakraLines", true);
     private static final ModConfigSpec.BooleanValue SEAL_GUIDE = BUILDER.comment("Alpha/beta help: in meditation (lotus) show what each seal gives in the stance.")
             .translation("config.chakrajutsu.seal_guide").define("sealGuide", true);
+    private static final ModConfigSpec.BooleanValue NATURE_BADGE = BUILDER.comment("Above the body scheme: the hexagon of the selected chakra element.")
+            .translation("config.chakrajutsu.nature_badge").define("natureBadge", true);
+    private static final ModConfigSpec.BooleanValue NATURE_LINES = BUILDER.comment("Element wheel: lines from each fusion to the elements it is made of.")
+            .translation("config.chakrajutsu.nature_lines").define("natureLines", true);
+    private static final ModConfigSpec.BooleanValue NATURE_ARROWS = BUILDER.comment("Element wheel: arrows showing which element beats which.")
+            .translation("config.chakrajutsu.nature_arrows").define("natureArrows", true);
+    private static final ModConfigSpec.BooleanValue SEAL_HINT = BUILDER.comment("Seal wheel: under the wheel, what the pointed seal gives on LMB (single seal) and on RMB (stance point).")
+            .translation("config.chakrajutsu.seal_hint").define("sealHint", true);
     private static final ModConfigSpec.BooleanValue MOVE_CUES = BUILDER.comment("Right of the crosshair: which moves would work right now, an icon with its key (replaces the Shift hint).")
             .translation("config.chakrajutsu.move_cues").define("moveCues", true);
     private static final ModConfigSpec.BooleanValue CLONE_WHEEL = BUILDER.comment("H held: the order wheel for shadow clones (a short press still dispels them); off = H only dispels.")
@@ -100,7 +108,8 @@ public final class ClientConfig {
         SHIFT_HINT(ClientConfig.SHIFT_HINT), JUMP_GHOST(ClientConfig.JUMP_GHOST), KUNAI_SIGHT(ClientConfig.KUNAI_SIGHT), AIR_DASHES(ClientConfig.AIR_DASHES), PORTION(ClientConfig.PORTION),
         EYES_HINT(ClientConfig.EYES_HINT), AIM_PUNCH(ClientConfig.AIM_PUNCH), LAND_SHAKE(ClientConfig.LAND_SHAKE), OLD_FIGURE(ClientConfig.OLD_FIGURE),
         CHAKRA_LINES(ClientConfig.CHAKRA_LINES), SEAL_GUIDE(ClientConfig.SEAL_GUIDE), WATER_WAKE(ClientConfig.WATER_WAKE), WATER_SPLASH(ClientConfig.WATER_SPLASH), FIRST_PERSON_BODY(ClientConfig.FIRST_PERSON_BODY),
-        SHOULDER_CAM(ClientConfig.SHOULDER_CAM), SHOULDER_LEFT(ClientConfig.SHOULDER_LEFT), POINT_CHARGE(ClientConfig.POINT_CHARGE), CLONE_WHEEL(ClientConfig.CLONE_WHEEL), MOVE_CUES(ClientConfig.MOVE_CUES);
+        SHOULDER_CAM(ClientConfig.SHOULDER_CAM), SHOULDER_LEFT(ClientConfig.SHOULDER_LEFT), POINT_CHARGE(ClientConfig.POINT_CHARGE), CLONE_WHEEL(ClientConfig.CLONE_WHEEL), MOVE_CUES(ClientConfig.MOVE_CUES),
+        NATURE_BADGE(ClientConfig.NATURE_BADGE), NATURE_LINES(ClientConfig.NATURE_LINES), NATURE_ARROWS(ClientConfig.NATURE_ARROWS), SEAL_HINT(ClientConfig.SEAL_HINT);
 
         private final ModConfigSpec.BooleanValue value;
 

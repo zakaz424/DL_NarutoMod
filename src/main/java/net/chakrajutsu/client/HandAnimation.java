@@ -123,6 +123,7 @@ public final class HandAnimation {
     /** В кадре руки печати (SealHands), а не чакра в руке и не зацеп. */
     private static boolean folded;
     private static float raise; // 0 — руки опущены, 1 — подняты
+    private static float sealLow; // 1 — складываются печати: широкий предмет в зубах опущен
     private static float teeth; // 0 — предмет в руке, 1 — в зубах (движение на чакре)
     private static long lastFrame;
     /** В зацепе отвернулся от стены. */
@@ -218,6 +219,7 @@ public final class HandAnimation {
             if (pose[0] != HandPosePayload.NONE) folded = SealHands.draws(pose[0]);
             else if (folded && !folds) raise = 0f; // руки печати уже ушли из кадра: сразу обычная рука
             raise += ((pose[0] != 0 && !(away && pose[0] == HandPosePayload.GRAB) ? 1f : 0f) - raise) * Math.min(1f, dt * 14f);
+            sealLow += ((folded ? 1f : 0f) - sealLow) * Math.min(1f, dt * 14f);
             float[] target = POSES[poseIndex(pose[0], pose[1])];
             float k = Math.min(1f, dt * 25f); // ~0,1 с на смену позы
             for (int i = 0; i < shown.length; i++) shown[i] += (target[i] - shown[i]) * k;
@@ -240,14 +242,14 @@ public final class HandAnimation {
         // Свой предмет в зубах виден у нижнего края кадра всегда, чем бы ни были заняты руки.
         boolean bites = !TeethItem.slot(player).isEmpty();
         if (bites && event.getHand() == InteractionHand.MAIN_HAND) {
-            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, TeethItem.slot(player), 1f);
+            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, TeethItem.slot(player), 1f, sealLow);
         }
         if (raise < 0.02f) {
             if (KunaiStance.renderFirstPerson(event, player)) return;
             if (!bites && teeth > 0.05f && !TeethItem.stack(player).isEmpty()) {
                 event.setCanceled(true);
                 if (event.getHand() == InteractionHand.MAIN_HAND) {
-                    TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, TeethItem.stack(player), teeth);
+                    TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, TeethItem.stack(player), teeth, sealLow);
                 }
                 return;
             }
@@ -294,7 +296,7 @@ public final class HandAnimation {
         }
         float bite = Math.max(teeth, pose[0] != HandPosePayload.GRAB && pose[0] != HandPosePayload.NONE ? raise : 0f);
         if (bite > 0.05f && !bites) {
-            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, TeethItem.stack(player), bite);
+            TeethItem.renderFirstPerson(event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(), player, TeethItem.stack(player), bite, sealLow);
         }
         // Пока руки поднимаются, они «выезжают» снизу.
         float lift = (1f - raise) * 0.6f;

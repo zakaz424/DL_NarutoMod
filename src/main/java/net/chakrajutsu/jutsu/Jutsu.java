@@ -61,11 +61,15 @@ public enum Jutsu {
      */
     SHADOW_CLONE("shadow_clone", List.of(), 12f, 200f, 3, 30, net.chakrajutsu.chakra.Rank.GENIN, ShadowClones::cast),
     /**
-     * 15–16. Расенган и Чидори (0.9.1): без печатей — ПКМ на Обезьяне с пустой рукой, растёт, пока держишь, удар ЛКМ (PalmJutsu).
-     * Расенган — без стихии, контроль Саннина (ниже Джонина — с теневым клоном); Чидори — молния, контроль Джонина.
+     * 15. Расенган (0.9.1): без печатей — ПКМ на Обезьяне с пустой рукой, растёт, пока держишь, удар ЛКМ (PalmJutsu). Без стихии, контроль Саннина
+     * (ниже Джонина — с теневым клоном).
+     * 16. Чидори (0.9.1.9): 11 печатей, стихия молния; влил чакру — молния в руке, удар ЛКМ, как прежде (PalmJutsu.grant). Контроль Джонина.
+     * ПКМ на Обезьяне остаётся только Расенгану.
      */
     RASENGAN("rasengan", List.of(), 40f, 200f, 5, 40, net.chakrajutsu.chakra.Rank.SANNIN, PalmJutsu::castRasengan),
-    CHIDORI("chidori", List.of(), 45f, 220f, 5, 40, net.chakrajutsu.chakra.Rank.JONIN, PalmJutsu::castChidori);
+    CHIDORI("chidori", seq(HandSeal.OX, HandSeal.HARE, HandSeal.MONKEY, HandSeal.DRAGON, HandSeal.RAT, HandSeal.BIRD, HandSeal.OX, HandSeal.SNAKE, HandSeal.DOG, HandSeal.TIGER, HandSeal.MONKEY), 45f, 220f, 5, 40, net.chakrajutsu.chakra.Rank.JONIN, PalmJutsu::castChidori),
+    /** 17. Хенге: Превращение (0.9.1.9). Собака → Кабан → Баран; облик существа, которое ты побеждал, на 60–180 с (Transform). 10–30; ранг E; N20. */
+    TRANSFORM("transformation", seq(HandSeal.DOG, HandSeal.BOAR, HandSeal.RAM), 10f, 30f, 1, 20, Transform::cast);
 
     /** Печати подмены — менять здесь (шаг — печать или EnumSet нескольких допустимых). */
     private static final class Seals {
@@ -204,6 +208,7 @@ public enum Jutsu {
 
     public void cast(ServerPlayer player, float infused) {
         SoloSeals.onTechnique(player);
+        if (this != TRANSFORM) Transform.end(player); // другая техника снимает облик
         if (this == SHADOW_CLONE) ShadowClones.infusedNow = infused;
         if (this == FIRE_FIREBALL) FireBreath.infusedNow = infused;
         Overfill.during(Overfill.ratioOf(this, infused), () -> effect.cast(player, power(infused)));
@@ -214,6 +219,25 @@ public enum Jutsu {
     }
 
     /** «Тигр/Змея → Баран → …» — как записано в свитке. */
+    /** Печати строками по perLine шагов: длинная цепочка (Чидори, 11) не растягивает подсказку за экран. Следующие строки начинаются со стрелки. */
+    public List<Component> sealsLines(int perLine) {
+        if (sequence.size() <= perLine) return List.of(sealsText());
+        List<Component> out = new java.util.ArrayList<>();
+        MutableComponent line = Component.empty();
+        for (int i = 0; i < sequence.size(); i++) {
+            if (i > 0 && i % perLine == 0) { out.add(line); line = Component.literal("   "); }
+            if (i > 0) line.append(" → ");
+            boolean first = true;
+            for (HandSeal s : sequence.get(i)) {
+                if (!first) line.append("/");
+                line.append(s.displayName());
+                first = false;
+            }
+        }
+        out.add(line);
+        return out;
+    }
+
     public Component sealsText() {
         if (this == SHADOW_CLONE) return Component.translatable("seal.chakrajutsu.cross_only"); // одна печать Креста — ПКМ по кольцу в колесе
         if (sequence.isEmpty()) return Component.translatable("jutsu.chakrajutsu.palm_seals");

@@ -30,18 +30,38 @@ public final class NatureFusion {
     private NatureFusion() {
     }
 
-    /** Слияния: из каких двух стихий. Новое — просто ещё одна строка. */
+    /**
+     * Слияния: из каких стихий (textures/gui/nature/<id>.png). Новое — просто ещё одна строка. future — пока только картинка на будущее
+     * (пыль из трёх стихий): в доступные игроку не входит. Все слияния заперты, выбрать можно только командой оператора.
+     */
     public enum Fusion {
-        LAVA(Nature.FIRE, Nature.EARTH),
-        ICE(Nature.WATER, Nature.WIND),
-        WOOD(Nature.WATER, Nature.EARTH),
-        STORM(Nature.LIGHTNING, Nature.WATER);
+        LAVA(false, Nature.FIRE, Nature.EARTH),
+        ICE(false, Nature.WATER, Nature.WIND),
+        WOOD(false, Nature.WATER, Nature.EARTH),
+        STORM(false, Nature.LIGHTNING, Nature.WATER),
+        BOIL(false, Nature.FIRE, Nature.WATER),
+        SCORCH(false, Nature.FIRE, Nature.WIND),
+        EXPLOSION(false, Nature.EARTH, Nature.LIGHTNING),
+        MAGNET(false, Nature.WIND, Nature.EARTH),
+        SWIFT(false, Nature.WIND, Nature.LIGHTNING), // скорость (автор 30.12)
+        DUST(true, Nature.EARTH, Nature.WIND, Nature.FIRE);
 
+        /** Из каких стихий (две или три); a и b — первые две. */
+        public final Nature[] from;
         public final Nature a, b;
+        public final boolean future;
 
-        Fusion(Nature a, Nature b) {
-            this.a = a;
-            this.b = b;
+        Fusion(boolean future, Nature... from) {
+            this.future = future;
+            this.from = from;
+            this.a = from[0];
+            this.b = from[1];
+        }
+
+        /** Все стихии слияния среди открытых. */
+        public boolean fits(int open) {
+            for (Nature n : from) if (!Nature.isOpen(open, n)) return false;
+            return true;
         }
 
         public String id() {
@@ -62,7 +82,7 @@ public final class NatureFusion {
         List<Fusion> out = new ArrayList<>();
         int open = Nature.open(packed);
         if (!g.active(Genome.Kind.NATURE) || Integer.bitCount(open & ~1) < NEEDS_OPEN) return out;
-        for (Fusion f : Fusion.values()) if (Nature.isOpen(open, f.a) && Nature.isOpen(open, f.b)) out.add(f);
+        for (Fusion f : Fusion.values()) if (!f.future && f.fits(open)) out.add(f);
         return out;
     }
 
@@ -96,7 +116,7 @@ public final class NatureFusion {
         var fusion = Commands.literal("fusion").then(Commands.argument("targets", EntityArgument.players())
                 .executes(ctx -> show(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets")))
                 .then(Commands.literal("choose").then(Commands.argument("fusion", StringArgumentType.word())
-                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(Fusion.values()).map(Fusion::id), b))
+                        .suggests((ctx, b) -> SharedSuggestionProvider.suggest(java.util.Arrays.stream(Fusion.values()).filter(f -> !f.future).map(Fusion::id), b))
                         .executes(ctx -> choose(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"), StringArgumentType.getString(ctx, "fusion"))))));
         event.getDispatcher().register(Commands.literal("chakrajutsu").requires(s -> s.hasPermission(2)).then(fusion));
     }

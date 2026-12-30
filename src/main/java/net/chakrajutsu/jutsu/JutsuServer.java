@@ -180,7 +180,9 @@ public final class JutsuServer {
             CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 8, 0.25, 0.1, 0.25, 0.01);
             return;
         }
-        if (!controlEnough(player, jutsu, jutsu.controlNeed())) {
+        if (player.getData(ModAttachments.CHAKRA).controlNow() + 1e-6f < jutsu.controlNeed() && SoloSeals.tigerLifts(player, jutsu)) {
+            // D: одиночный Тигр перед техникой — Генин складывает одну технику ранга C, дальше всё как обычно.
+        } else if (!controlEnough(player, jutsu, jutsu.controlNeed())) {
             // 0.9.1.9: порог контроля жёсткий — ниже техника не получается; печати сложились, но чакра не тратится.
             CloneEcho.particles(player, ParticleTypes.SMOKE, player.getX(), player.getY() + player.getEyeHeight() - 0.4, player.getZ(), 8, 0.25, 0.1, 0.25, 0.01);
             return;
@@ -267,7 +269,11 @@ public final class JutsuServer {
      */
     public static boolean controlEnough(ServerPlayer player, Jutsu jutsu, float need) {
         if (player.getData(ModAttachments.CHAKRA).controlNow() + 1e-6f >= need) return true;
-        player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control", Jutsu.rankFor(need).text()), true);
+        // Порог ниже Генина (мерцание, 0,05) — середина Академии, не ранг: без ложного «нужен Генин».
+        if (need < Rank.controlMark(Rank.GENIN)) player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control_train", jutsu.displayName()), true);
+        else if (jutsu.rank() == SoloSeals.TIGER_LIFT_RANK && player.getData(ModAttachments.CHAKRA).controlNow() + 1e-6f >= Rank.controlMark(Rank.GENIN))
+            player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control_tiger", Jutsu.rankFor(need).text()), true); // Генину подсказать, что Тигр перед техникой пускает
+        else player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control", Jutsu.rankFor(need).text()), true);
         return false;
     }
 
@@ -320,6 +326,8 @@ public final class JutsuServer {
                 || player.isSpectator() || player.isPassenger() || !player.isAlive() || up && player.getAbilities().mayfly) return;
         if (!skill.isUnlocked(jutsu)) return;
         float mastery = Rank.jutsuScale(skill.count(jutsu), jutsu.requiredUses()), reach = Access.flickerReach(mastery);
+        // 0.9.1.9: порог мерцания одно правило и для двойного нажатия; ниже — как без мерцания (обычные рывки движения идут своим путём) и подсказка.
+        if (!controlEnough(player, jutsu, jutsu.controlNeed())) return;
         float control = player.getData(ModAttachments.CHAKRA).control(), price = jutsu.legPrice(control);
         if (reach <= 0f || !Limbs.flickerReady(st.legs, control)) {
             Mobility.quickCharge(player, st, mastery);
@@ -355,7 +363,9 @@ public final class JutsuServer {
         JutsuSkill skill = player.getData(ModAttachments.SKILL);
         ChakraData chakra = player.getData(ModAttachments.CHAKRA);
         // 0.9.1.9: контроль — от сложенных печатей (пропущенные не считаются) и ранга; объём растёт от потраченной чакры (ChakraData.tickSpend).
-        chakra.trainControl(net.chakrajutsu.chakra.ServerConfig.controlPerSeal() * jutsu.rank() * seals.size());
+        // Без цепочки (теневой клон — Крест, Расенган) засчитывается jutsuSealsCounted; мерцание без печатей — 0.
+        int folded = seals.isEmpty() ? net.chakrajutsu.chakra.ServerConfig.jutsuSealsCounted(jutsu) : seals.size();
+        chakra.trainControl(net.chakrajutsu.chakra.ServerConfig.controlPerSeal() * jutsu.rank() * folded);
         if (jutsu == Jutsu.BODY_FLICKER) chakra.trainSpeed(seals.isEmpty() ? Mobility.SPEED_QUICK_FLICKER : Mobility.SPEED_FLICKER);
         skill.recordSuccess(jutsu, seals, masteryGain(player, skill, jutsu));
         rollScroll(player, skill, jutsu);
@@ -460,7 +470,7 @@ public final class JutsuServer {
         if (st.prepared == Jutsu.SHADOW_CLONE) ShadowClones.onInfuse(player, wasInfused, st.infused);
         boolean forming = !st.formed && st.infused >= st.prepared.minChakra * 0.5f;
         if (forming) st.formed = true;
-        if (forming && !controlEnough(player, st.prepared, st.prepared.controlNeed())) {
+        if (forming && !SoloSeals.tigerLifted(player, st.prepared) && !controlEnough(player, st.prepared, st.prepared.controlNeed())) {
             // Контроль упал ниже порога (усталость), пока шло вливание: чакра не удерживает форму, техника срывается, влитое теряется.
             boolean training = player.getData(ModAttachments.SKILL).training() == st.prepared;
             st.reset();

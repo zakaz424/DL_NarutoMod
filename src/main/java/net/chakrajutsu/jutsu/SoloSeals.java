@@ -41,6 +41,45 @@ public final class SoloSeals {
         int boarTarget = -1;
         long boarWatch;
         double boarDirX, boarDirZ, boarLastX, boarLastZ;
+        /** D (0.9.1.9): до какого тика ждёт усиление одиночного Тигра (оно же пускает Генина на одну технику ранга C); какую технику уже пустило и до какого тика. */
+        long tigerRankUntil;
+        net.chakrajutsu.jutsu.Jutsu tigerLifted;
+        long tigerLiftedUntil;
+    }
+
+    /** Ранг техники, до которого поднимает одиночный Тигр (C). */
+    public static final int TIGER_LIFT_RANK = 3;
+    /** Сколько тиков после складывания пущенная техника может вливаться и сформироваться. */
+    static final long TIGER_LIFT_HOLD = 600;
+
+    /**
+     * Одиночный Тигр перед техникой: Генин по контролю (ниже Чунина) с открытой стихией этой техники складывает одну технику ранга C.
+     * Цена и осечка обычные; усиление тратится. Ранг B и выше, Академия и закрытая стихия — нет. Без исключений для геномов.
+     */
+    public static boolean tigerLifts(ServerPlayer p, net.chakrajutsu.jutsu.Jutsu j) {
+        Active a = ACTIVE.get(p.getUUID());
+        long now = p.level().getGameTime();
+        if (a == null || now >= a.tigerRankUntil || j.rank() != TIGER_LIFT_RANK) return false;
+        if (p.getData(ModAttachments.CHAKRA).controlNow() + 1e-6f < net.chakrajutsu.chakra.Rank.controlMark(net.chakrajutsu.chakra.Rank.GENIN)) return false;
+        var n = j.nature();
+        if (n != net.chakrajutsu.chakra.Nature.NONE && !net.chakrajutsu.chakra.Nature.isOpen(net.chakrajutsu.chakra.Nature.open(p.getData(ModAttachments.NATURE)), n)) return false;
+        a.tigerRankUntil = 0; // усиление потрачено
+        a.until[HandSeal.TIGER.ordinal()] = Math.min(a.until[HandSeal.TIGER.ordinal()], now);
+        a.tigerLifted = j;
+        a.tigerLiftedUntil = now + TIGER_LIFT_HOLD;
+        return true;
+    }
+
+    /** Эту технику уже пустил Тигр (для проверки порога при формировании). */
+    public static boolean tigerLifted(ServerPlayer p, net.chakrajutsu.jutsu.Jutsu j) {
+        Active a = ACTIVE.get(p.getUUID());
+        return a != null && a.tigerLifted == j && p.level().getGameTime() < a.tigerLiftedUntil;
+    }
+
+    /** Для проверки: ждёт ли усиление Тигра. */
+    public static boolean tigerPending(ServerPlayer p) {
+        Active a = ACTIVE.get(p.getUUID());
+        return a != null && p.level().getGameTime() < a.tigerRankUntil;
     }
 
     private static final Map<UUID, Active> ACTIVE = new ConcurrentHashMap<>();
@@ -126,6 +165,7 @@ public final class SoloSeals {
             case TIGER -> {
                 p.resetFallDistance();
                 a.until[HandSeal.TIGER.ordinal()] = now + 30; // рывок и приземление без урона от падения
+                a.tigerRankUntil = now + Math.round(ServerConfig.soloTigerBoostSeconds() * 20); // столько же ждёт и подъём на технику ранга C (D)
                 yield Math.round(ServerConfig.soloTigerDistance() * 100);
             }
             case BOAR -> {
@@ -247,7 +287,8 @@ public final class SoloSeals {
         if (now < a.until[HandSeal.RAM.ordinal()]) {
             if (Math.abs(p.getX() - a.ramX) > 0.15 || Math.abs(p.getZ() - a.ramZ) > 0.15) a.until[HandSeal.RAM.ordinal()] = 0; // пошёл — сбилось
             else {
-                p.getData(ModAttachments.CHAKRA).regenSpirit(ServerConfig.soloRamRate() / 20f);
+                var ch = p.getData(ModAttachments.CHAKRA);
+                ch.regenSpirit(ch.spiritMax() * ServerConfig.soloRamShare() / 20f); // доля запаса инь в секунду (0.9.1.9)
                 if (now % 5 == 0) net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.4, 0.4, 0.4, 0.01);
             }
         }
