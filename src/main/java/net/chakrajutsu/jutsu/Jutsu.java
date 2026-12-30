@@ -90,8 +90,6 @@ public enum Jutsu {
         return nature() == net.chakrajutsu.chakra.Nature.NONE || nature() == chosen;
     }
 
-    /** Множитель интеллекта (геном) для N. Пока у всех 1.0. */
-    public static final float INTELLIGENCE_MULTIPLIER = 1.0f;
 
     @FunctionalInterface
     public interface Effect {
@@ -146,9 +144,34 @@ public enum Jutsu {
 
     public String key() { return key; }
 
-    /** Сколько удачных применений нужно для освоения: N × множитель интеллекта. */
+    /** Сколько удачных применений нужно для освоения (N, настройка сервера jutsuRanks). Интеллект ускоряет сам рост (JutsuSkill.recordSuccess). */
     public int requiredUses() {
-        return Math.max(1, Math.round(mastery * INTELLIGENCE_MULTIPLIER));
+        return Math.max(1, net.chakrajutsu.chakra.ServerConfig.jutsuUses(this));
+    }
+
+    /** Ранг техники 1…6 (E, D, C, B, A, S), настройка сервера. Осечка на первом применении — 10% × ранг. */
+    public int rank() {
+        return net.chakrajutsu.chakra.ServerConfig.jutsuRank(this);
+    }
+
+    /** Буква ранга: E, D, C, B, A, S. */
+    public String rankLetter() {
+        return letter(rank());
+    }
+
+    public static String letter(int rank) {
+        return switch (Math.max(1, Math.min(6, rank))) { case 1 -> "E"; case 2 -> "D"; case 3 -> "C"; case 4 -> "B"; case 5 -> "A"; default -> "S"; };
+    }
+
+    /** Порог контроля: ниже техника не получается (жёстко, без шанса). Печать концентрации к нему не прибавляется. */
+    public float controlNeed() {
+        return net.chakrajutsu.chakra.ServerConfig.jutsuControl(this);
+    }
+
+    /** Метка контроля, которой хватает на порог (для подсказки словами): первая, не ниже порога. */
+    public static net.chakrajutsu.chakra.Rank rankFor(float control) {
+        for (net.chakrajutsu.chakra.Rank r : net.chakrajutsu.chakra.Rank.values()) if (net.chakrajutsu.chakra.Rank.controlMark(r) >= control - 1e-6f) return r;
+        return net.chakrajutsu.chakra.Rank.GOD;
     }
 
     /** Мерцание без печатей: сколько чакры ног стоит единица чакры техники. Самое дальнее берёт порцию движения. */

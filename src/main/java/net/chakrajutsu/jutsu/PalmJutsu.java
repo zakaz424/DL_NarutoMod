@@ -206,9 +206,8 @@ public final class PalmJutsu {
         if (!h.formed && h.infused >= j.minChakra * 0.5f) {
             h.formed = true;
             // Клон держит форму: с ним хватает контроля Джонина, без него Расенгану нужен Саннин.
-            Rank need = h.helped ? Rank.JONIN : j.minControl;
-            if (p.getRandom().nextFloat() < Access.slip(Limbs.effectiveControl(chakra.controlNow(), st.concentration), need)) {
-                p.displayClientMessage(Component.translatable("msg.chakrajutsu.unstable"), true);
+            float need = h.helped && j == Jutsu.RASENGAN ? net.chakrajutsu.chakra.ServerConfig.rasenganHelpedControl() : j.controlNeed();
+            if (!JutsuServer.controlEnough(p, j, need)) { // 0.9.1.9: порог жёсткий
                 level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
                 fizzle(p, h, true);
                 return false;
