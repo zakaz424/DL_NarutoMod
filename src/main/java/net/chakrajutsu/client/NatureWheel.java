@@ -118,7 +118,8 @@ public final class NatureWheel {
     static {
         F_ANGLE.put(net.chakrajutsu.chakra.NatureFusion.Fusion.ICE, 0f);
         F_ANGLE.put(net.chakrajutsu.chakra.NatureFusion.Fusion.SCORCH, 36f);
-        F_ANGLE.put(net.chakrajutsu.chakra.NatureFusion.Fusion.DUST, 90f);
+        F_ANGLE.put(net.chakrajutsu.chakra.NatureFusion.Fusion.DUST, 72f);
+        F_ANGLE.put(net.chakrajutsu.chakra.NatureFusion.Fusion.SWIFT, 108f);
         F_ANGLE.put(net.chakrajutsu.chakra.NatureFusion.Fusion.MAGNET, 144f);
         F_ANGLE.put(net.chakrajutsu.chakra.NatureFusion.Fusion.EXPLOSION, 180f);
         F_ANGLE.put(net.chakrajutsu.chakra.NatureFusion.Fusion.STORM, 216f);

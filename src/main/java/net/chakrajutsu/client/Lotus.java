@@ -54,6 +54,7 @@ public final class Lotus {
                 active = true;
                 since = Util.getMillis();
                 guideOpen = false; // справка при новом входе закрыта: открывает ЛКМ по схеме тела (хозяин 25.12)
+                soloOpen = false;
                 ClientState.concentration = true;
                 p.playSound(SoundEvents.ARMOR_EQUIP_LEATHER.value(), 0.6f, 0.8f);
                 p.playSound(SoundEvents.BREEZE_INHALE, 0.25f, 0.6f);
@@ -110,11 +111,16 @@ public final class Lotus {
         line(g, mc, x, y, t, 6, "journal.chakrajutsu.speed", Rank.forSpeed(ClientState.speed));
         line(g, mc, x, y, t, 7, "journal.chakrajutsu.shuriken", Rank.forShuriken(ClientState.shuriken));
         if (ClientConfig.Switch.SEAL_GUIDE.on() && guideOpen) guide(g, mc, t);
+        if (ClientConfig.Switch.SEAL_GUIDE.on() && soloOpen) soloGuide(g, mc, t);
         if (!mc.mouseHandler.isMouseGrabbed() && ChakraHud.schemeOn) { // схема ждёт ЛКМ: при наведении подсвечена, рядом подсказка
             boolean over = overScheme(mc);
-            HudStyle.frame(g, ChakraHud.schemeX - 2, ChakraHud.schemeY - 2, ChakraHud.schemeW + 4, ChakraHud.schemeH + 4, over ? 0.7f : 0.25f);
+            HudStyle.frame(g, ChakraHud.schemeX - 2, ChakraHud.schemeY - 2, ChakraHud.schemeW + 4, ChakraHud.schemeH + 4, over || guideOpen ? 0.7f : 0.25f);
             if (over) HudStyle.label(g, mc.font, Component.translatable("hint.chakrajutsu.scheme_guide"), ChakraHud.schemeX + ChakraHud.schemeW + 6,
-                    ChakraHud.schemeY + ChakraHud.schemeH / 2 - HudStyle.LABEL_H / 2, HudStyle.CHAKRA_LIGHT, 0.9f);
+                    ChakraHud.schemeY + ChakraHud.schemeH / 2 - HudStyle.LABEL_H / 2 - 7, HudStyle.CHAKRA_LIGHT, 0.9f);
+            int[] b = soloButton(mc);
+            boolean onButton = overSoloButton(mc);
+            HudStyle.label(g, mc.font, Component.translatable("hint.chakrajutsu.solo_button"), b[0], b[1], soloOpen ? HudStyle.AMBER : onButton ? HudStyle.CHAKRA_LIGHT : HudStyle.CHAKRA,
+                    soloOpen || onButton ? 0.95f : 0.7f);
             skins(g, mc);
         }
         if (ClientState.training != null) {
@@ -222,6 +228,81 @@ public final class Lotus {
         }
     }
 
+    /**
+     * Справка по одиночным печатям (0.9.1.9, автор 27.12: «главное что б в моде можно было в медитации прочитать»): по кнопке у схемы тела.
+     * У каждой из 12 — что даёт ЛКМ и её числа с сервера: цена, сколько действует, откат с освоением этой печати.
+     */
+    static void soloGuide(GuiGraphics g, Minecraft mc, float t) {
+        net.chakrajutsu.jutsu.HandSeal[] all = net.chakrajutsu.jutsu.HandSeal.values();
+        int rowH = Math.max(11, Math.min(18, (g.guiHeight() - 2 * TITLE) / all.length)), icon = rowH - 3;
+        int y0 = Math.max(TITLE, (g.guiHeight() - all.length * rowH) / 2), left = 6;
+        int widest = 0;
+        for (net.chakrajutsu.jutsu.HandSeal s : all) widest = Math.max(widest, soloWidth(mc, s, icon));
+        int room = g.guiWidth() - RANKS_W - left - 8;
+        float scale = Math.min(rowH < 14 ? 0.75f : 1f, Math.max(0.5f, room / (float) widest));
+        Component title = Component.translatable("guide.chakrajutsu.solo_title");
+        text(g, mc, left + mc.font.width(title), y0 - TITLE, t, 0, title, 0x9FD8FF);
+        for (net.chakrajutsu.jutsu.HandSeal s : all) {
+            int i = s.ordinal();
+            float a = seen(t, i * 0.3f);
+            if (a <= 0.05f) continue;
+            int y = y0 + i * rowH, alpha = Math.max(5, (int) (a * 230)) << 24;
+            SealIcons.draw(g, i, left + icon / 2f, y + rowH / 2f, icon);
+            g.pose().pushPose();
+            g.pose().translate(left + icon + 4, y + (rowH - 8 * scale) / 2f, 0);
+            g.pose().scale(scale, scale, 1f);
+            Component name = Component.translatable("seal.chakrajutsu." + s.name().toLowerCase(java.util.Locale.ROOT));
+            g.drawString(mc.font, name, 0, 0, alpha | 0xFFD27A);
+            int x = mc.font.width(name) + 5;
+            Component what = Component.translatable("solo.chakrajutsu." + s.name().toLowerCase(java.util.Locale.ROOT));
+            g.drawString(mc.font, what, x, 0, alpha | 0xD8E2EE);
+            x += mc.font.width(what) + 8;
+            Component nums = soloNumbers(s);
+            if (nums != null) g.drawString(mc.font, nums, x, 0, alpha | 0x9FD8FF);
+            g.pose().popPose();
+        }
+    }
+
+    /** «цена · сколько действует · откат» с сервера; откат — с освоением печати, как у сервера (SoloSeals.cooldownTicks). У Обезьяны — ничего. */
+    static Component soloNumbers(net.chakrajutsu.jutsu.HandSeal s) {
+        int i = s.ordinal();
+        if (s == net.chakrajutsu.jutsu.HandSeal.MONKEY) return null;
+        float cost = net.chakrajutsu.chakra.ServerConfig.soloCost(i), secs = net.chakrajutsu.chakra.ServerConfig.soloSeconds(i);
+        int uses = i < ClientState.sealUses.length ? ClientState.sealUses[i] : 0;
+        float share = Rank.forSeal(uses).ordinal() / (float) Rank.GOD.ordinal();
+        float cd = net.chakrajutsu.chakra.ServerConfig.soloCooldown(i) * (1f - (1f - net.chakrajutsu.chakra.ServerConfig.soloGodCooldown()) * share);
+        Component price = cost > 0f ? Component.translatable("guide.chakrajutsu.solo_cost", num(cost)) : Component.translatable("guide.chakrajutsu.solo_free");
+        return secs > 0f ? Component.translatable("guide.chakrajutsu.solo_numbers", price, num(secs), num(cd))
+                : Component.translatable("guide.chakrajutsu.solo_numbers_instant", price, num(cd));
+    }
+
+    /** Число без лишних знаков: 25, 2,5. */
+    private static String num(float v) {
+        float r = Math.round(v * 10f) / 10f;
+        return r == Math.round(r) ? Integer.toString(Math.round(r)) : String.format(java.util.Locale.ROOT, "%.1f", r);
+    }
+
+    private static int soloWidth(Minecraft mc, net.chakrajutsu.jutsu.HandSeal s, int icon) {
+        String id = s.name().toLowerCase(java.util.Locale.ROOT);
+        Component nums = soloNumbers(s);
+        return icon + 4 + mc.font.width(Component.translatable("seal.chakrajutsu." + id)) + 5 + mc.font.width(Component.translatable("solo.chakrajutsu." + id))
+                + 8 + (nums == null ? 0 : mc.font.width(nums));
+    }
+
+    /** Кнопка «Одиночные печати» справа от схемы тела, у её нижнего края: x, y, ширина. */
+    static int[] soloButton(Minecraft mc) {
+        Component text = Component.translatable("hint.chakrajutsu.solo_button");
+        return new int[]{ChakraHud.schemeX + ChakraHud.schemeW + 6, ChakraHud.schemeY + ChakraHud.schemeH - HudStyle.LABEL_H, HudStyle.labelWidth(mc.font, text)};
+    }
+
+    static boolean overSoloButton(Minecraft mc) {
+        if (!ChakraHud.schemeOn) return false;
+        var win = mc.getWindow();
+        double mx = mc.mouseHandler.xpos() * win.getGuiScaledWidth() / win.getScreenWidth(), my = mc.mouseHandler.ypos() * win.getGuiScaledHeight() / win.getScreenHeight();
+        int[] b = soloButton(mc);
+        return mx >= b[0] && mx <= b[0] + b[2] && my >= b[1] && my <= b[1] + HudStyle.LABEL_H;
+    }
+
     /** Ширина строки справки (до масштаба): значок, имя, место, что даёт. */
     private static int rowWidth(Minecraft mc, net.chakrajutsu.jutsu.HandSeal s, int icon) {
         String id = s.name().toLowerCase(java.util.Locale.ROOT);
@@ -257,7 +338,7 @@ public final class Lotus {
         }
     }
 
-    private static boolean released, guideOpen;
+    private static boolean released, guideOpen, soloOpen;
 
     /** Меню вида куная (0.9.1.5): над схемой тела «‹ имя ›», пока в ведущей руке кунай. Все скины открыты сразу. */
     private static int[] skinBox(Minecraft mc) {
@@ -320,13 +401,28 @@ public final class Lotus {
             }
             return true;
         }
+        if (overSoloButton(mc)) { // справка по одиночным; справка стойки при этом закрывается — не друг поверх друга
+            if (press) {
+                eaten = true;
+                soloOpen = !soloOpen;
+                if (soloOpen) guideOpen = false;
+                mc.player.playSound(SoundEvents.BOOK_PAGE_TURN, 0.5f, soloOpen ? 1.1f : 0.9f);
+            }
+            return true;
+        }
         if (!overScheme(mc)) return false;
         if (press) {
             eaten = true;
             guideOpen = !guideOpen;
+            if (guideOpen) soloOpen = false;
             mc.player.playSound(SoundEvents.BOOK_PAGE_TURN, 0.5f, guideOpen ? 1.1f : 0.9f);
         }
         return true;
+    }
+
+    /** Для проверок без игры. */
+    public static boolean soloOpen() {
+        return soloOpen;
     }
 
     /** Для проверок без игры. */

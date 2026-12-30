@@ -287,8 +287,14 @@ public final class ServerConfig {
     // Одиночные печати по ЛКМ (0.9.1.5, SoloSeals). Цена — в единицах чакры (у новичка запас около 100), с рангом не растёт.
     private static final ModConfigSpec.DoubleValue[] SOLO_COST = new ModConfigSpec.DoubleValue[12], SOLO_COOLDOWN = new ModConfigSpec.DoubleValue[12], SOLO_SECONDS = new ModConfigSpec.DoubleValue[12];
     private static final String[] SOLO_NAMES = {"rat", "ox", "tiger", "hare", "dragon", "snake", "horse", "ram", "monkey", "bird", "dog", "boar"};
-    private static final double[][] SOLO_DEFAULTS = { // цена, откат (с), длительность (с)
+    private static final double[][] SOLO_DEFAULTS = { // цена, откат (с), длительность (с); числа балансера, приняты автором 27.12 (0.9.1.9)
+            {3, 25, 6}, {5, 20, 4}, {4, 4, 0}, {2, 20, 8}, {5, 35, 15}, {4, 25, 12}, {3, 25, 10}, {0, 30, 5}, {0, 0, 0}, {3, 20, 5}, {4, 15, 2.5}, {5, 8, 0}};
+    /** Прежние значения по умолчанию (до 0.9.1.9): в старом файле настроек такие заменяются новыми, изменённые вручную остаются (migrateSolo). */
+    private static final double[][] SOLO_OLD_DEFAULTS = {
             {3, 20, 2}, {5, 20, 4}, {4, 4, 0}, {2, 15, 6}, {5, 30, 10}, {4, 25, 10}, {3, 15, 8}, {0, 20, 3}, {0, 0, 0}, {3, 15, 2}, {4, 12, 1}, {5, 8, 0}};
+    /** Какие умолчания одиночных печатей уже перенесены в файл; в новом и в старом файле сначала 0. */
+    static final int SOLO_DEFAULTS_NOW = 2;
+    private static final ModConfigSpec.IntValue SOLO_VERSION;
     static {
         BUILDER.push("soloSeals");
         for (int i = 0; i < 12; i++) {
@@ -297,6 +303,8 @@ public final class ServerConfig {
             SOLO_COOLDOWN[i] = BUILDER.comment("Single seal " + n + ": cooldown, seconds (less with the seal's mastery, see godCooldown).").defineInRange(n + "Cooldown", SOLO_DEFAULTS[i][1], 0.0, 3600.0);
             SOLO_SECONDS[i] = BUILDER.comment("Single seal " + n + ": how long the effect lasts, seconds.").defineInRange(n + "Seconds", SOLO_DEFAULTS[i][2], 0.0, 600.0);
         }
+        SOLO_VERSION = BUILDER.comment("Service: which single-seal defaults this file already has. Below " + SOLO_DEFAULTS_NOW + ", values still equal to the old defaults are replaced by the new ones once; values changed by hand stay.")
+                .defineInRange("soloDefaultsVersion", 0, 0, 1000);
     }
     // Ранги техник (0.9.1.9): ранг E1…S6 (осечка 10% × ранг), порог контроля (ниже — техника не получается), сколько удачных раз до освоения.
     private static final ModConfigSpec.IntValue[] JUTSU_RANK = new ModConfigSpec.IntValue[net.chakrajutsu.jutsu.Jutsu.values().length], JUTSU_USES = new ModConfigSpec.IntValue[JUTSU_RANK.length];
@@ -333,13 +341,13 @@ public final class ServerConfig {
     private static final ModConfigSpec.DoubleValue SOLO_TIGER_DISTANCE = BUILDER.comment("Single seal tiger: dash length, blocks.").defineInRange("tigerDistance", 6.0, 0.0, 32.0);
     private static final ModConfigSpec.IntValue SOLO_TIGER_TICKS = BUILDER.comment("Single seal tiger: the dash takes this many ticks (fewer = faster over the same length).").defineInRange("tigerDashTicks", 4, 1, 40);
     private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST = BUILDER.comment("Single seal tiger: after the dash the next jump or chakra dash is this much stronger (0.4 = +40%), no damage added.").defineInRange("tigerJumpBoost", 0.4, 0.0, 4.0);
-    private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST_SECONDS = BUILDER.comment("Single seal tiger: how long the stronger next jump waits, seconds.").defineInRange("tigerBoostSeconds", 5.0, 0.0, 60.0);
+    private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST_SECONDS = BUILDER.comment("Single seal tiger: how long the stronger next jump waits, seconds.").defineInRange("tigerBoostSeconds", 10.0, 0.0, 60.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DISTANCE = BUILDER.comment("Single seal boar: ram length, blocks.").defineInRange("boarDistance", 4.0, 0.0, 32.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DAMAGE = BUILDER.comment("Single seal boar: damage to the first one rammed.").defineInRange("boarDamage", 4.0, 0.0, 100.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_KNOCK = BUILDER.comment("Single seal boar: knockback.").defineInRange("boarKnock", 1.2, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_WALL_STUN = BUILDER.comment("Single seal boar: the rammed one hits a wall sideways in flight - stunned this many seconds (0 = off).").defineInRange("boarWallStun", 1.0, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_WALL_SPEED = BUILDER.comment("Single seal boar: least speed into the wall for the stun, blocks per tick.").defineInRange("boarWallSpeed", 0.2, 0.0, 10.0);
-    private static final ModConfigSpec.DoubleValue SOLO_RAM_RATE = BUILDER.comment("Single seal ram: extra chakra regained per second while standing still.").defineInRange("ramRate", 6.0, 0.0, 1000.0);
+    private static final ModConfigSpec.DoubleValue SOLO_RAM_SHARE = BUILDER.comment("Single seal ram: share of the yin volume regained per second while standing still (0.04 = 4%).").defineInRange("ramShare", 0.04, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue SOLO_DOG_RADIUS = BUILDER.comment("Single seal dog: push radius, blocks.").defineInRange("dogRadius", 3.0, 0.0, 16.0);
     private static final ModConfigSpec.DoubleValue SOLO_DOG_KNOCK = BUILDER.comment("Single seal dog: push strength.").defineInRange("dogKnock", 1.2, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue SOLO_DOG_GUARD = BUILDER.comment("Single seal dog: share of damage taken away while it lasts.").defineInRange("dogGuard", 0.5, 0.0, 1.0);
@@ -356,13 +364,13 @@ public final class ServerConfig {
     public static float soloTigerDistance() { return d(SOLO_TIGER_DISTANCE, 6); }
     public static int soloTigerTicks() { return SPEC.isLoaded() ? SOLO_TIGER_TICKS.get() : 4; }
     public static float soloTigerBoost() { return d(SOLO_TIGER_BOOST, 0.4); }
-    public static float soloTigerBoostSeconds() { return d(SOLO_TIGER_BOOST_SECONDS, 5); }
+    public static float soloTigerBoostSeconds() { return d(SOLO_TIGER_BOOST_SECONDS, 10); }
     public static float soloBoarDistance() { return d(SOLO_BOAR_DISTANCE, 4); }
     public static float soloBoarDamage() { return d(SOLO_BOAR_DAMAGE, 4); }
     public static float soloBoarKnock() { return d(SOLO_BOAR_KNOCK, 1.2); }
     public static float soloBoarWallStun() { return d(SOLO_BOAR_WALL_STUN, 1); }
     public static float soloBoarWallSpeed() { return d(SOLO_BOAR_WALL_SPEED, 0.2); }
-    public static float soloRamRate() { return d(SOLO_RAM_RATE, 6); }
+    public static float soloRamShare() { return d(SOLO_RAM_SHARE, 0.04); }
     public static float soloDogRadius() { return d(SOLO_DOG_RADIUS, 3); }
     public static float soloDogKnock() { return d(SOLO_DOG_KNOCK, 1.2); }
     public static float soloDogGuard() { return d(SOLO_DOG_GUARD, 0.5); }
@@ -556,6 +564,53 @@ public final class ServerConfig {
 
     public static void register(ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, SPEC);
+        if (container.getEventBus() != null) container.getEventBus().addListener(ServerConfig::onConfig);
+    }
+
+    private static void onConfig(net.neoforged.fml.event.config.ModConfigEvent event) {
+        if (event.getConfig().getSpec() != SPEC || event instanceof net.neoforged.fml.event.config.ModConfigEvent.Unloading) return;
+        int moved = migrateSolo();
+        if (moved >= 0) org.slf4j.LoggerFactory.getLogger(net.chakrajutsu.ChakraJutsuMod.MODID).info("Single seals: {} old default values replaced with the 0.9.1.9 ones", moved);
+    }
+
+    /**
+     * Новые умолчания одиночных печатей (0.9.1.9) в уже существующем файле настроек: NeoForge не трогает записанные значения, поэтому
+     * один раз заменяем те, что всё ещё равны прежним умолчаниям; изменённые вручную остаются. Сколько заменено, или −1, если уже сделано.
+     */
+    public static int migrateSolo() {
+        if (!SPEC.isLoaded() || SOLO_VERSION.get() >= SOLO_DEFAULTS_NOW) return -1;
+        int moved = 0;
+        for (int i = 0; i < 12; i++) {
+            moved += swap(SOLO_COST[i], SOLO_OLD_DEFAULTS[i][0], SOLO_DEFAULTS[i][0]);
+            moved += swap(SOLO_COOLDOWN[i], SOLO_OLD_DEFAULTS[i][1], SOLO_DEFAULTS[i][1]);
+            moved += swap(SOLO_SECONDS[i], SOLO_OLD_DEFAULTS[i][2], SOLO_DEFAULTS[i][2]);
+        }
+        moved += swap(SOLO_TIGER_BOOST_SECONDS, 5.0, 10.0);
+        SOLO_VERSION.set(SOLO_DEFAULTS_NOW);
+        SPEC.save();
+        return moved;
+    }
+
+    private static int swap(ModConfigSpec.DoubleValue v, double old, double now) {
+        if (old == now || Math.abs(v.get() - old) > 1e-9) return 0;
+        v.set(now);
+        return 1;
+    }
+
+    /** Для проверки: записать прежнее значение по умолчанию и сбросить отметку, как в старом файле. */
+    public static void soloAsOld() {
+        for (int i = 0; i < 12; i++) {
+            SOLO_COST[i].set(SOLO_OLD_DEFAULTS[i][0]);
+            SOLO_COOLDOWN[i].set(SOLO_OLD_DEFAULTS[i][1]);
+            SOLO_SECONDS[i].set(SOLO_OLD_DEFAULTS[i][2]);
+        }
+        SOLO_TIGER_BOOST_SECONDS.set(5.0);
+        SOLO_VERSION.set(0);
+    }
+
+    /** Для проверки: откат одиночной печати, как будто изменён вручную. */
+    public static void soloCooldownSet(int seal, double seconds) {
+        SOLO_COOLDOWN[seal].set(seconds);
     }
 
     /** Сколько геномов выпадает новому персонажу; до загрузки мира — по умолчанию 4. */

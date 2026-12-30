@@ -247,7 +247,8 @@ public final class SoloSeals {
         if (now < a.until[HandSeal.RAM.ordinal()]) {
             if (Math.abs(p.getX() - a.ramX) > 0.15 || Math.abs(p.getZ() - a.ramZ) > 0.15) a.until[HandSeal.RAM.ordinal()] = 0; // пошёл — сбилось
             else {
-                p.getData(ModAttachments.CHAKRA).regenSpirit(ServerConfig.soloRamRate() / 20f);
+                var ch = p.getData(ModAttachments.CHAKRA);
+                ch.regenSpirit(ch.spiritMax() * ServerConfig.soloRamShare() / 20f); // доля запаса инь в секунду (0.9.1.9)
                 if (now % 5 == 0) net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.4, 0.4, 0.4, 0.01);
             }
         }

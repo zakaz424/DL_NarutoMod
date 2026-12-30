@@ -43,6 +43,7 @@ public final class NatureFusion {
         SCORCH(false, Nature.FIRE, Nature.WIND),
         EXPLOSION(false, Nature.EARTH, Nature.LIGHTNING),
         MAGNET(false, Nature.WIND, Nature.EARTH),
+        SWIFT(false, Nature.WIND, Nature.LIGHTNING), // скорость (автор 30.12)
         DUST(true, Nature.EARTH, Nature.WIND, Nature.FIRE);
 
         /** Из каких стихий (две или три); a и b — первые две. */
