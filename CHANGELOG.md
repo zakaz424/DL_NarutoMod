@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.1.9-alpha — technique ranks, single seals reworked, element wheel with fusions, Chidori with 11 seals, Transformation, control exercises, new fight and seal animations / Ранги техник, новые одиночные печати, колесо стихий со слияниями, Чидори из 11 печатей, Превращение, упражнения на контроль, новые анимации боя и печатей
+## 0.9.1.9-alpha — technique ranks, single seals reworked, element wheel with fusions, Chidori with 11 seals, Transformation, control exercises, new fight, seal and running animations / Ранги техник, новые одиночные печати, колесо стихий со слияниями, Чидори из 11 печатей, Превращение, упражнения на контроль, новые анимации боя, печатей и бега
 
 ### English
 
@@ -21,6 +21,7 @@
 - Chidori is folded with 11 seals: Ox, Hare, Monkey, Dragon, Rat, Bird, Ox, Snake, Dog, Tiger, Monkey, with lightning chosen; pour chakra and the lightning sits in your hand, strike with LMB as before. RMB on Monkey with an empty hand is now the Rasengan's only (with lightning it only charges the palm). Unknown without the scroll; characters who already learned the Chidori keep it. Control grows from the folded seals by the general rule. The technique list squeezes a long chain to fit the sheet, the scroll description puts the seals on two lines.
 - New technique: Henge, Transformation (Dog, Boar, Ram; rank E, no control threshold, mastered in 20). 10 to 30 chakra give a form for 60 to 180 seconds: the creature under your crosshair if you have killed that kind, otherwise the form chosen in the technique list (no bosses). Looks only: your hitbox, camera, health and strike stay your own. Mobs do not pick you as a target. Your own hit, damage taken, another technique, the dispel key, death, logging out or changing dimension end it; smoke at the start and end, like clones; everyone sees the form. A creature that cannot be drawn shows the normal player and one line in the log. The technique list shows the Transformation as soon as the scroll is read, with small models of every creature you have killed: click one to choose it (kept after logout and death), the mouse wheel scrolls the strip.
 - Animations: a new fight stance with raised fists, punches and steps in a series, a guard, a strike taken; walking in a fight is a step and a held stance between steps. Hands folding seals are drawn from the model's own cubes (setting "Hands in seals": Silhouette by default, or Drawing); in first person they sit below the crosshair. A senbon held in the teeth is one thin needle from the right corner of the mouth, like a toothpick; the ordinary kunai in the teeth is unchanged.
+- Running and dashes: the arms go straight back at shoulder height (a bit lower on a light run, a bit higher on a fast one), the back is straighter and the body leans less, also at full speed. Dashes and leaps from the ground and in the air keep the arms the same way; a dash backwards lies on its back. Speed and dash length are unchanged; running in a tailed beast cloak is unchanged.
 
 ### Русский
 
@@ -41,6 +42,7 @@
 - Чидори складывается 11 печатями: Бык, Заяц, Обезьяна, Дракон, Крыса, Птица, Бык, Змея, Собака, Тигр, Обезьяна, при выбранной молнии; влил чакру — молния в руке, удар ЛКМ, как раньше. ПКМ на Обезьяне с пустой рукой теперь только Расенгану (с молнией — просто заряд ладони). Без свитка не складывается; кто уже выучил Чидори, его сохраняет. Контроль растёт от сложенных печатей по общему правилу. В списке техник длинная цепочка сжимается, чтобы уместиться в лист, в описании свитка печати идут двумя строками.
 - Новая техника: Хенге, Превращение (Собака, Кабан, Баран; ранг E, без порога контроля, освоение за 20). От 10 до 30 чакры — облик на 60–180 секунд: существо под прицелом, если ты убивал таких, иначе облик, выбранный в списке техник (боссов нет). Только вид: хитбокс, камера, здоровье и удар остаются твоими. Мобы не выбирают тебя целью. Снимают облик свой удар, полученный урон, другая техника, клавиша рассеивания, смерть, выход и смена мира; в начале и в конце дым, как у клонов; облик видят все. Существо, которое не рисуется, заменяется обычным игроком и одной строкой в логе. В списке техник Превращение видно сразу после свитка, с маленькими моделями всех убитых существ: клик выбирает облик (запоминается после выхода и смерти), колесо мыши листает полосу.
 - Анимации: новая стойка боя с поднятыми кулаками, удары и шаги в серии, защита, пропущенный удар; ходьба в бою — шаг и стойка между шагами. Руки в печатях рисуются кубиками самой модели (настройка «Руки в печатях»: по умолчанию «Силуэт», можно «Рисунок»); от первого лица они ниже прицела. Сенбон в зубах — одна тонкая игла из правого уголка рта, как зубочистка; обычный кунай в зубах прежний.
+- Бег и рывки: руки прямые назад на высоте плеч (на лёгком беге чуть ниже, на быстром чуть выше), спина ровнее, наклон корпуса меньше, и на полной скорости тоже. Рывки и прыжки с земли и в воздухе держат руки так же; рывок спиной вперёд — лёжа на спине. Скорость и длина рывков прежние; бег под покровом хвостатого не менялся.
 
 ### Что проверить
 
@@ -52,6 +54,7 @@
 - Чидори: 11 печатей при молнии — молния в руке, ЛКМ бьёт; ПКМ на Обезьяне с молнией только заряд ладони; список техник и описание свитка вмещают 11 печатей.
 - Превращение: убить зомби, корову, паука; посмотреть на живого — облик его, отвернуться — выбранный в списке техник; мобы не нападают; ударить, получить урон, сложить другую технику, нажать рассеивание — облик снят с дымом; второй игрок видит облик; клоны рядом работают; камера и хитбокс прежние.
 - Бой: стойка, серия, удар ногой, блок в ноги, сильный пропущенный — новые позы у себя и у противника.
+- Бег и рывки: бег на малой, средней и полной скорости сбоку (F5) — руки прямые назад на высоте плеч, спина ровная; рывок с земли, в воздухе, назад и перекат — позы без рывков и провалов; дальность и скорость прежние.
 - Бой двух игроков: удар ногой виден у себя и у противника, метка защиты приходит; урон как в 0.9.1.8.
 - Персонаж с контролем ниже Чунина: техники рангов C и B не получаются (Генин может одну C после одиночного Тигра), подсказка о нужном уровне.
 - Руки в печатях от первого лица в обоих видах настройки: прицел свободен; Кабан и Рисунок могут заходить на панель предметов — сообщите, если мешает.
