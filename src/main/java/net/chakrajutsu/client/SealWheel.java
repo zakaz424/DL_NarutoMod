@@ -54,7 +54,7 @@ public final class SealWheel {
     private static boolean stance;
     private static final List<HandSeal> sequence = new ArrayList<>();
     private static int hovered = -1, locked = -1, errorSeal = -1;
-    private static long hoverStart, errorAt, lockedAt;
+    private static long hoverStart, errorAt, lockedAt, lastFrame;
     /** Через сколько после наведения на печать показывать подсказку ЛКМ / ПКМ: быстрые проходы мышью её не мигают. */
     static final long HINT_DELAY_MS = 350;
     private static SpeedLines speedLines;
@@ -130,6 +130,7 @@ public final class SealWheel {
         stance = false;
         sequence.clear();
         hovered = locked = errorSeal = -1;
+        lastFrame = 0;
         originX = mc.mouseHandler.xpos();
         originY = mc.mouseHandler.ypos();
         vx = vy = 0;
@@ -353,27 +354,50 @@ public final class SealWheel {
         // Пока руки сложены в печать концентрации (медитация), печати не складываются: колесо показывает владение ими.
         int now = ClientState.concentration ? -1 : key >= 0 ? key : sealAtCursor();
         long time = Util.getMillis();
+        // Курсор виден раз в кадр: границу печати он пересёк где-то между кадрами (SealDwell).
+        long edge = net.chakrajutsu.jutsu.SealDwell.mid(lastFrame, time);
+        lastFrame = time;
         if (now != hovered) {
+            int left = hovered;
+            boolean leftHeld = left >= 0 && left != locked
+                    && net.chakrajutsu.jutsu.SealDwell.heldBeforeLeaving(hoverStart, edge, ClientState.holdMs(HandSeal.values()[left]));
             hovered = now;
-            hoverStart = time;
+            hoverStart = edge;
             if (now != locked) locked = -1;
+            // Простоял положенное и ушёл до следующего кадра (часто при 15–30 кадрах) — всё равно засчитываем.
+            if (leftHeld) fold(mc, left, time);
+            return;
         }
-        if (hovered < 0 || hovered == locked || sequence.size() >= SealSequencePayload.MAX_SEALS) return;
-        HandSeal seal = HandSeal.values()[hovered];
-        if (time - hoverStart < ClientState.holdMs(seal)) return;
-
+        if (hovered < 0 || hovered == locked) return;
+        if (time - hoverStart < ClientState.holdMs(HandSeal.values()[hovered])) return;
         locked = hovered;
+        fold(mc, hovered, time);
+    }
+
+    /** Печать простояла под курсором положенное: складываем или отказываем (не та печать, нет места в стойке). */
+    private static void fold(Minecraft mc, int index, long time) {
+        if (sequence.size() >= SealSequencePayload.MAX_SEALS) return;
+        HandSeal seal = HandSeal.values()[index];
         Set<HandSeal> expected = expected();
         // В стойке не больше мест, чем даёт контроль: лишняя печать не складывается.
         if (stance && sequence.size() >= places() || expected != null && !expected.contains(seal)) {
-            errorSeal = hovered;
+            errorSeal = index;
             errorAt = time;
-            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.7f));
+            mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_BASS.value(), 0.7f, SEAL_VOLUME));
             return;
         }
         sequence.add(seal);
         lockedAt = time;
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.6f));
+        // Отчётливый щелчок; каждая следующая печать чуть выше — слышно, что цепочка растёт.
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), sealPitch(sequence.size()), SEAL_VOLUME));
+    }
+
+    /** Громкость щелчка печати: forUI по умолчанию 0,25 — в бою его не слышно. */
+    static final float SEAL_VOLUME = 0.6f;
+
+    /** Тон щелчка n-й печати: от 1,2 и выше на 0,07 за печать, не выше 2. */
+    static float sealPitch(int n) {
+        return Math.min(2f, 1.2f + 0.07f * Math.max(0, n - 1));
     }
 
     static void render(GuiGraphics g, DeltaTracker delta) {
