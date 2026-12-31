@@ -22,20 +22,11 @@ public final class PointCharge {
         return held >= 0;
     }
 
-    /** Печать, которую свой игрок сейчас держит сложенной, заряжая её точку, или −1 (для позы рук от первого лица и своей модели). */
+    /** Печать, точку которой свой игрок сейчас заряжает (ПКМ по печати стойки), иначе −1; держится до отпускания ПКМ, даже когда точка полная. Обезьяна идёт своей веткой (ладонь, оружие): для неё −1. */
     public static int seal() {
         return held;
     }
 
-    /**
-     * То же для любого игрока: свой — по локальному зажатию, чужой — по позе от сервера (HandPosePayload.POINT_CHARGE, печать во втором числе).
-     * Пока аниматор не дал позе свою ветку, чужие уже видят обычную позу этой печати (HandAnimation.poseIndex берёт печать при неизвестном режиме).
-     */
-    public static int sealOf(net.minecraft.world.entity.player.Player p) {
-        if (p == Minecraft.getInstance().player) return held;
-        int[] pose = ClientState.pose(p.getId());
-        return pose[0] == net.chakrajutsu.network.HandPosePayload.POINT_CHARGE ? pose[1] : -1;
-    }
 
     /** Подходит ли ПКМ сейчас для заряда точки (колесо открыто). */
     static boolean wants() {
