@@ -101,11 +101,13 @@ public final class NatureWheel {
             }
         }
         if (!flicked) hovered = refused != Nature.NONE ? Nature.selected(ClientState.nature) : Nature.NONE; // что выберется при отпускании
-        double rx = (mc.mouseHandler.xpos() - originX) / scale / RADIUS, ry = (mc.mouseHandler.ypos() - originY) / scale / RADIUS;
+        // Предел курсора — в размерах нарисованного колеса (с 0.9.1.10 оно крупнее), чтобы мышь дотягивалась до слияний при любом размере.
+        double unit = RADIUS * scale * wheelScale;
+        double rx = (mc.mouseHandler.xpos() - originX) / unit, ry = (mc.mouseHandler.ypos() - originY) / unit;
         double rr = Math.sqrt(rx * rx + ry * ry);
         if (rr > CURSOR_LIMIT) {
-            originX = mc.mouseHandler.xpos() - rx * CURSOR_LIMIT / rr * RADIUS * scale;
-            originY = mc.mouseHandler.ypos() - ry * CURSOR_LIMIT / rr * RADIUS * scale;
+            originX = mc.mouseHandler.xpos() - rx * CURSOR_LIMIT / rr * unit;
+            originY = mc.mouseHandler.ypos() - ry * CURSOR_LIMIT / rr * unit;
         }
         vx = vy = 0;
     }
@@ -191,13 +193,18 @@ public final class NatureWheel {
         return bestD < 25 ? best : null;
     }
 
-    /** Во сколько раз уменьшено колесо в этом кадре (маленькое окно, крупный масштаб интерфейса). */
-    private static float wheelScale = 1f;
+    /**
+     * Колесо крупнее (автор 31.12: «окно стихий сильно маленькое»): всё в BIG раз, слияния — 32 точки интерфейса, один к одному с картинкой 32×32
+     * (F_SIZE 20 × 1,6); радиусы, линии, стрелки, отступы и подписи в той же пропорции, раскладка прежняя.
+     */
+    static final float BIG = 1.6f;
+    /** Во сколько раз колесо увеличено в этом кадре: BIG, а где с подписями не помещается (маленькое окно, крупный масштаб интерфейса) — меньше. */
+    private static float wheelScale = BIG;
 
     static void render(GuiGraphics g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (!active || mc.options.hideGui) return;
-        wheelScale = Math.min(1f, (Math.min(g.guiWidth(), g.guiHeight()) / 2f - 4f) / NEEDS);
+        wheelScale = Math.min(BIG, (Math.min(g.guiWidth(), g.guiHeight()) / 2f - 4f) / NEEDS);
         updateCursor(mc);
         long now = Util.getMillis();
         float appear = HudStyle.pop(now - openedAt), cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f;
