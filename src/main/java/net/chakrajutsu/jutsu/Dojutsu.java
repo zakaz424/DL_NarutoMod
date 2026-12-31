@@ -27,11 +27,13 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class Dojutsu {
     /** Номера видов. SHARINGAN — три томоэ, номер 1 с 0.8.7.2: так он сохранён у игроков. */
     public static final int SHARINGAN = 1, SHARINGAN_1 = 2, SHARINGAN_2 = 3, MANGEKYO = 4, BYAKUGAN = 5, RINNEGAN = 6, RINNE_SHARINGAN = 7,
-            TENSEIGAN = 8, SAGE = 9, BIJUU = 10;
+            TENSEIGAN = 8, SAGE = 9, BIJUU = 10,
+            /** Риннеган с томоэ (Саске), 0.9.1.10, хозяин 31.12: только вид, способностей нет. Новые виды — только в конец: номера сохранены у игроков. */
+            RINNEGAN_TOMOE = 11;
     /** Имена в команде по номеру вида; первое — ещё и ключ подписи dojutsu.chakrajutsu.<имя>. */
     static final String[][] NAMES = {{}, {"sharingan", "sharingan3", "шаринган", "шаринган3"}, {"sharingan1", "шаринган1"},
             {"sharingan2", "шаринган2"}, {"mangekyo", "мангекьё", "мангекё"}, {"byakugan", "бьякуган"}, {"rinnegan", "риннеган"},
-            {"rinnesharingan", "риннешаринган"}, {"tenseigan", "тенсейган"}, {"sage", "мудрец"}, {"bijuu", "хвостатый"}};
+            {"rinnesharingan", "риннешаринган"}, {"tenseigan", "тенсейган"}, {"sage", "мудрец"}, {"bijuu", "хвостатый"}, {"rinnegantomoe", "риннегантомоэ"}};
 
     public static int of(ServerPlayer p) {
         return p.getData(ModAttachments.EYES);

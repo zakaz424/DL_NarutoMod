@@ -68,6 +68,7 @@ public final class EyeGlow {
     private static final float[] SIZE = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0.74f, 0.8f};
 
     static int kind(int k) {
+        if (k == Dojutsu.RINNEGAN_TOMOE) return Dojutsu.RINNEGAN; // риннеган с томоэ: до рисунка художника — как обычный риннеган
         return k > 0 && k < COLOR.length ? k : Dojutsu.SHARINGAN;
     }
 
