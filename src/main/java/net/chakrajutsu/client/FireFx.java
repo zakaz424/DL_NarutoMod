@@ -18,8 +18,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.chakrajutsu.ChakraJutsuMod;
@@ -55,6 +57,8 @@ public final class FireFx {
         /** Где рот и середина шара: после выдоха остаются на месте. */
         Vec3 mouth, at;
         double r;
+        /** Насколько растекается по земле; сколько до преграды сейчас показываем и когда это считали: сдвигается плавно, без рывков на ступеньках. */
+        double full, hit = -1, moved;
         boolean early;
         /** Готовое тело, для какой смены рисунка оно и считается ли следующее. */
         volatile Drawn drawn;
@@ -69,7 +73,7 @@ public final class FireFx {
     /** Готовый рисунок: огонь поворачивается за головой, а след и огонь на земле остаются в мире; cam — где была камера. */
     private record Drawn(FireShapes.Tape fire, FireShapes.Tape wake, Vec3 cam) {}
 
-    private record Was(Vec3 mouth, Vec3 at, double r, double t) {}
+    private record Was(Vec3 mouth, Vec3 at, double r, double full, double t) {}
 
     /** Снимок пола столбами блоков: рисунок считается на своём потоке, а мир трогать можно только с главного. */
     private record Ground(int x0, int z0, int wide, int deep, double[] top) implements FireShapes.Floor {
@@ -153,7 +157,7 @@ public final class FireFx {
                 l.early = l.at != null && (Minecraft.useShaderTransparency() || LateAura.behindTranslucent(l.at));
             }
             if (l.at == null || l.r < .05 || l.early != first) continue;
-            double size = l.r * 2.6 + 1;
+            double size = l.full * 2.6 + 1;
             if (cam.distanceToSqr(l.at) > SEEN * SEEN || !event.getFrustum().isVisible(new AABB(l.mouth, l.at).inflate(size))) continue;
             draw(first ? mc.renderBuffers().bufferSource().getBuffer(ShieldAura.AURA) : BUFFERS.getBuffer(ShieldAura.AURA), l, camera, cam,
                     l.end < 0 ? -1 : Mth.clamp((time - l.end) / FADE, 0, 1), near, ShieldAura.clock(entry.getKey()));
@@ -171,8 +175,18 @@ public final class FireFx {
         Vec3 look = e.getViewVector(partial);
         l.mouth = eye != null ? eye.add(look.scale(0.4)) : FireBreath.mouth(e.getEyePosition(partial), look);
         double r = FireBreath.radius(l.radius, progress);
-        l.at = l.mouth.add(look.scale(FireBreath.distance(r, l.reach, progress)));
-        l.r = r * Math.min(1, age * .3);
+        l.full = r * Math.min(1, age * .3);
+        // Упёрся в землю, ступеньку или стену: шар разбивается о неё, а не прячется внутрь. Это только рисунок, урон считает сервер.
+        double far = FireBreath.distance(r, l.reach, progress);
+        Vec3 end = l.mouth.add(look.scale(far));
+        HitResult wall = e.level().clip(new ClipContext(l.mouth, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, e));
+        double hit = wall.getType() == HitResult.Type.MISS ? far : Math.max(.3, wall.getLocation().distanceTo(l.mouth) - .05);
+        l.hit = l.hit < 0 ? hit : Math.min(far, hit + (l.hit - hit) * Math.exp(-Math.max(0, time - l.moved) * .7));
+        l.moved = time;
+        l.at = l.mouth.add(look.scale(l.hit));
+        boolean blocked = l.hit < far;
+        l.r = blocked ? FireShapes.burst(l.full, l.hit) : l.full;
+        if (blocked) l.full = FireShapes.spill(l.full, l.hit);
     }
 
     private static void draw(VertexConsumer vc, Live l, Camera camera, Vec3 cam, double out, boolean near, double t) {
@@ -185,14 +199,15 @@ public final class FireFx {
             l.busy = true;
             while (!l.past.isEmpty() && (t - l.past.peekLast().t > FireShapes.SCORCH || l.past.peekFirst().t > t)) l.past.pollLast();
             List<FireShapes.Pose> past = new ArrayList<>();
-            for (Was w : l.past) past.add(new FireShapes.Pose(w.mouth.subtract(cam).toVector3f(), w.at.subtract(cam).toVector3f(), w.r, t - w.t));
+            for (Was w : l.past) past.add(new FireShapes.Pose(w.mouth.subtract(cam).toVector3f(), w.at.subtract(cam).toVector3f(), w.r, w.full, t - w.t));
             Ground ground = l.ground = ground(l);
-            l.past.addFirst(new Was(l.mouth, l.at, r, t));
+            l.past.addFirst(new Was(l.mouth, l.at, r, l.full, t));
+            double full = l.full;
             Vector3f from = new Vector3f(mouth), to = new Vector3f(at);
             WORKER.execute(() -> {
                 try {
                     FireShapes.Tape fire = new FireShapes.Tape(from, new Vector3f(to).sub(from).normalize()), wake = new FireShapes.Tape(new Vector3f(), new Vector3f(0, 0, 1));
-                    FireShapes.wake(wake, view, ground, cam.y, from, to, r, past, out, near, t);
+                    FireShapes.wake(wake, view, ground, cam.y, from, to, r, full, past, out, near, t);
                     FireShapes.flame(fire, view, ground, cam.y, from, to, r, chaos, out, near, t);
                     l.drawn = new Drawn(fire, wake, cam);
                 } finally {
@@ -211,11 +226,11 @@ public final class FireFx {
 
     /** Пол вокруг огня и там, где он только что был. */
     private static Ground ground(Live l) {
-        AABB box = new AABB(l.mouth, l.at).inflate(.5).minmax(AABB.ofSize(l.at, l.r * 4.6, 1, l.r * 4.6));
-        for (Was w : l.past) box = box.minmax(AABB.ofSize(w.at, w.r * 4, 1, w.r * 4));
+        AABB box = new AABB(l.mouth, l.at).inflate(.5).minmax(AABB.ofSize(l.at, l.full * 4.6, 1, l.full * 4.6));
+        for (Was w : l.past) box = box.minmax(AABB.ofSize(w.at, w.full * 4, 1, w.full * 4));
         int x0 = Math.max(Mth.floor(box.minX), Mth.floor(l.at.x) - WIDE), z0 = Math.max(Mth.floor(box.minZ), Mth.floor(l.at.z) - WIDE);
         int wide = Math.min(Mth.floor(box.maxX), Mth.floor(l.at.x) + WIDE) - x0 + 1, deep = Math.min(Mth.floor(box.maxZ), Mth.floor(l.at.z) + WIDE) - z0 + 1;
-        int high = Mth.floor(Math.max(l.mouth.y, l.at.y)), low = Mth.floor(Math.min(l.mouth.y - 2, l.at.y) - l.r * 1.5) - 1;
+        int high = Mth.floor(Math.max(l.mouth.y, l.at.y)), low = Mth.floor(Math.min(l.mouth.y - 2, l.at.y) - l.full * 1.5) - 1;
         double[] top = new double[wide * deep];
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int j = 0; j < deep; j++) for (int i = 0; i < wide; i++) top[j * wide + i] = top(pos, x0 + i, z0 + j, high, low);
