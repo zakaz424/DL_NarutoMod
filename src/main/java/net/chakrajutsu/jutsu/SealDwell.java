@@ -16,8 +16,13 @@ public final class SealDwell {
         return lastFrame > 0 && time - lastFrame >= 0 && time - lastFrame < GAP_MS ? (lastFrame + time) / 2 : time;
     }
 
-    /** Печать, с которой курсор только что ушёл, простояла не меньше hold — её надо засчитать, хотя кадр с ней уже прошёл. */
-    public static boolean heldBeforeLeaving(long enter, long left, long hold) {
-        return left - enter >= hold;
+    /**
+     * Печать, с которой курсор только что ушёл, простояла не меньше hold — её надо засчитать, хотя кадр с ней уже прошёл.
+     * Вход и уход известны с точностью до полкадра каждый (gap — промежуток между кадрами), поэтому допуск — полкадра, но не больше
+     * четверти hold: при 15 кадрах и скорости Мастера (150 мс) иначе терялась каждая третья печать, а сектор, через который курсор
+     * пролетел за один кадр, всё равно короче порога.
+     */
+    public static boolean heldBeforeLeaving(long enter, long left, long hold, long gap) {
+        return left - enter >= hold - Math.min(Math.max(0L, gap) / 2, hold / 4);
     }
 }

@@ -355,12 +355,13 @@ public final class SealWheel {
         int now = ClientState.concentration ? -1 : key >= 0 ? key : sealAtCursor();
         long time = Util.getMillis();
         // Курсор виден раз в кадр: границу печати он пересёк где-то между кадрами (SealDwell).
+        long gap = lastFrame > 0 ? time - lastFrame : 0L;
         long edge = net.chakrajutsu.jutsu.SealDwell.mid(lastFrame, time);
         lastFrame = time;
         if (now != hovered) {
             int left = hovered;
             boolean leftHeld = left >= 0 && left != locked
-                    && net.chakrajutsu.jutsu.SealDwell.heldBeforeLeaving(hoverStart, edge, ClientState.holdMs(HandSeal.values()[left]));
+                    && net.chakrajutsu.jutsu.SealDwell.heldBeforeLeaving(hoverStart, edge, ClientState.holdMs(HandSeal.values()[left]), gap);
             hovered = now;
             hoverStart = edge;
             if (now != locked) locked = -1;
