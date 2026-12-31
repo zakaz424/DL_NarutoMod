@@ -178,12 +178,16 @@ public final class DuelAnim {
     private static void fists(State s, int kind, float[] f, float now) {
         float u = (f[1] + f[3]) * 0.5f, v = (f[2] + f[4]) * 0.5f;
         switch (kind) {
-            case DuelRig.PUNCH, DuelRig.KICK -> s.fists.release(now, kind == DuelRig.KICK, u, v, (f.length > 7 ? f[7] : 800f) / 1000f + 0.5f);
+            case DuelRig.PUNCH -> s.fists.release(now, false, u, v, (f.length > 7 ? f[7] : 800f) / 1000f + 0.5f);
+            // Удар ногой — линия: откуда и куда её провели, такой и удар.
+            case DuelRig.KICK -> s.fists.release(now, f[1], f[2], f[3], f[4], (f.length > 7 ? f[7] : 800f) / 1000f + 0.5f);
             case DuelRig.BLOW -> {
-                if (fist(s.kind)) s.fists.blow(now, s.kind == DuelRig.KICK, u, v, Math.max(60f, f.length > 5 ? f[5] : 0f) / 1000f);
+                float in = Math.max(60f, f.length > 5 ? f[5] : 0f) / 1000f;
+                if (s.kind == DuelRig.KICK) s.fists.blow(now, f[1], f[2], f[3], f[4], in);
+                else if (fist(s.kind)) s.fists.blow(now, false, u, v, in);
             }
             case DuelRig.BLOCK -> s.fists.parry(now, u, v, 0.08f);
-            case DuelRig.HIT -> s.fists.hurt(now, u, v, f.length > 5 && f[5] > 0f);
+            case DuelRig.HIT -> s.fists.hurt(now, f[1], f[2], f[3], f[4], f.length > 5 && f[5] > 0f);
             default -> { }
         }
     }
