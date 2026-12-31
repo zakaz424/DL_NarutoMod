@@ -108,6 +108,7 @@
   "config.chakrajutsu.agility_growth": "Agility growth speed",
   "config.chakrajutsu.speed_growth": "Speed growth speed",
   "config.chakrajutsu.fire_hold_cost": "Fireball: hold cost",
+  "config.chakrajutsu.fire_hold_floor": "Fireball: least hold cost, share of reserve per second",
   "config.chakrajutsu.nature_upkeep": "Nature in a point: chakra per second",
   "config.chakrajutsu.nature_swim": "Water in the legs: extra swim speed",
   "config.chakrajutsu.nature_jump": "Wind in the legs: extra jump",

@@ -80,6 +80,9 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.nature_upkeep").defineInRange("natureUpkeep", 0.5, 0.0, 20.0);
     private static final ModConfigSpec.DoubleValue FIRE_HOLD = BUILDER.comment("Fireball: while you keep exhaling after the ball has grown, each second costs this share of the chakra poured in, per growth time (0 = free, as before 0.9.1.8).")
             .translation("config.chakrajutsu.fire_hold_cost").defineInRange("fireHoldCost", 0.5, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue FIRE_HOLD_FLOOR = BUILDER.comment("Fireball: exhaling costs at least this share of your full reserve per second (0.04 = a full reserve lasts 25 s at most, whatever your rank; 0 = no floor).")
+            .translation("config.chakrajutsu.fire_hold_floor").defineInRange("fireHoldFloor", 0.04, 0.0, 1.0);
+
     private static final ModConfigSpec.DoubleValue CONTROL_GROWTH = BUILDER.comment("Chakra control growth speed (techniques, water, snow, walls): 1 = as designed, 0 = control does not grow.")
             .translation("config.chakrajutsu.control_growth").defineInRange("controlGrowth", 1.0, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue DRILL_GROWTH = BUILDER.comment("Control exercises (leaf, tree, water): control gained per second while the flow is kept near the wandering level (volume grows from the chakra spent).")
@@ -478,6 +481,7 @@ public final class ServerConfig {
     public static float waterWallMaxSec() { return num(WATER_WALL_MAX_SEC); }
     public static float natureUpkeep() { return num(NATURE_UPKEEP); }
     public static float fireHoldCost() { return num(FIRE_HOLD); }
+    public static float fireHoldFloor() { return num(FIRE_HOLD_FLOOR); }
     public static float agilityGrowth() { return num(AGILITY_GROWTH); }
     public static boolean recountSkills() { return !SPEC.isLoaded() || RECOUNT_SKILLS.get(); }
     public static float duelSpeedWindow() { return SPEC.isLoaded() ? DUEL_SPEED_WINDOW.get().floatValue() : 0.25f; }

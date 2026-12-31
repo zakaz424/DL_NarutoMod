@@ -140,14 +140,31 @@ public final class FireBreath {
         return true;
     }
 
-    /** Один тик удержания: сколько списано; −1 — не хватило (шар гаснет). Бесплатно (доля 0, творческий режим, ничего не влито) — 0. */
+    /**
+     * Один тик удержания: сколько списано; −1 — не хватило (шар гаснет). Бесплатно (обе доли 0, правило мира без цены, ничего не влито) — 0.
+     * С 0.9.1.10 и в творческом режиме (автор 31.12: каст там платный, а удержание было бесплатным — шар держался вечно).
+     * Не меньше fireHoldFloor полного запаса в секунду: большой запас (Джонин, Бог шиноби) больше не держит шар минутами.
+     */
     static float payHold(ServerPlayer p, float infused, int duration) {
-        float share = net.chakrajutsu.chakra.ServerConfig.fireHoldCost();
-        float k = Jutsu.FIRE_FIREBALL.costFactor(p);
-        if (infused <= 0f || share <= 0f || k <= 0f || p.isCreative()) return 0f;
-        float need = infused / duration * share * k;
-        float got = p.getData(ModAttachments.CHAKRA).drainChakra(need, net.chakrajutsu.chakra.YinYang.jutsu(Jutsu.FIRE_FIREBALL));
+        var c = p.getData(ModAttachments.CHAKRA);
+        float yin = net.chakrajutsu.chakra.YinYang.jutsu(Jutsu.FIRE_FIREBALL);
+        float need = holdNeed(infused, duration, net.chakrajutsu.chakra.ServerConfig.fireHoldCost(), Jutsu.FIRE_FIREBALL.costFactor(p),
+                net.chakrajutsu.chakra.ServerConfig.fireHoldFloor(), net.chakrajutsu.ModGameRules.cost(p.level()), c.spiritMax(), c.bodyMax(), yin);
+        if (infused <= 0f || need <= 0f) return 0f;
+        float got = c.drainChakra(need, yin);
         return got >= need * 0.999f ? got : -1f;
+    }
+
+    /**
+     * Цена тика удержания числами: влитое / рост × доля × costFactor, но не меньше floor полного запаса в секунду — так, чтобы запас,
+     * который кончится первым (инь или ян, по смеси yin), опустел не быстрее чем за 1 / floor секунд. rule — цена по правилам мира.
+     */
+    public static float holdNeed(float infused, int duration, float share, float k, float floor, float rule, float spiritMax, float bodyMax, float yin) {
+        if (infused <= 0f || duration <= 0) return 0f;
+        float byShare = infused / duration * share * k;
+        float pool = Math.min(yin > 0f ? spiritMax / yin : Float.MAX_VALUE, yin < 1f ? bodyMax / (1f - yin) : Float.MAX_VALUE);
+        float byFloor = pool == Float.MAX_VALUE ? 0f : pool * floor / 20f * rule;
+        return Math.max(0f, Math.max(byShare, byFloor));
     }
 
     /** Сколько чакры списано за удержание шара игрока (для проверок); −1 — не выдувает. */

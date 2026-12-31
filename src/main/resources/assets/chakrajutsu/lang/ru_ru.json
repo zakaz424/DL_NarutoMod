@@ -108,6 +108,7 @@
   "config.chakrajutsu.agility_growth": "Скорость роста ловкости",
   "config.chakrajutsu.speed_growth": "Скорость роста скорости",
   "config.chakrajutsu.fire_hold_cost": "Огненный шар: цена удержания",
+  "config.chakrajutsu.fire_hold_floor": "Огненный шар: наименьшая цена удержания, доля запаса в секунду",
   "config.chakrajutsu.nature_upkeep": "Стихия в точке: чакры в секунду",
   "config.chakrajutsu.nature_swim": "Вода в ногах: прибавка к плаванию",
   "config.chakrajutsu.nature_jump": "Ветер в ногах: прибавка к прыжку",
