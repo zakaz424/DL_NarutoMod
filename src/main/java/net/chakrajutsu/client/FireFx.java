@@ -1,6 +1,9 @@
 package net.chakrajutsu.client;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -12,8 +15,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -38,6 +43,8 @@ public final class FireFx {
     /** Распад, тики; сколько тиков без вестей от сервера шар ещё живёт; дальше стольких блоков не рисуем. */
     private static final double FADE = 12;
     private static final int SILENCE = 20, SEEN = 160;
+    /** Пол снимаем не дальше стольких блоков от середины шара. */
+    private static final int WIDE = 18;
 
     private static final class Live {
         float radius, reach, chaos;
@@ -50,10 +57,27 @@ public final class FireFx {
         double r;
         boolean early;
         /** Готовое тело, для какой смены рисунка оно и считается ли следующее. */
-        volatile FireShapes.Tape tape;
+        volatile Drawn drawn;
         volatile boolean busy;
         double beat = -1;
-        final Map<Long, Double> floor = new HashMap<>();
+        /** Верх пола вокруг огня; снимается заново с каждой сменой рисунка. */
+        Ground ground;
+        /** Где огонь был раньше, от свежего к старому: по нему рисуется след и догорает земля. */
+        final ArrayDeque<Was> past = new ArrayDeque<>();
+    }
+
+    /** Готовый рисунок: огонь поворачивается за головой, а след и огонь на земле остаются в мире; cam — где была камера. */
+    private record Drawn(FireShapes.Tape fire, FireShapes.Tape wake, Vec3 cam) {}
+
+    private record Was(Vec3 mouth, Vec3 at, double r, double t) {}
+
+    /** Снимок пола столбами блоков: рисунок считается на своём потоке, а мир трогать можно только с главного. */
+    private record Ground(int x0, int z0, int wide, int deep, double[] top) implements FireShapes.Floor {
+        @Override
+        public double at(double x, double z) {
+            int i = Mth.floor(x) - x0, j = Mth.floor(z) - z0;
+            return i < 0 || j < 0 || i >= wide || j >= deep ? Double.NaN : top[j * wide + i];
+        }
     }
 
     private static final Map<Integer, Live> LIVE = new HashMap<>();
@@ -105,7 +129,6 @@ public final class FireFx {
         long now = world.getGameTime();
         LIVE.values().removeIf(l -> l.end >= 0 && (now - l.end > FADE || l.at == null));
         LIVE.forEach((id, l) -> {
-            l.floor.clear();
             if (l.end < 0 && (now - l.heard > SILENCE || !(world.getEntity(id) instanceof LivingEntity e) || !e.isAlive())) l.end = now;
         });
     }
@@ -130,7 +153,7 @@ public final class FireFx {
                 l.early = l.at != null && (Minecraft.useShaderTransparency() || LateAura.behindTranslucent(l.at));
             }
             if (l.at == null || l.r < .05 || l.early != first) continue;
-            double size = l.r * 2.2 + 1;
+            double size = l.r * 2.6 + 1;
             if (cam.distanceToSqr(l.at) > SEEN * SEEN || !event.getFrustum().isVisible(new AABB(l.mouth, l.at).inflate(size))) continue;
             draw(first ? mc.renderBuffers().bufferSource().getBuffer(ShieldAura.AURA) : BUFFERS.getBuffer(ShieldAura.AURA), l, camera, cam,
                     l.end < 0 ? -1 : Mth.clamp((time - l.end) / FADE, 0, 1), near, ShieldAura.clock(entry.getKey()));
@@ -160,34 +183,55 @@ public final class FireFx {
         if (!l.busy && beat != l.beat) {
             l.beat = beat;
             l.busy = true;
+            while (!l.past.isEmpty() && (t - l.past.peekLast().t > FireShapes.SCORCH || l.past.peekFirst().t > t)) l.past.pollLast();
+            List<FireShapes.Pose> past = new ArrayList<>();
+            for (Was w : l.past) past.add(new FireShapes.Pose(w.mouth.subtract(cam).toVector3f(), w.at.subtract(cam).toVector3f(), w.r, t - w.t));
+            Ground ground = l.ground = ground(l);
+            l.past.addFirst(new Was(l.mouth, l.at, r, t));
             Vector3f from = new Vector3f(mouth), to = new Vector3f(at);
             WORKER.execute(() -> {
                 try {
-                    FireShapes.Tape tape = new FireShapes.Tape(from, new Vector3f(to).sub(from).normalize());
-                    FireShapes.flame(tape, view, from, to, r, chaos, out, near, t);
-                    l.tape = tape;
+                    FireShapes.Tape fire = new FireShapes.Tape(from, new Vector3f(to).sub(from).normalize()), wake = new FireShapes.Tape(new Vector3f(), new Vector3f(0, 0, 1));
+                    FireShapes.wake(wake, view, ground, cam.y, from, to, r, past, out, near, t);
+                    FireShapes.flame(fire, view, ground, cam.y, from, to, r, chaos, out, near, t);
+                    l.drawn = new Drawn(fire, wake, cam);
                 } finally {
                     l.busy = false;
                 }
             });
         }
-        FireShapes.light(vc, view, (x, z) -> floor(l, x, z), cam.y, at, r, out, near);
-        FireShapes.Tape tape = l.tape;
-        if (tape != null && out < 1) tape.play(vc, mouth, dir);
+        FireShapes.light(vc, view, l.ground, cam.y, at, r, out, near);
+        Drawn drawn = l.drawn;
+        if (drawn != null && out < 1) {
+            drawn.wake.stay(vc, drawn.cam.subtract(cam).toVector3f());
+            drawn.fire.play(vc, mouth, dir);
+        }
         FireShapes.embers(vc, view, at, dir, r, Math.max(0, out), t);
     }
 
-    /** Верх пола под шаром в этом столбе блоков; раз за тик на столб. */
-    private static double floor(Live l, double x, double z) {
-        int bx = Mth.floor(x), bz = Mth.floor(z);
-        return l.floor.computeIfAbsent(BlockPos.asLong(bx, 0, bz), key -> {
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            for (int y = Mth.floor(l.at.y), low = Mth.floor(l.at.y - l.r * 2) - 1; y >= low; y--) {
-                pos.set(bx, y, bz);
-                VoxelShape shape = world.getBlockState(pos).getCollisionShape(world, pos);
-                if (!shape.isEmpty()) return y + shape.max(net.minecraft.core.Direction.Axis.Y);
-            }
-            return Double.NaN;
-        });
+    /** Пол вокруг огня и там, где он только что был. */
+    private static Ground ground(Live l) {
+        AABB box = new AABB(l.mouth, l.at).inflate(.5).minmax(AABB.ofSize(l.at, l.r * 4.6, 1, l.r * 4.6));
+        for (Was w : l.past) box = box.minmax(AABB.ofSize(w.at, w.r * 4, 1, w.r * 4));
+        int x0 = Math.max(Mth.floor(box.minX), Mth.floor(l.at.x) - WIDE), z0 = Math.max(Mth.floor(box.minZ), Mth.floor(l.at.z) - WIDE);
+        int wide = Math.min(Mth.floor(box.maxX), Mth.floor(l.at.x) + WIDE) - x0 + 1, deep = Math.min(Mth.floor(box.maxZ), Mth.floor(l.at.z) + WIDE) - z0 + 1;
+        int high = Mth.floor(Math.max(l.mouth.y, l.at.y)), low = Mth.floor(Math.min(l.mouth.y - 2, l.at.y) - l.r * 1.5) - 1;
+        double[] top = new double[wide * deep];
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int j = 0; j < deep; j++) for (int i = 0; i < wide; i++) top[j * wide + i] = top(pos, x0 + i, z0 + j, high, low);
+        return new Ground(x0, z0, wide, deep, top);
+    }
+
+    /** Верх пола в столбе; стена выше рта и пустота — не пол (NaN). */
+    private static double top(BlockPos.MutableBlockPos pos, int x, int z, int high, int low) {
+        for (int y = high; y >= low; y--) {
+            BlockState state = world.getBlockState(pos.set(x, y, z));
+            if (state.isAir()) continue;
+            VoxelShape shape = state.getCollisionShape(world, pos);
+            // Огонь стелется и по воде.
+            double up = !shape.isEmpty() ? shape.max(Direction.Axis.Y) : state.getFluidState().isEmpty() ? 0 : state.getFluidState().getHeight(world, pos);
+            if (up > 0) return y == high && !world.getBlockState(pos.set(x, y + 1, z)).isAir() ? Double.NaN : y + up;
+        }
+        return Double.NaN;
     }
 }
