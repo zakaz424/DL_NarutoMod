@@ -74,6 +74,64 @@ public final class MobSense {
         return MobChakra.seen(dist, range(), deg) * DIM > 0f;
     }
 
+    /** Бьякуган (автор 31.12): у человекоподобных и манекена все 12 точек, как у игрока; дальше этого точки 1×1 пропадают (как у игроков). */
+    private static final float FAR = 24f;
+    /** Заряд точек человекоподобного моба: от тусклого к яркому по запасу, но не «полные» — полные светятся только у игроков. */
+    private static final float HUMAN_LOW = 0.25f, HUMAN_HIGH = 0.6f;
+
+    /** Человекоподобный: модель как у человека (зомби, скелеты, пиглины, манекен) или жители, разбойники, ведьма. */
+    static boolean humanoid(LivingEntity e, Object model) {
+        return model instanceof net.minecraft.client.model.HumanoidModel<?> || e instanceof net.minecraft.world.entity.npc.AbstractVillager
+                || e instanceof net.minecraft.world.entity.monster.AbstractIllager || e instanceof net.minecraft.world.entity.monster.Witch;
+    }
+
+    private static void byakugan(RenderLivingEvent.Post<?, ?> event, LivingEntity e, float chakra, float bright, double dist, boolean walls) {
+        var buffers = event.getMultiBufferSource();
+        Vector3f up = Minecraft.getInstance().gameRenderer.getMainCamera().getUpVector();
+        double t = ShieldAura.clock(e.getId());
+        Matrix4f pose = event.getPoseStack().last().pose();
+        Object model = event.getRenderer().getModel();
+        if (!humanoid(e, model)) { // обычный моб: одна точка в середине тела
+            float q = LEAST + (1f - LEAST) * MobChakra.share(chakra);
+            Vector3f c = new Matrix4f(pose).transformPosition(new Vector3f(0, e.getBbHeight() * 0.55f, 0));
+            DojutsuSight.one(buffers.getBuffer(SPOTS), c, q, up, bright, dist > FAR, t, false);
+            if (walls) DojutsuSight.one(buffers.getBuffer(SPOTS_WALL), c, q, up, bright, dist > FAR, t, true);
+            return;
+        }
+        // Части тела, как их ставит LivingEntityRenderer: поворот тела, переворот модели, подъём на 1,501.
+        float yaw = Mth.rotLerp(event.getPartialTick(), e.yBodyRotO, e.yBodyRot);
+        boolean modelled = model instanceof net.minecraft.client.model.HumanoidModel<?>;
+        float k = modelled ? e.getScale() * (e instanceof net.chakrajutsu.entity.DummyEntity ? 0.9375f : 1f) : e.getBbHeight() / 1.9f;
+        Matrix4f base = new Matrix4f(pose).rotateY((float) Math.toRadians(180f - yaw)).scale(-k, -k, k).translate(0, -1.501f, 0);
+        Matrix4f[] parts = new Matrix4f[6];
+        net.chakrajutsu.client.BendPart[] bends = new net.chakrajutsu.client.BendPart[6];
+        if (modelled) {
+            var m = (net.minecraft.client.model.HumanoidModel<?>) model;
+            net.minecraft.client.model.geom.ModelPart[] limbs = {m.head, m.body, m.rightArm, m.leftArm, m.rightLeg, m.leftLeg};
+            for (int i = 0; i < limbs.length; i++) {
+                var ps = new com.mojang.blaze3d.vertex.PoseStack();
+                ps.last().pose().set(base);
+                limbs[i].translateAndRotate(ps);
+                parts[i] = new Matrix4f(ps.last().pose());
+                bends[i] = (net.chakrajutsu.client.BendPart) (Object) limbs[i];
+            }
+        } else { // жители, разбойники, ведьма: своя модель — точки по стоящему человеку той же высоты
+            float[][] pivot = {{0, 0}, {0, 0}, {-5, 2}, {5, 2}, {-1.9f, 12}, {1.9f, 12}};
+            for (int i = 0; i < parts.length; i++) parts[i] = new Matrix4f(base).translate(pivot[i][0] / 16f, pivot[i][1] / 16f, 0);
+        }
+        float[] q = new float[ChakraSpots.SEALS];
+        java.util.Arrays.fill(q, HUMAN_LOW + (HUMAN_HIGH - HUMAN_LOW) * MobChakra.share(chakra));
+        int[] nat = new int[q.length];
+        DojutsuSight.splitFill();
+        DojutsuSight.draw(buffers.getBuffer(SPOTS), parts, bends, q, nat, up, bright, DojutsuSight.BYAKUGAN, dist > FAR, t, false, false);
+        DojutsuSight.fillAfter(buffers, false);
+        if (walls) {
+            DojutsuSight.splitFill();
+            DojutsuSight.draw(buffers.getBuffer(SPOTS_WALL), parts, bends, q, nat, up, bright, DojutsuSight.BYAKUGAN, dist > FAR, t, true, false);
+            DojutsuSight.fillAfter(buffers, true);
+        }
+    }
+
     private static RenderType type(String name, RenderStateShard.DepthTestStateShard depth) {
         return RenderType.create(name, DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS, 1 << 14, false, true,
                 RenderType.CompositeState.builder().setShaderState(RenderStateShard.POSITION_COLOR_SHADER)
@@ -100,6 +158,10 @@ public final class MobSense {
         float seen = pulse && dist <= SoloSeal.extra(HandSeal.BIRD) ? DIM : MobChakra.seen(dist, range(), deg) * DIM;
         if (seen <= 0f) return;
         drawn++;
+        if (e instanceof net.minecraft.world.entity.Mob && DojutsuSight.mode() == DojutsuSight.BYAKUGAN) {
+            byakugan(event, e, chakra, pulse ? 1f : Mobility.eyesBright(ClientState.eyes, ClientState.control) * seen, dist, dist <= wallRange() || pulse);
+            return;
+        }
         // Пятно Лошади (у сердца, часть «туловище»): ставим туловище так, чтобы оно легло в середину моба.
         Matrix4f[] parts = new Matrix4f[6];
         // От той же точки, что и сам моб (PoseStack рендера уже сдвинут к нему от камеры): пятно Лошади (3 пикселя ниже верха туловища) — в середине моба.

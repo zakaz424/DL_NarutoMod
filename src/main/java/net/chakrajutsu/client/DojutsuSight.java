@@ -201,6 +201,35 @@ final class DojutsuSight {
     private static void point(Matrix4f[] parts, float[] g, int s, double q, int[] h, double pulse, boolean empty, boolean many, boolean far) {
         double[] c = proj(parts, g);
         if (c == null) return;
+        pointAt(c, s, q, h, pulse, empty, many, far);
+    }
+
+    /**
+     * Одна точка чакры глазами Бьякугана — у обычного моба (корова, паук): без тела и каналов, в середине тела center (пространство камеры).
+     * Вид точки тот же, что у точек игрока (pointAt), размер — как у печати Лошади (у сердца).
+     */
+    static void one(VertexConsumer vc, Vector3f center, double q, Vector3f cameraUp, double bright, boolean far, double t, boolean wall) {
+        mid = new Vector3f(center);
+        dist = mid.length();
+        if (dist < .3f) return;
+        z = new Vector3f(mid).div(-dist);
+        right = new Vector3f(cameraUp).cross(z);
+        if (right.lengthSquared() < 1.0E-6f) return;
+        right.normalize();
+        up = new Vector3f(z).cross(right);
+        Arrays.fill(alpha, 0);
+        pointAt(new double[]{0, 0}, net.chakrajutsu.jutsu.HandSeal.HORSE.ordinal(), q, HUE[0], .5 + .5 * Math.sin(t * Math.PI * 4), true, false, far);
+        float near = Math.max(.3f, 1 - .75f / dist);
+        double see = bright * (wall ? ClientConfig.spotWallAlpha() : 1.0);
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; ) {
+            int i = y * W + x, from = x++;
+            if (alpha[i] <= .02) continue;
+            while (x < W && alpha[y * W + x] == alpha[i] && rgb[y * W + x] == rgb[i]) x++;
+            plate(vc, near, from, x, y, argb(Math.min(1, alpha[i]) * see, rgb[i]));
+        }
+    }
+
+    private static void pointAt(double[] c, int s, double q, int[] h, double pulse, boolean empty, boolean many, boolean far) {
         int X = floor(c[0]), Y = floor(c[1]);
         if (q < .05) {
             if (!empty || far) return;
