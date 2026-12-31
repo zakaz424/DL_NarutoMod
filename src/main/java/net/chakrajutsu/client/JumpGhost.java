@@ -16,6 +16,9 @@ final class JumpGhost {
     /** Столько миллисекунд едет от прицела до места и обратно. */
     private static final float OUT_MS = 220f, BACK_MS = 140f;
     private static final float ALPHA = 0.38f;
+    /** В Бьякугане мир серый и прицел терялся (автор 31.12): там он голубоватый и плотнее; без Бьякугана прежний. */
+    static final int COLOR = 0xDCEEFF, COLOR_BYAKUGAN = 0x6EC8FF;
+    static final float ALPHA_BYAKUGAN = 0.7f;
 
     private static float way;
     private static Vec3 spot;
@@ -47,9 +50,10 @@ final class JumpGhost {
 
     /** way 0…1 — сколько проехал: в пути концы шире, у места сходятся к точке. */
     static void draw(GuiGraphics g, float x, float y, float way, boolean ground) {
-        float a = ALPHA * Math.min(1f, way * 3f);
+        boolean eyes = ByakuganView.active();
+        float a = (eyes ? ALPHA_BYAKUGAN : ALPHA) * Math.min(1f, way * 3f);
         if (a < 0.02f) return;
-        int c = SpeedLines.argb(a, 0xDCEEFF), gap = 2 + Math.round(3f * (1f - way)), len = 4;
+        int c = SpeedLines.argb(a, eyes ? COLOR_BYAKUGAN : COLOR), gap = 2 + Math.round(3f * (1f - way)), len = 4;
         g.pose().pushPose();
         g.pose().translate(Math.round(x), Math.round(y), 0f);
         if (!ground) { // в воздухе: четыре уголка
