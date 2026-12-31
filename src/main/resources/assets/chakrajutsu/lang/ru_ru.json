@@ -379,7 +379,7 @@
   "tooltip.chakrajutsu.scroll.seals": "Печати: %s",
   "tooltip.chakrajutsu.scroll.unread": "Свиток ещё не развёрнут",
   "tooltip.chakrajutsu.scroll.training": "Ты тренируешь эту технику",
-  "tooltip.chakrajutsu.scroll.skip_rule": "Заряженные в стойке печати можно пропускать, кроме трёх последних; сколько — зависит от контроля",
+  "tooltip.chakrajutsu.scroll.skip_rule": "Печати из стойки можно пропускать, кроме трёх последних; сколько — зависит от контроля. В колесе у них голубая обводка",
   "tooltip.chakrajutsu.scroll.skip_now": "Сейчас можно пропустить: %s",
   "tooltip.chakrajutsu.scroll.use": "ПКМ — тренировать технику",
   "entity.chakrajutsu.clone": "Двойник",

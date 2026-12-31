@@ -379,7 +379,7 @@
   "tooltip.chakrajutsu.scroll.seals": "Seals: %s",
   "tooltip.chakrajutsu.scroll.unread": "The scroll has not been unrolled yet",
   "tooltip.chakrajutsu.scroll.training": "You are training this technique",
-  "tooltip.chakrajutsu.scroll.skip_rule": "Seals charged in your stance can be skipped, except the last three; how many depends on control",
+  "tooltip.chakrajutsu.scroll.skip_rule": "Seals in your stance can be skipped, except the last three; how many depends on control. In the wheel they have a blue outline",
   "tooltip.chakrajutsu.scroll.skip_now": "You can skip now: %s",
   "tooltip.chakrajutsu.scroll.use": "Right-click to train the technique",
   "entity.chakrajutsu.clone": "Clone",

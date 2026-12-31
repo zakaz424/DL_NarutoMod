@@ -120,6 +120,13 @@ public final class JutsuServer {
     }
 
     /** Печати, проведённые в стойке: в ней и заряжены хотя бы на SealSkip.CONDUCTED вместимости. */
+    /** Печати стойки — их можно пропускать (31.12, хозяин: «точка просто была включена в стойку»); заряд не нужен. Сервер берёт свою стойку. */
+    static java.util.Set<HandSeal> inStance(ServerPlayer p) {
+        java.util.Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
+        out.addAll(StanceServer.stance(p));
+        return out;
+    }
+
     static java.util.Set<HandSeal> conducted(ServerPlayer p) {
         java.util.Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
         ChakraData c = p.getData(ModAttachments.CHAKRA);
@@ -166,7 +173,7 @@ public final class JutsuServer {
 
         // Складывание печатей чакру не тратит: печати только формируют технику. Проведённые в стойке печати можно пропустить (SealSkip).
         JutsuSkill known = player.getData(ModAttachments.SKILL);
-        Jutsu jutsu = SealSkip.choose(seals, conducted(player), SealSkip.skips(player.getData(ModAttachments.CHAKRA).control()), known::isUnlocked, known::count);
+        Jutsu jutsu = SealSkip.choose(seals, inStance(player), SealSkip.skips(player.getData(ModAttachments.CHAKRA).control()), known::isUnlocked, known::count);
         if (jutsu == null) jutsu = Jutsu.match(seals); // полная цепочка неизвестной — «нужен свиток»
         ServerLevel level = player.serverLevel();
         if (jutsu == null) {

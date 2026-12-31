@@ -62,7 +62,7 @@ public class JutsuScrollItem extends Item {
             // 0.9.1.10: пропуск печатей виден — правило и какие печати пропустить можно прямо сейчас (заряжены в стойке).
             if (jutsu.sequence().size() > net.chakrajutsu.jutsu.SealSkip.ALWAYS) {
                 tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.skip_rule").withStyle(ChatFormatting.DARK_GRAY));
-                List<Integer> skip = net.chakrajutsu.jutsu.SealSkip.skippableNow(jutsu, net.chakrajutsu.client.SealWheel.conducted(),
+                List<Integer> skip = net.chakrajutsu.jutsu.SealSkip.skippableNow(jutsu, net.chakrajutsu.client.SealWheel.inStance(),
                         net.chakrajutsu.jutsu.SealSkip.skips(ClientState.control));
                 if (!skip.isEmpty()) {
                     net.minecraft.network.chat.MutableComponent names = Component.empty();
