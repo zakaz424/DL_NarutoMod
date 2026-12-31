@@ -202,6 +202,13 @@ public final class DuelAnim {
         return s == null ? 0f : s.weight;
     }
 
+    /** Прямо сейчас бьёт, замахивается, закрывается или пропускает удар: руки нужны бою. */
+    static boolean fighting(int id) {
+        State s = STATES.get(id);
+        long now = Util.getMillis();
+        return s != null && (s.clip != null && now - s.start < s.clip.length() || s.stagger && now - s.start < STAGGER_MS || s.busy(now));
+    }
+
     /** Насколько податься вперёд, чтобы кулак дошёл до противника (единицы модели). */
     private static float lunge(int id, State s) {
         var level = net.minecraft.client.Minecraft.getInstance().level;

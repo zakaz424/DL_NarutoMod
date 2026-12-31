@@ -158,7 +158,20 @@ public final class HandAnimation {
         if (ClientState.handFocusing && !charges(Minecraft.getInstance().player)) return new int[]{HandPosePayload.HAND_FOCUS, -1};
         if (BreathAnim.breathes(Minecraft.getInstance().player)) return new int[]{BREATH, -1};
         if (BreathAnim.waits()) return new int[]{HandPosePayload.INFUSING, net.chakrajutsu.jutsu.HandSeal.TIGER.ordinal()};
+        int point = pointSeal();
+        if (point >= 0) return new int[]{HandPosePayload.SEALING, point};
         return new int[]{ClientMovement.grabSide() >= 0 ? HandPosePayload.GRAB : HandPosePayload.NONE, -1};
+    }
+
+    /**
+     * Печать, через которую сейчас заряжается точка (ПКМ по печати в колесе), или -1: пока идёт заряд, она сложена в руках
+     * (хозяин 31.12: «когда заряжаешь точку через печать, она должна быть собрана у тебя в руках»). Ударил или попал под удар —
+     * руки на это время заняты боем, потом печать складывается снова.
+     */
+    static int pointSeal() {
+        AbstractClientPlayer p = Minecraft.getInstance().player;
+        if (p == null || !PointCharge.holding() || p.swinging || DuelAnim.fighting(p.getId())) return -1;
+        return PointCharge.seal();
     }
 
     /**
