@@ -154,7 +154,7 @@ public final class FireFx {
             if (first) {
                 place(l, e, time, partial, near ? cam : null);
                 // Та же развилка, что у чакры на теле (LateAura): обычно рисуем после облаков, а за водой и стеклом — до них.
-                l.early = l.at != null && (Minecraft.useShaderTransparency() || LateAura.behindTranslucent(l.at));
+                l.early = l.at != null && (Minecraft.useShaderTransparency() || LateAura.behindTranslucent(l.at.add(0, .4, 0))); // выше глади: шар на воде сам лежит в её блоке
             }
             if (l.at == null || l.r < .05 || l.early != first) continue;
             double size = l.full * 2.6 + 1;
@@ -176,10 +176,10 @@ public final class FireFx {
         l.mouth = eye != null ? eye.add(look.scale(0.4)) : FireBreath.mouth(e.getEyePosition(partial), look);
         double r = FireBreath.radius(l.radius, progress);
         l.full = r * Math.min(1, age * .3);
-        // Упёрся в землю, ступеньку или стену: шар разбивается о неё, а не прячется внутрь. Это только рисунок, урон считает сервер.
+        // Упёрся в землю, воду, ступеньку или стену: шар разбивается о неё, а не прячется внутрь. Это только рисунок, урон считает сервер.
         double far = FireBreath.distance(r, l.reach, progress);
         Vec3 end = l.mouth.add(look.scale(far));
-        HitResult wall = e.level().clip(new ClipContext(l.mouth, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, e));
+        HitResult wall = e.level().clip(new ClipContext(l.mouth, end, ClipContext.Block.COLLIDER, e.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? ClipContext.Fluid.NONE : ClipContext.Fluid.WATER, e));
         double hit = wall.getType() == HitResult.Type.MISS ? far : Math.max(.3, wall.getLocation().distanceTo(l.mouth) - .05);
         l.hit = l.hit < 0 ? hit : Math.min(far, hit + (l.hit - hit) * Math.exp(-Math.max(0, time - l.moved) * .7));
         l.moved = time;
