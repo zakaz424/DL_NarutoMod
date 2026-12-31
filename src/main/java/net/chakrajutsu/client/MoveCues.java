@@ -33,8 +33,10 @@ public final class MoveCues {
         SPRING("move_mob"),
         /** Shift в воздухе — зацеп за стену или уступ, подтягивание. */
         GRAB("move_pull"),
-        /** Shift + прыжок с земли — прыжок к подсвеченному месту (Змея). */
+        /** Shift + прыжок с земли — плавный прыжок на чакре или прыжок к подсвеченному месту (Змея). */
         AIM_JUMP("move_jump"),
+        /** Ctrl + прыжок с земли — рывок (0.9.1.10). */
+        DASH("move_dash"),
         /** Прыжок на стене или потолке — оттолкнуться от неё. */
         WALL_JUMP("move_wall"),
         /** Shift на бегу — подкат. */
@@ -56,6 +58,7 @@ public final class MoveCues {
                 case SPRING, WALL_JUMP -> new KeyMapping[] {o.keyJump};
                 case GRAB, SLIDE, ROLL -> new KeyMapping[] {o.keyShift};
                 case AIM_JUMP -> new KeyMapping[] {o.keyShift, o.keyJump};
+                case DASH -> new KeyMapping[] {o.keySprint, o.keyJump};
                 case STRIKE -> new KeyMapping[] {o.keyAttack};
             };
         }
@@ -93,8 +96,8 @@ public final class MoveCues {
     static int rowStep() {
         return Math.max(iconSpan(), (int) Math.ceil(KeyIcon.HEIGHT * texel())) + 2;
     }
-    /** Значок и имя клавиши одной плотности: читаются и на снегу, и ночью, но не спорят с прицелом. */
-    static final float ICON_ALPHA = 0.7f, KEY_ALPHA = 0.7f;
+    /** Значок и имя клавиши одной плотности: читаются и на снегу, и ночью, но не спорят с прицелом (0.9.1.10: прозрачнее, автор 31.12). */
+    static final float ICON_ALPHA = 0.45f, KEY_ALPHA = 0.45f;
 
     private static final EnumSet<Cue> NOW = EnumSet.noneOf(Cue.class);
     private static final Map<Cue, Boolean> HAS_PICTURE = new EnumMap<>(Cue.class);
@@ -122,7 +125,9 @@ public final class MoveCues {
         long t0 = System.nanoTime();
         if (ClientMovement.springTarget(p) != null && !Rhythm.ready()) NOW.add(Cue.SPRING);
         if (ClientMovement.grabHint() >= 0) NOW.add(Cue.GRAB);
-        if (Minecraft.getInstance().options.keyShift.isDown() && aimJumpReady(p)) NOW.add(Cue.AIM_JUMP);
+        var keys = Minecraft.getInstance().options;
+        if (keys.keyShift.isDown() && (aimJumpReady(p) || leapReady(p))) NOW.add(Cue.AIM_JUMP);
+        if (keys.keySprint.isDown() && !keys.keyShift.isDown() && dashReady(p)) NOW.add(Cue.DASH);
         if (ClientMovement.wallJumpReady(p)) NOW.add(Cue.WALL_JUMP);
         if (ClientMovement.slideReady(p)) NOW.add(Cue.SLIDE);
         if (ClientMovement.rollWindow(p)) NOW.add(Cue.ROLL);
@@ -135,6 +140,21 @@ public final class MoveCues {
      * Shift + прыжок уйдёт к подсвеченному месту: те же условия, что в ClientMovement.onJump, а место — то, что сейчас подсвечено (AimJump.goal,
      * с 0.9.1.8 только там, куда точно попадёшь). Подсветку считают, пока зажат Shift, поэтому и подсказка — пока он зажат.
      */
+    /** С земли или воды, не на стене: прыжок (ClientMovement.onJump) приходит только оттуда. */
+    private static boolean jumpsFromGround(LocalPlayer p) {
+        return (p.onGround() || ClientMovement.onWater()) && ClientMovement.wallSide() < 0;
+    }
+
+    /** Shift + прыжок без подсвеченного места — плавный прыжок на чакре (ClientMovement.onJump, ветка up: leap). */
+    private static boolean leapReady(LocalPlayer p) {
+        return jumpsFromGround(p) && !StanceMove.horseOnly() && ClientMovement.part() >= net.chakrajutsu.chakra.Limbs.BOOST_MIN;
+    }
+
+    /** Ctrl + прыжок — рывок: те же условия, что в ClientMovement.onJump (dashReady; одна Лошадь — свой прыжок). */
+    private static boolean dashReady(LocalPlayer p) {
+        return jumpsFromGround(p) && ClientMovement.dashReady(p);
+    }
+
     private static boolean aimJumpReady(LocalPlayer p) {
         return (p.onGround() || ClientMovement.onWater()) && ClientMovement.wallSide() < 0 && !ClientState.legacyKeys
                 && StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.SNAKE) && ClientMovement.snakeLegs() >= net.chakrajutsu.chakra.Limbs.BOOST_MIN && AimJump.goal() != null;
