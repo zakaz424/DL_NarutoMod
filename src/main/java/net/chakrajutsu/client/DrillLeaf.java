@@ -110,30 +110,87 @@ public final class DrillLeaf {
         return new float[] {x, y, turn, size};
     }
 
-    /** Квадрат листика 3×3 точки модели на лбу, текстура листвы, оттенок как у неё в мире. */
+    /** Свой рисунок листика (художник, 0.9.1.10): ровный и слабый поток — целый лист, сильный — рваный. Один лист для любой листвы. */
+    static final ResourceLocation LEAF_TEX = ChakraJutsuMod.id("textures/misc/drill_leaf.png"),
+            LEAF_TORN_TEX = ChakraJutsuMod.id("textures/misc/drill_leaf_torn.png");
+
+    static RenderType type(boolean strong) {
+        return RenderType.entityCutoutNoCull(strong ? LEAF_TORN_TEX : LEAF_TEX);
+    }
+
+    /** Квадрат листика 4×4 точки модели на лбу (h = 2), без оттенка биома. */
     static void quad(PoseStack ps, VertexConsumer vc, Leaf l, int light, float[] o, boolean strong) {
         quad(ps, vc, l, light, o, strong, -1f);
     }
 
     /** nz — куда смотрит лицевая сторона (для света): −1 от лица наружу, +1 к камере (от первого лица). */
     static void quad(PoseStack ps, VertexConsumer vc, Leaf l, int light, float[] o, boolean strong, float nz) {
-        Minecraft mc = Minecraft.getInstance();
-        TextureAtlasSprite sp = mc.getBlockRenderer().getBlockModel(l.block).getParticleIcon();
-        int tint = mc.level == null ? -1 : mc.getBlockColors().getColor(l.block, mc.level, mc.player == null ? null : mc.player.blockPosition(), 0);
-        int r = tint == -1 ? 255 : tint >> 16 & 255, g = tint == -1 ? 255 : tint >> 8 & 255, b = tint == -1 ? 255 : tint & 255;
-        float h = 1.5f * o[3];
-        // Сильный поток рвёт края: края текстуры обрезаны неровно.
-        float cut = strong ? 0.18f : 0f;
-        float u0 = sp.getU(cut), u1 = sp.getU(1f - cut * 0.5f), v0 = sp.getV(cut * 0.6f), v1 = sp.getV(1f - cut);
+        float h = 2f * o[3];
         ps.pushPose();
         ps.translate(o[0], o[1], 0f);
         ps.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(o[2]));
         PoseStack.Pose pose = ps.last();
-        vc.addVertex(pose, -h, -h, 0).setColor(r, g, b, 255).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, nz);
-        vc.addVertex(pose, -h, h, 0).setColor(r, g, b, 255).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, nz);
-        vc.addVertex(pose, h, h, 0).setColor(r, g, b, 255).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, nz);
-        vc.addVertex(pose, h, -h, 0).setColor(r, g, b, 255).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, nz);
+        vc.addVertex(pose, -h, -h, 0).setColor(255, 255, 255, 255).setUv(0f, 0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, nz);
+        vc.addVertex(pose, -h, h, 0).setColor(255, 255, 255, 255).setUv(0f, 1f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, nz);
+        vc.addVertex(pose, h, h, 0).setColor(255, 255, 255, 255).setUv(1f, 1f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, nz);
+        vc.addVertex(pose, h, -h, 0).setColor(255, 255, 255, 255).setUv(1f, 0f).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, 0, 0, nz);
         ps.popPose();
+    }
+
+    // ------------------------------------------------------------------ подсказка новичку (0.9.1.10)
+
+    /** Удачная серия: поток ровный столько, после того как игрок хоть раз тронул R. */
+    static final long SERIES_MS = 4000, STEADY_MS = 3000;
+    /** После стольких удачных серий подсказка больше не показывается. */
+    static final int SERIES_TO_LEARN = 3;
+    private static boolean pushed, counted;
+    private static long evenSince = -1, lastHint;
+    private static String lastKey = "";
+
+    @SubscribeEvent
+    public static void onTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        Leaf l = mc.player == null ? null : LEAVES.get(mc.player.getId());
+        if (l == null) {
+            pushed = counted = false;
+            evenSince = -1;
+            lastKey = "";
+            return;
+        }
+        if (ClientConfig.drillSeries() >= SERIES_TO_LEARN) return;
+        long now = Util.getMillis();
+        pushed |= ClientSetup.CHAKRA_INFUSE.isDown();
+        if (l.state == ControlDrill.EVEN && pushed) {
+            if (evenSince < 0) evenSince = now;
+            if (!counted && now - evenSince >= SERIES_MS) {
+                counted = true;
+                ClientConfig.drillSeries(ClientConfig.drillSeries() + 1);
+            }
+        } else {
+            evenSince = -1;
+            counted = false;
+        }
+        String key = hintKey(l.state, pushed, evenSince < 0 ? 0 : now - evenSince);
+        if (key == null) {
+            lastKey = "";
+            return;
+        }
+        // Строка над полосой предметов держится ~3 с: обновляем раз в секунду и сразу, когда меняется.
+        if (!key.equals(lastKey) || now - lastHint > 1000) {
+            lastKey = key;
+            lastHint = now;
+            mc.player.displayClientMessage(key.equals("hud.chakrajutsu.drill_hint")
+                    ? net.minecraft.network.chat.Component.translatable(key, ClientSetup.CHAKRA_INFUSE.getTranslatedKeyMessage())
+                    : net.minecraft.network.chat.Component.translatable(key), true);
+        }
+    }
+
+    /** Какую строку показать: слабо, сильно, общая подсказка, или null — поток уже ровный несколько секунд. */
+    static String hintKey(int state, boolean pushed, long evenFor) {
+        if (state == ControlDrill.WEAK) return "hud.chakrajutsu.drill_weak";
+        if (state == ControlDrill.STRONG) return "hud.chakrajutsu.drill_strong";
+        if (pushed && evenFor >= STEADY_MS) return null;
+        return "hud.chakrajutsu.drill_hint";
     }
 
     private static long last = Util.getMillis();
@@ -160,12 +217,13 @@ public final class DrillLeaf {
             getParentModel().head.translateAndRotate(ps);
             ps.scale(1f / 16f, 1f / 16f, 1f / 16f);
             ps.translate(0f, -6f, -4.05f); // лоб: над глазами, чуть перед лицом
-            quad(ps, buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS)), l, light, o, l.state == ControlDrill.STRONG);
+            // Центр на 6 точек выше шеи, лист ±2: верх вровень с макушкой, низ над глазами (глаза скина — 4–5 точки от макушки).
+            quad(ps, buffers.getBuffer(type(l.state == ControlDrill.STRONG)), l, light, o, l.state == ControlDrill.STRONG);
             ps.popPose();
         }
     }
 
-    /** От первого лица: листик у верхнего края взгляда, как если бы он лежал на лбу. */
+    /** От первого лица: листик в верхней трети экрана над прицелом, лицом к камере, при любом поле зрения одного размера на экране. */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) return;
@@ -179,13 +237,16 @@ public final class DrillLeaf {
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
         ps.pushPose();
         ps.mulPose(cam.rotation());
-        // Камера смотрит вдоль −Z; верхний край взгляда — немного выше и впереди глаз.
-        ps.translate(0f, 0.2f - o[1] * 0.012f, -0.3f);
-        ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-50f));
-        ps.scale(0.02f, 0.02f, 0.02f);
-        quad(ps, buffers.getBuffer(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS)), l, LightTexture.FULL_BRIGHT,
-                new float[] {o[0], 0f, o[2], o[3]}, l.state == ControlDrill.STRONG, 1f);
+        // Камера смотрит вдоль −Z. Половина высоты экрана на расстоянии D — D·tg(fov/2): центр листа на 0,67 от прицела к верхнему краю
+        // (середина верхней трети), размер — в долях той же половины, поэтому при любом FOV лист на экране один и тот же.
+        float d = 0.3f, tan = (float) Math.tan(Math.toRadians(mc.options.fov().get()) / 2.0), half = d * tan;
+        float k = half / 0.21f; // 0.21 — половина высоты при FOV 70
+        ps.translate(0f, half * 0.67f - o[1] * 0.012f * k, -d);
+        ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-12f)); // чуть наклонён, как лист на лбу, но рисунок виден
+        ps.scale(0.018f * k, 0.018f * k, 0.018f * k);
+        boolean strong = l.state == ControlDrill.STRONG;
+        quad(ps, buffers.getBuffer(type(strong)), l, LightTexture.FULL_BRIGHT, new float[] {o[0], 0f, o[2], o[3]}, strong, 1f);
         ps.popPose();
-        buffers.endBatch(RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS));
+        buffers.endBatch(type(strong));
     }
 }
