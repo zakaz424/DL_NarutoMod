@@ -200,6 +200,21 @@ public final class Taijutsu {
         return Math.abs(u) <= 0.52f + LINE_REACH && v >= -LINE_REACH && v <= 2.0f + LINE_REACH;
     }
 
+    /**
+     * 0.9.1.8 (хозяин 27.12: «скорость — это бег и скорость сведения ударов в тайдзюцу»): нападающий быстрее защитника — окно защиты короче,
+     * на долю duelSpeedWindow, когда разница в 4 ранга и больше. Медленнее — окно прежнее. Удержание и задержка разреза не сокращаются; не меньше FAST_FLOOR тиков.
+     */
+    static int faster(LivingEntity a, LivingEntity d, int window) {
+        float k = net.chakrajutsu.chakra.ServerConfig.duelSpeedWindow();
+        if (k <= 0 || a == null) return window;
+        float gap = Rank.controlScale(a.getData(ModAttachments.CHAKRA).speed()) - Rank.controlScale(d.getData(ModAttachments.CHAKRA).speed());
+        float cut = k * Mth.clamp(gap / 4f, 0f, 1f);
+        if (cut <= 0) return window;
+        return Math.max(Math.min(window, FAST_FLOOR), Math.round(window * (1f - cut)));
+    }
+
+    static final int FAST_FLOOR = 8;
+
     static int window(LivingEntity defender) {
         ChakraData c = defender.getData(ModAttachments.CHAKRA);
         float sannin = Rank.SANNIN.ordinal();
@@ -275,6 +290,9 @@ public final class Taijutsu {
             }
             case DuelPayload.ATTACK -> attack(p, m);
             case DuelPayload.DEFEND -> defend(p, m.id(), m.a() == 1);
+            case DuelPayload.GAZE -> DuelBody.gaze(p, m.at(0), m.at(1));
+            case DuelPayload.WINDUP -> DuelBody.windup(p, m.a(), m.at(0), m.at(1));
+            case DuelPayload.GUARD -> DuelBody.guard(p, m.a() == 1, m.at(0), m.at(1));
             default -> { }
         }
     }
@@ -369,6 +387,7 @@ public final class Taijutsu {
         if (st.duelWith < 0) return;
         int other = st.duelWith;
         AirCombo.stop(p);
+        DuelBody.forget(p);
         st.duelWith = -1;
         st.duelSureUntil = 0;
         sendState(p, st);
@@ -438,6 +457,7 @@ public final class Taijutsu {
         float[] aimed = net.chakrajutsu.chakra.StancePoints.scattered(new float[]{u0, v0, u1, v1}, line,
                 net.chakrajutsu.chakra.StancePoints.scatter(p.getData(ModAttachments.CHAKRA).art(Art.TAIJUTSU)),
                 p.getRandom().nextDouble() * Math.PI * 2, Math.sqrt(p.getRandom().nextDouble()));
+        DuelBody.struck(p); // замах перешёл в удар: дальше позу ведёт сам удар (ANIM)
         open(p, t, m.a(), aimed, !line && m.at(4) >= STRONG, net.chakrajutsu.item.Blades.armed(p));
         sendState(p, st);
     }
@@ -451,7 +471,7 @@ public final class Taijutsu {
         int zones = kind == DuelPayload.LINE ? zones(at[0], at[1], at[2], at[3]) : 1 << zone(at[0], at[1]);
         int hold = (strong ? STRONG : 0) + (kunai && !net.chakrajutsu.item.Blades.armed(d) ? KUNAI_HOLD : 0);
         boolean slash = kunai && shot == null;
-        int window = Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0) + hold + (slash ? SLASH_TELL : 0);
+        int window = faster(a, d, Math.max(window(d), kind == DuelPayload.LINE ? LINE_WINDOW_MIN : 0)) + hold + (slash ? SLASH_TELL : 0);
         ATTACKS.put(id, new Attack(id, a, d, kind, at, strong, kunai, zones, d.level().getGameTime() + window, shot, d.level().getGameTime(), special));
         // Последнее число — какой особый приём (0 — обычный удар): подсечку отбивают только навстречу, захват рисуется кулаком.
         send(d, DuelPayload.of(DuelPayload.INCOMING, id, kind, at[0], at[1], at[2], at[3], hold, window, kunai ? 1f : 0f, strong ? 1f : 0f, slash ? 1f : 0f, (float) special));
@@ -484,7 +504,7 @@ public final class Taijutsu {
     }
 
     /** Каким движением бьёт. */
-    private static int look(boolean kunai, int kind, int special) {
+    static int look(boolean kunai, int kind, int special) {
         if (special == KICK_UP) return DuelPayload.ANIM_RISING; // подброс — удар ногой снизу в подбородок
         if (special == UPPERCUT) return DuelPayload.ANIM_UPPERCUT;
         if (special == THROW) return DuelPayload.ANIM_THROW;
@@ -553,6 +573,7 @@ public final class Taijutsu {
         level.playSound(null, mid.x, mid.y, mid.z, metal ? SoundEvents.ANVIL_LAND : SoundEvents.PLAYER_ATTACK_KNOCKBACK, SoundSource.PLAYERS, metal ? 0.3f : 0.7f, metal ? 2f : 1.3f);
         blow(at, 80f);
         anim(p, DuelPayload.ANIM_BLOCK, at.at());
+        DuelBody.parried(p); // блок что-то отбил: опускать руку не за что
         ChakraData c = p.getData(ModAttachments.CHAKRA);
         train(p, Art.TAIJUTSU, LEARN_DEFEND);
         if (net.chakrajutsu.item.Blades.armed(p)) train(p, Art.KENJUTSU, LEARN_DEFEND);

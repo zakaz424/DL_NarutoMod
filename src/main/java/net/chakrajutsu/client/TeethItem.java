@@ -133,11 +133,52 @@ public final class TeethItem {
         ps.translate(-grip / 16f, 0f, 0f);
     }
 
+    /** Сенбон в зубах — одна тонкая игла из уголка рта, как зубочистка: вправо, вниз и вперёд. */
+    private static final net.minecraft.resources.ResourceLocation NEEDLE = net.chakrajutsu.ChakraJutsuMod.id("textures/item/kunai_skin_senbon.png");
+    private static final int SENBON = net.chakrajutsu.item.KunaiLook.SKINS.indexOf("senbon");
+
+    private static boolean senbon(ItemStack s) {
+        return net.chakrajutsu.item.KunaiLook.skinnable(s) && net.chakrajutsu.item.KunaiLook.skin(s) == SENBON;
+    }
+
+    /** Куски иглы: где начинается (доля длины), полутолщина в пикселях, какой пиксель рисунка (от нижнего угла по диагонали). */
+    private static final float[][] PARTS = {{0f, .1f, 3f}, {.14f, .13f, 7f}, {.5f, .12f, 8f}, {.74f, .095f, 11f}, {.9f, .055f, 13f}, {1f}};
+
+    /** Игла от точки (x, y, z) в сторону (dx, dy, dz), всё в пикселях; толщина умножается на thick. */
+    private static void needle(PoseStack ps, MultiBufferSource buffers, int light, float x, float y, float z, float dx, float dy, float dz, float len, float thick) {
+        ps.pushPose();
+        ps.translate(x / 16f, y / 16f, z / 16f);
+        ps.mulPose(new org.joml.Quaternionf().rotationTo(new org.joml.Vector3f(0f, 1f, 0f), new org.joml.Vector3f(dx, dy, dz).normalize()));
+        ps.scale(1f / 16f, 1f / 16f, 1f / 16f);
+        var c = buffers.getBuffer(net.minecraft.client.renderer.RenderType.entityCutoutNoCull(NEEDLE));
+        for (int i = 0; i < PARTS.length - 1; i++) {
+            float a = PARTS[i][0] * len, b = PARTS[i + 1][0] * len, w = PARTS[i][1] * thick, u = (PARTS[i][2] + .5f) / 16f, v = 1f - u;
+            for (int q = 0; q < 4; q++) {
+                float nx = q == 0 ? 1f : q == 2 ? -1f : 0f, nz = q == 1 ? 1f : q == 3 ? -1f : 0f;
+                side(ps.last(), c, light, u, v, nx, 0f, nz, new float[] {nx * w - nz * w, a, nz * w + nx * w, nx * w - nz * w, b, nz * w + nx * w, nx * w + nz * w, b, nz * w - nx * w, nx * w + nz * w, a, nz * w - nx * w});
+            }
+            side(ps.last(), c, light, u, v, 0f, -1f, 0f, new float[] {-w, a, -w, w, a, -w, w, a, w, -w, a, w});
+            side(ps.last(), c, light, u, v, 0f, 1f, 0f, new float[] {-w, b, w, w, b, w, w, b, -w, -w, b, -w});
+        }
+        ps.popPose();
+    }
+
+    private static void side(PoseStack.Pose pose, com.mojang.blaze3d.vertex.VertexConsumer c, int light, float u, float v, float nx, float ny, float nz, float[] p) {
+        for (int i = 0; i < 12; i += 3) {
+            c.addVertex(pose, p[i], p[i + 1], p[i + 2]).setColor(-1).setUv(u, v).setOverlay(net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        }
+    }
+
     /** От третьего лица: поперёк рта, рукоятью в зубах, клинком наружу. */
     static void renderOnHead(PoseStack ps, MultiBufferSource buffers, int light, net.minecraft.world.entity.LivingEntity p, ItemStack s, PlayerModel<?> m) {
         if (s.isEmpty()) return;
         ps.pushPose();
         m.head.translateAndRotate(ps);
+        if (senbon(s)) {
+            needle(ps, buffers, light, -.95f, -1.6f, -3.75f, -.74f, .5f, -.62f, 5.2f, 1f);
+            ps.popPose();
+            return;
+        }
         ps.translate(0f, -1.7f / 16f, -4.7f / 16f);
         ps.scale(SIZE, -SIZE, -SIZE);
         hold(ps, s);
@@ -146,12 +187,17 @@ public final class TeethItem {
         ps.popPose();
     }
 
-    /** От первого лица: у нижнего края кадра, переносится из руки ко рту вместе с подъёмом рук (raise 0…1). */
-    static void renderFirstPerson(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, ItemStack s, float raise) {
+    /** От первого лица: у нижнего края кадра, переносится из руки ко рту вместе с подъёмом рук (raise 0…1). low 0…1 — складываются печати: широкий предмет (книга, блок) опущен, чтобы не закрывать кисти. */
+    static void renderFirstPerson(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, ItemStack s, float raise, float low) {
         if (s.isEmpty()) return;
         float t = Math.min(1f, raise);
         ps.pushPose();
-        ps.translate(0.42f * (1f - t), -0.5f + 0.31f * t, -0.45f + 0.09f * t);
+        if (senbon(s)) { // из-под нижнего края кадра торчит вправо; из руки поднимается ко рту
+            needle(ps, buffers, light, .3f + 6f * (1f - t), -4f - 4f * (1f - t), -5.7f, .9f, .12f, -.42f, 3f, .8f);
+            ps.popPose();
+            return;
+        }
+        ps.translate(0.42f * (1f - t), -0.5f + 0.31f * t - (Float.isNaN(grip(s)) ? 0.1f * low : 0f), -0.45f + 0.09f * t);
         // Во рту на него смотрят сверху: лежит почти плашмя под самым лицом, а не стоит картинкой к экрану.
         ps.mulPose(Axis.XP.rotationDegrees(-25f - 50f * t));
         ps.scale(SIZE_FIRST, SIZE_FIRST, SIZE_FIRST);

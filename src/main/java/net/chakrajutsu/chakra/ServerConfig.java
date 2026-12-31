@@ -50,12 +50,8 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.ram_return_seconds").defineInRange("ramReturnSeconds", 30.0, 1.0, 3600.0);
     private static final ModConfigSpec.DoubleValue IDLE_LEAK = BUILDER.comment("Stance points at rest leak this share of their capacity per second at zero control; it falls with control and is zero for the God of shinobi.")
             .translation("config.chakrajutsu.idle_leak").defineInRange("idleLeak", 0.003, 0.0, 1.0);
-    private static final ModConfigSpec.DoubleValue YANG_RUN = BUILDER.comment("Yang (bodily) volume growth per second of running.")
-            .translation("config.chakrajutsu.yang_run").defineInRange("yangRun", 0.01, 0.0, 100.0);
-    private static final ModConfigSpec.DoubleValue YANG_HIT = BUILDER.comment("Yang (bodily) volume growth per melee hit landed.")
-            .translation("config.chakrajutsu.yang_hit").defineInRange("yangHit", 0.05, 0.0, 100.0);
-    private static final ModConfigSpec.DoubleValue YANG_HURT = BUILDER.comment("Yang (bodily) volume growth per point of damage taken.")
-            .translation("config.chakrajutsu.yang_hurt").defineInRange("yangHurt", 0.02, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue BODY_RUN = BUILDER.comment("Bodily strength (yang) growth per second of running on chakra. Strength and yang are one stat since 0.9.1.8; melee hits, wounds in a fight and grabs grow it too.")
+            .translation("config.chakrajutsu.body_run").defineInRange("bodyRun", 0.0002, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue WB_MIN = BUILDER.comment("Wind blade from a kunai: longest blade (blocks) at zero control.")
             .translation("config.chakrajutsu.wind_blade_min").defineInRange("windBladeMin", 1.0, 0.0, 16.0);
     private static final ModConfigSpec.DoubleValue WB_MAX = BUILDER.comment("Wind blade: longest blade (blocks) for a God of shinobi.")
@@ -82,10 +78,54 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.fall_dog_cost").defineInRange("fallDogCost", 0.5, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue NATURE_UPKEEP = BUILDER.comment("Nature in body points: chakra per second the point spends while its effect works.")
             .translation("config.chakrajutsu.nature_upkeep").defineInRange("natureUpkeep", 0.5, 0.0, 20.0);
+    private static final ModConfigSpec.DoubleValue FIRE_HOLD = BUILDER.comment("Fireball: while you keep exhaling after the ball has grown, each second costs this share of the chakra poured in, per growth time (0 = free, as before 0.9.1.8).")
+            .translation("config.chakrajutsu.fire_hold_cost").defineInRange("fireHoldCost", 0.5, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue CONTROL_GROWTH = BUILDER.comment("Chakra control growth speed (techniques, water, snow, walls): 1 = as designed, 0 = control does not grow.")
+            .translation("config.chakrajutsu.control_growth").defineInRange("controlGrowth", 1.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue DRILL_GROWTH = BUILDER.comment("Control exercises (leaf, tree, water): control gained per second while the flow is kept near the wandering level (volume grows from the chakra spent).")
+            .translation("config.chakrajutsu.drill_growth").defineInRange("drillGrowth", 0.0002, 0.0, 0.01);
+    private static final ModConfigSpec.DoubleValue DRILL_CLEAN = BUILDER.comment("Control exercises: growth multiplier after 10 seconds in a row without a mistake.")
+            .translation("config.chakrajutsu.drill_clean").defineInRange("drillClean", 1.5, 1.0, 5.0);
+    private static final ModConfigSpec.DoubleValue DRILL_COST = BUILDER.comment("Control exercises: chakra per second at full flow (temporary: a novice's full reserve lasts about 3 minutes).")
+            .translation("config.chakrajutsu.drill_cost").defineInRange("drillCost", 2.0, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue DRILL_IDLE_SHARE = BUILDER.comment("Control exercises: standing with the leaf without steering the flow grows control at this share of the usual rate.")
+            .translation("config.chakrajutsu.drill_idle_share").defineInRange("drillIdleShare", 0.15, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue SURFACE_STAND_SHARE = BUILDER.comment("Standing still on water or a wall (no exercise) grows control at this share of the growth while moving.")
+            .translation("config.chakrajutsu.surface_stand_share").defineInRange("surfaceStandShare", 0.15, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue DRILL_CLEAN_ERROR = BUILDER.comment("Control exercises: how far the flow may be from the wandering level (0..1) and still count as no mistake; only then it grows.")
+            .translation("config.chakrajutsu.drill_clean_error").defineInRange("drillCleanError", 0.12, 0.01, 1.0);
+    private static final ModConfigSpec.DoubleValue DRILL_FAIL = BUILDER.comment("Control exercises: the exercise breaks when the flow is further than this from the level...")
+            .translation("config.chakrajutsu.drill_fail").defineInRange("drillFail", 0.35, 0.02, 1.0);
+    private static final ModConfigSpec.DoubleValue DRILL_FAIL_SECONDS = BUILDER.comment("...for longer than this many seconds in a row.")
+            .translation("config.chakrajutsu.drill_fail_seconds").defineInRange("drillFailSeconds", 1.0, 0.05, 30.0);
+    private static final ModConfigSpec.DoubleValue DRILL_IDLE = BUILDER.comment("Control exercises: a flow not moved for this many seconds gives no growth.")
+            .translation("config.chakrajutsu.drill_idle").defineInRange("drillIdle", 3.0, 0.5, 60.0);
+    private static final ModConfigSpec.DoubleValue DRILL_CLEAN_AFTER = BUILDER.comment("Control exercises: seconds in a row without a mistake before the clean bonus (drillClean) applies.")
+            .translation("config.chakrajutsu.drill_clean_after").defineInRange("drillCleanAfter", 10.0, 0.0, 600.0);
+    private static final ModConfigSpec.DoubleValue VOLUME_GROWTH = BUILDER.comment("Yin volume growth speed from practice: 1 = keeps pace with control up to Sannin, 0 = only the exhaustion cycle and training bonus.")
+            .translation("config.chakrajutsu.volume_growth").defineInRange("volumeGrowth", 1.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue SLEEP_REGEN = BUILDER.comment("Sleeping: yin and yang each recover this share of their maximum per tick (never slower than before 0.9.1.8). A night slept through fills both.")
+            .translation("config.chakrajutsu.sleep_regen").defineInRange("sleepRegen", 0.0025, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue FOOD_YANG = BUILDER.comment("Eating: yang recovered per point of the food's nutrition, as a share of the yang maximum (steak 8 x 0.025 = 20%).")
+            .translation("config.chakrajutsu.food_yang").defineInRange("foodYang", 0.025, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue FOOD_YIN = BUILDER.comment("Eating: yin recovered per point of the food's nutrition, as a share of the yin maximum.")
+            .translation("config.chakrajutsu.food_yin").defineInRange("foodYin", 0.00625, 0.0, 1.0);
+    private static final ModConfigSpec.BooleanValue RECOUNT_SKILLS = BUILDER.comment("Once per character on the first load with 0.9.1.8: cut agility, control and bodily strength gained before to match the slower growth. The old numbers go to the server log.")
+            .translation("config.chakrajutsu.recount_skills").define("recountSkills", true);
+    private static final ModConfigSpec.DoubleValue DUEL_SPEED_WINDOW = BUILDER.comment("Taijutsu: a faster attacker shortens the defence window by up to this share (4 speed ranks apart); 0 = off.")
+            .translation("config.chakrajutsu.duel_speed_window").defineInRange("duelSpeedWindow", 0.25, 0.0, 0.9);
+    private static final ModConfigSpec.DoubleValue AGILITY_GROWTH = BUILDER.comment("Agility growth speed (jumps, grabs, wall jumps, rolls, surfaces, course): 1 = as designed.")
+            .translation("config.chakrajutsu.agility_growth").defineInRange("agilityGrowth", 1.0, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue SPEED_GROWTH = BUILDER.comment("Speed growth speed (running, tempo hops, flicker): 1 = as designed.")
+            .translation("config.chakrajutsu.speed_growth").defineInRange("speedGrowth", 1.0, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue NATURE_SWIM = BUILDER.comment("Water in the legs: extra swim speed (share).")
             .translation("config.chakrajutsu.nature_swim").defineInRange("natureSwim", 0.6, 0.0, 5.0);
     private static final ModConfigSpec.DoubleValue NATURE_JUMP = BUILDER.comment("Wind in the legs: extra jump strength.")
             .translation("config.chakrajutsu.nature_jump").defineInRange("natureJump", 0.12, 0.0, 2.0);
+    private static final ModConfigSpec.DoubleValue NATURE_DIG = BUILDER.comment("Earth in the hand (Monkey): digs faster, up to this extra share at a full point (from 30% of it at the lowest charge).")
+            .translation("config.chakrajutsu.nature_dig").defineInRange("natureDig", 1.0, 0.0, 5.0);
+    private static final ModConfigSpec.DoubleValue NATURE_EARTH_SHIELD = BUILDER.comment("Earth in the shield (Dog): the same damage costs this share less chakra.")
+            .translation("config.chakrajutsu.nature_earth_shield").defineInRange("natureEarthShield", 0.25, 0.0, 0.9);
     private static final ModConfigSpec.DoubleValue NATURE_SPEED = BUILDER.comment("Lightning in the legs: extra movement speed (share).")
             .translation("config.chakrajutsu.nature_speed").defineInRange("natureSpeed", 0.2, 0.0, 3.0);
     private static final ModConfigSpec.DoubleValue WATER_WALL_MIN = BUILDER.comment("Water wall after a slide on water: height (blocks) after a slow slide.")
@@ -202,10 +242,38 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.weights_toss_seconds").defineInRange("weightsTossSeconds", 10, 0, 600);
     private static final ModConfigSpec.IntValue WEIGHTS_SHAKE_COOLDOWN = BUILDER.comment("Leg weights dropped: seconds before the next drop can shake the ground again.")
             .translation("config.chakrajutsu.weights_shake_cooldown").defineInRange("weightsShakeCooldown", 10, 0, 600);
+    private static final ModConfigSpec.BooleanValue CLONE_DECOY = BUILDER.comment("Order wheel: Decoy - one clone goes at the target head-on and draws it, the rest wait behind it and strike together once it is busy.")
+            .translation("config.chakrajutsu.clone_decoy").define("cloneDecoy", true);
+    private static final ModConfigSpec.BooleanValue CLONE_TOSS = BUILDER.comment("Order wheel: Toss - a clone near you throws you up when you jump, or leaps to you and pushes you instead of your first air dash (costs the clone's chakra).")
+            .translation("config.chakrajutsu.clone_toss").define("cloneToss", true);
+    private static final ModConfigSpec.BooleanValue CLONE_WEDGE = BUILDER.comment("Order wheel: Wedge - clones stand in a V ahead of you with a gap in your line of sight; the nearest strike your target first.")
+            .translation("config.chakrajutsu.clone_wedge").define("cloneWedge", true);
+    private static final ModConfigSpec.BooleanValue CLONE_CHAIN = BUILDER.comment("Order wheel: Chain - a line across your view on both sides; they stop whoever tries to pass and do not chase far.")
+            .translation("config.chakrajutsu.clone_chain").define("cloneChain", true);
+    private static final ModConfigSpec.BooleanValue CLONE_SCATTER = BUILDER.comment("Order wheel: Scatter - spread 6-8 blocks apart around you so one technique cannot hit them all; each takes its own nearest target.")
+            .translation("config.chakrajutsu.clone_scatter").define("cloneScatter", true);
+    private static final ModConfigSpec.BooleanValue CLONE_AMBUSH = BUILDER.comment("Order wheel: Ambush - take cover out of the enemy's sight, crouch and wait; all strike together when an enemy comes close, you strike or one of them is hit.")
+            .translation("config.chakrajutsu.clone_ambush").define("cloneAmbush", true);
     private static final ModConfigSpec.BooleanValue CLONE_GUARD = BUILDER.comment("Shadow clones on Guard stand in a ring all around you, step between you and whoever comes at you and stay close while you weave seals; off = the old half ring behind you.")
             .translation("config.chakrajutsu.clone_guard").define("cloneGuard", true);
     private static final ModConfigSpec.BooleanValue CLONE_SURROUND = BUILDER.comment("Order wheel: shadow clones can be ordered to Surround a target - they stand evenly around it and strike in turn from different sides.")
             .translation("config.chakrajutsu.clone_surround").define("cloneSurround", true);
+    private static final ModConfigSpec.IntValue KUNAI_PACK_MS = BUILDER.comment("Kunai stance: holding LMB this many milliseconds starts a pack (a second kunai between the fingers), and every further this many adds one more, up to the rank limit. A shorter click throws one kunai on release.")
+            .translation("config.chakrajutsu.kunai_pack_ms").defineInRange("kunaiPackMs", 200, 50, 2000);
+    private static final ModConfigSpec.IntValue KUNAI_WAVE_GAP = BUILDER.comment("Kunai throw in a jump with locked targets: ticks between the waves (front, right, left, behind).")
+            .translation("config.chakrajutsu.kunai_wave_gap").defineInRange("kunaiWaveGap", 5, 1, 40);
+    private static final ModConfigSpec.ConfigValue<String> KUNAI_WAVE_ORDER = BUILDER.comment("Order of those waves: front_sides_back (front first, then the sides, then behind) or random. Can be switched in game: /chakrajutsu kunaiwaves front_sides_back|random.")
+            .translation("config.chakrajutsu.kunai_wave_order").define("kunaiWaveOrder", "front_sides_back");
+    private static final ModConfigSpec.ConfigValue<String> SECOND_NATURE_RANK = BUILDER.comment("Second element: least chakra control rank at which the chakra paper can train a second element (academy ... god).")
+            .translation("config.chakrajutsu.second_nature_rank").define("secondNatureRank", "jonin");
+    private static final ModConfigSpec.IntValue SECOND_NATURE_TRIES = BUILDER.comment("Second element: successful chakra paper attempts needed (each costs 15% of the full chakra).")
+            .translation("config.chakrajutsu.second_nature_tries").defineInRange("secondNatureTries", 30, 1, 1000);
+    private static final ModConfigSpec.ConfigValue<String> THIRD_NATURE_RANK = BUILDER.comment("Third element (only with the Third nature genome): least chakra control rank for training it with the chakra paper.")
+            .translation("config.chakrajutsu.third_nature_rank").define("thirdNatureRank", "sannin");
+    private static final ModConfigSpec.IntValue THIRD_NATURE_TRIES = BUILDER.comment("Third element: successful chakra paper attempts needed.")
+            .translation("config.chakrajutsu.third_nature_tries").defineInRange("thirdNatureTries", 30, 1, 1000);
+    private static final ModConfigSpec.ConfigValue<String> CHAKRA_PAPER_RANK = BUILDER.comment("Chakra paper: least chakra control rank at which the paper shows the element (academy, genin, chunin, jonin, sannin, god). Below it the paper only trembles.")
+            .translation("config.chakrajutsu.chakra_paper_rank").define("chakraPaperRank", "chunin");
     private static final ModConfigSpec.BooleanValue PROJECTILE_CLASH = BUILDER.comment("Thrown kunai and shuriken knock oncoming projectiles (kunai, shuriken, arrows, bolts, tridents) out of the air: both fly apart and fall.")
             .translation("config.chakrajutsu.projectile_clash").define("projectileClash", true);
     private static final ModConfigSpec.DoubleValue CLASH_RADIUS = BUILDER.comment("Projectiles meet in the air when their paths pass closer than this many blocks during one tick (only between projectiles; hits on mobs and blocks do not change).")
@@ -219,8 +287,14 @@ public final class ServerConfig {
     // Одиночные печати по ЛКМ (0.9.1.5, SoloSeals). Цена — в единицах чакры (у новичка запас около 100), с рангом не растёт.
     private static final ModConfigSpec.DoubleValue[] SOLO_COST = new ModConfigSpec.DoubleValue[12], SOLO_COOLDOWN = new ModConfigSpec.DoubleValue[12], SOLO_SECONDS = new ModConfigSpec.DoubleValue[12];
     private static final String[] SOLO_NAMES = {"rat", "ox", "tiger", "hare", "dragon", "snake", "horse", "ram", "monkey", "bird", "dog", "boar"};
-    private static final double[][] SOLO_DEFAULTS = { // цена, откат (с), длительность (с)
+    private static final double[][] SOLO_DEFAULTS = { // цена, откат (с), длительность (с); числа балансера, приняты автором 27.12 (0.9.1.9)
+            {3, 25, 6}, {5, 20, 4}, {4, 4, 0}, {2, 20, 8}, {5, 35, 15}, {4, 25, 12}, {3, 25, 10}, {0, 30, 5}, {0, 0, 0}, {3, 20, 5}, {4, 15, 2.5}, {5, 8, 0}};
+    /** Прежние значения по умолчанию (до 0.9.1.9): в старом файле настроек такие заменяются новыми, изменённые вручную остаются (migrateSolo). */
+    private static final double[][] SOLO_OLD_DEFAULTS = {
             {3, 20, 2}, {5, 20, 4}, {4, 4, 0}, {2, 15, 6}, {5, 30, 10}, {4, 25, 10}, {3, 15, 8}, {0, 20, 3}, {0, 0, 0}, {3, 15, 2}, {4, 12, 1}, {5, 8, 0}};
+    /** Какие умолчания одиночных печатей уже перенесены в файл; в новом и в старом файле сначала 0. */
+    static final int SOLO_DEFAULTS_NOW = 2;
+    private static final ModConfigSpec.IntValue SOLO_VERSION;
     static {
         BUILDER.push("soloSeals");
         for (int i = 0; i < 12; i++) {
@@ -229,18 +303,51 @@ public final class ServerConfig {
             SOLO_COOLDOWN[i] = BUILDER.comment("Single seal " + n + ": cooldown, seconds (less with the seal's mastery, see godCooldown).").defineInRange(n + "Cooldown", SOLO_DEFAULTS[i][1], 0.0, 3600.0);
             SOLO_SECONDS[i] = BUILDER.comment("Single seal " + n + ": how long the effect lasts, seconds.").defineInRange(n + "Seconds", SOLO_DEFAULTS[i][2], 0.0, 600.0);
         }
+        SOLO_VERSION = BUILDER.comment("Service: which single-seal defaults this file already has. Below " + SOLO_DEFAULTS_NOW + ", values still equal to the old defaults are replaced by the new ones once; values changed by hand stay.")
+                .defineInRange("soloDefaultsVersion", 0, 0, 1000);
     }
+    // Ранги техник (0.9.1.9): ранг E1…S6 (осечка 10% × ранг), порог контроля (ниже — техника не получается), сколько удачных раз до освоения.
+    private static final ModConfigSpec.IntValue[] JUTSU_RANK = new ModConfigSpec.IntValue[net.chakrajutsu.jutsu.Jutsu.values().length], JUTSU_USES = new ModConfigSpec.IntValue[JUTSU_RANK.length];
+    private static final ModConfigSpec.DoubleValue[] JUTSU_CONTROL = new ModConfigSpec.DoubleValue[JUTSU_RANK.length];
+    /** Техника без цепочки печатей: сколько печатей засчитать в рост контроля (теневой клон — Крест, 1; Расенган — 3). */
+    private static final ModConfigSpec.IntValue[] JUTSU_SEALS_COUNTED = new ModConfigSpec.IntValue[JUTSU_RANK.length];
+    /** По порядку Jutsu: ранг, порог контроля, N. Контроль: Генин 0,1, Чунин 0,3, Джонин 0,55, Санин 0,85. */
+    private static final double[][] JUTSU_DEFAULTS = {
+            {3, 0.3, 32}, {2, 0.05, 24}, {1, 0, 20}, {2, 0.3, 24}, {3, 0.3, 32}, {4, 0.3, 40}, {3, 0.3, 32},
+            {1, 0, 20}, {4, 0.3, 40}, {4, 0.3, 40}, {4, 0.3, 40}, {5, 0.85, 60}, {5, 0.55, 60}, {1, 0, 20}};
+    static {
+        BUILDER.push("jutsuRanks");
+        for (net.chakrajutsu.jutsu.Jutsu j : net.chakrajutsu.jutsu.Jutsu.values()) {
+            int i = j.ordinal();
+            double[] d = i < JUTSU_DEFAULTS.length ? JUTSU_DEFAULTS[i] : new double[] {3, 0.3, 32};
+            String n = j.key();
+            JUTSU_RANK[i] = BUILDER.comment("Technique " + n + ": rank 1-6 (E, D, C, B, A, S); misfire on the first try = 10% x rank.").defineInRange(n + "Rank", (int) d[0], 1, 6);
+            JUTSU_CONTROL[i] = BUILDER.comment("Technique " + n + ": control it needs (Genin 0.1, Chunin 0.3, Jonin 0.55, Sannin 0.85); below it the technique does not come out. The concentration seal does not count.").defineInRange(n + "Control", d[1], 0.0, 1.0);
+            JUTSU_USES[i] = BUILDER.comment("Technique " + n + ": successful uses to master it (N).").defineInRange(n + "Uses", (int) d[2], 1, 10000);
+            int counted = j == net.chakrajutsu.jutsu.Jutsu.SHADOW_CLONE ? 1 : j == net.chakrajutsu.jutsu.Jutsu.RASENGAN ? 3 : 0;
+            JUTSU_SEALS_COUNTED[i] = BUILDER.comment("Technique " + n + ": when cast without folded seals, this many seals count for control growth (0 = none).").defineInRange(n + "SealsCounted", counted, 0, 64);
+        }
+        BUILDER.pop();
+    }
+    private static final ModConfigSpec.DoubleValue RASENGAN_HELPED_CONTROL = BUILDER.comment("Rasengan held with a shadow clone: control it needs instead (Jonin 0.55).").defineInRange("rasenganHelpedControl", 0.55, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue CONTROL_PER_SEAL = BUILDER.comment("A successful technique grows control by this x rank x seals folded (skipped seals do not count).").defineInRange("controlPerSeal", 0.0004, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue VOLUME_PER_SPENT = BUILDER.comment("Chakra volume grows from all chakra spent (yin + yang): practice step = this x spent / yin volume. Chakra given back is taken off.").defineInRange("volumePerSpent", 0.02, 0.0, 10.0);
+    private static final ModConfigSpec.DoubleValue SPEND_WINDOW = BUILDER.comment("Volume from spending: at most one full yin volume of spending counts per this many seconds.").defineInRange("spendWindowSeconds", 300.0, 1.0, 36000.0);
+    private static final ModConfigSpec.DoubleValue INTELLECT_MASTERY = BUILDER.comment("Intellect genome: techniques are mastered this many times faster (1.5 = a fireball in 22 uses instead of 32).").defineInRange("intellectMastery", 1.5, 0.1, 10.0);
+    private static final ModConfigSpec.DoubleValue NO_SCROLL_MASTERY = BUILDER.comment("Without the scroll unrolled, until a quarter of N, each success counts this much.").defineInRange("noScrollMastery", 0.5, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue SCROLL_ROLL_SHARE = BUILDER.comment("The scroll rolls itself up at this share of N; unrolled again later, a success grows nothing.").defineInRange("scrollRollShare", 0.25, 0.0, 1.0);
+    private static final ModConfigSpec.IntValue SCROLL_HINT_USES = BUILDER.comment("Scroll: for this many first successes the wheel leads seal by seal; then the seals blink in order when the wheel opens; then only how many of each.").defineInRange("scrollHintUses", 3, 0, 1000);
     private static final ModConfigSpec.DoubleValue SOLO_GOD_COOLDOWN = BUILDER.comment("Single seals: share of the cooldown left at the Shinobi God level of the seal (lerps from 1 at the start).").defineInRange("godCooldown", 0.5, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue SOLO_TIGER_DISTANCE = BUILDER.comment("Single seal tiger: dash length, blocks.").defineInRange("tigerDistance", 6.0, 0.0, 32.0);
     private static final ModConfigSpec.IntValue SOLO_TIGER_TICKS = BUILDER.comment("Single seal tiger: the dash takes this many ticks (fewer = faster over the same length).").defineInRange("tigerDashTicks", 4, 1, 40);
     private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST = BUILDER.comment("Single seal tiger: after the dash the next jump or chakra dash is this much stronger (0.4 = +40%), no damage added.").defineInRange("tigerJumpBoost", 0.4, 0.0, 4.0);
-    private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST_SECONDS = BUILDER.comment("Single seal tiger: how long the stronger next jump waits, seconds.").defineInRange("tigerBoostSeconds", 5.0, 0.0, 60.0);
+    private static final ModConfigSpec.DoubleValue SOLO_TIGER_BOOST_SECONDS = BUILDER.comment("Single seal tiger: how long the stronger next jump waits, seconds.").defineInRange("tigerBoostSeconds", 10.0, 0.0, 60.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DISTANCE = BUILDER.comment("Single seal boar: ram length, blocks.").defineInRange("boarDistance", 4.0, 0.0, 32.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_DAMAGE = BUILDER.comment("Single seal boar: damage to the first one rammed.").defineInRange("boarDamage", 4.0, 0.0, 100.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_KNOCK = BUILDER.comment("Single seal boar: knockback.").defineInRange("boarKnock", 1.2, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_WALL_STUN = BUILDER.comment("Single seal boar: the rammed one hits a wall sideways in flight - stunned this many seconds (0 = off).").defineInRange("boarWallStun", 1.0, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue SOLO_BOAR_WALL_SPEED = BUILDER.comment("Single seal boar: least speed into the wall for the stun, blocks per tick.").defineInRange("boarWallSpeed", 0.2, 0.0, 10.0);
-    private static final ModConfigSpec.DoubleValue SOLO_RAM_RATE = BUILDER.comment("Single seal ram: extra chakra regained per second while standing still.").defineInRange("ramRate", 6.0, 0.0, 1000.0);
+    private static final ModConfigSpec.DoubleValue SOLO_RAM_SHARE = BUILDER.comment("Single seal ram: share of the yin volume regained per second while standing still (0.04 = 4%).").defineInRange("ramShare", 0.04, 0.0, 1.0);
     private static final ModConfigSpec.DoubleValue SOLO_DOG_RADIUS = BUILDER.comment("Single seal dog: push radius, blocks.").defineInRange("dogRadius", 3.0, 0.0, 16.0);
     private static final ModConfigSpec.DoubleValue SOLO_DOG_KNOCK = BUILDER.comment("Single seal dog: push strength.").defineInRange("dogKnock", 1.2, 0.0, 10.0);
     private static final ModConfigSpec.DoubleValue SOLO_DOG_GUARD = BUILDER.comment("Single seal dog: share of damage taken away while it lasts.").defineInRange("dogGuard", 0.5, 0.0, 1.0);
@@ -257,13 +364,13 @@ public final class ServerConfig {
     public static float soloTigerDistance() { return d(SOLO_TIGER_DISTANCE, 6); }
     public static int soloTigerTicks() { return SPEC.isLoaded() ? SOLO_TIGER_TICKS.get() : 4; }
     public static float soloTigerBoost() { return d(SOLO_TIGER_BOOST, 0.4); }
-    public static float soloTigerBoostSeconds() { return d(SOLO_TIGER_BOOST_SECONDS, 5); }
+    public static float soloTigerBoostSeconds() { return d(SOLO_TIGER_BOOST_SECONDS, 10); }
     public static float soloBoarDistance() { return d(SOLO_BOAR_DISTANCE, 4); }
     public static float soloBoarDamage() { return d(SOLO_BOAR_DAMAGE, 4); }
     public static float soloBoarKnock() { return d(SOLO_BOAR_KNOCK, 1.2); }
     public static float soloBoarWallStun() { return d(SOLO_BOAR_WALL_STUN, 1); }
     public static float soloBoarWallSpeed() { return d(SOLO_BOAR_WALL_SPEED, 0.2); }
-    public static float soloRamRate() { return d(SOLO_RAM_RATE, 6); }
+    public static float soloRamShare() { return d(SOLO_RAM_SHARE, 0.04); }
     public static float soloDogRadius() { return d(SOLO_DOG_RADIUS, 3); }
     public static float soloDogKnock() { return d(SOLO_DOG_KNOCK, 1.2); }
     public static float soloDogGuard() { return d(SOLO_DOG_GUARD, 0.5); }
@@ -276,6 +383,40 @@ public final class ServerConfig {
     public static int weightsWornMinutes() { return SPEC.isLoaded() ? WEIGHTS_WORN_MINUTES.get() : 5; }
     public static int sealBreakGuardTicks() { return SPEC.isLoaded() ? SEAL_BREAK_GUARD.get() : 30; }
     public static boolean cloneSurround() { return !SPEC.isLoaded() || CLONE_SURROUND.get(); }
+    public static long kunaiPackMs() { return SPEC.isLoaded() ? KUNAI_PACK_MS.get() : 200; }
+    public static int kunaiWaveGap() { return SPEC.isLoaded() ? KUNAI_WAVE_GAP.get() : 5; }
+    /** С какого ранга контроля листик показывает стихию; неизвестное слово — Чунин. */
+    public static net.chakrajutsu.chakra.Rank secondNatureRank() {
+        if (!SPEC.isLoaded()) return net.chakrajutsu.chakra.Rank.JONIN;
+        try { return net.chakrajutsu.chakra.Rank.valueOf(SECOND_NATURE_RANK.get().trim().toUpperCase(java.util.Locale.ROOT)); }
+        catch (IllegalArgumentException e) { return net.chakrajutsu.chakra.Rank.JONIN; }
+    }
+
+    public static int secondNatureTries() { return SPEC.isLoaded() ? SECOND_NATURE_TRIES.get() : 30; }
+
+    public static net.chakrajutsu.chakra.Rank thirdNatureRank() {
+        if (!SPEC.isLoaded()) return net.chakrajutsu.chakra.Rank.SANNIN;
+        try { return net.chakrajutsu.chakra.Rank.valueOf(THIRD_NATURE_RANK.get().trim().toUpperCase(java.util.Locale.ROOT)); }
+        catch (IllegalArgumentException e) { return net.chakrajutsu.chakra.Rank.SANNIN; }
+    }
+
+    public static int thirdNatureTries() { return SPEC.isLoaded() ? THIRD_NATURE_TRIES.get() : 30; }
+
+    public static net.chakrajutsu.chakra.Rank chakraPaperRank() {
+        if (!SPEC.isLoaded()) return net.chakrajutsu.chakra.Rank.CHUNIN;
+        try { return net.chakrajutsu.chakra.Rank.valueOf(CHAKRA_PAPER_RANK.get().trim().toUpperCase(java.util.Locale.ROOT)); }
+        catch (IllegalArgumentException e) { return net.chakrajutsu.chakra.Rank.CHUNIN; }
+    }
+    private static Boolean waveRandomNow;
+    /** Порядок волн: из конфига, а после команды /chakrajutsu kunaiwaves — её выбор (без перезапуска). */
+    public static boolean kunaiWaveRandom() { return waveRandomNow != null ? waveRandomNow : SPEC.isLoaded() && "random".equals(KUNAI_WAVE_ORDER.get()); }
+    public static void setKunaiWaveRandom(boolean random) { waveRandomNow = random; if (SPEC.isLoaded()) KUNAI_WAVE_ORDER.set(random ? "random" : "front_sides_back"); }
+    public static boolean cloneDecoy() { return !SPEC.isLoaded() || CLONE_DECOY.get(); }
+    public static boolean cloneToss() { return !SPEC.isLoaded() || CLONE_TOSS.get(); }
+    public static boolean cloneWedge() { return !SPEC.isLoaded() || CLONE_WEDGE.get(); }
+    public static boolean cloneChain() { return !SPEC.isLoaded() || CLONE_CHAIN.get(); }
+    public static boolean cloneScatter() { return !SPEC.isLoaded() || CLONE_SCATTER.get(); }
+    public static boolean cloneAmbush() { return !SPEC.isLoaded() || CLONE_AMBUSH.get(); }
     public static boolean cloneGuard() { return !SPEC.isLoaded() || CLONE_GUARD.get(); }
     public static boolean projectileClash() { return !SPEC.isLoaded() || PROJECTILE_CLASH.get(); }
     public static double clashRadius() { return SPEC.isLoaded() ? CLASH_RADIUS.get() : 0.9; }
@@ -336,9 +477,43 @@ public final class ServerConfig {
     public static float waterWallMinSec() { return num(WATER_WALL_MIN_SEC); }
     public static float waterWallMaxSec() { return num(WATER_WALL_MAX_SEC); }
     public static float natureUpkeep() { return num(NATURE_UPKEEP); }
+    public static float fireHoldCost() { return num(FIRE_HOLD); }
+    public static float agilityGrowth() { return num(AGILITY_GROWTH); }
+    public static boolean recountSkills() { return !SPEC.isLoaded() || RECOUNT_SKILLS.get(); }
+    public static float duelSpeedWindow() { return SPEC.isLoaded() ? DUEL_SPEED_WINDOW.get().floatValue() : 0.25f; }
+    public static float speedGrowth() { return num(SPEED_GROWTH); }
+    public static float sleepRegen() { return num(SLEEP_REGEN); }
+    public static float foodYang() { return num(FOOD_YANG); }
+    public static float foodYin() { return num(FOOD_YIN); }
+    public static float controlGrowth() { return num(CONTROL_GROWTH); }
+    public static float drillGrowth() { return num(DRILL_GROWTH); }
+    public static float drillClean() { return num(DRILL_CLEAN); }
+    public static float drillCleanError() { return num(DRILL_CLEAN_ERROR); }
+    public static float drillCost() { return num(DRILL_COST); }
+    public static float drillIdleShare() { return num(DRILL_IDLE_SHARE); }
+    public static float surfaceStandShare() { return num(SURFACE_STAND_SHARE); }
+    public static float drillFail() { return num(DRILL_FAIL); }
+    public static float drillFailSeconds() { return num(DRILL_FAIL_SECONDS); }
+    public static float drillIdle() { return num(DRILL_IDLE); }
+    public static float drillCleanAfter() { return num(DRILL_CLEAN_AFTER); }
+    public static float volumeGrowth() { return num(VOLUME_GROWTH); }
+    public static int jutsuRank(net.chakrajutsu.jutsu.Jutsu j) { return whole(JUTSU_RANK[j.ordinal()]); }
+    public static float jutsuControl(net.chakrajutsu.jutsu.Jutsu j) { return num(JUTSU_CONTROL[j.ordinal()]); }
+    public static int jutsuUses(net.chakrajutsu.jutsu.Jutsu j) { return whole(JUTSU_USES[j.ordinal()]); }
+    public static int jutsuSealsCounted(net.chakrajutsu.jutsu.Jutsu j) { return whole(JUTSU_SEALS_COUNTED[j.ordinal()]); }
+    public static float rasenganHelpedControl() { return num(RASENGAN_HELPED_CONTROL); }
+    public static float controlPerSeal() { return num(CONTROL_PER_SEAL); }
+    public static float volumePerSpent() { return num(VOLUME_PER_SPENT); }
+    public static float spendWindowSeconds() { return num(SPEND_WINDOW); }
+    public static float intellectMastery() { return num(INTELLECT_MASTERY); }
+    public static float noScrollMastery() { return num(NO_SCROLL_MASTERY); }
+    public static float scrollRollShare() { return num(SCROLL_ROLL_SHARE); }
+    public static int scrollHintUses() { return whole(SCROLL_HINT_USES); }
     public static float natureSwim() { return num(NATURE_SWIM); }
     public static float natureJump() { return num(NATURE_JUMP); }
     public static float natureSpeed() { return num(NATURE_SPEED); }
+    public static float natureDig() { return num(NATURE_DIG); }
+    public static float natureEarthShield() { return num(NATURE_EARTH_SHIELD); }
     public static float fallSnakeShare() { return num(FALL_SNAKE); }
     public static float fallOxShare() { return num(FALL_OX); }
     public static float fallOxCost() { return num(FALL_OX_COST); }
@@ -351,9 +526,7 @@ public final class ServerConfig {
     public static float windBladeCost() { return num(WB_COST); }
     public static float windBladeUpkeep() { return num(WB_UPKEEP); }
     public static float windBladeDamage() { return num(WB_DAMAGE); }
-    public static float yangRun() { return num(YANG_RUN); }
-    public static float yangHit() { return num(YANG_HIT); }
-    public static float yangHurt() { return num(YANG_HURT); }
+    public static float bodyRun() { return num(BODY_RUN); }
     public static float idleLeak() { return num(IDLE_LEAK); }
     public static float ramReturnSeconds() { return num(RAM_RETURN_SECONDS); }
 
@@ -367,6 +540,10 @@ public final class ServerConfig {
         float[] out = new float[5];
         for (int i = 0; i < 5; i++) out[i] = (float) (double) l.get(i);
         return out;
+    }
+
+    private static int whole(ModConfigSpec.IntValue v) {
+        return SPEC.isLoaded() ? v.get() : v.getDefault();
     }
 
     private static float num(ModConfigSpec.DoubleValue v) {
@@ -387,6 +564,53 @@ public final class ServerConfig {
 
     public static void register(ModContainer container) {
         container.registerConfig(ModConfig.Type.SERVER, SPEC);
+        if (container.getEventBus() != null) container.getEventBus().addListener(ServerConfig::onConfig);
+    }
+
+    private static void onConfig(net.neoforged.fml.event.config.ModConfigEvent event) {
+        if (event.getConfig().getSpec() != SPEC || event instanceof net.neoforged.fml.event.config.ModConfigEvent.Unloading) return;
+        int moved = migrateSolo();
+        if (moved >= 0) org.slf4j.LoggerFactory.getLogger(net.chakrajutsu.ChakraJutsuMod.MODID).info("Single seals: {} old default values replaced with the 0.9.1.9 ones", moved);
+    }
+
+    /**
+     * Новые умолчания одиночных печатей (0.9.1.9) в уже существующем файле настроек: NeoForge не трогает записанные значения, поэтому
+     * один раз заменяем те, что всё ещё равны прежним умолчаниям; изменённые вручную остаются. Сколько заменено, или −1, если уже сделано.
+     */
+    public static int migrateSolo() {
+        if (!SPEC.isLoaded() || SOLO_VERSION.get() >= SOLO_DEFAULTS_NOW) return -1;
+        int moved = 0;
+        for (int i = 0; i < 12; i++) {
+            moved += swap(SOLO_COST[i], SOLO_OLD_DEFAULTS[i][0], SOLO_DEFAULTS[i][0]);
+            moved += swap(SOLO_COOLDOWN[i], SOLO_OLD_DEFAULTS[i][1], SOLO_DEFAULTS[i][1]);
+            moved += swap(SOLO_SECONDS[i], SOLO_OLD_DEFAULTS[i][2], SOLO_DEFAULTS[i][2]);
+        }
+        moved += swap(SOLO_TIGER_BOOST_SECONDS, 5.0, 10.0);
+        SOLO_VERSION.set(SOLO_DEFAULTS_NOW);
+        SPEC.save();
+        return moved;
+    }
+
+    private static int swap(ModConfigSpec.DoubleValue v, double old, double now) {
+        if (old == now || Math.abs(v.get() - old) > 1e-9) return 0;
+        v.set(now);
+        return 1;
+    }
+
+    /** Для проверки: записать прежнее значение по умолчанию и сбросить отметку, как в старом файле. */
+    public static void soloAsOld() {
+        for (int i = 0; i < 12; i++) {
+            SOLO_COST[i].set(SOLO_OLD_DEFAULTS[i][0]);
+            SOLO_COOLDOWN[i].set(SOLO_OLD_DEFAULTS[i][1]);
+            SOLO_SECONDS[i].set(SOLO_OLD_DEFAULTS[i][2]);
+        }
+        SOLO_TIGER_BOOST_SECONDS.set(5.0);
+        SOLO_VERSION.set(0);
+    }
+
+    /** Для проверки: откат одиночной печати, как будто изменён вручную. */
+    public static void soloCooldownSet(int seal, double seconds) {
+        SOLO_COOLDOWN[seal].set(seconds);
     }
 
     /** Сколько геномов выпадает новому персонажу; до загрузки мира — по умолчанию 4. */

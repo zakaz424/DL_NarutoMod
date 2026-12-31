@@ -7,7 +7,9 @@ package net.chakrajutsu.brain;
  * SURROUND (0.9.1.6) — окружение: встают кругом вокруг цели (Brain.focus) и бьют по очереди с разных сторон.
  */
 public enum Order {
-    GUARD, HOLD, ATTACK, SURROUND;
+    GUARD, HOLD, ATTACK, SURROUND,
+    /** 0.9.1.8: Приманка, Подброс, Клин, Цепь, Рассредоточиться, Засада (новые — только в конец: номера сохраняются в мире). */
+    DECOY, TOSS, WEDGE, CHAIN, SCATTER, AMBUSH;
 
     public static Order byId(int id) {
         return id >= 0 && id < values().length ? values()[id] : GUARD;

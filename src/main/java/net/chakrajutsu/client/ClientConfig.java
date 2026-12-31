@@ -25,6 +25,16 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.chakra_lines").define("chakraLines", true);
     private static final ModConfigSpec.BooleanValue SEAL_GUIDE = BUILDER.comment("Alpha/beta help: in meditation (lotus) show what each seal gives in the stance.")
             .translation("config.chakrajutsu.seal_guide").define("sealGuide", true);
+    private static final ModConfigSpec.BooleanValue NATURE_BADGE = BUILDER.comment("Above the body scheme: the hexagon of the selected chakra element.")
+            .translation("config.chakrajutsu.nature_badge").define("natureBadge", true);
+    private static final ModConfigSpec.BooleanValue NATURE_LINES = BUILDER.comment("Element wheel: lines from each fusion to the elements it is made of.")
+            .translation("config.chakrajutsu.nature_lines").define("natureLines", true);
+    private static final ModConfigSpec.BooleanValue NATURE_ARROWS = BUILDER.comment("Element wheel: arrows showing which element beats which.")
+            .translation("config.chakrajutsu.nature_arrows").define("natureArrows", true);
+    private static final ModConfigSpec.BooleanValue SEAL_HINT = BUILDER.comment("Seal wheel: under the wheel, what the pointed seal gives on LMB (single seal) and on RMB (stance point).")
+            .translation("config.chakrajutsu.seal_hint").define("sealHint", true);
+    private static final ModConfigSpec.BooleanValue MOVE_CUES = BUILDER.comment("Right of the crosshair: which moves would work right now, an icon with its key (replaces the Shift hint).")
+            .translation("config.chakrajutsu.move_cues").define("moveCues", true);
     private static final ModConfigSpec.BooleanValue CLONE_WHEEL = BUILDER.comment("H held: the order wheel for shadow clones (a short press still dispels them); off = H only dispels.")
             .translation("config.chakrajutsu.clone_wheel").define("cloneWheel", true);
     private static final ModConfigSpec.BooleanValue POINT_CHARGE = BUILDER.comment("RMB on a seal of your stance in the seal wheel: while held, chakra flows only into that point (trial, 0.9.1.5).")
@@ -41,6 +51,8 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.portion").define("portion", true);
     private static final ModConfigSpec.EnumValue<SealIcons.Style> SEAL_STYLE = BUILDER.comment("Seal pictures in the wheel: animals, your own arms in your skin, or pixel hands.")
             .translation("config.chakrajutsu.seal_style").defineEnum("sealStyle", SealIcons.Style.ANIMALS);
+    private static final ModConfigSpec.EnumValue<SealHands.Look> SEAL_ARMS = BUILDER.comment("Hands of characters weaving seals: a silhouette of the model's own cubes, or the drawn seal in place of the hands.")
+            .translation("config.chakrajutsu.seal_arms").defineEnum("sealArms", SealHands.Look.SILHOUETTE);
     private static final ModConfigSpec.EnumValue<BloodColor.Preset> MY_BLOOD = BUILDER.comment("Colour of your own blood. Others see it if they turned on \"theirBlood\".")
             .translation("config.chakrajutsu.my_blood").defineEnum("myBlood", BloodColor.Preset.DARK_RED);
     private static final ModConfigSpec.ConfigValue<String> MY_BLOOD_HEX = BUILDER.comment("Colour for myBlood = CUSTOM, RRGGBB.")
@@ -75,7 +87,13 @@ public final class ClientConfig {
             .translation("config.chakrajutsu.spot_wall_alpha").defineInRange("spotWallAlpha", 0.4, 0.05, 1.0);
     private static final ModConfigSpec.DoubleValue SHOULDER_DIST = BUILDER.comment("Over-the-shoulder view: how far behind the camera stands (blocks); further keeps the tailed-beast cloak tails out of the way. Walls still pull it in.")
             .translation("config.chakrajutsu.shoulder_dist").defineInRange("shoulderDistance", SHOULDER_DIST_DEFAULT, SHOULDER_DIST_MIN, SHOULDER_DIST_MAX);
+    /** Скорость переворота камеры и своего тела при переходе на стену, с неё, на потолок и между стенами, % (0.9.1.8, хозяин 27.12). */
+    static final int FLIP_MIN = 25, FLIP_MAX = 300, FLIP_DEFAULT = 100;
+    private static final ModConfigSpec.IntValue FLIP_SPEED = BUILDER.comment("Camera flip speed onto, off and between walls and the ceiling, percent: 100 = 0.25 s, 25 = 1 s, 300 = about 0.08 s. Only your own view and body; the movement itself does not change.")
+            .translation("config.chakrajutsu.flip_speed").defineInRange("cameraFlipSpeed", FLIP_DEFAULT, FLIP_MIN, FLIP_MAX);
     private static final ModConfigSpec SPEC = BUILDER.build();
+    public static int flipSpeed() { return SPEC.isLoaded() ? FLIP_SPEED.get() : FLIP_DEFAULT; }
+    static void flipSpeed(int to) { put(FLIP_SPEED, Math.max(FLIP_MIN, Math.min(FLIP_MAX, to))); }
     public static double shoulderDistance() { return SPEC.isLoaded() ? SHOULDER_DIST.get() : SHOULDER_DIST_DEFAULT; }
     static void shoulderDistance(double to) { put(SHOULDER_DIST, Math.max(SHOULDER_DIST_MIN, Math.min(SHOULDER_DIST_MAX, to))); }
     public static double aimRange() { return SPEC.isLoaded() ? AIM_RANGE.get() : 48.0; }
@@ -90,7 +108,8 @@ public final class ClientConfig {
         SHIFT_HINT(ClientConfig.SHIFT_HINT), JUMP_GHOST(ClientConfig.JUMP_GHOST), KUNAI_SIGHT(ClientConfig.KUNAI_SIGHT), AIR_DASHES(ClientConfig.AIR_DASHES), PORTION(ClientConfig.PORTION),
         EYES_HINT(ClientConfig.EYES_HINT), AIM_PUNCH(ClientConfig.AIM_PUNCH), LAND_SHAKE(ClientConfig.LAND_SHAKE), OLD_FIGURE(ClientConfig.OLD_FIGURE),
         CHAKRA_LINES(ClientConfig.CHAKRA_LINES), SEAL_GUIDE(ClientConfig.SEAL_GUIDE), WATER_WAKE(ClientConfig.WATER_WAKE), WATER_SPLASH(ClientConfig.WATER_SPLASH), FIRST_PERSON_BODY(ClientConfig.FIRST_PERSON_BODY),
-        SHOULDER_CAM(ClientConfig.SHOULDER_CAM), SHOULDER_LEFT(ClientConfig.SHOULDER_LEFT), POINT_CHARGE(ClientConfig.POINT_CHARGE), CLONE_WHEEL(ClientConfig.CLONE_WHEEL);
+        SHOULDER_CAM(ClientConfig.SHOULDER_CAM), SHOULDER_LEFT(ClientConfig.SHOULDER_LEFT), POINT_CHARGE(ClientConfig.POINT_CHARGE), CLONE_WHEEL(ClientConfig.CLONE_WHEEL), MOVE_CUES(ClientConfig.MOVE_CUES),
+        NATURE_BADGE(ClientConfig.NATURE_BADGE), NATURE_LINES(ClientConfig.NATURE_LINES), NATURE_ARROWS(ClientConfig.NATURE_ARROWS), SEAL_HINT(ClientConfig.SEAL_HINT);
 
         private final ModConfigSpec.BooleanValue value;
 
@@ -120,6 +139,14 @@ public final class ClientConfig {
 
     static void sealStyle(SealIcons.Style to) {
         put(SEAL_STYLE, to);
+    }
+
+    static SealHands.Look sealArms() {
+        return SPEC.isLoaded() ? SEAL_ARMS.get() : SealHands.Look.SILHOUETTE;
+    }
+
+    static void sealArms(SealHands.Look to) {
+        put(SEAL_ARMS, to);
     }
 
     static BloodColor.Preset myPreset() {

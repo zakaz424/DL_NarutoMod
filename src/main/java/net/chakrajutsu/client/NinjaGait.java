@@ -20,15 +20,26 @@ final class NinjaGait {
     private static final float SHORT = .6f, LONG = 1.05f;
     /** Путь ступни в воздухе от таза: доля переноса, вперёд, вверх. Толкнулась — вытянулась назад, потом стелется вперёд. */
     private static final float[][] SWING = {{.2f, -10.8f, 5.6f}, {.45f, -5.5f, 6.3f}, {.68f, 3.5f, 5.2f}, {.87f, 8.6f, 2.4f}};
-    /** Наклон (радианы): на лёгком беге (SLOW пикселей в секунду), прибавка на каждый пиксель сверх него, предел. */
-    private static final float SLOW = 70f, LEAN = .35f, LEAN_MORE = .00274f, LEAN_MAX = .95f;
+    /**
+     * Наклон (радианы): на лёгком беге (SLOW пикселей в секунду), прибавка на каждый пиксель сверх него, предел. Ниже всего тело ложится только на
+     * настоящем пределе бега — 1,6 блока за тик, 512 пикселей в секунду (Бог шиноби, Лошадь с Тигром, ползунок на максимуме, Limbs.runSwift).
+     */
+    private static final float SLOW = 70f, LEAN = .28f, LEAN_MAX = .68f, LEAN_MORE = (LEAN_MAX - LEAN) / (512f - SLOW);
     private static final float PI2 = (float) (Math.PI * 2);
 
-    private float phase, speed, roll;
+    /** Пружина приземления: частота и затухание; во что переходит скорость падения (пиксели в секунду) и её предел; ниже этого таз не проседает. */
+    private static final float SOFT = 19f, CALM = .72f, SINK = .55f, SINK_MOST = 340f, DEEP = 3.6f;
+
+    private float phase, speed, roll, dip, dipV;
     private boolean fresh = true;
 
     void reset() {
         fresh = true;
+    }
+
+    /** Приземлился на бегу, падая с этой скоростью (пиксели в секунду): ноги пружинят, таз проседает и сразу поднимается, шаг не прерывается. */
+    void land(float fall) {
+        dipV = Math.max(dipV, SINK * Math.min(fall, SINK_MOST));
     }
 
     /** Наклон корпуса на скорости v (пиксели в секунду). */
@@ -47,6 +58,11 @@ final class NinjaGait {
         roll += (clamp(-side * .0008f, -.25f, .25f) - roll) * (1f - (float) Math.exp(-dt * 6f));
         phase += speed * dt / (STRIDE * size()) * (ground ? 1f : .4f);
         phase -= (float) Math.floor(phase);
+        for (float left = dt; left > 0f; left -= .008f) {
+            float h = Math.min(left, .008f);
+            dipV += (-SOFT * SOFT * dip - 2f * CALM * SOFT * dipV) * h;
+            dip = clamp(dip + dipV * h, -1f, DEEP);
+        }
         solve(lean(speed) * tilt);
     }
 
@@ -56,16 +72,18 @@ final class NinjaGait {
 
     private void solve(float lean) {
         float c = PI2 * (phase - DOWN / 2f);
-        Vector3f hip = new Vector3f(-roll * 3f, 10.1f - 1.2f * lean - .4f * (float) Math.cos(2f * c), -3.2f * lean);
+        Vector3f hip = new Vector3f(-roll * 3f, 10.4f - .9f * lean - .4f * (float) Math.cos(2f * c) - dip, .6f - 1.6f * lean);
+        lean += .035f * Math.max(0f, dip); // корпус чуть подаётся вперёд, руки отстают вверх
         Quaternionf q = BijuGait.euler(lean, 0f, roll * .7f), none = new Quaternionf();
         Vector3f waist = q.transform(new Vector3f(0f, 5f, 0f)).add(hip);
         body.bend = body.wrist = 0f;
         BijuGait.put(body, none, q.transform(new Vector3f(0f, 7f, 0f)).add(waist), new Quaternionf(q));
-        float down = (float) Math.tan(clamp(.78f - lean, -.05f, .78f));
+        // Руки прямые назад на высоте плеч: на лёгком беге чуть ниже, на быстром чуть выше.
+        float down = (float) Math.tan(clamp(.2f - .55f * lean - .06f * dip, -.3f, .2f));
         for (int i = 0; i < 2; i++) {
             float s = i == LEFT ? 1f : -1f;
             Vector3f shoulder = q.transform(new Vector3f(5f * s, 5f, 0f)).add(waist);
-            Vector3f hand = new Vector3f(s * .14f, -down, -1f).normalize(10.5f).add(shoulder);
+            Vector3f hand = new Vector3f(s * .2f, -down, -1f).normalize(10.5f).add(shoulder);
             BijuGait.limb(arms[i], none, shoulder, hand, new Vector3f(.7f * s, .7f, .1f), true, .06f, 0f);
             Vector3f thigh = new Vector3f(1.9f * s, 0f, 0f).rotateZ(roll * .7f).add(hip);
             BijuGait.limb(legs[i], none, thigh, foot(i == LEFT ? phase : phase + .5f, 1.9f * s, hip.z), new Vector3f(.08f * s, 0f, 1f), false, 0f, 0f);

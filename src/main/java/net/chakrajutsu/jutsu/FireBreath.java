@@ -56,6 +56,10 @@ public final class FireBreath {
         /** Перелив (Overfill): во сколько раз больше шар. */
         final float grow;
         int age;
+        /** Сколько чакры влито на самом деле (с переливом): оплачивает рост шара; удержание дальше стоит её долю за тик. */
+        float infused;
+        /** Списано за удержание (для проверок). */
+        float held;
         Vec3 lastCenter;
         double jitterX, jitterY, jitterZ;
         /** Туман, который этот шар уже подпалил: выдох один — и время тумана сокращает один раз. */
@@ -81,6 +85,8 @@ public final class FireBreath {
     }
 
     private static final List<Breath> ACTIVE = new ArrayList<>();
+    /** Влитое в шар — из Jutsu.cast, перед start. */
+    static float infusedNow;
 
     public static void start(ServerPlayer p, float t) {
         float control = Limbs.effectiveControl(p.getData(ModAttachments.CHAKRA).controlNow(), p.getData(ModAttachments.CAST).concentration);
@@ -90,7 +96,10 @@ public final class FireBreath {
         // Слабый контроль — сила выходит непредсказуемой.
         t = Mth.clamp(t * (1f + (rnd.nextFloat() - 0.5f) * 0.6f * chaos), 0f, 1f);
         ACTIVE.removeIf(b -> b.owner.equals(p.getUUID()));
-        ACTIVE.add(new Breath(p.getUUID(), 20 + Math.round(20 * t), t, scale, chaos));
+        Breath b = new Breath(p.getUUID(), 20 + Math.round(20 * t), t, scale, chaos);
+        b.infused = infusedNow;
+        infusedNow = 0f;
+        ACTIVE.add(b);
         p.level().playSound(null, p.getX(), p.getEyeY(), p.getZ(), SoundEvents.BLAZE_SHOOT, SoundSource.PLAYERS, 0.9f, 0.6f);
         p.level().playSound(null, p.getX(), p.getEyeY(), p.getZ(), SoundEvents.FIRECHARGE_USE, SoundSource.PLAYERS, 1.0f + t * 0.5f, 0.7f);
     }
@@ -108,9 +117,43 @@ public final class FireBreath {
                 it.remove();
                 continue;
             }
+            if (!hold(p, b)) { // чакра на удержание кончилась — шар гаснет сам, без обморока
+                fizzle(b.level, b, p);
+                it.remove();
+                continue;
+            }
             tick(p, b);
             b.age++;
         }
+    }
+
+    /**
+     * Удержание (хозяин 27.12, 0.9.1.7: «не расходует чакру, пока выдуваешь, а должен»). Рост шара (duration тиков) оплачен влитым.
+     * Дальше каждый тик — влитое / duration × fireHoldCost, той же смесью инь и ян и с той же ценой (costFactor: правила мира,
+     * гроза, творческий режим), что вливание. Чакры меньше, чем нужно на тик, — false. Ян ниже усталости не берётся (drainChakra).
+     */
+    static boolean hold(ServerPlayer p, Breath b) {
+        if (b.age < b.duration) return true;
+        float got = payHold(p, b.infused, b.duration);
+        if (got < 0f) return false;
+        b.held += got;
+        return true;
+    }
+
+    /** Один тик удержания: сколько списано; −1 — не хватило (шар гаснет). Бесплатно (доля 0, творческий режим, ничего не влито) — 0. */
+    static float payHold(ServerPlayer p, float infused, int duration) {
+        float share = net.chakrajutsu.chakra.ServerConfig.fireHoldCost();
+        float k = Jutsu.FIRE_FIREBALL.costFactor(p);
+        if (infused <= 0f || share <= 0f || k <= 0f || p.isCreative()) return 0f;
+        float need = infused / duration * share * k;
+        float got = p.getData(ModAttachments.CHAKRA).drainChakra(need, net.chakrajutsu.chakra.YinYang.jutsu(Jutsu.FIRE_FIREBALL));
+        return got >= need * 0.999f ? got : -1f;
+    }
+
+    /** Сколько чакры списано за удержание шара игрока (для проверок); −1 — не выдувает. */
+    public static float heldBy(ServerPlayer p) {
+        for (Breath b : ACTIVE) if (b.owner.equals(p.getUUID())) return b.held;
+        return -1f;
     }
 
     private static void tick(ServerPlayer p, Breath b) {

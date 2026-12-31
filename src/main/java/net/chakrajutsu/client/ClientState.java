@@ -66,6 +66,8 @@ public final class ClientState {
     public static int[] sealUses = new int[HandSeal.values().length];
     /** Природа чакры одним числом, как в chakra.Nature: выбранная и открытые стихии. */
     public static int nature;
+    /** Выбранное слияние стихий (chakra.NatureFusion), "" — нет. Пока нигде не показывается. */
+    public static String fusion = "";
     /** Геном (chakra.Genome): активные и отмеченные маски, выпал ли уже. */
     public static int genomeActive, genomePreferred;
     public static boolean genomeDrawn = true;

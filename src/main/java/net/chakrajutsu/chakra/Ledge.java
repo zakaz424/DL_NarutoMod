@@ -136,6 +136,21 @@ public final class Ledge {
         return v.y >= RISING * v.length() ? v : null;
     }
 
+    /**
+     * Рывок или прыжок на чакре вверх задел стену боком (0.9.1.7, автор: «делаю прыжок в стену, будто бьюсь головой об потолок»): убрать
+     * только скорость В стену, вверх и вдоль неё лететь дальше. Какая ось упёрлась — пробуем сдвинуть ящик на чуть-чуть по каждой.
+     * null — не понять, во что упёрся (обе оси свободны), или скорость не вверх: решает прежнее правило.
+     */
+    public static final double SLIDE_PROBE = 0.06, SLIDE_MIN_UP = 0.05;
+
+    public static Vec3 slide(Entity e, AABB box, Vec3 v) {
+        if (v.y <= SLIDE_MIN_UP) return null;
+        double x = v.x, z = v.z;
+        boolean bx = Math.abs(x) > 1.0E-4 && !e.level().noCollision(e, box.move(Math.signum(x) * SLIDE_PROBE, 0, 0));
+        boolean bz = Math.abs(z) > 1.0E-4 && !e.level().noCollision(e, box.move(0, 0, Math.signum(z) * SLIDE_PROBE));
+        if (!bx && !bz) return null;
+        return new Vec3(bx ? 0 : x, v.y, bz ? 0 : z);
+    }
     /** Сколько свободно над головой, но не больше most. */
     public static double headroom(Entity e, AABB box, double most) {
         return Entity.collideBoundingBox(e, new Vec3(0, most, 0), box.deflate(0.001), e.level(), List.of()).y;

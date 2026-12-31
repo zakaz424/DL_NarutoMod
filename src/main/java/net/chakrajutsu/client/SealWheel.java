@@ -55,6 +55,8 @@ public final class SealWheel {
     private static final List<HandSeal> sequence = new ArrayList<>();
     private static int hovered = -1, locked = -1, errorSeal = -1;
     private static long hoverStart, errorAt, lockedAt;
+    /** Через сколько после наведения на печать показывать подсказку ЛКМ / ПКМ: быстрые проходы мышью её не мигают. */
+    static final long HINT_DELAY_MS = 350;
     private static SpeedLines speedLines;
     /** Положение мыши (в пикселях окна) в момент, принятый за центр колеса. */
     private static double originX, originY;
@@ -132,6 +134,22 @@ public final class SealWheel {
         originY = mc.mouseHandler.ypos();
         vx = vy = 0;
         speedLines = new SpeedLines(SEALS, Util.getMillis());
+        openedAt = Util.getMillis();
+    }
+
+    /** Когда открылось колесо: от него мигают печати свитка (фаза BLINK). */
+    private static long openedAt;
+    /** Шаг мигания печатей свитка по порядку, мс. */
+    private static final int BLINK_MS = 380;
+    /** Свиток (0.9.1.9): 0 — ведёт печать за печатью, 1 — печати мигают по порядку при открытии, 2 — только сколько каких, 3 — ничего. */
+    static final int LEAD = 0, BLINK = 1, COUNTS = 2, NONE = 3;
+
+    static int scrollPhase(Jutsu j) {
+        int c = ClientState.count(j), hint = net.chakrajutsu.chakra.ServerConfig.scrollHintUses();
+        float roll = net.chakrajutsu.chakra.ServerConfig.scrollRollShare() * j.requiredUses();
+        if (c < hint) return LEAD;
+        if (c >= roll) return NONE;
+        return c < hint + (roll - hint) / 2f ? BLINK : COUNTS;
     }
 
     /** Закрыть колесо и отправить сложенные печати. */
@@ -299,9 +317,26 @@ public final class SealWheel {
         return hovered;
     }
 
+    /** Фаза BLINK: сразу после открытия колеса печати техники мигают по одной, по порядку. */
+    private static boolean blinking(HandSeal seal, long time) {
+        Jutsu j = ClientState.training;
+        if (j == null || ClientState.concentration || stance || scrollPhase(j) != BLINK || j.sequence().isEmpty()) return false;
+        long k = (time - openedAt) / BLINK_MS;
+        return k >= 0 && k < j.sequence().size() && (time - openedAt) % BLINK_MS < BLINK_MS * 3 / 4 && j.sequence().get((int) k).contains(seal);
+    }
+
+    /** Фаза COUNTS: сколько раз печать встречается в технике (0 — нет или не та фаза). */
+    private static int sealCount(HandSeal seal) {
+        Jutsu j = ClientState.training;
+        if (j == null || ClientState.concentration || stance || scrollPhase(j) != COUNTS) return 0;
+        int n = 0;
+        for (Set<HandSeal> step : j.sequence()) if (step.contains(seal)) n++;
+        return n;
+    }
+
     private static Set<HandSeal> expected() {
         Jutsu training = ClientState.training;
-        if (training == null || ClientState.concentration || stance) return null;
+        if (training == null || ClientState.concentration || stance || scrollPhase(training) != LEAD) return null;
         // Подсказка ведёт по полной цепочке, но проведённые в стойке печати можно пропустить — следующей годится и печать после них.
         return net.chakrajutsu.jutsu.SealSkip.next(training, sequence, conducted(), net.chakrajutsu.jutsu.SealSkip.skips(ClientState.control));
     }
@@ -375,7 +410,7 @@ public final class SealWheel {
             HandSeal seal = HandSeal.values()[i];
             double angle = -Math.PI / 2 + i * Math.PI * 2 / SEALS;
             boolean isHover = i == hovered;
-            boolean isHint = expected != null && expected.contains(seal);
+            boolean isHint = expected != null && expected.contains(seal) || blinking(seal, time);
             boolean isError = i == errorSeal && time - errorAt < ERROR_FLASH_MS;
 
             // Плотность — у внешнего края; к центру фон тает, взгляд собирается в середине.
@@ -424,11 +459,24 @@ public final class SealWheel {
                 HudStyle.ring(HudStyle.on(g), x + most * 0.42f, y - lines * 5f - most * 0.42f, 6f, HudStyle.rgb(HudStyle.CHAKRA), 0.55f);
                 g.flush();
             }
+            int many = sealCount(HandSeal.values()[i]);
+            if (many > 0) { // свиток, фаза COUNTS: сколько раз эта печать есть в технике
+                g.drawString(font, "\u00d7" + many, Math.round(x + most * 0.38f), Math.round(y - lines * 5f - most * 0.55f), 0xFF9FE8A0, true);
+            }
             int text = Math.round(y - lines * 5f + side / 2) + 1;
             g.drawCenteredString(font, HandSeal.values()[i].displayName(), Math.round(x), text, 0xFFFFFFFF);
             if (lines > 1) g.drawCenteredString(font, net.chakrajutsu.chakra.Rank.forSeal(uses(i)).text(), Math.round(x), text + 10, 0xFF000000 | rankColor(uses(i)));
         }
         SealIcons.hints(g, !net.chakrajutsu.jutsu.HandStrike.weapon(mc.player).isEmpty());
+        // Навёл на печать: под колесом две строки — что даёт ЛКМ (одиночная) и ПКМ (точка в стойке). 0.9.1.9, выключается в «Экране».
+        if (hovered >= 0 && ClientConfig.Switch.SEAL_HINT.on() && time - hoverStart > HINT_DELAY_MS) {
+            String id = HandSeal.values()[hovered].name().toLowerCase(java.util.Locale.ROOT);
+            long age = time - hoverStart - HINT_DELAY_MS;
+            // У верхнего края экрана: под колесом при масштабе 3 место занято подсказками клавиш, в центре — кольцо Креста и набранные печати.
+            float by = 4;
+            HudStyle.label(g, font, Component.translatable("hint.chakrajutsu.seal_lmb", Component.translatable("solo.chakrajutsu." + id)), cx, by, HudStyle.TEXT, 0.9f, age);
+            HudStyle.label(g, font, Component.translatable("hint.chakrajutsu.seal_rmb", Component.translatable("guide.chakrajutsu." + id)), cx, by + HudStyle.LABEL_H + 2, HudStyle.TEXT_CHAKRA, 0.9f, age);
+        }
 
         // Виртуальный курсор.
         if (!ClientState.concentration) {
@@ -449,7 +497,7 @@ public final class SealWheel {
                 label(g, font, now, cx, cy + 5, first, 2, HudStyle.TEXT, HudStyle.POP_MS);
             }
         } else if (ClientState.training != null && !ClientState.concentration) {
-            label(g, font, ClientState.training.displayName(), cx, cy - 11, first, 1, 0x9FE8A0, HudStyle.POP_MS);
+            label(g, font, Component.literal(ClientState.training.rankLetter() + " \u00b7 ").append(ClientState.training.displayName()), cx, cy - 11, first, 1, 0x9FE8A0, HudStyle.POP_MS);
         }
         if (first && !sequence.isEmpty()) {
             MutableComponent line = Component.empty();

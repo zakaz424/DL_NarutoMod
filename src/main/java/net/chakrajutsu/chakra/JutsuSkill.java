@@ -22,7 +22,8 @@ public class JutsuSkill {
             Codec.STRING.listOf().optionalFieldOf("unlocked", List.of()).forGetter(s -> List.copyOf(s.unlocked)),
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("counts", Map.of()).forGetter(s -> s.counts),
             Codec.unboundedMap(Codec.STRING, Codec.INT).optionalFieldOf("seal_uses", Map.of()).forGetter(s -> s.sealUses),
-            Codec.BOOL.optionalFieldOf("journal_given", false).forGetter(s -> s.journalGiven)
+            Codec.BOOL.optionalFieldOf("journal_given", false).forGetter(s -> s.journalGiven),
+            Codec.unboundedMap(Codec.STRING, Codec.FLOAT).optionalFieldOf("carry", Map.of()).forGetter(s -> s.carry)
     ).apply(i, JutsuSkill::new));
 
     private String training;
@@ -36,7 +37,15 @@ public class JutsuSkill {
         this("", List.of(), Map.of(), Map.of(), false);
     }
 
+    /** Дробная часть роста владения (интеллект ×1,5, без свитка ×0,5): копится, целое уходит в counts. */
+    private final Map<String, Float> carry;
+
     private JutsuSkill(String training, List<String> unlocked, Map<String, Integer> counts, Map<String, Integer> sealUses, boolean journalGiven) {
+        this(training, unlocked, counts, sealUses, journalGiven, Map.of());
+    }
+
+    private JutsuSkill(String training, List<String> unlocked, Map<String, Integer> counts, Map<String, Integer> sealUses, boolean journalGiven, Map<String, Float> carry) {
+        this.carry = new HashMap<>(carry);
         this.journalGiven = journalGiven;
         this.training = training;
         this.unlocked = new HashSet<>(unlocked);
@@ -67,6 +76,7 @@ public class JutsuSkill {
     /** Команды: задать счётчики напрямую. */
     public void setCount(Jutsu j, int n) {
         counts.put(j.key(), n);
+        carry.remove(j.key());
     }
 
     public void setSealUses(HandSeal s, int n) {
@@ -88,14 +98,29 @@ public class JutsuSkill {
 
     /** Удачное применение: растёт счётчик техники и каждой печати, что в ней была сложена. */
     public void recordSuccess(Jutsu j, List<HandSeal> seals) {
-        counts.merge(j.key(), 1, Integer::sum);
+        recordSuccess(j, seals, 1f);
+    }
+
+    /** gain — сколько засчитать владения (интеллект, свиток); печати растут всегда на одну. */
+    public void recordSuccess(Jutsu j, List<HandSeal> seals, float gain) {
+        float c = carry.getOrDefault(j.key(), 0f) + Math.max(0f, gain);
+        int whole = (int) Math.floor(c + 1e-4f);
+        if (whole > 0) counts.merge(j.key(), whole, Integer::sum);
+        c -= whole;
+        if (c > 1e-4f) carry.put(j.key(), c);
+        else carry.remove(j.key());
         for (HandSeal s : seals) sealUses.merge(sealKey(s), 1, Integer::sum);
+    }
+
+    /** Владение с дробью (для свитка: где сейчас подсказки). */
+    public float progress(Jutsu j) {
+        return count(j) + carry.getOrDefault(j.key(), 0f);
     }
 
     /** Шанс осечки при правильных печатях: 10% × сложность на первом применении, линейно до 0 к N-му. */
     public float misfireChance(Jutsu j) {
         float progress = Math.min(1f, count(j) / (float) j.requiredUses());
-        return 0.10f * j.difficulty * (1f - progress);
+        return 0.10f * j.rank() * (1f - progress);
     }
 
     public boolean journalGiven() {

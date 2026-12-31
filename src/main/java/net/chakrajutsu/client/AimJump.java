@@ -119,10 +119,14 @@ final class AimJump {
 
     /** Промах неопытного: путь в точку рядом с целью. Туда не пролететь — ближе к цели, совсем никак — точно на неё. К кунаю — всегда точно. */
     private static Plan astray(LocalPlayer p, Plan found, Kind kind, float legs) {
+        return astray(p, found, kind, legs, missAngle, missFar);
+    }
+
+    private static Plan astray(LocalPlayer p, Plan found, Kind kind, float legs, double angle, double far) {
         double most = Access.miss(ClientState.agility, ClientState.control);
         if (most < 0.05 || found.kunai != null) return found;
         Vec3 to = found.path.get(found.path.size() - 1);
-        double angle = missAngle, off = most * missFar;
+        double off = most * far;
         for (double part = 1; part > 0.2; part /= 2) {
             Vec3 near = to.add(Math.cos(angle) * off * part, 0, Math.sin(angle) * off * part);
             Plan path = route(p, near, kind, legs, found.reach, high(kind, legs, found.reach), found.speed);
@@ -136,7 +140,7 @@ final class AimJump {
 
     /** На какую высоту можно запрыгнуть. */
     private static double high(Kind kind, float legs, double reach) {
-        return kind != Kind.JUMP ? reach * CLIMB : Limbs.apex(Limbs.boostedJumpVelocity(legs, ClientMovement.swift()));
+        return kind != Kind.JUMP ? reach * CLIMB : Limbs.apex(Limbs.boostedJumpVelocity(legs, ClientMovement.nimble()));
     }
 
     /**
@@ -185,7 +189,7 @@ final class AimJump {
         for (double d = 1; d <= 2; d++) {
             if (shape(p, BlockPos.containing(to.x + way.x * d, to.y - 0.1, to.z + way.z * d)).isEmpty()) return Vec3.ZERO;
         }
-        return way.scale(CARRY * ClientMovement.swift());
+        return way.scale(CARRY * ClientMovement.nimble());
     }
 
     /** Ведёт по пути: скорость следующего тика — ровно до следующей точки. Вызывается после движения. */
@@ -266,6 +270,7 @@ final class AimJump {
         if (!able || plan != null) near = null;
         else if (p.tickCount % 2 == 0) {
             Plan found = findLimited(p, Kind.KUNAI, legs, reach, speed);
+            if (found != null) found = real(p, found, Kind.KUNAI, legs);
             near = found == null ? null : found.kunai;
         }
     }
@@ -350,13 +355,13 @@ final class AimJump {
     /** Как далеко вбок долетает прыжок к прицелу с самой высокой дугой (high над ногами): то же условие, что в arc. */
     private static double jumpFar(double high, double reach) {
         double g = Limbs.GRAVITY, time = 2 * Math.sqrt(2 * Math.max(0.2, high) / g);
-        return Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.swift()), reach);
+        return Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.nimble()), reach);
     }
 
     /** Цель для подсветки без дуги: путь — две точки, верх блока и цена — как у найденной дуги. */
     private static Plan straight(LocalPlayer p, Vec3 from, Vec3 to, boolean dash, float legs, double reach, double speed, double far, double high) {
         float need = dash ? (float) (legs * Math.min(1, far / reach))
-                : Math.max(Limbs.jumpLegs(Math.max(0, to.y - from.y) + 0.2 - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.swift()),
+                : Math.max(Limbs.jumpLegs(Math.max(0, to.y - from.y) + 0.2 - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.nimble()),
                         reach > 0 ? (float) (net.chakrajutsu.chakra.ServerConfig.jumpAimShare() * legs * Math.min(1, far / reach)) : 0f);
         return new Plan(top(p, to), List.of(from, to), Math.max(Limbs.BOOST_MIN, Math.min(need, legs)), reach, speed, null);
     }
@@ -380,7 +385,7 @@ final class AimJump {
         for (double apex = Math.max(dy, 0) + 0.2; apex <= high + 0.01; apex += 0.3) {
             double up = Math.sqrt(2 * apex / g), time = up + Math.sqrt(2 * (apex - dy) / g);
             // С такой высоты не долететь — выше. Прыжок к прицелу долетает и так далеко, как рывок Ctrl (reach), если она дана.
-            if (!dash && h > Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.swift()), reach)) continue;
+            if (!dash && h > Math.max(time * Math.max(JUMP_SPEED_MIN, JUMP_SPEED * ClientMovement.nimble()), reach)) continue;
             // Длина дуги — почти ломаная через верхнюю точку.
             double length = Math.hypot(h * up / time, apex) + Math.hypot(h * (1 - up / time), apex - dy);
             int n = (int) Math.ceil(dash ? Math.max(3, length / speed) : time);
@@ -397,7 +402,7 @@ final class AimJump {
                 if (!free(p, path)) continue;
                 // Прыжок дешевле рывка той же длины: доля jumpAimShare (конфиг) от его цены, но не меньше, чем стоит сама высота.
                 float need = dash ? (float) (legs * Math.min(1, far / reach))
-                        : Math.max(Limbs.jumpLegs(apex - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.swift()),
+                        : Math.max(Limbs.jumpLegs(apex - Limbs.apex(Limbs.VANILLA_JUMP), ClientMovement.nimble()),
                                 reach > 0 ? (float) (net.chakrajutsu.chakra.ServerConfig.jumpAimShare() * legs * Math.min(1, far / reach)) : 0f);
                 BlockPos at = BlockPos.containing(to.x, to.y - 0.01, to.z);
                 VoxelShape shape = shape(p, at);
@@ -452,6 +457,46 @@ final class AimJump {
         }
     }
 
+    /**
+     * Подсветка обещает только то, что сделает нажатие (хозяин 27.12, 0.9.1.7: у новичка светилась листва, до которой прыжок не долетал).
+     * Дешёвый поиск нашёл первую цель, до которой хватает «высоты × дали»; для неё один раз ищется настоящая дуга, как в start, и тот же
+     * промах (astray). Раньше неё дешёвая проверка отсеяла все цели, а у них и дуги нет, — значит, start выберет эту же. Дуги нет, проверок
+     * не хватило (PREVIEW_BUDGET) или промах уводит с опоры — не светим. Светится место, где ступни правда встанут.
+     */
+    private static Plan real(LocalPlayer p, Plan cand, Kind kind, float legs) {
+        if (kind == Kind.JUMP ? !StanceMove.charged(net.chakrajutsu.jutsu.HandSeal.SNAKE) : !StanceMove.tiger()) return null; // как в start
+        Vec3 to = cand.path.get(cand.path.size() - 1);
+        boolean kunai = cand.kunai != null;
+        budget = PREVIEW_BUDGET;
+        try {
+            Plan arc = route(p, to, kind, legs, cand.reach, kunai ? cand.reach * CLIMB_KUNAI : high(kind, legs, cand.reach), cand.speed, kunai ? CLIMB_KUNAI : CLIMB);
+            if (arc == null || budget < 0) return null;
+            if (kunai) return arc.at(cand.top, cand.kunai);
+            Plan aimed = arc.at(cand.top, null);
+            // 0.9.1.8 (хозяин 27.12: «чтоб не показывало, куда можешь прыгнуть, если есть шанс промахнуться»): худшие промахи — полный
+            // Access.miss в 8 сторон — все должны встать туда же (тот же блок или соседний на той же высоте, не дальше блока). Иначе метки нет.
+            if (Access.miss(ClientState.agility, ClientState.control) >= 0.05) {
+                for (int i = 0; i < SURE_SIDES; i++) {
+                    Plan went = astray(p, aimed, kind, legs, Math.PI * 2 * i / SURE_SIDES, 1.0);
+                    if (budget < 0 || !same(p, went.path.get(went.path.size() - 1), to)) return null;
+                }
+            }
+            if (p.level().noCollision(p, body(p, to).move(0, -0.1, 0))) return null; // под ступнями пусто — упадёт мимо
+            return aimed.at(top(p, to), null);
+        } finally {
+            budget = Integer.MAX_VALUE;
+        }
+    }
+
+    /** Сколько худших промахов проверяет подсветка. */
+    static final int SURE_SIDES = 8;
+
+    /** Промах кончится там же: не дальше блока по горизонтали, на той же высоте и с опорой под ступнями. */
+    static boolean same(LocalPlayer p, Vec3 land, Vec3 mark) {
+        double dx = land.x - mark.x, dz = land.z - mark.z;
+        return dx * dx + dz * dz <= 1.0 + 1e-6 && Math.abs(land.y - mark.y) < 0.5 && !p.level().noCollision(p, body(p, land).move(0, -0.1, 0));
+    }
+
     /** Цель подсвечена, пока зажат Shift или Ctrl на земле и чакры хватает, в окне ритма и в самом полёте. */
     static void preview(LocalPlayer p, boolean ready, Kind kind, float legs, double reach, double speed) {
         if (rest > 0) rest--;
@@ -464,12 +509,11 @@ final class AimJump {
             if (key.equals(lastKey) && ++sinceSearch < REFRESH) return; // ничего не сдвинулось — прошлый ответ в силе
             lastKey = key;
             sinceSearch = 0;
-            shown = findLimited(p, kind, legs, reach, speed);
+            Plan cand = findLimited(p, kind, legs, reach, speed);
+            shown = cand == null ? null : real(p, cand, kind, legs);
             if (shown != null) {
-                // Рывок к кунаю — прицел на самом кунае; промах неопытного — точка рядом с целью, без поиска дуги туда (0.9.0.12).
-                Vec3 to = shown.path.get(shown.path.size() - 1);
-                double off = shown.kunai != null ? 0 : Access.miss(ClientState.agility, ClientState.control) * missFar;
-                goal = shown.kunai != null ? KunaiSpots.center(shown.kunai) : off < 0.05 ? to : to.add(Math.cos(missAngle) * off, 0, Math.sin(missAngle) * off);
+                // Рывок к кунаю — прицел на самом кунае; иначе — там, где прыжок правда кончится (с промахом неопытного).
+                goal = shown.kunai != null ? KunaiSpots.center(shown.kunai) : shown.path.get(shown.path.size() - 1);
             }
         }
     }

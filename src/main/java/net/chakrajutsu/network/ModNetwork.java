@@ -35,6 +35,15 @@ public final class ModNetwork {
                 else ClientState.stance = payload.seals();
             });
         });
+        registrar.playBidirectional(DrillPayload.TYPE, DrillPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.ControlDrill.toggle(player);
+                else net.chakrajutsu.client.DrillLeaf.received(payload);
+            });
+        });
+        registrar.playToClient(FusionPayload.TYPE, FusionPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> ClientState.fusion = payload.id());
+        });
         registrar.playToClient(PointsPayload.TYPE, PointsPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.points(payload));
         });
@@ -99,6 +108,11 @@ public final class ModNetwork {
                 if (ctx.player() instanceof ServerPlayer player) JutsuServer.onQuickFlicker(player, payload.forward(), payload.strafe(), payload.up());
             });
         });
+        registrar.playToServer(CloneTossPayload.TYPE, CloneTossPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.ShadowClones.toss(player, payload.helper(), payload.air());
+            });
+        });
         registrar.playToServer(CloneOrderPayload.TYPE, CloneOrderPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.ShadowClones.command(player, payload);
@@ -129,6 +143,14 @@ public final class ModNetwork {
                 else net.chakrajutsu.client.KunaiStance.thrown(payload.entityId(), payload.style());
             });
         });
+        registrar.playToClient(TargetFlashPayload.TYPE, TargetFlashPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.TargetFlash.on(payload)));
+        registrar.playToClient(KunaiWavePayload.TYPE, KunaiWavePayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.KunaiWaves.on(payload)));
+        registrar.playBidirectional(KunaiPackPayload.TYPE, KunaiPackPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.item.KunaiVolley.gather(player, payload.want());
+                else net.chakrajutsu.client.KunaiStance.pack(payload);
+            });
+        });
         registrar.playToClient(KunaiSensePayload.TYPE, KunaiSensePayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.TensionVignette.kunai(payload));
         });
@@ -146,6 +168,15 @@ public final class ModNetwork {
         registrar.playToClient(BijuPayload.TYPE, BijuPayload.STREAM_CODEC, (payload, ctx) -> ctx.enqueueWork(() -> net.chakrajutsu.client.BijuCloak.set(payload)));
         registrar.playToClient(WaterWallPayload.TYPE, WaterWallPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> net.chakrajutsu.client.WaterWallClient.add(payload.x(), payload.y(), payload.z(), payload.height(), payload.ticks()));
+        });
+        registrar.playBidirectional(TransformFormsPayload.TYPE, TransformFormsPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.Transform.choose(player, payload.chosen());
+                else net.chakrajutsu.client.TransformRender.forms(payload.forms(), payload.chosen());
+            });
+        });
+        registrar.playToClient(TransformPayload.TYPE, TransformPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> net.chakrajutsu.client.TransformRender.set(payload.entityId(), payload.form()));
         });
         registrar.playToClient(ShroudPayload.TYPE, ShroudPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.setShroud(payload.entityId(), payload.packed(), payload.points()));

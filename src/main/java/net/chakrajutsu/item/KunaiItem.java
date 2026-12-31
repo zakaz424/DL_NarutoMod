@@ -19,7 +19,26 @@ import net.chakrajutsu.chakra.ModAttachments;
  * Кунай. ЛКМ — быстрый удар с уроном каменного меча. Пока ПКМ зажата — стойка: летящее спереди отбивается (KunaiParry) — сколько времени, решает сюрикендзюцу,
  * ЛКМ — бросок (KunaiThrow).
  */
-public class KunaiItem extends Item {
+public class KunaiItem extends Item implements net.minecraft.world.item.ProjectileItem {
+    // ------------------------------------------------------------------ раздатчик (0.9.1.7)
+
+    /** Раздатчик стреляет кунаем или сюрикеном по одному за сигнал: скин, обмотка, заряд и стихия едут в предмете куная. */
+    @Override
+    public net.minecraft.world.entity.projectile.Projectile asProjectile(Level level, net.minecraft.core.Position pos, ItemStack stack, net.minecraft.core.Direction direction) {
+        return new net.chakrajutsu.entity.ThrownKunai(level, pos.x(), pos.y(), pos.z(), stack.copyWithCount(1));
+    }
+
+    /** Быстрее стрелы из раздатчика (1,1) и точнее: кунай тяжёлый и летит прямо. */
+    @Override
+    public net.minecraft.world.item.ProjectileItem.DispenseConfig createDispenseConfig() {
+        return net.minecraft.world.item.ProjectileItem.DispenseConfig.builder().power(1.6f).uncertainty(3f).build();
+    }
+
+    /** Из FMLCommonSetupEvent.enqueueWork: всем кунаям и сюрикенам поведение раздатчика. Выбрасыватель не трогаем. */
+    public static void registerDispenser() {
+        for (var entry : ModItems.ITEMS.getEntries())
+            if (entry.get() instanceof KunaiItem) net.minecraft.world.level.block.DispenserBlock.registerProjectileBehavior(entry.get());
+    }
     /** После короткого нажатия ПКМ отбивает не дольше стольких тиков с него; вышел из стойки — столько новая не отбивает. */
     public static final int PARRY_TICKS = 8, PARRY_REST = 12;
     /** Рука столько тиков заносит кунай и идёт дугой вперёд, потом он летит (KunaiThrow); следующий бросок не раньше THROW_REST. */

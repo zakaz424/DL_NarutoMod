@@ -13,9 +13,14 @@ import net.chakrajutsu.jutsu.HandSeal;
  *   <li>Птица с зарядом — призрачный прицел прыжка (JumpGhost).</li>
  * </ul>
  */
-final class StanceMove {
+public final class StanceMove {
     /** Ниже этой доли заряда точка считается пустой. */
     private static final float CHARGED = 0.02f;
+
+    /** То же для общих классов (jutsu.EarthHands). */
+    public static boolean hasSeal(HandSeal s) {
+        return has(s);
+    }
 
     static boolean has(HandSeal s) {
         for (int id : ClientState.stance) if (id == s.ordinal()) return true;

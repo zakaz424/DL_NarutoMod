@@ -24,7 +24,7 @@ public final class SoloHud {
     private static final java.util.List<Integer> ORDER = new java.util.ArrayList<>();
     /** Значок отказа виден столько, если печать сама по себе не показана. */
     private static final long REFUSE_SHOW_MS = 900;
-    private static final float SIZE = 12f;
+    private static final float SIZE = 12f, NATURE = 20f;
 
     private SoloHud() {}
 
@@ -76,8 +76,18 @@ public final class SoloHud {
             wasCooling[s] = cooling;
             if (cooling || SoloSeal.lasting(s) > 0f || boosted(s) || now - refusedAt[s] < REFUSE_SHOW_MS || now - readyFlashAt[s] < HudStyle.FLASH_MS) shown.add(s);
         }
+        // Выбранная стихия (автор 30.12): шестиугольник над схемой, первым слева; обычная чакра — ничего. Значки печатей — правее него.
+        float x0 = ChakraHud.schemeX;
+        net.chakrajutsu.chakra.Nature nature = net.chakrajutsu.chakra.Nature.selected(ClientState.nature);
+        if (nature != net.chakrajutsu.chakra.Nature.NONE && ClientConfig.Switch.NATURE_BADGE.on()) {
+            float bx = x0 + NATURE / 2f, by = ChakraHud.schemeY - NATURE / 2f - 4f;
+            HudStyle.on(g).put(HudStyle.GLOW, bx, by, NATURE * 1.9f, NatureWheel.tint(nature), 0.3f);
+            HudStyle.image(g, NatureWheel.hex(nature), bx - NATURE / 2f, by - NATURE / 2f, NATURE, NATURE, 0.9f, false);
+            g.flush();
+            x0 += NATURE + 5f;
+        }
         if (shown.isEmpty()) return;
-        float x = ChakraHud.schemeX + SIZE / 2f, y = ChakraHud.schemeY - SIZE / 2f - 4f;
+        float x = x0 + SIZE / 2f, y = ChakraHud.schemeY - SIZE / 2f - 4f;
         for (int s : shown) {
             draw(g, s, x, y, SoloSeal.lasting(s), SoloSeal.cooling(s), boosted(s), doneAt[s], refusedAt[s], readyFlashAt[s], now);
             x += SIZE + 5f;

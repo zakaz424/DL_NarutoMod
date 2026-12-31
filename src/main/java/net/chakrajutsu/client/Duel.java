@@ -115,6 +115,8 @@ public final class Duel {
         switch (m.op()) {
             case DuelPayload.STATE -> {
                 if (opponent >= 0 && m.id() < 0) {
+                    gazeSent = null;
+                    winding = 0;
                     INCOMING.clear();
                     OUTGOING.clear();
                     MISSED.clear();
@@ -159,6 +161,9 @@ public final class Duel {
                     if (m.a() == 0 && hit != null && hit.kind() == DuelPayload.LINE && ClientConfig.aimPunch()) punch(hit);
                 }
             }
+            case DuelPayload.GAZE -> DuelAnim.gaze(m.id(), m.at(0), m.at(1));
+            case DuelPayload.WINDUP -> DuelAnim.windup(m.id(), m.a(), (int) m.at(0), m.at(1), m.at(2));
+            case DuelPayload.GUARD -> DuelAnim.guard(m.id(), m.a() == 1, m.at(0), m.at(1));
             case DuelPayload.ANIM -> {
                 DuelAnim.start(m.id(), m.f());
                 if ((int) m.at(0) == DuelPayload.ANIM_SLASH && m.f().length > 5) slashFlash(m.id(), (int) m.at(5), m.f());
@@ -297,6 +302,7 @@ public final class Duel {
             if (!QuickFlicker.learned()) refuse();
         }
         else if (special >= 0) PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, special));
+        gaze(p, o);
         attack(p, o, ClientSetup.isHeld(ClientSetup.DUEL_ATTACK));
         defend(p, o, ClientSetup.isHeld(ClientSetup.DUEL_DEFEND));
     }
@@ -494,14 +500,43 @@ public final class Duel {
         }
     }
 
+    /** Взгляд: заметно сменился — не чаще раза в GAZE_TICKS тиков (DuelBody). Сервер шлёт его видящим, для поз. */
+    private static final float GAZE_MOVE = 0.06f;
+    private static float[] gazeSent;
+    private static int gazeAge;
+
+    private static void gaze(LocalPlayer p, LivingEntity o) {
+        gazeAge++;
+        float[] at = onBody(p, o, true);
+        if (at == null || gazeAge < net.chakrajutsu.jutsu.DuelBody.GAZE_TICKS) return;
+        if (gazeSent != null && Mth.length(at[0] - gazeSent[0], at[1] - gazeSent[1]) < GAZE_MOVE) return;
+        gazeSent = at;
+        gazeAge = 0;
+        PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.GAZE, 0, 0, at[0], at[1]));
+    }
+
+    /** Замах, который видят: 0 — нет, 1 — рукой или клинком, 2 — линией. */
+    private static int winding;
+
+    private static void windup(int a, float[] at) {
+        if (a == winding) return;
+        winding = a;
+        PacketDistributor.sendToServer(a == 0 ? DuelPayload.of(DuelPayload.WINDUP, 0, 0) : DuelPayload.of(DuelPayload.WINDUP, 0, a, at[0], at[1]));
+    }
+
     private static void attack(LocalPlayer p, LivingEntity o, boolean down) {
         if (!down) {
-            if (from != null && !attackLatch) send(p, o);
+            boolean sent = from != null && !attackLatch && send(p, o);
+            if (!sent) windup(0, null); // отпустил впустую — замах мягко уходит
+            else winding = 0; // ударил: дальше позу ведёт сам удар
             from = null;
             attackLatch = false;
             return;
         }
-        if (attackLatch) return;
+        if (attackLatch) {
+            windup(0, null);
+            return;
+        }
         float[] at = onBody(p, o, true);
         if (from == null) {
             // Точка — только по силуэту; линию можно начать и снаружи, рядом с телом, и вести к нужной части тела или насквозь.
@@ -515,20 +550,24 @@ public final class Duel {
             held = 0;
             entered = body ? 0 : -1;
             line = false;
+            windup(1, at); // замах — с нажатия
             return;
         }
         held++;
         if (at != null) now = clampLine(from, at);
         if (!line && linePts >= 1f && Mth.length(now[0] - from[0], now[1] - from[1]) > LINE_MIN) line = true;
+        if (line) windup(2, now);
         if (entered < 0 && Taijutsu.trim(from[0], from[1], now[0], now[1]) != null) entered = held;
         // Начал снаружи и тела так и не коснулся — линия не идёт.
         if (entered < 0 && held > LINE_WAIT) {
             attackLatch = true;
             from = null;
+            windup(0, null);
             return;
         }
         if (line && entered >= 0 && held - entered >= LINE_TICKS) {
-            send(p, o);
+            if (send(p, o)) winding = 0;
+            else windup(0, null);
             attackLatch = true;
             from = null;
         }
@@ -546,13 +585,14 @@ public final class Duel {
         return len <= allowed ? b : new float[]{a[0] + du * allowed / len, a[1] + dv * allowed / len};
     }
 
-    private static void send(LocalPlayer p, LivingEntity o) {
-        if (line ? linePts < 1f : attackPts < 1f) return;
-        if (line ? Taijutsu.trim(from[0], from[1], now[0], now[1]) == null : !Taijutsu.onSilhouette(from[0], from[1])) return; // тела не задела
+    private static boolean send(LocalPlayer p, LivingEntity o) {
+        if (line ? linePts < 1f : attackPts < 1f) return false;
+        if (line ? Taijutsu.trim(from[0], from[1], now[0], now[1]) == null : !Taijutsu.onSilhouette(from[0], from[1])) return false; // тела не задела
         float[] end = line ? now : from;
         PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.ATTACK, 0, line ? DuelPayload.LINE : DuelPayload.POINT, from[0], from[1], end[0], end[1], held));
         if (line) linePts -= 1f;
         else attackPts -= 1f;
+        return true;
     }
 
     /**
@@ -564,6 +604,9 @@ public final class Duel {
         if (down && !defendDown && Util.getMillis() < defendLock) return; // промахнулся недавно — защита заперта
         if (down && !defendDown) { // нажал: какую метку берёт
             pressWon = false;
+            // Блок — на любое нажатие, сразу и там, куда нажал: метка на теле нападающего зеркальна, на своём теле это −u (DuelBody, видят все).
+            float[] spot = at != null ? at : gazeSent != null ? gazeSent : new float[]{0f, 1.15f};
+            PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.GUARD, 0, 1, -spot[0], spot[1]));
             guarding = -1;
             guardTicks = 0;
             guardFrom = at;
@@ -618,6 +661,7 @@ public final class Duel {
                 for (int id : swept) win(id);
             }
             if (!pressWon) defendLock = Util.getMillis() + DEFEND_LOCK_MS; // ничего не отбил — наказание
+            PacketDistributor.sendToServer(DuelPayload.of(DuelPayload.GUARD, 0, 0)); // блок убран (пустой — рука опускается)
             guarding = -1;
             guardFrom = guardNow = null;
         }

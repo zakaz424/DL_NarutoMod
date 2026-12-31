@@ -228,14 +228,75 @@ public final class KunaiStance {
         // ПКМ всё ещё зажата после броска — следующий не ждёт, пока рука снова встанет в стойку.
         ItemStack next = p.isUsingItem() ? p.getUseItem() : mc.options.keyUse.isDown() && !sealLatch && now - released < MORE_MS
                 ? p.getOffhandItem().getItem() instanceof KunaiItem ? p.getOffhandItem() : p.getMainHandItem() : ItemStack.EMPTY;
-        if (!(next.getItem() instanceof KunaiItem kunai)) return;
+        if (!(next.getItem() instanceof KunaiItem kunai)) { cancelPack(); return; }
         if (mc.options.keyAttack.consumeClick()) {
             while (mc.options.keyAttack.consumeClick()) { }
             Rhythm.swallow(mc.options.keyAttack.isDown());
+            // Shift и сведённые цели: ЛКМ бросает по ним сразу, пачка не набирается. Иначе бросок — по отпусканию (0.9.1.7).
+            if (mc.options.keyShift.isDown() && AimMarks.any()) wanted = now + WANT_MS;
+            else lmbAt = now;
+        }
+        if (lmbAt > 0) {
+            if (!p.isUsingItem()) { cancelPack(); return; } // отпустил ПКМ или сменил слот — кунаи целы
+            if (mc.options.keyAttack.isDown()) {
+                long held = now - lmbAt, gather = net.chakrajutsu.chakra.ServerConfig.kunaiPackMs();
+                int most = net.chakrajutsu.item.ShurikenItem.fan(ClientState.shuriken), have = net.chakrajutsu.item.KunaiVolley.inHotbar(p);
+                int n = held < gather || p.getUseItem().getItem() instanceof net.chakrajutsu.item.ShurikenItem ? 0
+                        : (int) Math.min(Math.min(most, have), 2 + (held - gather) / gather);
+                if (n >= 2 && n != packAsked) {
+                    packAsked = n;
+                    PacketDistributor.sendToServer(net.chakrajutsu.network.KunaiPackPayload.ask(n));
+                    p.playSound(net.minecraft.sounds.SoundEvents.CHAIN_HIT, 0.25f, 1.6f + 0.05f * n); // тихий щелчок: ещё один между пальцами
+                }
+                return;
+            }
+            // Отпустил: набрал пачку — летит вся, нет — один кунай, как раньше.
+            lmbAt = 0;
+            packThrow = packAsked >= 2;
+            packAsked = 0;
             wanted = now + WANT_MS;
         }
         if (now > wanted || p.getCooldowns().isOnCooldown(kunai) || !armed(p, now)) return;
         release(p, kunai);
+    }
+
+    /** Пачка на зажатую ЛКМ (0.9.1.7): когда нажата ЛКМ (0 — не зажата), сколько кунаев уже попросил у сервера, летит ли пачкой следующий бросок. */
+    private static long lmbAt;
+    private static int packAsked;
+    private static boolean packThrow;
+    /** Ответ сервера: скорость и смещения каждого куная (рысканье, тангаж, множитель скорости). */
+    private static float packSpeed;
+    private static float[] packOffs = new float[0];
+
+    /** Сервер набрал пачку (или отменил: пусто). */
+    public static void pack(net.chakrajutsu.network.KunaiPackPayload m) {
+        packSpeed = m.speed();
+        packOffs = m.offs();
+    }
+
+    /** Набранная пачка для прицела: смещения по три числа; пусто — пачки нет. */
+    static float[] packOffsets() {
+        return lmbAt > 0 && packAsked >= 2 ? packOffs : new float[0];
+    }
+
+    static float packSpeed() {
+        return packSpeed;
+    }
+
+    /** Для снимков: показать пачку с этими смещениями. */
+    public static void forcePack(float speed, float[] offs) {
+        packSpeed = speed;
+        packOffs = offs;
+        lmbAt = offs.length >= 6 ? 1 : 0;
+        packAsked = offs.length / 3;
+    }
+
+    private static void cancelPack() {
+        if (lmbAt == 0 && packAsked == 0) return;
+        if (packAsked >= 2) PacketDistributor.sendToServer(net.chakrajutsu.network.KunaiPackPayload.ask(0));
+        lmbAt = 0;
+        packAsked = 0;
+        packOffs = new float[0];
     }
 
     /** Бросок из стойки прямо сейчас (Duel: бросок и рывок следом). Заряжал — заряд уходит в кунай, как при броске ПКМ. */
@@ -255,7 +316,9 @@ public final class KunaiStance {
         useLatch = true;
         int style = net.chakrajutsu.item.KunaiThrow.style(ClientState.shuriken);
         thrown(p.getId(), style);
-        PacketDistributor.sendToServer(new KunaiThrowPayload(p.getId(), style));
+        PacketDistributor.sendToServer(new KunaiThrowPayload(p.getId(), style | (packThrow ? net.chakrajutsu.item.KunaiThrow.PACK : 0)));
+        packThrow = false;
+        packOffs = new float[0];
     }
 
     /** ПКМ зажата с прошлого дела и пока ничего не делает. */
@@ -294,7 +357,7 @@ public final class KunaiStance {
     static boolean active(AbstractClientPlayer p) {
         if (HandAnimation.poseOf(p)[0] != 0 && !chargesKunai(p) || BodyPose.sit(p) > 0f || p.isSleeping() || p.isSwimming() || p.isFallFlying()) return false;
         State s = update(p);
-        return s.weight > 0.01f || s.kneel > 0.01f;
+        return (s.weight > 0.01f || s.kneel > 0.01f) && ItachiThrow.weight(p) <= 0f; // бросок Итачи ведёт тело сам
     }
 
     /** Насколько присел после веера. */
@@ -309,6 +372,7 @@ public final class KunaiStance {
 
     /** Предмет в этой руке рисует стойка, а не ваниль. */
     public static boolean holds(LivingEntity e, HumanoidArm arm) {
+        if (e instanceof AbstractClientPlayer p && ItachiThrow.weight(p) > 0f) return held(p, arm).getItem() instanceof KunaiItem;
         return e instanceof AbstractClientPlayer p && active(p) && STATES.get(p.getId()).side == arm;
     }
 
@@ -320,6 +384,7 @@ public final class KunaiStance {
     static void reset() {
         STATES.clear();
         FLIPS.clear();
+        ItachiThrow.reset();
         FLIPPED.clear();
     }
 
@@ -372,7 +437,7 @@ public final class KunaiStance {
 
     /** Заряжает кунай (стойка или печать руки на кунае) в воздухе — летит вниз головой, как Саске и Итачи. */
     private static boolean airCharge(AbstractClientPlayer p) {
-        if (net.chakrajutsu.chakra.WallState.stands(p) || p.isInWater() || p.isFallFlying() || p.isPassenger() || p.getAbilities().flying) return false;
+        if (net.chakrajutsu.chakra.WallState.stands(p) || p.isInWater() || p.isFallFlying() || p.isPassenger() || p.getAbilities().flying || ItachiThrow.spent(p)) return false;
         boolean stance = p.isUsingItem() && p.getUseItem().getItem() instanceof KunaiItem;
         return (stance || HandAnimation.charges(p) && HandStrike.weapon(p).getItem() instanceof KunaiItem) && high(p);
     }
@@ -396,11 +461,18 @@ public final class KunaiStance {
         return f[0];
     }
 
+    /** Насколько он уже перевёрнут стойкой: отсюда продолжает бросок Итачи. */
+    static float upside(AbstractClientPlayer p) {
+        float[] f = FLIPS.get(p.getId());
+        return f == null ? 0f : ease(f[0]);
+    }
+
     /** Переворот вокруг оси взгляда тела: лицо остаётся к цели, голова внизу. Раньше позы тела (BodyPose) — снаружи её стопки. */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onFlipPre(RenderPlayerEvent.Pre event) {
         if (!(event.getEntity() instanceof AbstractClientPlayer p)) return;
         float k = ease(flip(p)), turn = spin(p);
+        if (ItachiThrow.weight(p) > 0f) return; // переворот уже в его позе
         if (k <= 0.001f && turn == 0f) return;
         PoseStack ps = event.getPoseStack();
         ps.pushPose();
@@ -542,12 +614,12 @@ public final class KunaiStance {
     }
 
     /** Кунай в кулаке: остриё смотрит по to, плоская сторона — примерно по flat; начало координат — середина рукояти. */
-    private static void blade(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, Vector3f to, Vector3f flat, float size) {
+    static void blade(PoseStack ps, MultiBufferSource buffers, int light, AbstractClientPlayer p, Vector3f to, Vector3f flat, float size) {
         ps.mulPose(along(to, flat));
         ps.scale(size, size, size);
         float off = -GRIP / 16f / Mth.SQRT_OF_TWO;
         ps.translate(off, off, 0f);
-        ItemStack stack = STATES.get(p.getId()).stack;
+        ItemStack stack = update(p).stack;
         Minecraft.getInstance().getItemRenderer().renderStatic(p, stack, ItemDisplayContext.NONE, false, ps, buffers, p.level(), light, OverlayTexture.NO_OVERLAY, p.getId());
     }
 

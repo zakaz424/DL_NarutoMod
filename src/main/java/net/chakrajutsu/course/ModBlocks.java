@@ -33,6 +33,20 @@ public final class ModBlocks {
     public static final DeferredItem<BlockItem> COURSE_FINISH_ITEM = ModItems.ITEMS.registerSimpleBlockItem(COURSE_FINISH);
     public static final DeferredItem<CourseKeyItem> COURSE_KEY = ModItems.ITEMS.register("course_key", () -> new CourseKeyItem(new Item.Properties().stacksTo(1)));
 
+    /** Тренировочная мишень (0.9.1.7): белый диск, крепление по месту. Дерево, ломается быстро, тушит свет не больше куста. */
+    public static final DeferredBlock<TrainingTargetBlock> TRAINING_TARGET = BLOCKS.register("training_target", () -> new TrainingTargetBlock(
+            BlockBehaviour.Properties.of().mapColor(MapColor.WOOL).strength(0.8f).sound(SoundType.WOOD).noOcclusion().ignitedByLava()));
+    /** Предмет мишени: с подсказкой, как её ставить и поворачивать. */
+    public static final DeferredItem<BlockItem> TRAINING_TARGET_ITEM = ModItems.ITEMS.register("training_target", () -> new BlockItem(TRAINING_TARGET.get(), new Item.Properties()) {
+        @Override
+        public void appendHoverText(net.minecraft.world.item.ItemStack stack, TooltipContext ctx, java.util.List<net.minecraft.network.chat.Component> lines, net.minecraft.world.item.TooltipFlag flag) {
+            lines.add(net.minecraft.network.chat.Component.translatable("item.chakrajutsu.training_target.hint").withStyle(net.minecraft.ChatFormatting.GRAY));
+        }
+    });
+    @SuppressWarnings("DataFlowIssue")
+    public static final Supplier<BlockEntityType<TrainingTargetBlockEntity>> TRAINING_TARGET_BE = BLOCK_ENTITIES.register("training_target",
+            () -> BlockEntityType.Builder.of(TrainingTargetBlockEntity::new, TRAINING_TARGET.get()).build(null));
+
     @SuppressWarnings("DataFlowIssue")
     public static final Supplier<BlockEntityType<CourseBlockEntity>> COURSE_GATE = BLOCK_ENTITIES.register("course_gate",
             () -> BlockEntityType.Builder.of(CourseBlockEntity::new, COURSE_START.get(), COURSE_CHECKPOINT.get(), COURSE_FINISH.get()).build(null));

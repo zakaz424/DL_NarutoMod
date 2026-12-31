@@ -1,0 +1,1 @@
+{ "type": "minecraft:crafting_shaped", "category": "misc", "pattern": [" P ", "PHP", " P "], "key": { "P": { "tag": "minecraft:planks" }, "H": { "item": "minecraft:hay_block" } }, "result": { "id": "chakrajutsu:training_target", "count": 2 } }

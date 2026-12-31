@@ -10,7 +10,7 @@ import net.chakrajutsu.chakra.Rank;
 
 /**
  * Пропуск печатей (План 0.9.0, этап 3). Печать техники можно не складывать, если она уже «проведена» в стойке (заряд не меньше CONDUCTED
- * вместимости). Две последние печати складываются всегда, техники из одной-двух печатей не сокращаются. Сколько печатей можно пропустить —
+ * вместимости). Три последние печати складываются всегда (0.9.1.8, хозяин 27.12: техник потом будет намного больше), техники из трёх печатей и меньше не сокращаются. Сколько печатей можно пропустить —
  * по рангу контроля. Пропуск — право: полная цепочка подходит всегда. Общее для сервера (JutsuServer.onSeals) и колеса печатей (SealWheel).
  */
 public final class SealSkip {
@@ -19,13 +19,13 @@ public final class SealSkip {
     /** Сколько печатей можно пропустить на ранге контроля: Академия … Бог шиноби (все). */
     private static final int[] SKIPS = {0, 1, 2, 3, 4, 99};
     /** Сколько последних печатей складываются всегда. */
-    public static final int ALWAYS = 2;
+    public static final int ALWAYS = 3;
 
     public static int skips(float control) {
         return SKIPS[Rank.forControl(control).ordinal()];
     }
 
-    /** Подходит ли ввод технике: печати по порядку, пропущенные — только проведённые, не из двух последних, не больше skips. */
+    /** Подходит ли ввод технике: печати по порядку, пропущенные — только проведённые, не из трёх последних, не больше skips. */
     public static boolean matches(Jutsu j, List<HandSeal> in, Set<HandSeal> conducted, int skips) {
         List<Set<HandSeal>> seq = j.sequence();
         if (seq.size() <= ALWAYS) return j.matches(in);
@@ -91,7 +91,7 @@ public final class SealSkip {
         return out;
     }
 
-    /** Все допустимые вводы техники: каждая её печать — сложенная (любая из допустимых) или пропущенная, кроме двух последних. */
+    /** Все допустимые вводы техники: каждая её печать — сложенная (любая из допустимых) или пропущенная, кроме трёх последних. */
     static List<List<HandSeal>> inputs(Jutsu j) {
         List<List<HandSeal>> out = new java.util.ArrayList<>();
         expand(j.sequence(), 0, new java.util.ArrayList<>(), out);

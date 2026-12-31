@@ -25,8 +25,8 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class BodyStrength {
     /** За удар, дошедший до цели; за единицу здоровья, потерянную в драке (не больше WOUND_MOST за раз); за зацеп. */
-    private static final float HIT = 0.0015f, WOUND = 0.0005f, WOUND_MOST = 0.005f;
-    static final float GRAB = 0.002f;
+    private static final float HIT = 0.000375f, WOUND = 0.000125f, WOUND_MOST = 0.00125f; // 0.9.1.8: вчетверо медленнее (было 0.0015 / 0.0005 / 0.005)
+    static final float GRAB = 0.0005f; // 0.9.1.8: было 0.002
 
     /** У предела: удар в ближнем бою сильнее на столько (доля), сердец больше на столько, чужой удар слабее на столько (доля). */
     private static final float DAMAGE = 1f, GUARD = 0.15f;

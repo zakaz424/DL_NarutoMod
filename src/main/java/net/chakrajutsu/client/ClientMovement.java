@@ -58,8 +58,8 @@ public final class ClientMovement {
     private static final int SLIP_MARK = 12, SLIP_COOLDOWN = 10;
     /** Зацеп за стену в воздухе: сторона стены (Direction 2D), −1 — нет; сколько тиков висит. Тело вертикально. */
     private static int grabSide = -1, grabTicks;
-    /** Без заряженной Обезьяны висит на Shift столько тиков (0,5 с), потом соскальзывает. */
-    static final int GRAB_SLIP = 10;
+    /** Без заряженной Обезьяны висит на Shift (стена, потолок) столько тиков (1,5 с, автор 26.12), потом соскальзывает. */
+    static final int GRAB_SLIP = 30;
     /** Зацеп за уступ (верхний край стены, сверху можно встать): верх стены; взбирание — откуда, куда, сколько тиков. */
     private static boolean ledge;
     private static double ledgeTop;
@@ -105,6 +105,19 @@ public final class ClientMovement {
     /** Катится после приземления. */
     static boolean rolling() {
         return rollLeft > 0;
+    }
+
+    /** Последние столько тиков переката глаза уже поднимаются обратно, чтобы встать вместе с телом. */
+    private static final int ROLL_EYE_UP = 3;
+
+    /**
+     * Перекат от первого лица (автор 26.12, для 0.9.1.8): камера опускается до высоты глаз подката (Mobility.SLIDE_EYE), чтобы было видно,
+     * что кувыркнулся. Только камера (CameraRollEyeMixin, тем же ванильным сглаживанием, что у смены позы): хитбокс, скорость и длительность
+     * переката прежние, камера не вращается. В подкате глаза и так внизу; оторвался от земли — глаза плавно поднимаются.
+     */
+    public static boolean rollEyesDown(net.minecraft.world.entity.Entity e) {
+        Minecraft mc = Minecraft.getInstance();
+        return e == mc.player && rollLeft > ROLL_EYE_UP && slideLeft == 0 && e.onGround() && mc.options.getCameraType().isFirstPerson();
     }
 
     /** Лежит в подкате. */
@@ -168,9 +181,18 @@ public final class ClientMovement {
         return Limbs.swift(ClientState.speed) * (p == null ? 1f : net.chakrajutsu.item.LegWeights.pace(p));
     }
 
-    /** Предел скорости полёта на чакре; новичка он не тормозит ниже обычного прыжка на бегу. */
+    /**
+     * 0.9.1.8 (хозяин 27.12): то же для прыжков, рывков на чакре, зацепа и прыжка к прицелу, но от «Ловкости», а не от «Скорости».
+     * Скорость остаётся за бегом, темпом, разгоном в воздухе, мерцанием и рывком к врагу.
+     */
+    static float nimble() {
+        var p = Minecraft.getInstance().player;
+        return Limbs.swift(ClientState.agility) * (p == null ? 1f : net.chakrajutsu.item.LegWeights.pace(p));
+    }
+
+    /** Предел скорости полёта на чакре; новичка он не тормозит ниже обычного прыжка на бегу. В темпе — от скорости, иначе от ловкости. */
     private static double cruiseMax() {
-        return Math.max(CRUISE_LEAST, CRUISE_MAX * swift());
+        return Math.max(CRUISE_LEAST, CRUISE_MAX * (Rhythm.tempo() ? swift() : nimble()));
     }
 
     /** Для порогов темпа и удара по скорости: ниже этого скорость бывает и без чакры, от обычного прыжка. */
@@ -221,7 +243,9 @@ public final class ClientMovement {
             return;
         }
         double keep = net.chakrajutsu.chakra.Access.airKeep(ClientState.speed, v.y > 0);
-        cruise = Limbs.airCruise(cruise * grow(), keep, cruiseLeast, cruiseMax(), PLAIN_AIR);
+        double most = cruiseMax();
+        if (cruise > most) most = Math.min(cruise, Math.max(most, cruise * 0.94)); // предел сменился (вошёл в темп или вышел): гаснет плавно, без рывка
+        cruise = Limbs.airCruise(cruise * grow(), keep, cruiseLeast, most, PLAIN_AIR);
         Rhythm.lose(keep);
         if (cruise <= 0) return; // растерял всё: дальше обычный полёт
         p.setDeltaMovement(v.x * cruise / h, v.y, v.z * cruise / h);
@@ -291,7 +315,19 @@ public final class ClientMovement {
         return net.chakrajutsu.chakra.Access.take(legs(), ClientState.control, Portion.set(), Portion.share());
     }
 
-    /** Ступни держат на воде и стене: с печатью концентрации или от метки Генина в контроле. */
+    /** Хватает ли контроля стоять на стене и потолке (Access.walksWalls); старые клавиши — как раньше (там соскальзывание по wallHold). */
+    static boolean wallControl() {
+        return ClientState.legacyKeys || net.chakrajutsu.chakra.Access.walksWalls(ClientState.control, ClientState.concentration);
+    }
+
+    /** Хотел встать на стену, а контроля не хватает: та же подсказка без цифр, что у воды. */
+    private static void hintWall(LocalPlayer p) {
+        if (p.tickCount - lastHintTick < 60) return;
+        lastHintTick = p.tickCount;
+        p.displayClientMessage(Component.translatable("msg.chakrajutsu.need_concentration"), true);
+    }
+
+    /** Ступни держат на воде: с печатью концентрации или от метки Генина в контроле. */
     private static boolean canSurf() {
         return net.chakrajutsu.chakra.Access.walksSurfaces(ClientState.control, ClientState.concentration);
     }
@@ -324,6 +360,7 @@ public final class ClientMovement {
             Momentum.stop();
             dry = 0;
             if (wallSide >= 0) detach(p, p.getDeltaMovement());
+            MoveCues.clear();
             sendState();
             return;
         }
@@ -342,6 +379,7 @@ public final class ClientMovement {
             Rhythm.reset();
             Momentum.stop();
             dry = 0;
+            MoveCues.clear();
             sendState();
             return;
         }
@@ -373,7 +411,7 @@ public final class ClientMovement {
         if (chasing) TargetDash.tick(p);
         else if (aimed) AimJump.tick(p);
         boolean grip = gripEdge(p);
-        Vec3 touch = aimed || skim ? null : touched(p);
+        Vec3 touch = aimed || skim || slid ? null : touched(p);
         Rhythm.tick(p, p.onGround() || water || grip, held(), dashLeft > 0 || AimJump.active() || TargetDash.active(),
                 planned.length(), touch);
         boolean on = p.onGround() || water;
@@ -386,7 +424,7 @@ public final class ClientMovement {
         tickDry(p, on);
         if (on) diving = false;
         MoveAnim.tick(p, p.onGround() || water, wallSide >= 0 || grabSide >= 0 || p.isInWater() && !water || p.isFallFlying() || Lotus.active(),
-                planned.length(), TargetDash.striking());
+                planned.length(), -planned.y, p.input.getMoveVector().lengthSquared() > 0.01f, TargetDash.striking());
         tickCruise(p, aimed);
         if (!aimed && !TargetDash.active()) {
             agilityAir(p);
@@ -406,6 +444,7 @@ public final class ClientMovement {
         else if (jump && !wasJump && !Rhythm.ready()) spring(p);
         grabHint = hints(p) ? grabSideHint(p) : -1;
         previewAim(p);
+        MoveCues.update(p); // после подсказок зацепа и прицела: берёт их же
         planned = p.getDeltaMovement();
         wasJump = jump;
         sendState();
@@ -678,6 +717,22 @@ public final class ClientMovement {
      * шифт — висеть, прыжок — оттолкнуться от стены. Кончилась чакра — падаешь; дошёл до края грани —
      * идёшь дальше по соседней: стена → верх блока → противоположная стена, стена → низ блока, за угол (turnEdge).
      */
+    /** На стене ступням не хватает чакры или под ними вода: со стены сходит. */
+    private static boolean feetOff() {
+        return surfaceLegs() < Limbs.WALL_MIN || water;
+    }
+
+    /** Старые клавиши: без устойчивого контроля стена держит не дольше wallHold тиков. */
+    private static boolean legacySlips(int ticksOnWall) {
+        return net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && !net.chakrajutsu.chakra.Access.wallSteady(ClientState.control)
+                && ticksOnWall > net.chakrajutsu.chakra.Access.wallHold(ClientState.control, ClientState.concentration);
+    }
+
+    /** Прыжок, нажатый сейчас на стене или потолке, оттолкнёт от неё с чакрой (или рванёт вверх по стене): те же проверки, что в tickWall. */
+    static boolean wallJumpReady(LocalPlayer p) {
+        return wallSide >= 0 && !feetOff() && wallControl() && !legacySlips(wallTicks + 1) && wallDash <= 0 && part() >= Limbs.BOOST_MIN;
+    }
+
     private static void tickWall(LocalPlayer p, boolean jump) {
         float legs = part();
         if (wallCooldown > 0) wallCooldown--;
@@ -694,9 +749,11 @@ public final class ClientMovement {
                     && !Minecraft.getInstance().options.keySprint.isDown();
             pushTicks = into ? pushTicks + 1 : 0;
             if (into && pushTicks >= 4 && surfaceLegs() >= Limbs.WALL_MIN && tallWallAt(p, p.getDirection()) && roomOnWall(p, p.getDirection())) {
-                // На стену встают и на Академии, даже без печати концентрации: ступни там скоро соскользнут (slip).
-                attach(p, p.getDirection().get2DDataValue());
-                p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
+                // Встаёт, только если хватает контроля (до Генина — с печатью концентрации), автор 27.12.
+                if (wallControl()) {
+                    attach(p, p.getDirection().get2DDataValue());
+                    p.playSound(SoundEvents.STONE_STEP, 0.4f, 1.2f);
+                } else hintWall(p);
             }
             // Зацеп в воздухе (отдельно от хождения по стене): летишь возле стены с зажатым Shift — нажатым сейчас или заранее.
             if (grabSide >= 0) {
@@ -719,12 +776,15 @@ public final class ClientMovement {
         boolean ceiling = wallSide == WallState.CEILING;
         Direction side = WallState.into(wallSide);
         Vec3 out = WallState.out(wallSide);
-        if (surfaceLegs() < Limbs.WALL_MIN || water) {
+        if (feetOff()) {
             detach(p, p.getDeltaMovement().add(out.scale(0.15)));
             return;
         }
-        if (net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() && !net.chakrajutsu.chakra.Access.wallSteady(ClientState.control)
-                && ++wallTicks > net.chakrajutsu.chakra.Access.wallHold(ClientState.control, ClientState.concentration)) {
+        if (!wallControl()) { // отпустил печать концентрации, а контроля без неё не хватает — ступни соскальзывают
+            slip(p, out);
+            return;
+        }
+        if (legacySlips(++wallTicks)) {
             slip(p, out);
             return;
         }
@@ -745,7 +805,7 @@ public final class ClientMovement {
         if (jump && !wasJump) {
             // Отскок от стены — по взгляду, с энергией рывка; взгляд в стену отражается наружу. К противнику или кунаю под прицелом — к ним,
             // с зажатым Ctrl — на уступ под прицелом, как с земли (призрачный прицел показывает куда, wallAim).
-            if (legs >= Limbs.BOOST_MIN) {
+            if (part() >= Limbs.BOOST_MIN) { // = legs; та же проверка, что в wallJumpReady
                 Vec3 dir = WallState.kickDir(wallSide, p.getLookAngle());
                 boolean aim = Minecraft.getInstance().options.keySprint.isDown() && !p.input.shiftKeyDown;
                 // Взгляд в мире, куда смотрел прицел на стене: detach возвращает камере пол, и взгляд игрока становится другим (BodyPose.settle).
@@ -936,7 +996,7 @@ public final class ClientMovement {
         if (p.onGround()) {
             // Сошёл со стены на уступ и упёрся в следующую стену, не отпуская движение: сразу на неё, и на бегу (хозяин 23.12).
             Vec3 way = new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo);
-            if (p.horizontalCollision && (inForward != 0 || inStrafe != 0) && surfaceLegs() >= Limbs.WALL_MIN) {
+            if (p.horizontalCollision && (inForward != 0 || inStrafe != 0) && surfaceLegs() >= Limbs.WALL_MIN && wallControl()) {
                 Direction d = way.lengthSqr() > 1.0E-5 ? Direction.getNearest(way.x, 0, way.z) : p.getDirection();
                 if (tallWallAt(p, d) && roomOnWall(p, d)) {
                     attach(p, d.get2DDataValue());
@@ -1062,7 +1122,7 @@ public final class ClientMovement {
 
     /** Длина рывка с такой чакрой в ногах и нынешней скоростью. */
     private static double dashDistance(float eff) {
-        return Limbs.dashDistance(eff) * swift();
+        return Limbs.dashDistance(eff) * nimble();
     }
 
     /**
@@ -1131,9 +1191,20 @@ public final class ClientMovement {
      * Противник под прицелом в дальности рывка: рывок ставит персонажа прямо перед ним, с зажатой S — за спиной, лицом
      * к нему. Чакры уходит по расстоянию, разгон и темп те же. Возвращает потраченное или −1, если рваться не к кому.
      */
+    /** Ctrl + прыжок с земли сейчас — рывок (а не обычный прыжок): Лошадь отдельно, ногам хватает чакры, кунай не в стойке защиты. */
+    static boolean dashReady(LocalPlayer p) {
+        return !StanceMove.horseOnly() && part() >= Limbs.BOOST_MIN && !KunaiStance.guards(p);
+    }
+
+    /** Насколько далеко рывок с земли ищет противника (как в onJump). */
+    private static double enemyRange(LocalPlayer p, float legs, double power) {
+        return dashDistance(Limbs.dashLegs(legs, p.getArmorValue())) * power;
+    }
+
+
     private static float dashToEnemy(LocalPlayer p, float legs, double power) {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
-        double natural = dashDistance(eff) * power;
+        double natural = enemyRange(p, legs, power);
         if (!TargetDash.find(p, natural, inForward < 0)) return -1f;
         double distance = Rhythm.ramp(natural);
         int ticks = Rhythm.rampTicks(distance, Limbs.dashTicks(eff));
@@ -1163,7 +1234,7 @@ public final class ClientMovement {
         float eff = Limbs.dashLegs(legs, p.getArmorValue());
         int ticks = Limbs.dashTicks(eff);
         double speed = (Limbs.dashDistance(eff) / ticks * Rhythm.chain() + DIVE_PER_LEGS * (eff - Limbs.BOOST_MIN)) * push;
-        dashVelocity = dir.scale(Math.min(DIVE_MAX, speed) * swift());
+        dashVelocity = dir.scale(Math.min(DIVE_MAX, speed) * nimble());
         dashLeft = ticks;
         dashFresh = sameTick;
         glide = false;
@@ -1234,7 +1305,7 @@ public final class ClientMovement {
     private static boolean skim;
 
     static boolean skimming() {
-        return skim && dashLeft > 0;
+        return skim && dashLeft > 0 || slid;
     }
 
     /** Стены вплотную, в которые направлен рывок вверх: скорость в них уходит в подъём. Над краем стены он снова летит вперёд. */
@@ -1801,7 +1872,13 @@ public final class ClientMovement {
         return net.chakrajutsu.chakra.Ledge.clear(p, box, move);
     }
 
+    /** Выключатель правки «прыжок в стену как в потолок» (0.9.1.7): false — рывок о стену боком обрывается, как в 0.9.1.6. */
+    static boolean SLIDE_WALLS = true;
+    /** В этом тике рывок скользнул вдоль стены: касание не считается ударом (темп не цепляется за неё и не бьёт о неё). */
+    private static boolean slid;
+
     private static void tickDash(LocalPlayer p) {
+        slid = false;
         if (dashLeft <= 0) skim = false;
         if (wallSide >= 0 || grabSide >= 0 || reachTarget != null || water || p.isInWater() || p.isInLava() || ClientState.horror) {
             dashLeft = 0;
@@ -1818,6 +1895,16 @@ public final class ClientMovement {
             }
             boolean blocked = p.horizontalCollision || p.verticalCollision && Math.abs(dashVelocity.y) > 0.3;
             if (blocked && skims(p)) blocked = false;
+            // Боком о стену на подъёме — не потолок: скорость в стену долой, вверх и вдоль летит дальше (0.9.1.7), и в темпе тоже: отскок от стены,
+            // вдоль которой летишь, даёт окно пролёта (Rhythm.passBy), без остановки. Потолок и зацеп на Shift — как было.
+            if (blocked && SLIDE_WALLS && p.horizontalCollision && !(p.verticalCollision && !p.verticalCollisionBelow) && !inShift) {
+                Vec3 along = net.chakrajutsu.chakra.Ledge.slide(p, p.getBoundingBox(), dashVelocity);
+                if (along != null) {
+                    dashVelocity = along;
+                    blocked = false;
+                    slid = true;
+                }
+            }
             if (!blocked) dashVelocity = dashVelocity.scale(grow());
             if (--dashLeft > 0 && !blocked) {
                 p.setDeltaMovement(dashVelocity);
@@ -2119,7 +2206,7 @@ public final class ClientMovement {
         float legs = part();
         if (legs < Limbs.WALL_MIN) return REACH_PLAIN;
         double fill = Math.min(1.0, (legs - Limbs.WALL_MIN) / Math.max(1.0, Limbs.capacity(ClientState.control) - Limbs.WALL_MIN));
-        return Math.max(REACH_PLAIN, (REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * fill) * swift());
+        return Math.max(REACH_PLAIN, (REACH_CHAKRA + (REACH_FULL - REACH_CHAKRA) * fill) * nimble());
     }
 
     /**
@@ -2376,7 +2463,7 @@ public final class ClientMovement {
             to = to.add(0, STAND_ABOVE, 0);
             dist = to.length();
         }
-        double speed = reachFast ? Math.min(2.0 * swift(), dist) : Math.min(0.35, dist);
+        double speed = reachFast ? Math.min(2.0 * nimble(), dist) : Math.min(0.35, dist);
         Vec3 v = to.scale(speed / dist);
         if (!reachFast) v = v.add(0, -0.03 * Math.min(1, reachTicks / 10.0), 0); // тянется: гравитация действует, но слабее
         p.setDeltaMovement(v);
@@ -2504,6 +2591,10 @@ public final class ClientMovement {
     /** Ctrl на зацепе: с чакрой в ногах встаёт на стену или потолок и идёт по ним. */
     private static boolean walkFromGrab(LocalPlayer p, Direction d) {
         if (surfaceLegs() < Limbs.WALL_MIN) return false;
+        if (!wallControl()) { // висеть можно и без контроля, а встать и пойти — нет
+            hintWall(p);
+            return false;
+        }
         int side = grabSide;
         if (side == WallState.CEILING) {
             Vec3 to = WallState.transition(p, p.position(), -1, side);
@@ -2592,6 +2683,14 @@ public final class ClientMovement {
     }
 
     /** Перекат: Shift у самой земли; на касании — кувырок вперёд, скорость сохраняется. */
+    /** В воздухе, и Shift сейчас вызовет перекат: падение есть что гасить, земля в ближайшие ROLL_LEAD тиков (для tickRoll и подсказки у прицела). */
+    static boolean rollWindow(LocalPlayer p) {
+        boolean air = !p.onGround() && !water && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && !held() && !p.onClimbable();
+        if (!air || rollPending || AimJump.active() || TargetDash.active() || AirCam.active(p) || ClientState.faint) return false;
+        if (p.fallDistance < ROLL_FALL && p.getDeltaMovement().horizontalDistance() < ROLL_SPEED) return false;
+        return landsIn(p, ROLL_LEAD) >= 0;
+    }
+
     private static void tickRoll(LocalPlayer p) {
         if (rollLeft > 0) rollLeft--;
         boolean air = !p.onGround() && !water && !p.isInWater() && !p.isInLava() && !p.isFallFlying() && !held() && !p.onClimbable();
@@ -2604,10 +2703,7 @@ public final class ClientMovement {
         }
         wasAir = true;
         lastFall = p.fallDistance;
-        if (rollPending || !inShift || AimJump.active() || TargetDash.active() || AirCam.active(p) || ClientState.faint) return;
-        Vec3 v = p.getDeltaMovement();
-        if (p.fallDistance < ROLL_FALL && v.horizontalDistance() < ROLL_SPEED) return;
-        if (landsIn(p, ROLL_LEAD) < 0) return;
+        if (rollPending || !inShift || !rollWindow(p)) return;
         rollPending = true;
         p.resetFallDistance();
         PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.ROLL, 0f));
@@ -2667,8 +2763,7 @@ public final class ClientMovement {
             } else endSlide(p);
             return;
         }
-        if (!press || !p.onGround() && !water || p.isInWater() || held() || !p.isSprinting() || strode < SLIDE_MIN || Duel.active() || ClientEvents.charging()
-                || AimJump.active() || TargetDash.active() || ClientState.faint || ClientState.horror) return;
+        if (!press || !slideReady(p)) return;
         Vec3 flat = new Vec3(p.getX() - p.xo, 0, p.getZ() - p.zo);
         slideDir = flat.lengthSqr() < 1.0E-4 ? Vec3.directionFromRotation(0, p.getYRot()) : flat.normalize();
         double base = Math.max(strode, Momentum.active() ? planned.horizontalDistance() : 0);
@@ -2680,6 +2775,12 @@ public final class ClientMovement {
         p.setForcedPose(net.minecraft.world.entity.Pose.SLIDING);
         PacketDistributor.sendToServer(new MoveBoostPayload(MoveBoostPayload.SLIDE, 1f));
         p.playSound(SoundEvents.BREEZE_SLIDE, 0.6f, 0.9f);
+    }
+
+    /** Shift, нажатый сейчас, начнёт подкат (те же условия, что в tickSlide; для подсказки у прицела). */
+    static boolean slideReady(LocalPlayer p) {
+        return slideLeft == 0 && (p.onGround() || water) && !p.isInWater() && !held() && p.isSprinting() && strode >= SLIDE_MIN && !Duel.active() && !ClientEvents.charging()
+                && !AimJump.active() && !TargetDash.active() && !ClientState.faint && !ClientState.horror;
     }
 
     private static void endSlide(LocalPlayer p) {
@@ -2697,9 +2798,10 @@ public final class ClientMovement {
     }
 
     /** Прыжок в воздухе рядом с противником: оттолкнулся от него, как от стены. true — оттолкнулся. */
-    private static boolean spring(LocalPlayer p) {
+    /** От кого оттолкнёт прыжок, нажатый сейчас в воздухе (null — ни от кого). Без побочных действий: им же пользуются подсказки у прицела (MoveCues). */
+    static net.minecraft.world.entity.LivingEntity springTarget(LocalPlayer p) {
         if (p.onGround() || water || held() || p.isInWater() || p.isInLava() || p.isFallFlying() || p.onClimbable() || AimJump.active() || TargetDash.active()
-                || Rhythm.committed() || AirCam.active(p) || ClientState.faint || ClientState.horror || dashLeft > 0) return false;
+                || Rhythm.committed() || AirCam.active(p) || ClientState.faint || ClientState.horror || dashLeft > 0) return null;
         var box = p.getBoundingBox();
         net.minecraft.world.entity.LivingEntity from = null;
         double best = Double.MAX_VALUE;
@@ -2710,6 +2812,11 @@ public final class ClientMovement {
                 from = (net.minecraft.world.entity.LivingEntity) e;
             }
         }
+        return from;
+    }
+
+    private static boolean spring(LocalPlayer p) {
+        net.minecraft.world.entity.LivingEntity from = springTarget(p);
         if (from == null) return false;
         springFrom = from.getId();
         Vec3 away = p.position().subtract(from.position()).multiply(1, 0, 1);
@@ -2829,6 +2936,7 @@ public final class ClientMovement {
         if (slideJumpLeft > 0 || slideLeft > 0) { // прыжок из подката: выше и дальше; прыжки на чакре ниже задают скорость сами
             slideJumpLeft = 0;
             p.setDeltaMovement(net.chakrajutsu.chakra.SlideJump.boost(p.getDeltaMovement(), SLIDE_MOST));
+            MoveAnim.play(MoveAnim.JUMP);
         }
         airDashDelay = AFTER_JUMP;
         grabDelay = GRAB_AFTER_JUMP;
@@ -2852,10 +2960,11 @@ public final class ClientMovement {
             horseJump(p, up, dash);
             return;
         }
-        if (!up && !dash || legs < Limbs.BOOST_MIN || !up && KunaiStance.guards(p)) { // в стойке с кунаем Ctrl+прыжок — обычный прыжок
+        if (!up && !dash || up && legs < Limbs.BOOST_MIN || !up && !dashReady(p)) { // в стойке с кунаем Ctrl+прыжок — обычный прыжок
             Rhythm.stop();
             double k = SoloSkills.takeTigerBoost(); // после рывка Тигра обычный прыжок сильнее
             if (k > 1.0) p.setDeltaMovement(p.getDeltaMovement().scale(k));
+            CloneToss.ground(p); // свой клон на «Подбросе» рядом — подкидывает (0.9.1.8)
             return;
         }
         if (up) {
@@ -2963,7 +3072,7 @@ public final class ClientMovement {
             cruise = takeoff(p);
         } else cruise = !keys || h < 0.05 ? 0 : Math.min(cruiseMax(), Math.max(Math.max(h, strode), ahead ? takeoff(p) : 0));
         double k = cruise > 0 ? cruise / h : 1;
-        return new Leap(new Vec3(v.x * k, Limbs.boostedJumpVelocity(legs, swift()) * pace, v.z * k), cruise, ahead ? Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p) : 0);
+        return new Leap(new Vec3(v.x * k, Limbs.boostedJumpVelocity(legs, nimble()) * pace, v.z * k), cruise, ahead ? Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p) : 0);
     }
 
     private static double takeoff(LocalPlayer p) {
@@ -2972,7 +3081,7 @@ public final class ClientMovement {
 
     /** Как далеко по ровному месту унесёт такой прыжок с бега. */
     private static double leapReach(LocalPlayer p, float legs) {
-        return Limbs.jumpReach(Limbs.boostedJumpVelocity(legs, swift()), takeoff(p), Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p), cruiseMax(), ClientState.speed);
+        return Limbs.jumpReach(Limbs.boostedJumpVelocity(legs, nimble()), takeoff(p), Limbs.JUMP_AIR * net.chakrajutsu.item.LegWeights.pace(p), cruiseMax(), ClientState.speed);
     }
 
     /** Отпустил клавишу чакры движения (R) в воздухе — рывок туда, куда смотришь. */
@@ -3005,6 +3114,12 @@ public final class ClientMovement {
         }
         boolean spare = AirDash.left() > 0; // рывков в воздухе столько, сколько даёт ловкость
         if (!spare && !halt) return;
+        // Подброс клоном (0.9.1.8): вместо первого рывка в воздухе, если свой клон на «Подбросе» может допрыгнуть; рывок и чакра целы.
+        if (spare && !halt && !down && !AirDash.used() && CloneToss.air(p)) {
+            airDashDelay = AFTER_DASH;
+            MoveAnim.instead(MoveAnim.PUSH);
+            return;
+        }
         if (spare) AirDash.spend();
         Vec3 look = p.getLookAngle();
         AirDash.puff(p, look);

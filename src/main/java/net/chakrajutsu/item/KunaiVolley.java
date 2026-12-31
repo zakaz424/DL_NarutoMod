@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
@@ -44,7 +45,9 @@ public final class KunaiVolley {
     private static final float[] CHANCE = {0.1f, 0.9f, 1f};
     /** Как далеко и в каком конусе от взгляда (градусы) берёт цели; за сколько тиков прицел сводится полностью; сколько целей сразу. */
     private static final double RANGE = 32;
-    private static final float CONE = 30f, LOCK_TICKS = 40f, DROP_TICKS = 15f, LOCK_MIN = 0.1f;
+    private static final float CONE = 30f, LOCK_TICKS = 40f, LOCK_MIN = 0.1f;
+    /** Дальше стольких блоков сведённая метка пропадает (0.9.1.7). */
+    static final double LOCK_RANGE = 48;
     /** Сколько целей сразу: без чакры в глазах MOST, и ещё по одной за каждые EYES_EACH чакры в них. Кунаев у игрока может быть сколько угодно. */
     private static final int MOST = 5;
     private static final float EYES_EACH = 5f;
@@ -86,17 +89,23 @@ public final class KunaiVolley {
             if (st.locksSent != 0) send(p, st); // рамки у клиента не должны пережить сам прицел
             return;
         }
-        // Цель ушла в туман, а в глазах чакры нет: рамка пропадает сразу, а не догорает.
-        st.locks.keySet().removeIf(id -> p.level().getEntity(id) instanceof LivingEntity e && net.chakrajutsu.jutsu.WorldEffects.hidden(p, e));
+        // 0.9.1.7 (автор 26.12: «сведение больше не должно пропадать если цель далеко от твоего взгляда»): начатая метка держится, пока зажат Shift,
+        // куда бы ни смотрел. Пропадает: цель умерла или ушла из мира, дальше LOCK_RANGE, в тумане без чакры в глазах, под одиночной Крысой.
+        st.locks.keySet().removeIf(id -> !(p.level().getEntity(id) instanceof LivingEntity e) || !e.isAlive() || e.isRemoved() || e.distanceTo(p) > LOCK_RANGE
+                || net.chakrajutsu.jutsu.WorldEffects.hidden(p, e) || e instanceof ServerPlayer sp && net.chakrajutsu.jutsu.SoloSeals.on(sp, net.chakrajutsu.jutsu.HandSeal.RAT));
         List<LivingEntity> seen = aiming ? inCone(p) : List.of();
         // 0.9.1.6 (автор: «чтоб оно запускалось только после того как ты навел на моба»): новая цель начинает сводиться, только когда прицел
         // прошёл по ней (underAim, луч с запасом AIM_MARGIN); начатая досводится, пока в конусе. Несколько целей — провести прицелом по каждой.
         LivingEntity hover = aiming ? underAim(p) : null;
-        for (LivingEntity e : seen) if (e == hover || st.locks.containsKey(e.getId())) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b));
-        st.locks.replaceAll((id, v) -> seen.stream().anyMatch(e -> e.getId() == id) ? v : v - 1f / DROP_TICKS);
-        st.locks.values().removeIf(v -> v <= 0f);
         int most = most(st.eyes);
-        while (st.locks.size() > most) st.locks.remove(st.locks.entrySet().stream().min(Map.Entry.comparingByValue()).get().getKey());
+        for (LivingEntity e : seen) {
+            if (st.locks.containsKey(e.getId())) st.locks.merge(e.getId(), 1f / LOCK_TICKS, (a, b) -> Math.min(1f, a + b)); // в конусе — растёт
+            else if (e == hover) { // новая: сверх предела вытесняет самую слабую из прежних
+                if (st.locks.size() >= most) st.locks.remove(st.locks.entrySet().stream().min(Map.Entry.comparingByValue()).get().getKey());
+                st.locks.put(e.getId(), 1f / LOCK_TICKS);
+            }
+        }
+        // Вне конуса метка стоит на месте, не гаснет (DROP_TICKS больше не гасит).
         if (p.tickCount % 2 == 0 || st.locks.size() != st.locksSent) send(p, st);
         if (p.tickCount % 6 == 0) for (var e : st.locks.entrySet()) {
             if (p.level().getEntity(e.getKey()) instanceof ServerPlayer target && e.getValue() >= LOCK_MIN && target.distanceTo(p) <= feel(target)) {
@@ -108,6 +117,31 @@ public final class KunaiVolley {
     }
 
 
+    /**
+     * На кого можно сводить прицел (0.9.1.7, автор 26.12: «с чакрой в глазах должно быть можно наводиться таким образом на врагов за стенами»):
+     * на виду — всегда; за стеной — с чакрой в глазах, если видно пятно его чакры (senses), не дальше LOCK_RANGE.
+     */
+    /** На кого вообще можно свести: противник (Targeting.valid) или пятно чакры тренировочной мишени. */
+    static boolean lockCandidate(ServerPlayer p, net.minecraft.world.entity.Entity e) {
+        return Targeting.valid(p, e) || e instanceof net.chakrajutsu.entity.TargetMark;
+    }
+
+    public static boolean lockable(ServerPlayer p, LivingEntity e) {
+        return Targeting.sees(p, e) || senses(p, e) && e.distanceTo(p) <= LOCK_RANGE;
+    }
+
+    /**
+     * Достанет ли бросок эту метку прямо сейчас: с земли за спину (дальше 90°) — только Санин; в прыжке за спину — все, кто сводит.
+     * За стеной — только Санин рикошетом (есть точка отскока); ниже Санина — только если стены в этот миг нет. Недостижимая метка у клиента бледная.
+     */
+    static boolean reachable(ServerPlayer p, LivingEntity t, boolean air) {
+        boolean sannin = KunaiThrow.styleMost(p.getData(ModAttachments.CHAKRA).shuriken()) >= 2;
+        Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
+        if (!air && !sannin && to.normalize().dot(p.getLookAngle()) < 0) return false;
+        if (Targeting.sees(p, t)) return true;
+        return sannin && bounce(p, t) != null;
+    }
+
     /** Насколько близко к прицелу (1 — ровно в нём). */
     private static double facing(ServerPlayer p, LivingEntity t) {
         return t.getBoundingBox().getCenter().subtract(p.getEyePosition()).normalize().dot(p.getLookAngle());
@@ -117,9 +151,12 @@ public final class KunaiVolley {
         int[] ids = new int[st.locks.size()];
         float[] v = new float[ids.length];
         int i = 0;
+        boolean air = !net.chakrajutsu.chakra.WallState.stands(p);
         for (var e : st.locks.entrySet()) {
             ids[i] = e.getKey();
-            v[i++] = e.getValue();
+            // Недостижимая сейчас метка уходит со знаком минус: клиент рисует её бледной (AimMarks).
+            boolean ok = p.level().getEntity(e.getKey()) instanceof LivingEntity t && reachable(p, t, air);
+            v[i++] = ok ? e.getValue() : -e.getValue();
         }
         if (ids.length == 0 && st.locksSent == 0) return;
         st.locksSent = ids.length;
@@ -187,9 +224,9 @@ public final class KunaiVolley {
         Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
         double cos = Math.cos(Math.toRadians(CONE));
         List<LivingEntity> out = new ArrayList<>();
-        for (var e : p.level().getEntities(p, p.getBoundingBox().inflate(aimRange(p)), e -> Targeting.valid(p, e))) {
+        for (var e : p.level().getEntities(p, p.getBoundingBox().inflate(aimRange(p)), e -> lockCandidate(p, e))) {
             Vec3 to = e.getBoundingBox().getCenter().subtract(eye);
-            if (to.length() > aimRange(p) || to.normalize().dot(look) < cos || !Targeting.sees(p, (LivingEntity) e)
+            if (to.length() > aimRange(p) || to.normalize().dot(look) < cos || !lockable(p, (LivingEntity) e)
                     || net.chakrajutsu.jutsu.WorldEffects.hidden(p, e)) continue;
             out.add((LivingEntity) e);
         }
@@ -282,7 +319,13 @@ public final class KunaiVolley {
         List<Map.Entry<Integer, Float>> locks = new ArrayList<>(st.locks.entrySet());
         locks.sort(Map.Entry.<Integer, Float>comparingByValue(Comparator.reverseOrder()));
         for (var e : locks) {
-            if (left < 1 || e.getValue() < LOCK_MIN || !(level.getEntity(e.getKey()) instanceof LivingEntity t) || !t.isAlive()) continue;
+            if (left < 1 || e.getValue() < LOCK_MIN || aimed.contains(e.getKey()) || !(level.getEntity(e.getKey()) instanceof LivingEntity t) || !t.isAlive()) continue;
+            // 0.9.1.7: метка держится и вне взгляда. За спиной (дальше 90°) бьёт только Санин своим броском из-за спины; за стеной без рикошета — никто.
+            // Такой кунай не тратится.
+            Vec3 to = t.getBoundingBox().getCenter().subtract(p.getEyePosition());
+            boolean back = to.normalize().dot(p.getLookAngle()) < 0;
+            if (back && !sannin || !Targeting.sees(p, t)) continue;
+            behind |= back;
             shootAt(p, pool.get(thrown), t, p.getRandom().nextFloat() < chance * e.getValue(), speed);
             order++;
             aimed.add(t.getId());
@@ -415,13 +458,13 @@ public final class KunaiVolley {
         Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
         LivingEntity best = null;
         double bestDist = Double.MAX_VALUE;
-        for (var e : p.level().getEntities(p, p.getBoundingBox().expandTowards(look.scale(RANGE)).inflate(2), e -> Targeting.valid(p, e))) {
+        for (var e : p.level().getEntities(p, p.getBoundingBox().expandTowards(look.scale(RANGE)).inflate(2), e -> lockCandidate(p, e))) {
             if (!(e instanceof LivingEntity l) || !l.isAlive()) continue;
             double dist = l.getBoundingBox().getCenter().distanceTo(eye);
             if (dist > RANGE || dist >= bestDist) continue;
             AABB box = l.getBoundingBox().inflate(Math.tan(Math.toRadians(marginDeg)) * dist);
             if (box.clip(eye, eye.add(look.scale(RANGE))).isEmpty() && !box.contains(eye)) continue;
-            if (!Targeting.sees(p, l) || net.chakrajutsu.jutsu.WorldEffects.hidden(p, e)) continue;
+            if (!lockable(p, l) || net.chakrajutsu.jutsu.WorldEffects.hidden(p, e)) continue;
             best = l;
             bestDist = dist;
         }
@@ -474,6 +517,7 @@ public final class KunaiVolley {
         ThrownKunai k = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
         k.shoot(dir.x, dir.y, dir.z, speed, spread);
         if (straight) k.setNoGravity(true);
+        if (launchShift != Vec3.ZERO) k.setPos(k.position().add(launchShift));
         if (order == 0) p.level().addFreshEntity(k);
         else QUEUE.add(new Queued(k, p, p.getEyePosition(), p.serverLevel().getGameTime() + (long) order * STAGGER, null, Vec3.ZERO, speed));
         return k;
@@ -490,6 +534,7 @@ public final class KunaiVolley {
         }
         ThrownKunai k = new ThrownKunai(p.level(), p, stack.copyWithCount(1));
         k.shoot(dir.x, dir.y, dir.z, speed, 0f);
+        if (launchShift != Vec3.ZERO) k.setPos(k.position().add(launchShift));
         QUEUE.add(new Queued(k, p, p.getEyePosition(), p.serverLevel().getGameTime() + (long) order * STAGGER, t, off, speed));
     }
 
@@ -557,6 +602,332 @@ public final class KunaiVolley {
 
     private static boolean open(ServerPlayer p, Vec3 from, Vec3 to) {
         return p.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p)).getType() == HitResult.Type.MISS;
+    }
+
+    // ------------------------------------------------------------------ бросок Итачи в прыжке (0.9.1.7)
+
+    /*
+     * Автор 26.12: «ты подпрыгиваешь, и бросаешь поочереди, сначала в тех что перед тобой, а потом по сторонам и сзади». Как устроено
+     * (подробно для аниматора — itachi-throw-spec.md):
+     * - Переворот вниз головой начинается сам, как только игрок в воздухе, в стойке с кунаем и с годной сведённой меткой (FLIP).
+     * - ЛКМ в этот миг — план волн: цели делятся по направлению от взгляда — впереди (до 45°), справа, слева (45–135°), сзади. Первая волна
+     *   не раньше FLIP_READY от начала переворота и не раньше 2 тиков после ЛКМ, дальше через kunaiWaveGap. Весь план уходит клиентам сразу (START).
+     * - Направление каждого куная считается в миг вылета; угол волны сдвинулся больше FIX_DEG — поправка (FIX). Кунай вылетает со стороны угла.
+     * - Падение замедлено (клиент) от переворота до последней волны + CROUCH, не дольше SLOW_MOST; волны, что туда не влезли, сжимаются к концу.
+     * - Приземлился — остаток волн сразу. Урон, смерть, обморок — обрыв (END), недоброшенные кунаи остаются у игрока.
+     * - Сзади в прыжке достают все, кто сводит; за стеной — рикошет парой у Санина, у остальных — если стены в этот миг нет.
+     *   Санин вдобавок бьёт по всем вокруг, чью чакру видит (как раньше), — после сведённых.
+     */
+    public static final int FLIP_READY = 10, FIRST_AFTER_CLICK = 2, CROUCH = 9, SLOW_MOST = 36;
+    private static final double FIX_DEG = 20;
+
+    private static final class Waves {
+        final List<List<Integer>> waves = new ArrayList<>();
+        final List<Long> due = new ArrayList<>();
+        final List<Integer> yaw = new ArrayList<>();
+        final ItemStack held;
+        final float speed;
+        int next;
+        boolean landed;
+
+        Waves(ItemStack held, float speed) {
+            this.held = held;
+            this.speed = speed;
+        }
+    }
+
+    private static final Map<java.util.UUID, Waves> WAVES = new java.util.HashMap<>();
+    /** Когда начался переворот (игровой тик), пока он идёт. */
+    private static final Map<java.util.UUID, Long> FLIP = new java.util.HashMap<>();
+
+    public static boolean throwingWaves(ServerPlayer p) {
+        return WAVES.containsKey(p.getUUID());
+    }
+
+    /** Переворот готов начаться: в воздухе, в стойке с кунаем, есть годная сведённая метка. */
+    private static boolean flipReady(ServerPlayer p) {
+        if (net.chakrajutsu.chakra.WallState.stands(p) || p.isInWater() || !p.isUsingItem() || !(p.getUseItem().getItem() instanceof KunaiItem) || p.getUseItem().getItem() instanceof ShurikenItem) return false;
+        for (var e : p.getData(ModAttachments.CAST).locks.entrySet())
+            if (e.getValue() >= LOCK_MIN && p.level().getEntity(e.getKey()) instanceof LivingEntity t && t.isAlive() && reachable(p, t, true)) return true;
+        return false;
+    }
+
+    /** Угол цели относительно тела, градусы −180…180 (плюс — вправо: рысканье в Minecraft растёт по часовой). */
+    private static int bodyYaw(ServerPlayer p, Vec3 at) {
+        Vec3 to = at.subtract(p.getEyePosition());
+        return (int) Math.round(Mth.wrapDegrees(Math.toDegrees(Math.atan2(-to.x, to.z)) - p.yBodyRot));
+    }
+
+    private static int waveYaw(ServerPlayer p, List<Integer> ids) {
+        double sx = 0, sz = 0;
+        for (int id : ids) if (p.level().getEntity(id) instanceof LivingEntity t) {
+            double a = Math.toRadians(bodyYaw(p, t.getBoundingBox().getCenter()));
+            sx += Math.cos(a);
+            sz += Math.sin(a);
+        }
+        return (int) Math.round(Math.toDegrees(Math.atan2(sz, sx)));
+    }
+
+    /** ЛКМ в воздухе со сведёнными целями: составить план волн. true — бросок взяли волны. */
+    public static boolean startWaves(ServerPlayer p, ItemStack held, float speed) {
+        CastState st = p.getData(ModAttachments.CAST);
+        float shuriken = p.getData(ModAttachments.CHAKRA).shuriken();
+        if (chance(shuriken) <= 0f || held.getItem() instanceof ShurikenItem || WAVES.containsKey(p.getUUID())) return false;
+        List<LivingEntity> targets = new ArrayList<>();
+        List<Map.Entry<Integer, Float>> locks = new ArrayList<>(st.locks.entrySet());
+        locks.sort(Map.Entry.<Integer, Float>comparingByValue(Comparator.reverseOrder()));
+        for (var e : locks) if (e.getValue() >= LOCK_MIN && p.level().getEntity(e.getKey()) instanceof LivingEntity t && t.isAlive() && reachable(p, t, true)) targets.add(t);
+        if (targets.isEmpty()) return false;
+        boolean sannin = KunaiThrow.styleMost(shuriken) >= 2;
+        if (sannin) for (Player t : p.serverLevel().players()) { // как раньше: Санин в прыжке — и по всем вокруг, чью чакру видит
+            if (t == p || targets.contains(t) || !t.isAlive() || t.isSpectator() || !Targeting.valid(p, t) || !Targeting.sees(p, t) || !senses(p, t)) continue;
+            if (t.distanceTo(p) <= RANGE) targets.add(t);
+        }
+        List<List<LivingEntity>> sides = new ArrayList<>(List.of(new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), new ArrayList<>()));
+        for (LivingEntity t : targets) {
+            int ang = bodyYaw(p, t.getBoundingBox().getCenter()) + (int) Mth.wrapDegrees(p.yBodyRot - p.getYHeadRot()); // от взгляда, а не от тела
+            ang = (int) Mth.wrapDegrees(ang);
+            sides.get(Math.abs(ang) <= 45 ? 0 : Math.abs(ang) >= 135 ? 3 : ang > 0 ? 1 : 2).add(t); // 1 — справа, 2 — слева
+        }
+        List<List<LivingEntity>> order = new ArrayList<>();
+        for (var s : sides) if (!s.isEmpty()) order.add(s);
+        if (net.chakrajutsu.chakra.ServerConfig.kunaiWaveRandom()) java.util.Collections.shuffle(order, new java.util.Random(p.getRandom().nextLong()));
+        if (order.size() == 1 && order.get(0).size() > 3) { // все в одной стороне — две волны
+            var all = order.remove(0);
+            order.add(new ArrayList<>(all.subList(0, all.size() / 2)));
+            order.add(new ArrayList<>(all.subList(all.size() / 2, all.size())));
+        }
+        long now = p.serverLevel().getGameTime();
+        long flip = FLIP.computeIfAbsent(p.getUUID(), u -> now);
+        long first = Math.max(flip + FLIP_READY, now + FIRST_AFTER_CLICK), last = flip + SLOW_MOST - CROUCH;
+        int gap = net.chakrajutsu.chakra.ServerConfig.kunaiWaveGap();
+        Waves w = new Waves(held, speed);
+        it.unimi.dsi.fastutil.ints.IntArrayList data = new it.unimi.dsi.fastutil.ints.IntArrayList();
+        data.add(gap);
+        data.add(order.size());
+        for (int i = 0; i < order.size(); i++) {
+            List<Integer> ids = order.get(i).stream().map(LivingEntity::getId).toList();
+            long due = Math.min(first + (long) i * gap, Math.max(first, last)); // не влезли в замедление — сжимаются к концу
+            w.waves.add(ids);
+            w.due.add(due);
+            w.yaw.add(waveYaw(p, ids));
+            data.add(i);
+            data.add(w.yaw.get(i));
+            data.add(ids.size());
+            data.add((int) (due - now)); // через сколько тиков от этого сообщения
+        }
+        WAVES.put(p.getUUID(), w);
+        st.locks.clear();
+        send(p, st);
+        anim(p, net.chakrajutsu.network.KunaiWavePayload.START, data);
+        return true;
+    }
+
+    private static void anim(ServerPlayer p, int kind, it.unimi.dsi.fastutil.ints.IntArrayList data) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, new net.chakrajutsu.network.KunaiWavePayload(p.getId(), kind, data));
+    }
+
+    private static void anim(ServerPlayer p, int kind, int... data) {
+        anim(p, kind, new it.unimi.dsi.fastutil.ints.IntArrayList(data));
+    }
+
+    /** Откуда вылетает кунай этой волны: со стороны её угла (shoot добавляет к точке у глаз). */
+    private static Vec3 launchShift = Vec3.ZERO;
+
+    /** Одна волна: по кунаю в каждую цель (за стеной у Санина — парой рикошетом), направление — в миг вылета. */
+    private static void wave(ServerPlayer p, Waves w, int index) {
+        List<ItemStack> pool = pool(p, w.held);
+        float chance = chance(p.getData(ModAttachments.CHAKRA).shuriken());
+        boolean sannin = KunaiThrow.styleMost(p.getData(ModAttachments.CHAKRA).shuriken()) >= 2;
+        int yaw = waveYaw(p, w.waves.get(index));
+        double side = Math.toRadians(p.yBodyRot + 90 * Math.signum(yaw)); // рука той стороны, куда волна
+        launchShift = yaw == 0 ? Vec3.ZERO : new Vec3(-Math.sin(side), 0, Math.cos(side)).scale(0.3);
+        int thrown = 0, k = 0;
+        for (int id : w.waves.get(index)) {
+            if (!(p.level().getEntity(id) instanceof LivingEntity t) || !t.isAlive()) continue;
+            order = k++ % 2; // внутри взмаха — через 0–1 шаг
+            if (Targeting.sees(p, t)) {
+                if (thrown >= pool.size()) break;
+                shootAt(p, pool.get(thrown++), t, p.getRandom().nextFloat() < chance, w.speed);
+            } else if (sannin && thrown + 2 <= pool.size()) {
+                Vec3 at = bounce(p, t);
+                if (at == null) continue;
+                ThrownKunai_bounce(p, pool.get(thrown), pool.get(thrown + 1), at, t, w.speed);
+                thrown += 2;
+            } // ниже Санина за стеной — не бросает и не тратит
+        }
+        order = 0;
+        launchShift = Vec3.ZERO;
+        if (thrown > 0) {
+            take(p, w.held, thrown);
+            p.level().playSound(null, p, net.minecraft.sounds.SoundEvents.TRIDENT_THROW.value(), net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.5f);
+        }
+        anim(p, net.chakrajutsu.network.KunaiWavePayload.WAVE, index, yaw, thrown);
+    }
+
+    @SubscribeEvent
+    public static void onWaveTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        long now = p.serverLevel().getGameTime();
+        Waves w = WAVES.get(p.getUUID());
+        if (w == null) { // переворот: сам, пока в воздухе, в стойке и со сведённой меткой
+            boolean ready = flipReady(p);
+            if (ready && !FLIP.containsKey(p.getUUID())) {
+                FLIP.put(p.getUUID(), now);
+                anim(p, net.chakrajutsu.network.KunaiWavePayload.FLIP);
+            } else if (!ready && FLIP.remove(p.getUUID()) != null) anim(p, net.chakrajutsu.network.KunaiWavePayload.END, 0);
+            return;
+        }
+        CastState st = p.getData(ModAttachments.CAST);
+        if (!p.isAlive() || st.faint || inHotbar(p) == 0) {
+            stopWaves(p, true);
+            return;
+        }
+        boolean landed = net.chakrajutsu.chakra.WallState.stands(p) || p.isInWater();
+        if (landed && !w.landed) { w.landed = true; anim(p, net.chakrajutsu.network.KunaiWavePayload.LAND); }
+        while (w.next < w.waves.size() && (w.landed || now >= w.due.get(w.next))) {
+            int i = w.next;
+            if (!w.landed && i + 1 < w.waves.size()) { // угол следующей волны уехал — поправка
+                int yaw = waveYaw(p, w.waves.get(i + 1));
+                if (Math.abs(Mth.wrapDegrees(yaw - w.yaw.get(i + 1))) > FIX_DEG) {
+                    w.yaw.set(i + 1, yaw);
+                    anim(p, net.chakrajutsu.network.KunaiWavePayload.FIX, i + 1, yaw);
+                }
+            }
+            wave(p, w, w.next++);
+        }
+        if (w.next >= w.waves.size()) stopWaves(p, false);
+    }
+
+    /** Волны кончились или оборвались (broken): клиенту — конец, замедление падения снимается после приседа. */
+    public static void stopWaves(ServerPlayer p, boolean broken) {
+        FLIP.remove(p.getUUID());
+        if (WAVES.remove(p.getUUID()) == null) return;
+        anim(p, net.chakrajutsu.network.KunaiWavePayload.END, broken ? 1 : 0);
+    }
+
+    @SubscribeEvent
+    public static void onWaveHurt(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post event) {
+        if (event.getEntity() instanceof ServerPlayer p && event.getNewDamage() > 0) stopWaves(p, true);
+    }
+
+    @SubscribeEvent
+    public static void onWaveLogout(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        WAVES.remove(event.getEntity().getUUID());
+        FLIP.remove(event.getEntity().getUUID());
+    }
+    // ------------------------------------------------------------------ пачка на зажатую ЛКМ (0.9.1.7)
+
+    /**
+     * Пачка (автор 26.12: «зажал ЛКМ — набираешь пачку», «в этом окне… показывало точно куда полетят твои кунаи»). Пока ЛКМ зажата в стойке,
+     * клиент говорит, сколько кунаев между пальцами; сервер на каждый новый сразу выбирает его смещение от взгляда и скорость и шлёт хозяину.
+     * Бросок берёт ровно эти числа, без новой случайности: точки у клиента — туда, куда кунаи правда прилетят, если цель стоит.
+     */
+    private static final class Pack {
+        final List<float[]> offs = new ArrayList<>();
+        float speed;
+    }
+
+    private static final Map<java.util.UUID, Pack> PACKS = new java.util.HashMap<>();
+
+    /** Сколько кунаев можно держать пачкой: по рангу (ShurikenItem.fan), не больше FAN_MOST и не больше, чем под рукой. */
+    public static int packMost(Player p, float shuriken) {
+        return Math.min(ShurikenItem.fan(shuriken), inHotbar(p));
+    }
+
+    /** Клиент: между пальцами want кунаев (0 — отмена). */
+    public static void gather(ServerPlayer p, int want) {
+        ItemStack held = p.getOffhandItem().getItem() instanceof KunaiItem ? p.getOffhandItem() : p.getMainHandItem();
+        if (want < 2 || !(held.getItem() instanceof KunaiItem) || held.getItem() instanceof ShurikenItem || !Mobility.kunaiStance(p)) {
+            if (PACKS.remove(p.getUUID()) != null) PacketDistributor.sendToPlayer(p, new net.chakrajutsu.network.KunaiPackPayload(0, 0f, new float[0]));
+            return;
+        }
+        var chakra = p.getData(ModAttachments.CHAKRA);
+        int most = packMost(p, chakra.shuriken());
+        Pack pack = PACKS.computeIfAbsent(p.getUUID(), u -> new Pack());
+        pack.speed = ((KunaiItem) held.getItem()).throwSpeed() * net.chakrajutsu.chakra.Access.throwSpeed(chakra.shuriken())
+                * net.chakrajutsu.jutsu.StanceEffects.throwBoost(p, true);
+        float spreadDeg = KunaiItem.THROW_SPREAD * net.chakrajutsu.chakra.Access.throwSpread(chakra.shuriken()) * VANILLA_DEG;
+        var r = p.getRandom();
+        while (pack.offs.size() < Math.min(want, most)) {
+            if (pack.offs.isEmpty()) { pack.offs.add(new float[]{0f, 0f, 1f}); continue; } // первый — точно в прицел
+            double a = r.nextDouble() * Math.PI * 2, d = Math.sqrt(r.nextDouble());
+            pack.offs.add(new float[]{(float) (Math.cos(a) * d * SCATTER_YAW + r.nextGaussian() * spreadDeg),
+                    (float) (Math.sin(a) * d * SCATTER_PITCH + r.nextGaussian() * spreadDeg), 1f + SCATTER_SPEED * (r.nextFloat() * 2f - 1f)});
+        }
+        while (pack.offs.size() > Math.max(2, Math.min(want, most))) pack.offs.remove(pack.offs.size() - 1);
+        float[] flat = new float[pack.offs.size() * 3];
+        for (int i = 0; i < pack.offs.size(); i++) System.arraycopy(pack.offs.get(i), 0, flat, i * 3, 3);
+        PacketDistributor.sendToPlayer(p, new net.chakrajutsu.network.KunaiPackPayload(pack.offs.size(), pack.speed, flat));
+    }
+
+    /** Ванильная неточность (Projectile.shoot): гауссово отклонение 0,0172275·inaccuracy по каждой оси, в градусах — примерно столько на единицу. */
+    static final float VANILLA_DEG = (float) Math.toDegrees(0.0172275);
+
+    /** Набранная пачка этого игрока (сколько кунаев); 0 — нет. */
+    public static int packed(ServerPlayer p) {
+        Pack pack = PACKS.get(p.getUUID());
+        return pack == null ? 0 : pack.offs.size();
+    }
+
+    public static void dropPack(ServerPlayer p) {
+        PACKS.remove(p.getUUID());
+    }
+
+    /** Смещение i-го куная набранной пачки (для автотестов): рысканье, тангаж, множитель скорости; и скорость. */
+    public static float[] packOffset(ServerPlayer p, int i) {
+        Pack pack = PACKS.get(p.getUUID());
+        return pack == null || i >= pack.offs.size() ? null : new float[]{pack.offs.get(i)[0], pack.offs.get(i)[1], pack.offs.get(i)[2], pack.speed};
+    }
+
+    /** Бросок набранной пачки: все кунаи разом, каждый по своему смещению от взгляда в этот миг. Сколько ушло; меньше двух — ничего. */
+    static int throwPack(ServerPlayer p, ItemStack held) {
+        Pack pack = PACKS.remove(p.getUUID());
+        if (pack == null) return 0;
+        List<ItemStack> pool = pool(p, held);
+        int n = Math.min(pack.offs.size(), pool.size());
+        if (n < 2) return 0;
+        Vec3 run = p.getKnownMovement();
+        for (int i = 0; i < n; i++) {
+            float[] o = pack.offs.get(i);
+            Vec3 dir = Vec3.directionFromRotation(p.getXRot() - o[1], p.getYRot() + o[0]);
+            ThrownKunai k = new ThrownKunai(p.level(), p, pool.get(i).copyWithCount(1));
+            k.shoot(dir.x, dir.y, dir.z, pack.speed * o[2], 0f);
+            k.setDeltaMovement(k.getDeltaMovement().add(run.x, 0, run.z));
+            k.syncLaunch();
+            p.level().addFreshEntity(k);
+        }
+        take(p, held, n);
+        return n;
+    }
+
+    /**
+     * Куда прилетит кунай (тот же полёт, что у AbstractArrow: шаг, сопротивление 0,99, падение): из глаза (вылет на 0,1 ниже), направление dir,
+     * скорость speed, ход бросающего run (по горизонтали). До первого блока или существа (кроме self), не дольше 120 тиков. Клиент и сервер считают одинаково.
+     */
+    public static Vec3 predict(net.minecraft.world.level.Level level, net.minecraft.world.entity.Entity self, Vec3 eye, Vec3 dir, double speed, Vec3 run, double gravity) {
+        Vec3 pos = eye.subtract(0, 0.1, 0), v = dir.normalize().scale(speed).add(run.x, 0, run.z);
+        for (int t = 0; t < 120; t++) {
+            Vec3 next = pos.add(v);
+            var hit = level.clip(new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, self));
+            Vec3 end = hit.getType() == HitResult.Type.MISS ? next : hit.getLocation();
+            Vec3 best = null;
+            double bestD = Double.MAX_VALUE;
+            for (var e : level.getEntities(self, new AABB(pos, end).inflate(1), e -> e instanceof LivingEntity && e.isAlive() && !e.isSpectator() && e.isPickable())) {
+                var c = e.getBoundingBox().inflate(0.3).clip(pos, end);
+                if (c.isPresent() && c.get().distanceToSqr(pos) < bestD) { bestD = c.get().distanceToSqr(pos); best = c.get(); }
+            }
+            if (best != null) return best;
+            if (hit.getType() != HitResult.Type.MISS) return end;
+            pos = next;
+            v = v.scale(0.99).subtract(0, gravity, 0);
+        }
+        return pos;
+    }
+
+    @SubscribeEvent
+    public static void onLogoutPack(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        PACKS.remove(event.getEntity().getUUID());
     }
 
     private KunaiVolley() {}

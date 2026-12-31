@@ -1,0 +1,11 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": { "layer0": "chakrajutsu:item/chakra_paper" },
+  "overrides": [
+    { "predicate": { "chakrajutsu:nature": 1 }, "model": "chakrajutsu:item/chakra_paper_fire" },
+    { "predicate": { "chakrajutsu:nature": 2 }, "model": "chakrajutsu:item/chakra_paper_wind" },
+    { "predicate": { "chakrajutsu:nature": 3 }, "model": "chakrajutsu:item/chakra_paper_lightning" },
+    { "predicate": { "chakrajutsu:nature": 4 }, "model": "chakrajutsu:item/chakra_paper_earth" },
+    { "predicate": { "chakrajutsu:nature": 5 }, "model": "chakrajutsu:item/chakra_paper_water" }
+  ]
+}

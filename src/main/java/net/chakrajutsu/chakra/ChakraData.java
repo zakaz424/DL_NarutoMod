@@ -29,8 +29,50 @@ public class ChakraData {
             Codec.FLOAT.optionalFieldOf("strength", 0f).forGetter(d -> d.strength),
             Codec.FLOAT.optionalFieldOf("shuriken", 0f).forGetter(d -> d.shuriken),
             Codec.unboundedMap(Codec.STRING, Codec.FLOAT).optionalFieldOf("arts", java.util.Map.of()).forGetter(ChakraData::artMap),
-            Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("scared", java.util.Map.of()).forGetter(d -> d.scared)
+            Codec.unboundedMap(Codec.STRING, Codec.LONG).optionalFieldOf("scared", java.util.Map.of()).forGetter(d -> d.scared),
+            Codec.INT.optionalFieldOf("flags", 0).forGetter(d -> d.flags)
     ).apply(i, ChakraData::new));
+
+    /** Биты flags: телесная сила и ян слиты в один показатель (0.9.1.8) — старые данные пересчитываются один раз. */
+    public static final int MERGED_YANG = 1;
+    /** Истощение пришло от ян: чакру больше не собрать, потому что ян дошёл до резерва (0.9.1.8). Тогда для цикла восстановиться должны обе половины. */
+    public static final int EXHAUST_YANG = 2;
+    /**
+     * Навыки уже пересчитаны по новой скорости прокачки (0.9.1.8, хозяин 27.12: «срежь… соответствие сделать»): ловкость и сила — как если бы
+     * всё набранное шло вчетверо медленнее; контроль — при загрузке игрока (нужны счётчики техник), см. recountControl.
+     */
+    public static final int RECOUNTED = 4;
+    private int flags = MERGED_YANG | RECOUNTED;
+    /** Старые числа до пересчёта (ловкость, контроль, сила, ян) — для строки в логе и среза контроля при входе; null — пересчёта не было. */
+    private transient float[] recountFrom;
+
+    /** Рост x += a·(1 − x/2) копит A = −2·ln(1 − x/2); то же x при k·A. Значения от 0,999 (выставлены командой) не трогает. */
+    public static float recut(float x, double k) {
+        if (x <= 0f || x >= 0.999f) return x;
+        double a = -2.0 * Math.log(1.0 - x / 2.0);
+        return (float) Math.min(x, 2.0 * (1.0 - Math.exp(-k * a / 2.0)));
+    }
+
+    /** Сколько «шагов» роста (A) лежит в значении x. */
+    public static double grown(float x) {
+        return -2.0 * Math.log(1.0 - Math.min(0.9999f, Math.max(0f, x)) / 2.0);
+    }
+
+    public float[] recountFrom() { return recountFrom; }
+
+    /**
+     * Срез контроля при входе: часть от техник (fromJutsu, уже × геном) делится на 2, остальное (вода и стены) — на 10. Возвращает, что было.
+     * Вызывается один раз, только если при загрузке был пересчёт (recountFrom не null).
+     */
+    public float recountControl(double fromJutsu) {
+        float was = control;
+        if (recountFrom == null || control <= 0f || control >= 0.999f) { recountFrom = null; return was; }
+        double a = grown(control), t = Math.min(a, Math.max(0, fromJutsu));
+        double next = t / 2.0 + (a - t) / 10.0;
+        control = (float) Math.min(control, 2.0 * (1.0 - Math.exp(-next / 2.0)));
+        recountFrom = null;
+        return was;
+    }
 
     /** Кто и когда (время мира в тиках) пугал этого игрока своей чакрой: один и тот же — не чаще раза в SCARE_COOLDOWN. */
     private final java.util.Map<String, Long> scared = new java.util.HashMap<>();
@@ -80,8 +122,9 @@ public class ChakraData {
 
     public ChakraData(float spirit, float spiritMax, float body, float bodyMax, float control, boolean exhausted, long lastGrowth,
                       float meditation, float agility, float handFocus, float speed, float strength, float shuriken,
-                      java.util.Map<String, Float> arts, java.util.Map<String, Long> scared) {
+                      java.util.Map<String, Float> arts, java.util.Map<String, Long> scared, int flags) {
         this(spirit, spiritMax, body, bodyMax, control);
+        this.flags = flags;
         this.scared.putAll(scared);
         this.exhausted = exhausted;
         this.lastGrowth = lastGrowth;
@@ -91,6 +134,21 @@ public class ChakraData {
         // Миры до 0.7.3 скорости не знали: она начинается с нынешней ловкости, чтобы опытный не стал новичком.
         this.speed = speed < 0f ? this.agility : Math.min(1f, speed);
         this.strength = Math.max(0f, Math.min(1f, strength));
+        // 0.9.1.8: один раз срезать набранное по новой (вчетверо медленнее) скорости — сперва силу, потом слияние с ян.
+        if ((flags & RECOUNTED) == 0) {
+            if (ServerConfig.recountSkills()) {
+                recountFrom = new float[] {this.agility, this.control, this.strength, bodyMax};
+                this.agility = recut(this.agility, 0.25);
+                this.strength = recut(this.strength, 0.25);
+            }
+            this.flags |= RECOUNTED;
+        }
+        // 0.9.1.8 (хозяин 27.12: «соедини телесную силу и ян, это одно и то же»): один раз — сила не ниже той, что даёт прежний ян.
+        if ((flags & MERGED_YANG) == 0) this.strength = Math.max(this.strength, strengthFor(bodyMax));
+        this.flags |= MERGED_YANG;
+        float share = bodyMax > 0f ? body / bodyMax : 1f;
+        this.bodyMax = yangFor(this.strength);
+        this.body = clamp(share * this.bodyMax, this.bodyMax);
         this.shuriken = Math.max(0f, Math.min(1f, shuriken));
         for (Art a : Art.values()) {
             Float v = arts.get(a.key);
@@ -140,13 +198,29 @@ public class ChakraData {
 
     public float strength() { return strength; }
 
-    /** Прирост телесной силы замедляется к пределу (как у ловкости). */
+    /** Прирост телесной силы замедляется к пределу (как у ловкости). С ней растёт и ян (bodyMax) — это один показатель (0.9.1.8). */
     public void trainStrength(float amount) {
         amount *= genome.rate(Genome.STRENGTH_CH);
-        strength = Math.min(1f, strength + amount * (1f - strength * 0.5f));
+        setStrength(strength + amount * (1f - strength * 0.5f));
     }
 
-    public void setStrength(float v) { strength = Math.max(0f, Math.min(1f, v)); }
+    public void setStrength(float v) {
+        strength = Math.max(0f, Math.min(1f, v));
+        float before = bodyMax;
+        bodyMax = yangFor(strength);
+        // Доля запаса не прыгает: вырос максимум — запас растёт той же долей.
+        if (before > 0f && bodyMax != before) body = clamp(body * bodyMax / before, bodyCap());
+    }
+
+    /** Объём ян по телесной силе: место силы на шкале контроля → то же место на шкале объёма (ранг силы = ранг ян). */
+    public static float yangFor(float strength) {
+        return (float) Math.min(yangCap(), Rank.atPlace(Rank.controlPlace(strength), DEFAULT_MAX, Rank.volumeMarks()));
+    }
+
+    /** Обратное: какая сила даёт такой объём ян. */
+    public static float strengthFor(float bodyMax) {
+        return (float) Math.min(1.0, Rank.controlAtPlace(Rank.placeOf(bodyMax, DEFAULT_MAX, Rank.volumeMarks())));
+    }
 
     public float shuriken() { return shuriken; }
 
@@ -162,7 +236,7 @@ public class ChakraData {
 
     /** Прирост скорости замедляется к пределу (как у контроля и ловкости). */
     public void trainSpeed(float amount) {
-        amount *= genome.rate(Genome.SPEED_CH);
+        amount *= genome.rate(Genome.SPEED_CH) * ServerConfig.speedGrowth();
         speed = Math.min(1f, speed + amount * gain(speed) * (1f - speed * 0.5f));
     }
 
@@ -172,7 +246,7 @@ public class ChakraData {
 
     /** Прирост ловкости замедляется к пределу (как у контроля). */
     public void trainAgility(float amount) {
-        amount *= genome.rate(Genome.AGILITY_CH);
+        amount *= genome.rate(Genome.AGILITY_CH) * ServerConfig.agilityGrowth();
         agility = Math.min(1f, agility + amount * gain(agility) * (1f - agility * 0.5f));
     }
 
@@ -237,7 +311,7 @@ public class ChakraData {
     }
 
     public void trainControl(float amount) {
-        amount *= genome.rate(Genome.CONTROL_CH);
+        amount *= genome.rate(Genome.CONTROL_CH) * ServerConfig.controlGrowth();
         control = Math.min(1f, control + amount * (1f - control * 0.5f));
     }
 
@@ -245,6 +319,7 @@ public class ChakraData {
 
     /** Новый максимальный объём синей чакры (запас обрезается по нему). */
     public void setSpiritMax(float v) {
+        volumeCarry = 0.0;
         spiritMax = Math.max(1f, v);
         spirit = clamp(spirit, spiritMax);
     }
@@ -261,17 +336,12 @@ public class ChakraData {
         return spiritCap();
     }
 
-    /** Ян качается отдельно от инь (хозяин 23.12): бег, удары, полученный урон (ServerConfig). Шаг растёт с самим объёмом. */
-    public void growBodyMax(float amount) {
-        if (amount <= 0f) return;
-        bodyMax = Math.min(yangCap(), bodyMax + amount * Rank.volumeBoost(bodyMax)); // шаг растёт, как у инь
-    }
-
     /** Во сколько раз ян больше начальной. */
     public float yangBoost() { return Rank.volumeBoost(bodyMax); } // восстановление ян растёт, как у инь
 
+    /** Объём ян задаётся через телесную силу (0.9.1.8: один показатель). */
     public void setBodyMax(float v) {
-        bodyMax = Math.max(1f, v);
+        setStrength(strengthFor(Math.max(1f, v)));
         body = clamp(body, bodyCap());
     }
 
@@ -307,6 +377,31 @@ public class ChakraData {
     public void addMeditation(float amount) { meditation += Math.max(0f, amount); }
     public void regenBody(float amount) { setBody(body + amount); }
 
+    /**
+     * Объём инь растёт тем же шагом, что контроль (0.9.1.8, хозяин 27.12: «объём качается намного медленнее, чем контроль»):
+     * место на шкале объёма переводится в такой же контроль, к нему прибавляется amount так же, как в trainControl, и обратно.
+     * 0.9.1.9: шаг приходит от потраченной чакры (spend, tickSpend), замедления у Бога больше нет. Не уменьшается никогда.
+     */
+    public void practiceVolume(float amount) {
+        double a = amount * genome.rate(Genome.VOLUME_CH) * ServerConfig.volumeGrowth();
+        double v = practice(spiritMax + volumeCarry, a, spiritCap());
+        float f = (float) v;
+        volumeCarry = v - f; // мелкие шаги за тик у 8000 не теряются во float
+        spiritMax = Math.max(spiritMax, f);
+    }
+
+    private transient double volumeCarry, yangCarry;
+
+    /** Один шаг роста по шкале объёма (метки volumeMarks от DEFAULT_MAX; ян — те же метки в масштабе 100 к 800). */
+    static double practice(double v, double a, double cap) {
+        if (!(a > 0.0) || v >= cap) return v;
+        float[] marks = Rank.volumeMarks();
+        double s = Rank.placeOf(v, DEFAULT_MAX, marks);
+        double c = Rank.controlAtPlace(s);
+        c = Math.min(1.0, c + a * (1.0 - c * 0.5));
+        return Math.min(cap, Math.max(v, Rank.atPlace(Rank.controlPlace(c), DEFAULT_MAX, marks)));
+    }
+
     /** Рост духовного объёма (тренировка техник). */
     public void growSpiritMax(float amount) {
         amount *= genome.rate(Genome.VOLUME_CH);
@@ -327,22 +422,35 @@ public class ChakraData {
         return most;
     }
 
+    /** Хватит ли сейчас собрать amount чакры (инь и ян в доле yin; ян — сверх резерва усталости), ничего не списывая. */
+    public boolean canGather(float amount, float yin) {
+        float yang = 1f - yin, yangFree = Math.max(0f, body - bodyCap() * YinYang.YANG_RESERVE);
+        return (yin <= 0f || spirit >= amount * yin) && (yang <= 0f || yangFree >= amount * yang);
+    }
+
     public float drainChakra(float amount, float yin) {
         if (amount <= 0f) return 0f;
         float yang = 1f - yin, k = 1f;
         if (yin > 0f) k = Math.min(k, spirit / (amount * yin));
         // Ян (телесная) не уходит в чакру ниже усталости: иначе вливание доводило бы до обморока. Ниже — чакру не собрать.
         float yangFree = Math.max(0f, body - bodyCap() * YinYang.YANG_RESERVE);
+        float byYin = yin > 0f ? spirit / (amount * yin) : Float.MAX_VALUE;
         if (yang > 0f) k = Math.min(k, yangFree / (amount * yang));
         float got = amount * Math.max(0f, k);
         drainSpirit(got * yin);
-        drainBody(got * yang);
+        pendingSpent += drainBody(got * yang);
+        // Трату остановил ян (инь ещё есть): это тоже истощение — чакру больше не собрать (0.9.1.8, иначе при равных инь и ян цикл не срабатывал).
+        if (got < amount * 0.999f && byYin > k + 1e-6f && yang > 0f) {
+            exhausted = true;
+            flags |= EXHAUST_YANG;
+        }
         return got;
     }
 
     public float drainSpirit(float amount) {
         float taken = Math.max(0f, Math.min(amount, spirit));
         spirit -= taken;
+        pendingSpent += taken;
         if (taken > 0 && spirit < spiritMax * EXHAUST_BELOW) exhausted = true;
         return taken;
     }
@@ -358,17 +466,60 @@ public class ChakraData {
      */
     public boolean tryCycleGrowth(long now) {
         if (!exhausted || spirit < spiritMax * RECOVERED_AT) return false;
+        if ((flags & EXHAUST_YANG) != 0 && body < bodyCap() * RECOVERED_AT) return false; // истощился ян — ждём и его
+        // 0.9.1.8: цикл раньше перерыва не сгорает — флаг держится, рост засчитается, когда перерыв пройдёт и запас всё ещё полон.
+        if (now - lastGrowth < CYCLE_COOLDOWN && now >= lastGrowth) return false;
         exhausted = false;
-        if (now - lastGrowth < CYCLE_COOLDOWN) return false;
+        flags &= ~EXHAUST_YANG;
         lastGrowth = now;
         growSpiritMax(spiritMax * CYCLE_GROWTH * growthFactor());
         return true;
     }
 
+    // ---- 0.9.1.9: объём растёт от всей потраченной чакры (инь + ян), автор и балансер 27.12.
+    /** Потрачено с прошлого шага (минус возвраты), сколько уже засчитано в этом окне и когда окно началось. */
+    private transient float pendingSpent, windowCounted;
+    private transient long windowStart = Long.MIN_VALUE;
+
+    /** Ян потрачен на технику (не урон и не усталость): тоже растит объём. */
+    public float spendBody(float amount) {
+        float taken = drainBody(amount);
+        pendingSpent += taken;
+        return taken;
+    }
+
+    /** Возврат чакры (осечка, не та стихия): вычитается из потраченного. */
+    public float refund(float amount) {
+        float got = regenSpirit(amount);
+        pendingSpent -= got;
+        return got;
+    }
+
+    /** Раз в секунду: потраченное за неё переводится в рост объёма (volumePerSpent × потрачено / spiritMax), не больше одного spiritMax за окно. */
+    public void tickSpend(long now) {
+        long window = Math.max(20L, Math.round(ServerConfig.spendWindowSeconds() * 20.0));
+        if (windowStart == Long.MIN_VALUE || now - windowStart >= window || now < windowStart) {
+            windowStart = now;
+            windowCounted = 0f;
+        }
+        if (pendingSpent <= 0f) return; // возврат больше траты — не в долг, просто ничего
+        float counted = Math.min(pendingSpent, Math.max(0f, spiritMax - windowCounted));
+        pendingSpent = 0f;
+        if (counted <= 0f) return;
+        windowCounted += counted;
+        practiceVolume(ServerConfig.volumePerSpent() * counted / Math.max(1f, spiritMax));
+    }
+
+    /** Для проверок: сколько потрачено и ещё не переведено в объём. */
+    public float pendingSpent() { return pendingSpent; }
+
     /** Команды не должны засчитывать истощение. */
     public void clearExhausted() {
         exhausted = false;
+        flags &= ~EXHAUST_YANG;
     }
+
+    public boolean exhaustedByYang() { return (flags & EXHAUST_YANG) != 0; }
 
     public boolean exhausted() {
         return exhausted;

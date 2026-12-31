@@ -31,7 +31,7 @@ public class ChakraJutsuMod {
         net.chakrajutsu.item.KunaiLook.COMPONENTS.register(modBus);
         ModItems.ITEMS.register(modBus);
         ModItems.TABS.register(modBus);
-        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(ModGameRules::register));
+        modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent e) -> e.enqueueWork(() -> { ModGameRules.register(); net.chakrajutsu.item.KunaiItem.registerDispenser(); }));
     }
 
     /** Старые имена narutomod:… ведут на нынешние: прогресс игрока, предметы и существа из старых миров. */

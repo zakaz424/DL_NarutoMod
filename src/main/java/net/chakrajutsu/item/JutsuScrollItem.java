@@ -38,7 +38,13 @@ public class JutsuScrollItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.seals", jutsu.sealsText()).withStyle(ChatFormatting.GRAY));
+        // 0.9.1.9: ранг техники; если контроля мало — какой нужен, словами.
+        tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.rank", jutsu.rankLetter()).withStyle(ChatFormatting.GOLD));
+        if (ClientState.control + 1e-6f < jutsu.controlNeed())
+            tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.need", Jutsu.rankFor(jutsu.controlNeed()).text()).withStyle(ChatFormatting.RED));
+        List<Component> seals = jutsu.sealsLines(6); // 0.9.1.9: у Чидори 11 печатей — двумя строками
+        tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.seals", seals.get(0)).withStyle(ChatFormatting.GRAY));
+        for (int i = 1; i < seals.size(); i++) tooltip.add(seals.get(i).copy().withStyle(ChatFormatting.GRAY));
         if (!ClientState.isUnlocked(jutsu)) {
             tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.unread").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         } else {

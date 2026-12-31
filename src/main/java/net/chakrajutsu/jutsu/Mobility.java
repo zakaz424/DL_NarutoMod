@@ -41,6 +41,8 @@ import net.chakrajutsu.network.HandPosePayload;
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class Mobility {
+    /** Высота глаз в подкате (поза SLIDING, PlayerSlideMixin); до неё же опускается камера от первого лица в перекате (CameraRollEyeMixin). */
+    public static final float SLIDE_EYE = 0.4f;
     private static final ResourceLocation SPRINT_ID = net.chakrajutsu.chakra.WallState.RUN_ID;
     /** Радиус, в котором чувствуется чужая чакра; полные чакры глаза прибавляют к нему столько же раз. */
     public static final double SENSE_RADIUS = 32, EYES_RADIUS = 1;
@@ -62,7 +64,7 @@ public final class Mobility {
     /** Подкат лежит не дольше стольких тиков без вести от клиента. Отскок от противника: толчок ему вниз, не чаще раза в SPRING_GAP тиков. */
     private static final int SLIDE_MOST = 60, SPRING_GAP = 5;
     private static final double SPRING_PUSH = 0.5;
-    public static final float AGILITY_ROLL = 0.0015f;
+    public static final float AGILITY_ROLL = 0.000375f; // 0.9.1.8: вчетверо медленнее (было 0.0015)
 
     /** Сервер: хватает ли чакры в глазах на бросок с ударом или за спину; хватает — она уходит. */
     static boolean spendEyes(CastState st) {
@@ -107,6 +109,7 @@ public final class Mobility {
         if (st.lotus) surface = 0f; // в медитации на воде ступни спокойны: чакра из них не уходит
         // Лава держит, но жжёт: персонаж горит, пока идёт по ней, и ещё немного после. Огнестойкость спасает, как обычно.
         if (st.lavaWalking && !p.fireImmune()) p.igniteForSeconds(LAVA_BURN);
+        if (surface > 0f && ControlDrill.active(p)) surface = 0f; // упражнение: Змея держит без своего расхода, платит поток
         if (surface > 0f) {
             float more = net.chakrajutsu.chakra.Access.surfaceDrain(chakra.controlNow(), st.concentration) - (st.charging ? 1f : 0f);
             float rest = StanceEffects.surface(st, surface * (1.2f - Limbs.effectiveControl(chakra.controlNow(), true)) * more); // платит Змея
@@ -128,12 +131,17 @@ public final class Mobility {
             float got = chakra.drainChakra(Math.max(0f, Math.min(rate, room)) * cost, net.chakrajutsu.chakra.YinYang.MOVEMENT) / cost;
             if (torso) st.torso += got; else st.legs += got;
         } else {
+            // Контроль и объём от воды, снега и стен — только в движении (0.9.1.8: стоя ничего не растёт); шаг в 10 раз меньше прежнего.
+            // Идёт упражнение на контроль (0.9.1.9): контроль растёт от него, вода и стены к нему не прибавляют; ловкость — как была.
+            // Объём от воды и стен напрямую больше не растёт: они тратят чакру, объём идёт от траты (JutsuServer). Стоя — доля surfaceStandShare.
+            boolean drill = ControlDrill.active(p);
+            float stand = net.chakrajutsu.chakra.ServerConfig.surfaceStandShare();
             if (st.waterWalking || snow) {
-                chakra.trainControl(0.0001f);
+                if (!drill) chakra.trainControl(SURFACE_CONTROL * (moving ? 1f : stand));
                 if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
             if (st.wallWalking) {
-                chakra.trainControl(0.00005f * WallTraining.boost(st));
+                if (!drill) chakra.trainControl(WALL_CONTROL * WallTraining.boost(st) * (moving ? 1f : stand));
                 if (moving) chakra.trainAgility(AGILITY_SURFACE);
             }
             // При низком контроле движения сбивают накопленную чакру (печать концентрации не даёт её терять).
@@ -187,7 +195,7 @@ public final class Mobility {
                             net.chakrajutsu.chakra.ServerConfig.horseTigerRunLeast(), net.chakrajutsu.chakra.ServerConfig.horseTigerRunMost());
                 if (moving) {
                     chakra.trainSpeed(SPEED_RUN);
-                    chakra.growBodyMax(net.chakrajutsu.chakra.ServerConfig.yangRun() / 20f); // ян растёт от бега
+                    chakra.trainStrength(net.chakrajutsu.chakra.ServerConfig.bodyRun() / 20f); // телесная сила (ян) растёт от бега на чакре
                 }
                 speed.addOrUpdateTransientModifier(new AttributeModifier(SPRINT_ID, amount, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
                 if (p.level().getGameTime() > st.hopUntil) { // в темпе (отскоки идут) бег чакру не тратит (хозяин 23.12)
@@ -307,12 +315,15 @@ public final class Mobility {
     /** Скорость печати руки: у новичка ×1 и на каждой метке её опыта до ×2,5, между ними плавно (поверх ускорения от контроля). */
     private static final float[] HAND_RATE = {1f, 1.25f, 1.5f, 2f, 2.5f};
     /** Рост ловкости: усиленный прыжок/рывок, зацеп за стену, отскок от стены, шаг по воде/стене (в тик). */
-    public static final float AGILITY_JUMP = 0.002f, AGILITY_GRAB = 0.003f, AGILITY_WALL_JUMP = 0.004f, AGILITY_SURFACE = 0.00003f;
+    /** Контроль (и тот же шаг объёма) за тик движения по воде/снегу и по стене. 0.9.1.8: было 0.0001 и 0.00005, стоя тоже. */
+    public static final float SURFACE_CONTROL = 0.00001f, WALL_CONTROL = 0.000005f;
+    // 0.9.1.8 (хозяин 27.12: ловкость докачивалась слишком быстро): вчетверо медленнее — было 0.002 / 0.003 / 0.004 / 0.00003.
+    public static final float AGILITY_JUMP = 0.0005f, AGILITY_GRAB = 0.00075f, AGILITY_WALL_JUMP = 0.001f, AGILITY_SURFACE = 0.0000075f;
     /**
      * Рост скорости: бег шиноби (в тик); отскок в темпе — × номер в серии в степени STREAK_POWER, так что одна длинная серия
      * даёт куда больше, чем столько же отскоков порознь; мерцание печатями и двойным нажатием.
      */
-    public static final float SPEED_RUN = 0.00001f, SPEED_HOP = 0.0001f, SPEED_FLICKER = 0.003f, SPEED_QUICK_FLICKER = 0.001f;
+    public static final float SPEED_RUN = 0.00001f, SPEED_HOP = 0.000025f /* 0.9.1.8: было 0.0001 */, SPEED_FLICKER = 0.003f, SPEED_QUICK_FLICKER = 0.001f;
     private static final double STREAK_POWER = 1.5;
     /** Длиннее серия уже не прибавляет больше; перерыв дольше STREAK_GAP тиков начинает новую. */
     private static final int STREAK_MAX = 12, STREAK_GAP = 60;
@@ -984,9 +995,11 @@ public final class Mobility {
                 || src.is(DamageTypes.STARVE) || src.is(DamageTypes.IN_WALL)) return;
         // Стихия атаки сильнее стихии щита Собаки — часть урона идёт мимо щита (ElementPierce).
         float share = GUARD_SHARE * ElementPierce.keep(ElementPierce.attack(src, p), BodyNature.of(st, HandSeal.DOG));
-        float absorb = Math.min(event.getNewDamage() * share, st.torso / GUARD_COST);
+        // Земля в щите (0.9.1.8): тот же урон держит дешевле по чакре (natureEarthShield).
+        float cost = GUARD_COST * (BodyNature.of(st, HandSeal.DOG) == net.chakrajutsu.chakra.Nature.EARTH && !net.chakrajutsu.chakra.ServerConfig.legacyChargeKeys() ? 1f - net.chakrajutsu.chakra.ServerConfig.natureEarthShield() : 1f);
+        float absorb = Math.min(event.getNewDamage() * share, st.torso / cost);
         event.setNewDamage(event.getNewDamage() - absorb);
-        st.torso = Math.max(0f, st.torso - absorb * GUARD_COST);
+        st.torso = Math.max(0f, st.torso - absorb * cost);
         StanceEffects.thorns(p, src, absorb); BodyNature.fireShield(p, st, src, absorb);
         ChakraFlashes.shield(p, src, st.torso, vessel(p.getData(ModAttachments.CHAKRA), StanceServer.stance(p), HandSeal.DOG, Limbs.hold(p.getData(ModAttachments.CHAKRA).controlNow())));
         net.chakrajutsu.effect.Fx.send(p.serverLevel(), net.chakrajutsu.effect.ModParticles.CHAKRA.get(), p.getX(), p.getY() + 1.0, p.getZ(), 8 + (int) Math.min(20f, absorb * 2f), 0.4, 0.5, 0.4, 0.02);
@@ -1089,7 +1102,7 @@ public final class Mobility {
         ChakraData chakra = p.getData(ModAttachments.CHAKRA);
         chakra.trainControl(DISPEL_CONTROL * (amount / 20f));
         float cost = amount * DISPEL_BODY_COST;
-        float deficit = cost - chakra.drainBody(cost);
+        float deficit = cost - chakra.spendBody(cost);
         if (deficit > 0f) {
             float health = p.getHealth() - deficit * p.getMaxHealth() / Math.max(1f, chakra.bodyMax());
             if (health <= 0f) {
@@ -1102,11 +1115,13 @@ public final class Mobility {
 
     /** Клавиша «рассеять клонов»: свои двойники, где бы в этом мире ни были, исчезают в дыму. Чакра в теле и печати остаются. */
     public static void dispelClones(ServerPlayer p) {
+        Transform.end(p);
         for (CloneEntity clone : CloneEntity.of(p)) clone.dispel(); // сам рассеял — остаток чакры возвращается (удар у теневого только списал бы ян)
     }
 
     /** Кнопка рассеивания: свои клоны исчезают, туман рассеивается, своя земляная стена рядом осыпается, печати распадаются. */
     public static void dispel(ServerPlayer p) {
+        Transform.end(p); // клавиша рассеивания снимает и Превращение
         ServerLevel level = p.serverLevel();
         UUID id = p.getUUID();
         dispelClones(p);

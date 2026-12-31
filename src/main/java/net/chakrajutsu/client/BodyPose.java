@@ -43,6 +43,11 @@ import org.joml.Vector3f;
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID, value = Dist.CLIENT)
 public final class BodyPose {
     private static final float WALL_TIME = 0.25f, RUN_TIME = 0.15f, SIT_TIME = 0.45f;
+
+    /** Время переворота на стену: у своего игрока — по ползунку «Скорость переворота камеры» (100% = WALL_TIME), у чужих — как есть. */
+    static float wallTime(net.minecraft.world.entity.Entity e) {
+        return e == net.minecraft.client.Minecraft.getInstance().player ? WALL_TIME * 100f / ClientConfig.flipSpeed() : WALL_TIME;
+    }
     /** Лотос: насколько ниже таз (модель) и глаза (камера), в блоках. */
     static final float SIT_DROP = 0.59f;
     private static final float LEAN = (float) Math.toRadians(25);
@@ -76,12 +81,12 @@ public final class BodyPose {
         }
 
         Quaternionf frame() {
-            return new Quaternionf().rotationAxis(total * t, axis).mul(base);
+            return unit(new Quaternionf().rotationAxis(total * t, axis).mul(base));
         }
 
         /** Чем поворот кончится. */
         Quaternionf goal() {
-            return new Quaternionf().rotationAxis(total, axis).mul(base);
+            return unit(new Quaternionf().rotationAxis(total, axis).mul(base));
         }
 
         /** Стоит на полу, и поворот закончен. */
@@ -93,6 +98,16 @@ public final class BodyPose {
         float left() {
             return 1f - t;
         }
+    }
+
+    /**
+     * Поворот единичной длины. mulPose с неединичным кватернионом масштабирует модель на |q|²: на каждом сходе со стены ошибка float
+     * возводилась в квадрат, и через 20–50 сходов тело сжималось в точку (невидимое) или раздувалось, потом NaN (хозяин 27.12, 0.9.1.7).
+     * Вырожденный (не конечный или почти нулевой) — без поворота.
+     */
+    static Quaternionf unit(Quaternionf q) {
+        float l = q.lengthSquared();
+        return Float.isFinite(l) && l > 0.25f ? q.normalize() : q.identity();
     }
 
     private static final float PI = (float) Math.PI;
@@ -135,7 +150,9 @@ public final class BodyPose {
     }
 
     static float pitchOf(Vector3f d) {
-        return (float) Math.toDegrees(Math.asin(Math.max(-1f, Math.min(1f, -d.y / d.length()))));
+        float len = d.length();
+        if (!(len > 1.0E-6f)) return 0f; // нулевой вектор — 0, а не NaN (из сжатого поворота NaN застывал взгляд)
+        return (float) Math.toDegrees(Math.asin(Math.max(-1f, Math.min(1f, -d.y / len))));
     }
 
     /** Ориентация камеры Minecraft для углов (как Camera.setRotation). */
@@ -240,6 +257,9 @@ public final class BodyPose {
 
     private static Blend update(Player p) {
         Blend b = BLENDS.computeIfAbsent(p.getId(), k -> new Blend());
+        heal(p);
+        float len = b.base.lengthSquared();
+        if (!(Math.abs(len - 1f) < 1.0E-3f)) { warnOnce("scale", p.getName().getString() + " base length² " + len); unit(b.base); }
         long now = Util.getMillis();
         float dt = b.last == 0 ? 1f : Math.min(0.1f, (now - b.last) / 1000f);
         b.last = now;
@@ -251,11 +271,27 @@ public final class BodyPose {
             b.slide(new Vector3f(b.lean).sub(lean));
             b.lean = lean;
         }
-        float rate = PI / 2 / WALL_TIME * (b.total > PI * 0.6f ? 1.5f : 1f); // переворот на 180° — чуть быстрее
+        float rate = PI / 2 / wallTime(p) * (b.total > PI * 0.6f ? 1.5f : 1f); // переворот на 180° — чуть быстрее
         b.t = b.total < 1.0E-3f ? 1f : Math.min(1f, b.t + dt * rate / b.total);
         b.run = approach(b.run, MoveAnim.weight(p) > 0.3f && b.side < 0 ? 0 : t[1], dt / RUN_TIME); // в полёте — поза движения
         b.sit = approach(b.sit, Lotus.sitting(p) ? 1f : 0f, dt / SIT_TIME);
+        // Отсечка по коробке: хитбокс стоит отвесно над ступнями, а модель на стене и потолке лежит поперёк него, на зацепе сдвинута.
+        // Коробка уходит за край экрана раньше тела — и видимое тело не рисовалось. На стене, в переходе и на зацепе не отсекаем.
+        cull(p, b);
         return b;
+    }
+
+    private static void cull(Player p, Blend b) {
+        boolean grab = p instanceof net.minecraft.client.player.AbstractClientPlayer cp && HandAnimation.grabSide(cp) >= 0;
+        p.noCulling = b != null && !b.upright() || target(p)[0] >= 0 || grab;
+    }
+
+    /** Отсечку решают до отрисовки (а update зовётся из неё): для всех игроков — каждый тик. */
+    @SubscribeEvent
+    public static void onTickCull(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        for (Player p : mc.level.players()) cull(p, BLENDS.get(p.getId()));
     }
 
     /**
@@ -279,6 +315,7 @@ public final class BodyPose {
             hold = null;
         }
         Quaternionf now = b.frame(), turned = b.wall.path().mul(new Quaternionf(now).conjugate()).normalize();
+        if (!turned.isFinite()) { warnOnce("turn", b.wall.path() + " " + now); turned.identity(); } // вырожденный путь — без поворота, а не NaN в теле
         if (turned.w < 0) turned.set(-turned.x, -turned.y, -turned.z, -turned.w);
         // Пол ↔ потолок — кувырок через бок: вперёд остаётся впереди (WallFrame.turn).
         b.total = 2f * (float) Math.acos(Math.min(1f, turned.w));
@@ -291,6 +328,7 @@ public final class BodyPose {
             // Обошёл блок по нескольким граням — тело вышло повёрнутым вокруг вертикали: этот поворот уходит во взгляд.
             Quaternionf turn = b.goal();
             b.base.mul(new Quaternionf(turn).conjugate());
+            unit(b.base); // без этого длина base возводилась в квадрат на каждом сходе: модель сжималась в точку или раздувалась (хозяин 27.12)
             if (self && camActive) localYaw = yawOf(turn.transform(dir(localYaw, 0f)));
             b.wall.upright();
         }
@@ -335,8 +373,31 @@ public final class BodyPose {
             b.slide(moved.toVector3f());
         }
         if (b.side >= 0 || !camActive) return;
+        if (!Float.isFinite(localYaw) || !Float.isFinite(localPitch)) { // NaN отсюда уходил в yBodyRot, и тело не рисовалось (0.9.1.8)
+            warnOnce("settle", localYaw + " " + localPitch);
+            localYaw = Float.isFinite(p.getYRot()) ? p.getYRot() : 0f;
+            localPitch = Float.isFinite(p.getXRot()) ? p.getXRot() : 0f;
+        }
         face(p, localYaw, localPitch);
         p.yBodyRot = p.yBodyRotO = localYaw;
+    }
+
+    /**
+     * Углы тела и головы конечные. Раз попав в yBodyRot, NaN сам не уходит (ваниль доворачивает тело от прежнего значения),
+     * а модель с NaN в повороте не рисуется вовсе: игрок невидим, пока новый переход на стену не перезапишет угол (хозяин 27.12, 0.9.1.7).
+     */
+    static void heal(Player p) {
+        if (Float.isFinite(p.yBodyRot) && Float.isFinite(p.yBodyRotO) && Float.isFinite(p.yHeadRot) && Float.isFinite(p.yHeadRotO)) return;
+        warnOnce("body", p.getName().getString() + " body " + p.yBodyRot + "/" + p.yBodyRotO + " head " + p.yHeadRot + "/" + p.yHeadRotO);
+        float yaw = Float.isFinite(p.getYRot()) ? p.getYRot() : 0f;
+        p.yBodyRot = p.yBodyRotO = p.yHeadRot = p.yHeadRotO = yaw;
+    }
+
+    private static final java.util.Set<String> WARNED = new java.util.HashSet<>();
+
+    /** Одна строка в лог на каждый вид сбоя за сессию. */
+    private static void warnOnce(String what, String detail) {
+        if (WARNED.add(what)) org.slf4j.LoggerFactory.getLogger(net.chakrajutsu.ChakraJutsuMod.MODID).warn("Body pose got NaN ({}): {}; reset", what, detail);
     }
 
     private static void face(LocalPlayer p, float yaw, float pitch) {
@@ -400,7 +461,7 @@ public final class BodyPose {
             eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
         } else if (side != eyeSide || show != eyeShow) {
             // Опора сменилась: глаза плавно переезжают из прежней точки в новую.
-            eyeTime = WALL_TIME * (side + eyeSide == WallState.CEILING - 1 ? 1.33f : 1f);
+            eyeTime = wallTime(e) * (side + eyeSide == WallState.CEILING - 1 ? 1.33f : 1f);
             eyeSide = side;
             eyeDelta = lastEye.subtract(eye);
             if (eyeDelta.lengthSqr() > 16) eyeDelta = net.minecraft.world.phys.Vec3.ZERO;
@@ -483,6 +544,7 @@ public final class BodyPose {
     private static boolean sane(Blend b) {
         Quaternionf f = b.frame();
         return Float.isFinite(f.x) && Float.isFinite(f.y) && Float.isFinite(f.z) && Float.isFinite(f.w) && Float.isFinite(b.t)
+                && Math.abs(b.base.lengthSquared() - 1f) < 1.0E-2f && Math.abs(f.lengthSquared() - 1f) < 1.0E-2f
                 && Float.isFinite(localYaw) && Float.isFinite(localPitch) && (hold == null || Float.isFinite(hold.x + hold.y + hold.z)) && Float.isFinite(lift);
     }
 
@@ -548,7 +610,12 @@ public final class BodyPose {
             return;
         }
         float[] a = cameraAngles(f, localYaw, localPitch);
-        if (!Float.isFinite(a[0]) || !Float.isFinite(a[1]) || !Float.isFinite(a[2])) return; // лучше кадр без крена, чем зависшая игра
+        if (!Float.isFinite(a[0]) || !Float.isFinite(a[1]) || !Float.isFinite(a[2])) {
+            // Не return: тогда камера стояла, а мышь крутила только невидимый взгляд (у друга хозяина 27.12 «перестала крутить»). Кадр — по самой грани.
+            warnOnce("camera", a[0] + " " + a[1] + " " + a[2]);
+            a = cameraAngles(b.side >= 0 ? frame(b.side) : new Quaternionf(), localYaw, localPitch);
+            if (!Float.isFinite(a[0]) || !Float.isFinite(a[1]) || !Float.isFinite(a[2])) { event.setYaw(localYaw); event.setPitch(localPitch); return; }
+        }
         event.setYaw(a[0]);
         event.setPitch(a[1]);
         event.setRoll(event.getRoll() + a[2]);
@@ -633,14 +700,14 @@ public final class BodyPose {
             p.yHeadRot = p.yHeadRotO = yaw;
             p.setXRot(pitch);
             p.xRotO = pitch;
-            // На стене корпус не наклоняется: тело лежит ровно по оси хитбокса (поза бега — только руки).
+            // Здесь тело лежит ровно по оси хитбокса; наклон от скорости ставит NinjaRun частями тела.
         } else if (b.sit > 0f) {
             ps.translate(0f, -SIT_DROP * smooth(b.sit), 0f);
         } else {
             // Бег ниндзя: корпус наклонён вперёд по направлению тела. Там, где позу ставит NinjaRun, наклон от скорости уже в ней.
             float bodyYaw = (float) Math.toRadians(p.yBodyRotO + (p.yBodyRot - p.yBodyRotO) * event.getPartialTick());
             Vector3f axis = new Vector3f((float) Math.cos(bodyYaw), 0, (float) Math.sin(bodyYaw));
-            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run * (1f - MoveAnim.weight(p)) * (1f - BijuPose.four(p)) * (1f - ninja), axis));
+            ps.mulPose(new Quaternionf().rotationAxis(LEAN * b.run * (1f - MoveAnim.weight(p)) * (1f - BijuPose.four(p)) * (1f - ninja) * (1f - ItachiThrow.weight(p)), axis));
             if (moves) MoveAnim.turn(p, ps);
         }
     }

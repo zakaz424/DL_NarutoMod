@@ -59,8 +59,8 @@ public final class StanceServer {
         syncNature(p);
     }
 
-    static void syncNature(ServerPlayer p) {
-        PacketDistributor.sendToPlayer(p, new NaturePayload(p.getData(ModAttachments.NATURE)));
+    public static void syncNature(ServerPlayer p) {
+        PacketDistributor.sendToPlayer(p, new NaturePayload(Nature.forClient(p.getData(ModAttachments.NATURE)))); // скрытая стихия персонажа не уходит (0.9.1.7)
     }
 
     /** Вошёл впервые — первая стихия, случайная (решено в «100 вопросах»). */
@@ -76,6 +76,7 @@ public final class StanceServer {
     static void sync(ServerPlayer p) {
         syncStance(p);
         syncNature(p);
+        net.chakrajutsu.chakra.NatureFusion.sync(p);
     }
 
     // ------------------------------------------------------------------ команда
@@ -91,7 +92,11 @@ public final class StanceServer {
                     .then(Commands.literal("off").executes(ctx -> change(ctx.getSource(), EntityArgument.getPlayers(ctx, "targets"), w, false))));
         }
         element.then(targets);
-        event.getDispatcher().register(Commands.literal("chakrajutsu").requires(s -> s.hasPermission(2)).then(element));
+        // 0.9.1.7: порядок волн броска Итачи в прыжке — сравнить в игре без перезапуска.
+        var waves = Commands.literal("kunaiwaves")
+                .then(Commands.literal("front_sides_back").executes(ctx -> waveOrder(ctx.getSource(), false)))
+                .then(Commands.literal("random").executes(ctx -> waveOrder(ctx.getSource(), true)));
+        event.getDispatcher().register(Commands.literal("chakrajutsu").requires(s -> s.hasPermission(2)).then(element).then(waves));
     }
 
     static List<String> names() {
@@ -113,6 +118,12 @@ public final class StanceServer {
                 src.sendSuccess(() -> Component.translatable(on ? "command.chakrajutsu.element.on" : "command.chakrajutsu.element.off", p.getDisplayName(), n.displayName()), true);
         }
         return players.size();
+    }
+
+    private static int waveOrder(CommandSourceStack src, boolean random) {
+        net.chakrajutsu.chakra.ServerConfig.setKunaiWaveRandom(random);
+        src.sendSuccess(() -> Component.translatable(random ? "command.chakrajutsu.kunaiwaves.random" : "command.chakrajutsu.kunaiwaves.front"), true);
+        return 1;
     }
 
     private StanceServer() {}

@@ -312,7 +312,11 @@ public final class ClientEvents {
         if (SealWheel.active()) {
             // Если ПКМ уже держит печать концентрации (колесо открыто поверх неё — медитация), колесо не закрываем.
             boolean emptyHand = net.chakrajutsu.jutsu.HandStrike.weapon(Minecraft.getInstance().player).isEmpty() && Minecraft.getInstance().player.getMainHandItem().isEmpty();
-            if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal() && emptyHand && !ClientState.legacyKeys) {
+            if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal() && DrillLeaf.wants()) {
+                // ПКМ на Обезьяне с листвой в руке (как зарядка куная, 0.9.1.9): листик на лоб — упражнение на контроль; второй раз — снять.
+                SealWheel.cancel();
+                net.neoforged.neoforge.network.PacketDistributor.sendToServer(net.chakrajutsu.network.DrillPayload.toggle());
+            } else if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal() && emptyHand && !ClientState.legacyKeys) {
                 // ПКМ на Обезьяне с пустой рукой: Расенган, Чидори или заряд ладони, пока держишь ПКМ (сервер решает, PalmJutsu, 0.9.1).
                 SealWheel.cancel();
                 ClientState.handFocusing = true;

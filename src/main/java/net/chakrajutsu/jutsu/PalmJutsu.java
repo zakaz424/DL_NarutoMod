@@ -86,14 +86,15 @@ public final class PalmJutsu {
 
     /** Какая техника получилась бы с этой стихией. null — только заряд ладони. */
     public static Jutsu forNature(Nature n) {
-        return n == Nature.NONE ? Jutsu.RASENGAN : n == Nature.LIGHTNING ? Jutsu.CHIDORI : null;
+        return n == Nature.NONE ? Jutsu.RASENGAN : null; // Чидори с 0.9.1.9 — цепочкой из 11 печатей, не Обезьяной
     }
 
     /** Зажата ПКМ на Обезьяне с пустой рукой (Mobility.onHandPose). */
     public static void begin(ServerPlayer p) {
+        Transform.end(p);
         Held h = HELD.get(p.getUUID());
-        if (h != null) { // шар уже в руке — ПКМ снова растит его
-            h.charging = true;
+        if (h != null) { // шар уже в руке — ПКМ снова растит его (только Расенган: Чидори вливается печатями)
+            if (h.jutsu == Jutsu.RASENGAN) h.charging = true;
             return;
         }
         Jutsu j = forNature(StanceServer.nature(p));
@@ -206,9 +207,8 @@ public final class PalmJutsu {
         if (!h.formed && h.infused >= j.minChakra * 0.5f) {
             h.formed = true;
             // Клон держит форму: с ним хватает контроля Джонина, без него Расенгану нужен Саннин.
-            Rank need = h.helped ? Rank.JONIN : j.minControl;
-            if (p.getRandom().nextFloat() < Access.slip(Limbs.effectiveControl(chakra.controlNow(), st.concentration), need)) {
-                p.displayClientMessage(Component.translatable("msg.chakrajutsu.unstable"), true);
+            float need = h.helped && j == Jutsu.RASENGAN ? net.chakrajutsu.chakra.ServerConfig.rasenganHelpedControl() : j.controlNeed();
+            if (!JutsuServer.controlEnough(p, j, need)) { // 0.9.1.9: порог жёсткий
                 level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
                 fizzle(p, h, true);
                 return false;

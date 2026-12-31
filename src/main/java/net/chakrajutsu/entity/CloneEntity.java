@@ -75,6 +75,19 @@ public class CloneEntity extends PathfinderMob {
     public static final float CHAKRA_PER_DAMAGE = 2f;
 
     private static final EntityDataAccessor<Boolean> SHADOW = SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Приказ и инь теневого клона — хозяину на клиенте: Подброс предсказывается без ожидания сервера (CloneToss). */
+    private static final EntityDataAccessor<Integer> ORDER_ID = SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> YIN_LEFT = SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.FLOAT);
+
+    /** Приказ, как его видит клиент. */
+    public net.chakrajutsu.brain.Order syncedOrder() {
+        return net.chakrajutsu.brain.Order.byId(entityData.get(ORDER_ID));
+    }
+
+    /** Инь клона, как её видит клиент. */
+    public float syncedYin() {
+        return entityData.get(YIN_LEFT);
+    }
 
     public boolean shadow() {
         return entityData.get(SHADOW);
@@ -97,6 +110,7 @@ public class CloneEntity extends PathfinderMob {
     public boolean spendYin(float v) {
         if (yin < v) return false;
         yin -= v;
+        entityData.set(YIN_LEFT, yin);
         return true;
     }
 
@@ -115,6 +129,9 @@ public class CloneEntity extends PathfinderMob {
     /** Приказ этому клону (не всем). */
     public void order(net.chakrajutsu.brain.Order o) {
         order = o;
+        entityData.set(ORDER_ID, o.ordinal());
+        brain.ordered(level().getGameTime());
+        setPose(net.minecraft.world.entity.Pose.STANDING);
         getNavigation().stop();
     }
 
@@ -124,6 +141,13 @@ public class CloneEntity extends PathfinderMob {
 
     public void jutsuAllowed(boolean v) {
         jutsuAllowed = v;
+    }
+
+    private BrainGoal goal;
+
+    /** Тело для мозга (тесты: цена тика). */
+    public net.chakrajutsu.brain.Body body() {
+        return goal;
     }
 
     public net.chakrajutsu.brain.Brain brain() {
@@ -138,9 +162,11 @@ public class CloneEntity extends PathfinderMob {
         this.order = order;
         this.jutsuAllowed = jutsu;
         entityData.set(SHADOW, true);
+        entityData.set(ORDER_ID, order.ordinal());
+        entityData.set(YIN_LEFT, yin);
         var a = getAttribute(Attributes.ATTACK_DAMAGE);
         if (a != null) a.setBaseValue(damage);
-        goalSelector.addGoal(1, new BrainGoal());
+        goalSelector.addGoal(1, goal = new BrainGoal());
     }
 
     /** Мозгу — тело: этот клон. */
@@ -230,6 +256,19 @@ public class CloneEntity extends PathfinderMob {
         @Override public void lookAt(net.minecraft.world.entity.LivingEntity t) {
             getLookControl().setLookAt(t, 30f, 30f);
         }
+
+        @Override public java.util.List<net.minecraft.world.entity.LivingEntity> mates() {
+            if (!(leader() instanceof ServerPlayer o)) return java.util.List.of(CloneEntity.this);
+            java.util.List<net.minecraft.world.entity.LivingEntity> out = new ArrayList<>();
+            for (CloneEntity c : of(o)) if (c.shadow && c.order == order) out.add(c);
+            return out;
+        }
+
+        @Override public void crouch(boolean on) {
+            var want = on ? net.minecraft.world.entity.Pose.CROUCHING : net.minecraft.world.entity.Pose.STANDING;
+            if (getPose() != want && (getPose() == net.minecraft.world.entity.Pose.STANDING || getPose() == net.minecraft.world.entity.Pose.CROUCHING)) setPose(want);
+            setShiftKeyDown(on);
+        }
     }
 
     @Override
@@ -268,6 +307,8 @@ public class CloneEntity extends PathfinderMob {
         builder.define(OWNER, Optional.empty());
         builder.define(SITS, false);
         builder.define(SHADOW, false);
+        builder.define(ORDER_ID, 0);
+        builder.define(YIN_LEFT, 0f);
     }
 
     public void setup(Player owner, int lifetime) {

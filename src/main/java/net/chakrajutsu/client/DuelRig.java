@@ -193,11 +193,11 @@ public final class DuelRig {
     }
 
     /** Где цель перед бьющим: u — вправо от самого противника (он стоит лицом, значит для бьющего это влево), v — высота от ступней. */
-    private static float tx(float u) {
+    static float tx(float u) {
         return u * 14f;
     }
 
-    private static float ty(float v) {
+    static float ty(float v) {
         return GROUND - v * 15.5f;
     }
 
@@ -238,8 +238,9 @@ public final class DuelRig {
                     dv = -0.45f;
                 }
                 float len = (float) Math.hypot(du, dv), cx = tx((u0 + u1) * 0.5f), cy = ty((v0 + v1) * 0.5f), ax = du / len, ay = -dv / len;
+                // Замах сбоку от головы, а не перед лицом.
                 float open = -ax; // откуда идёт клинок: −1 — справа от себя
-                wind = s.copy().hip(0f, 13.8f, 0.8f).torso(0.12f, 0.35f - 0.6f * open, 0f).right(clamp(cx - ax * 10f, -10f, 7f), clamp(cy - ay * 10f, -9f, 15f), -2.5f).left(3.5f, 3f, -7f).set(ER, -1f, 0.2f, 0.4f);
+                wind = s.copy().hip(0f, 13.8f, 0.8f).torso(0.12f, 0.35f - 0.6f * open, 0f).right(ax > 0f ? -10.5f : clamp(cx - ax * 10f, 2f, 7f), clamp(cy - ay * 10f, -4f, 15f), ax > 0f ? 2.5f : -7.5f).left(3.5f, 3f, -7f).set(ER, -1f, 0.2f, 0.4f);
                 mid = s.copy().lunge(lunge * 0.8f).torso(0.2f, 0.1f, 0f).right(cx - ax * 5f, cy - ay * 5f, -13f - lunge * 0.8f).set(ER, -1f, 0.5f, 0.2f);
                 hit = s.copy().lunge(lunge).torso(0.26f, -0.25f + 0.5f * open, 0f).right(cx + ax * 4f, cy + ay * 4f, -14f - lunge).left(5f, 5f, -2f - lunge).set(ER, -0.8f, 0.8f, 0.2f);
                 follow = hit.copy().torso(0.3f, -0.35f + 0.9f * open, 0.1f * ax).right(clamp(cx + ax * 11f, -11f, 8f), clamp(cy + ay * 11f, -8f, 17f), -6f - lunge);
@@ -364,8 +365,34 @@ public final class DuelRig {
         return strike(contact, a[0], a[1], a[2], a[3], leg ? 330f : 260f);
     }
 
-    /** Блок туда, куда пришёл удар: u — вправо от самого защитника, v — высота. Голова — предплечья крестом перед лицом; сбоку — рука той стороны стеной; ноги — поднятая голень. */
-    static Clip block(float u, float v, boolean air) {
+    /**
+     * Замах с нажатия (0.9.1.7): поза идёт за точкой (u, v) на теле противника и углубляется — depth 0…1, 1 — после Taijutsu.STRONG тиков:
+     * сильный удар виден по низкому тазу, отведённому назад кулаку (или колену) и закрученному корпусу.
+     */
+    static Pose windPose(int kind, int turn, float u, float v, float depth, boolean air) {
+        Pose s = air ? live(0f, 0f, true) : stance();
+        Pose w = attack(kind, turn, u, v, u, v, 0f, air)[0];
+        if (depth < 0.5f) return mix(mix(s, w, 0.65f), w, depth * 2f);
+        Pose deep = w.copy();
+        deep.add(HIP, 0f, 1.4f, 1.6f);
+        deep.v[TORSO] += 0.08f;
+        deep.v[TORSO + 1] *= 1.4f;
+        int back = w.v[HL + 2] > w.v[HR + 2] ? HL : HR; // какая рука отведена — её ещё дальше
+        deep.add(back, 0f, 0.6f, 2.8f);
+        if (kind == KICK) deep.add(w.v[FL + 1] < w.v[FR + 1] ? FL : FR, 0f, -1.2f, 1.6f); // нога, что бьёт, поднята выше
+        return mix(w, deep, (depth - 0.5f) * 2f);
+    }
+
+    /** Руки опущены: блок ничего не отбил, и пока не поднять (0,4 с). */
+    static Pose lowered(Pose p) {
+        Pose d = p.copy();
+        d.set(HL, 4.6f, 13.5f, -3.5f).set(HR, -4.6f, 14f, -1.5f);
+        d.v[TORSO] -= 0.05f;
+        return d;
+    }
+
+    /** Поза блока, которую держит, пока зажата защита: u — вправо от самого защитника, v — высота (как block). */
+    static Pose guardPose(float u, float v, boolean air) {
         Pose s = air ? live(0f, 0f, true) : stance();
         float x = -u * 16f;
         Pose up;
@@ -387,6 +414,12 @@ public final class DuelRig {
             up = s.copy().hip(0f, 15f, 1.8f).torso(0.26f + 0.12f * hi, 0.1f, 0f).right(3.4f + x * 0.5f, y - 3.5f, -8.5f).left(-3.2f + x * 0.5f, y - 3f, -9.6f)
                     .set(ER, -1f, 1f, 0.1f).set(EL, 1f, 1f, 0.1f).head(0.3f, 0f, 0f);
         }
+        return up;
+    }
+
+    /** Блок туда, куда пришёл удар: u — вправо от самого защитника, v — высота. Голова — предплечья крестом перед лицом; сбоку — рука той стороны стеной; ноги — поднятая голень. */
+    static Clip block(float u, float v, boolean air) {
+        Pose up = guardPose(u, v, air);
         Pose shove = up.copy(); // удар пришёл: отъезжает
         shove.add(HIP, 0f, 0.5f, 2f).add(HL, 0f, 0.6f, 2.6f).add(HR, 0f, 0.6f, 2.6f);
         shove.v[TORSO] -= 0.08f;
