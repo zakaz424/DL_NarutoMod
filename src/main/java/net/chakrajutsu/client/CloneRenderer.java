@@ -73,7 +73,7 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
     }
 
     /** Чем заняты руки хозяина; зацеп за стену двойник не повторяет. */
-    private static int[] pose(CloneEntity clone) {
+    static int[] pose(CloneEntity clone) {
         AbstractClientPlayer owner = owner(clone);
         if (owner != null) {
             int[] pose = HandAnimation.poseOf(owner);

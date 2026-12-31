@@ -38,6 +38,7 @@ public abstract class PlayerModelMixin {
             MoveAnim.pose((PlayerModel<?>) (Object) this, p);
             KunaiStance.pose((PlayerModel<?>) (Object) this, p);
             DuelAnim.pose((PlayerModel<?>) (Object) this, p, limbSwing, limbSwingAmount, headYaw, headPitch);
+            net.chakrajutsu.client.BreathAnim.pose((PlayerModel<?>) (Object) this, p);
             net.chakrajutsu.client.HandAnimation.arms((PlayerModel<?>) (Object) this, p);
             net.chakrajutsu.client.NinjaRun.pose((PlayerModel<?>) (Object) this, p);
             net.chakrajutsu.client.NinjaHangs.pose((PlayerModel<?>) (Object) this, p);
@@ -51,6 +52,7 @@ public abstract class PlayerModelMixin {
             DuelAnim.pose((PlayerModel<?>) (Object) this, d, limbSwing, limbSwingAmount, headYaw, headPitch);
             net.chakrajutsu.client.LimbWounds.pose((PlayerModel<?>) (Object) this, d);
         } else if (entity instanceof net.chakrajutsu.entity.CloneEntity) {
+            net.chakrajutsu.client.BreathAnim.pose((PlayerModel<?>) (Object) this, entity);
             net.chakrajutsu.client.BijuPose.pose((PlayerModel<?>) (Object) this, entity, limbSwing, limbSwingAmount);
             net.chakrajutsu.client.BijuRun.pose((PlayerModel<?>) (Object) this, entity);
         }

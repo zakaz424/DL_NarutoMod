@@ -13,10 +13,12 @@ final class SealPose {
     static final int RIGHT = 0, LEFT = 1;
     /** Номер позы «руки висят»; остальные — как у HandAnimation.POSES. */
     static final int DOWN = 18;
+    /** Правая рука у рта: выдувает огонь; левая отведена вниз и назад. */
+    static final int MOUTH = 19;
     /** Плечо и предплечье до запястья; кисть дальше запястья. */
     private static final float UPPER = 4f, FORE = 3f, PALM = 3f;
     /** Секунд: рывок из печати в печать, из стойки в первую печать, обратно. */
-    static final float MOVE = .055f, FIRST = .11f, BACK = .12f;
+    static final float MOVE = .055f, FIRST = .11f, BACK = .12f, LIPS = .09f;
 
     /** Запястье, поворот кисти (x, y, z, w; y — к пальцам), куда смотрит локоть: правая рука, потом левая. */
     private static final float[][] POSE = {
@@ -58,6 +60,8 @@ final class SealPose {
                     1.7f, 18.2f, 4.174f, -.393f, .911f, .122f, -.029f, .795f, -.602f, .081f}, // cross
             {-6, 14.9f, 0, .707f, 0, .707f, 0, -.2f, 0, -1,
                     6, 14.9f, 0, -.707f, 0, .707f, 0, .2f, 0, -1}, // down
+            {-3.2f, 24.4f, 6.3f, .441f, .859f, -.108f, .234f, -.85f, -.8f, .1f,
+                    6.1f, 14.3f, -1.6f, -.669f, -.146f, .725f, .066f, .5f, -.1f, -1}, // mouth
     };
     private static final float[][] EYE = {
             {-.569f, 16.873f, 5.132f, .035f, .707f, 0, .706f, -.822f, -.544f, .167f,
@@ -98,6 +102,8 @@ final class SealPose {
                     1.7f, 18.2f, 4.098f, -.23f, .973f, 0, 0, .736f, -.676f, -.034f}, // cross
             {-6, 12, 2, .07f, .704f, .07f, .704f, -.5f, -1, 0,
                     6, 12, 2, .07f, -.704f, -.07f, .704f, .5f, -1, 0}, // down
+            {-3, 12.6f, 5.2f, .49f, .84f, -.094f, .212f, -.7f, -1, 0,
+                    7, 7, 2, .07f, -.704f, -.07f, .704f, .5f, -1, 0}, // mouth
     };
 
     /** От первого лица: насколько опустить кисти печати, чтобы прицел был над ними. Медитация, руки у открытого колеса и Крест стоят ещё ниже: их держат долго. */
@@ -157,6 +163,8 @@ final class SealPose {
         float[] v = (eyes ? EYE : POSE)[pose];
         Hand[] h = {new Hand().set(v, 0), new Hand().set(v, 10)};
         if (eyes && pose < DROP.length) for (Hand q : h) q.at.add(0f, -.949f * DROP[pose], -.316f * DROP[pose]);
+        // Рисунок печати смотрится другим глазом (SealHands.VIEW_PICTURE), а рука у рта рисунка не имеет: возвращаем её на место в кадре.
+        if (eyes && plate && pose == MOUTH) for (Hand q : h) q.at.add(0f, 6.93f, -1.07f);
         return h;
     }
 
@@ -196,13 +204,31 @@ final class SealPose {
         return clamp(moved / time(), 0f, 1f);
     }
 
+    /** Насколько правая рука у рта (0…1). */
+    float mouth() {
+        return pose == MOUTH ? ease(arrived()) : before == MOUTH ? 1f - ease(arrived()) : 0f;
+    }
+
+    private static float ease(float k) {
+        return k * k * (3f - 2f * k);
+    }
+
+    /** Та же рука, но другая: для виса, где свободна только левая. */
+    static Hand mirror(Hand h) {
+        Hand m = new Hand().set(h);
+        m.at.x = -h.at.x;
+        m.elbow.x = -h.elbow.x;
+        m.turn.set(h.turn.x, -h.turn.y, -h.turn.z, h.turn.w);
+        return m;
+    }
+
     /** Секунд после удара ладоней, меньше нуля — ещё не сошлись. */
     float since() {
         return moved - time();
     }
 
     private float time() {
-        return pose == DOWN ? BACK : before == DOWN ? FIRST : MOVE;
+        return pose == DOWN ? BACK : pose == MOUTH ? LIPS : before == DOWN ? FIRST : MOVE;
     }
 
     /** Где руки были бы без печати (идёт, стоит): оттуда печать начинается и туда возвращается. */
@@ -233,8 +259,9 @@ final class SealPose {
 
     private Hand[] show() {
         Hand[] to = pose == DOWN ? live : of(pose, eyes, plate);
-        float k = arrived(), apart = pose != DOWN && before != DOWN ? 1.3f * (float) Math.sin(Math.PI * k) : 0f;
-        float clap = pose != DOWN && since() >= 0f ? .7f * (float) Math.exp(-30f * since()) : 0f;
+        boolean lips = pose == MOUTH || before == MOUTH;
+        float k = lips ? ease(arrived()) : arrived(), apart = !lips && pose != DOWN && before != DOWN ? 1.3f * (float) Math.sin(Math.PI * k) : 0f;
+        float clap = !lips && pose != DOWN && since() >= 0f ? .7f * (float) Math.exp(-30f * since()) : 0f;
         for (int i = 0; i < 2; i++) {
             shown[i].mix(rested ? live[i] : from[i], to[i], k);
             shown[i].at.add(i == RIGHT ? -apart : apart, -clap, 0f);

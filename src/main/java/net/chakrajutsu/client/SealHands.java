@@ -36,6 +36,8 @@ final class SealHands {
         final SealPose pose;
         final SealPose.Hand[] placed = SealPose.pair();
         final Vector3f[] from = {new Vector3f(), new Vector3f()};
+        /** Где у тела рисунок печати: присел, отклонился. */
+        final Matrix4f card = new Matrix4f();
         long last;
 
         State(boolean eyes) {
@@ -92,6 +94,11 @@ final class SealHands {
         return arm.y - arm.getInitialPose().y;
     }
 
+    /** Поза вдоха и выдоха сама двигает плечи, поэтому присел ли он, по ним уже не видно. */
+    private static float low(PlayerModel<?> m, ModelPart arm, BreathPose breath) {
+        return breath == null ? low(m, arm) : m.crouching ? 3.2f : 0f;
+    }
+
     /** Печать кончилась, руки ещё опускаются. */
     static boolean leaving(LivingEntity who) {
         State s = STATES.get(who);
@@ -106,17 +113,35 @@ final class SealHands {
         // Руки немного следуют за взглядом, вниз — меньше, чтобы не уйти в живот.
         float tilt = pose == SealPose.DOWN ? 0f : (look < 0f ? .3f : .12f) * look * s.pose.arrived();
         Quaternionf q = new Quaternionf().rotationX(tilt);
+        BreathPose breath = BreathAnim.of(who);
+        // Рука у рта держится за головой, куда бы та ни смотрела.
+        float mouth = s.pose.mouth();
+        Quaternionf gaze = new Quaternionf().rotationZYX(0f, m.head.yRot, breath == null ? look : look - breath.nod);
+        gaze.set(gaze.x, -gaze.y, -gaze.z, gaze.w);
+        Quaternionf nod = new Quaternionf().slerp(gaze, mouth);
+        q.slerp(new Quaternionf(), mouth);
+        if (pose == SealPose.MOUTH && only < 0) h = new SealPose.Hand[]{h[SealPose.RIGHT], SealPose.mirror(h[SealPose.RIGHT])};
+        int blows = only < 0 ? SealPose.LEFT : SealPose.RIGHT;
+        s.card.identity();
+        if (breath != null) s.card.mul(breath.carry());
+        s.card.translate(0f, -low(m, m.rightArm, breath), 0f);
         float t = Util.getMillis() / 1000f;
         for (int i = 0; i < 2; i++) {
             boolean right = i == SealPose.RIGHT;
             ModelPart arm = right ? m.rightArm : m.leftArm;
-            float down = right ? low(m, m.rightArm) : low(m, m.leftArm);
+            float down = low(m, arm, breath);
             SealPose.Hand to = s.placed[i].set(h[i]);
             to.at.sub(0f, 22f, 0f).rotate(q).add(0f, 22f - down, 0f);
             to.turn.premul(q);
             to.elbow.rotate(q);
+            if (i == blows && mouth > 0f) {
+                to.at.sub(0f, 24f - down, 0f).rotate(nod).add(0f, 24f - down, 0f);
+                to.turn.premul(nod);
+                to.elbow.rotate(nod);
+            }
             if (shakes) to.at.add(.07f * (float) Math.sin(t * 53f + i), .07f * (float) Math.sin(t * 61f), 0f);
             s.from[i].set(right ? -5f : 5f, 24f - arm.getInitialPose().y - down, 0f);
+            if (breath != null) breath.arm(right, s.from[i], to, s.pose.plate ? 0f : 1f - mouth);
             if (only != 0 && right != only > 0) continue;
             Vector3f[] bones = SealPose.elbow(s.from[i], to.at, to.elbow);
             BijuGait.Part part = new BijuGait.Part();
@@ -132,7 +157,7 @@ final class SealHands {
     static void render(PoseStack ps, MultiBufferSource buffers, int light, int overlay, PlayerSkin look, boolean sleeves, LivingEntity who, int only) {
         State s = state(who);
         Matrix4f to = new Matrix4f().translation(0f, 1.5f, 0f).scale(1f / 16f).rotateX((float) Math.PI);
-        draw(ps.last(), to, buffers, light, overlay, look, sleeves, s.pose, s.placed, s.from, only);
+        draw(ps.last(), to, buffers, light, overlay, look, sleeves, s.pose, s.placed, s.from, s.card, only);
     }
 
     /** Пространство кисти для перчатки чакры, поверх пространства модели. */
@@ -177,7 +202,11 @@ final class SealHands {
 
     /** only — одна рука (1 — правая, −1 — левая), 0 — обе. */
     static void renderEyes(PoseStack ps, MultiBufferSource buffers, int light, int overlay, PlayerSkin look, boolean sleeves, int only) {
-        draw(ps.last(), view(), buffers, light, overlay, look, sleeves, EYES.pose, seen, null, only);
+        if (EYES.pose.pose() == SealPose.MOUTH) {
+            if (only < 0) seen[SealPose.LEFT].set(SealPose.mirror(seen[SealPose.RIGHT]));
+            else if (EYES.pose.arrived() >= 1f) only = 1; // левая ушла вниз из кадра
+        }
+        draw(ps.last(), view(), buffers, light, overlay, look, sleeves, EYES.pose, seen, null, null, only);
     }
 
     static void toGloveEyes(PoseStack ps, int side, boolean slim) {
@@ -190,13 +219,13 @@ final class SealHands {
         Vector3f mid = new Vector3f(h[0].at).add(h[1].at).mul(.5f);
         Matrix4f to = eye(0f, ICON, 0f, 0f);
         Vector3f at = to.transformPosition(mid);
-        draw(ps.last(), new Matrix4f().translation(-at.x, middle - at.y, -.5f - at.z).mul(to), buffers, light, overlay, look, sleeves, null, h, null, 0);
+        draw(ps.last(), new Matrix4f().translation(-at.x, middle - at.y, -.5f - at.z).mul(to), buffers, light, overlay, look, sleeves, null, h, null, null, 0);
     }
 
     // ---- общее
 
     private static void draw(PoseStack.Pose ps, Matrix4f to, MultiBufferSource buffers, int light, int overlay, PlayerSkin look, boolean sleeves, SealPose pose,
-                             SealPose.Hand[] h, Vector3f[] from, int only) {
+                             SealPose.Hand[] h, Vector3f[] from, Matrix4f body, int only) {
         boolean slim = look.model() == PlayerSkin.Model.SLIM;
         int card = pose == null || only != 0 ? -1 : pose.card();
         for (int layer = 0; layer < (sleeves ? 2 : 1); layer++) {
@@ -219,8 +248,9 @@ final class SealHands {
         }
         if (card < 0) return;
         float hit = pose.since() >= 0f ? (float) Math.exp(-28f * pose.since()) : 0f;
-        Vector3f shift = from == null ? new Vector3f() : new Vector3f(0f, from[0].y - 22f, 0f);
-        Matrix4f at = new Matrix4f(to).translate(shift.x, SealPose.PLATE_UP + shift.y - .7f * hit, SealPose.PLATE_AHEAD).scale(.235f * (1f + .14f * hit));
+        Matrix4f at = new Matrix4f(to);
+        if (body != null) at.mul(body);
+        at.translate(0f, SealPose.PLATE_UP - .7f * hit, SealPose.PLATE_AHEAD).scale(.235f * (1f + .14f * hit));
         Plate plate = plate(card);
         plate.draw(quads(buffers.getBuffer(RenderType.entityCutoutNoCull(SealIcons.picture(card))), ps, at, light, overlay, plate.size));
     }
