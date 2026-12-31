@@ -651,5 +651,10 @@
   "item.chakrajutsu.scroll_transformation": "Scroll: Transformation",
   "msg.chakrajutsu.transform_none": "Look at a creature you have already defeated",
   "screen.chakrajutsu.transform_empty": "Defeat a creature to take on its form",
+  "tooltip.chakrajutsu.scroll.how.transformation.1": "Pick the form while meditating: menu %s, Techniques tab",
+  "tooltip.chakrajutsu.scroll.how.transformation.2": "Forms are creatures you have defeated",
+  "msg.chakrajutsu.transform_where": "You can pick another form while meditating: menu %s, Techniques tab",
+  "screen.chakrajutsu.transform_pick": "Click a form to choose it",
+  "config.chakrajutsu.transform_hint_seen": "Transformations done (the hint hides after three): %s",
   "screen.chakrajutsu.transform_chosen": "Form: %s"
 }

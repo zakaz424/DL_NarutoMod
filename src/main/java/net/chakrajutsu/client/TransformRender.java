@@ -32,6 +32,12 @@ public final class TransformRender {
     private TransformRender() {}
 
     public static void set(int entityId, String form) {
+        var mc = net.minecraft.client.Minecraft.getInstance();
+        // Первые удачные превращения (0.9.1.10): подсказать, где выбрать другой облик — автор не нашёл список.
+        if (!form.isEmpty() && !FORMS.containsKey(entityId) && mc.player != null && mc.player.getId() == entityId && ClientConfig.transformSeen() < 3) {
+            ClientConfig.transformSeen(ClientConfig.transformSeen() + 1);
+            mc.player.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.chakrajutsu.transform_where", ClientSetup.CLAN.getTranslatedKeyMessage()), false);
+        }
         SHOWN.remove(entityId);
         if (form.isEmpty()) FORMS.remove(entityId);
         else FORMS.put(entityId, form);

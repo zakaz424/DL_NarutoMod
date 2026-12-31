@@ -166,11 +166,15 @@ final class TechniquesScreen extends ModMenuScreen {
         if (all.size() > fit) { // сколько ещё: точки под полосой
             for (int k = 0; k < all.size(); k++) g.fill(x0 + k * 3, y0 + FORM + 3, x0 + k * 3 + 2, y0 + FORM + 5, k >= formFrom && k < formFrom + fit ? INK : FADED);
         }
+        // 0.9.1.10: раздел обликов заметен — рамка вокруг полосы и подпись тёмным, что сюда нажимают.
+        int x2 = x0 + Math.min(fit, all.size()) * (FORM + 2) - 1;
+        g.fill(x0 - 2, y0 - 2, x2 + 1, y0 - 1, FADED); g.fill(x0 - 2, y0 + FORM + 1, x2 + 1, y0 + FORM + 2, FADED);
+        g.fill(x0 - 2, y0 - 2, x0 - 1, y0 + FORM + 2, FADED); g.fill(x2, y0 - 2, x2 + 1, y0 + FORM + 2, FADED);
         String name = TransformRender.chosen;
         if (!name.isEmpty()) {
             var t = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.get(net.minecraft.resources.ResourceLocation.parse(name));
-            g.drawString(font, Component.translatable("screen.chakrajutsu.transform_chosen", t.getDescription()), x0, y0 + FORM + 8, FADED, false);
-        }
+            g.drawString(font, Component.translatable("screen.chakrajutsu.transform_chosen", t.getDescription()), x0, y0 + FORM + 8, INK, false);
+        } else g.drawString(font, Component.translatable("screen.chakrajutsu.transform_pick"), x0, y0 + FORM + 8, INK, false);
         return over;
     }
 

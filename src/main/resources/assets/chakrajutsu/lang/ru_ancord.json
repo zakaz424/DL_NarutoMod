@@ -319,5 +319,10 @@
   "item.chakrajutsu.scroll_transformation": "Свиток: Превращение",
   "msg.chakrajutsu.transform_none": "Посмотри на существо, которое ты уже побеждал",
   "screen.chakrajutsu.transform_empty": "Победи существо, чтобы перенять его облик",
+  "tooltip.chakrajutsu.scroll.how.transformation.1": "Облик выбирается в медитации: меню %s, вкладка «Техники»",
+  "tooltip.chakrajutsu.scroll.how.transformation.2": "Облики — существа, которых ты побеждал",
+  "msg.chakrajutsu.transform_where": "Другой облик можно выбрать в медитации: меню %s, вкладка «Техники»",
+  "screen.chakrajutsu.transform_pick": "Нажми на облик, чтобы выбрать",
+  "config.chakrajutsu.transform_hint_seen": "Удачных превращений (после трёх подсказка скрывается): %s",
   "screen.chakrajutsu.transform_chosen": "Облик: %s"
 }

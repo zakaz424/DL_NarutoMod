@@ -50,7 +50,7 @@ public class JutsuScrollItem extends Item {
         for (int i = 1; i <= 6; i++) {
             String key = "tooltip.chakrajutsu.scroll.how." + jutsu.key() + "." + i;
             if (!net.minecraft.locale.Language.getInstance().has(key)) break;
-            tooltip.add(Component.translatable(key).withStyle(ChatFormatting.DARK_AQUA));
+            tooltip.add(Component.translatable(key, net.chakrajutsu.client.ClientSetup.CLAN.getTranslatedKeyMessage()).withStyle(ChatFormatting.DARK_AQUA)); // %s — клавиша меню мода
         }
         if (!ClientState.isUnlocked(jutsu)) {
             tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.unread").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));

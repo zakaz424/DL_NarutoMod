@@ -95,10 +95,13 @@ public final class ClientConfig {
     private static final ModConfigSpec.IntValue DRILL_SERIES = BUILDER.comment("Steady leaf series already done; the leaf drill hint hides after 3. Set to 0 to see it again.")
             .translation("config.chakrajutsu.drill_hint_series").defineInRange("drillHintSeries", 0, 0, 99);
     private static final ModConfigSpec.IntValue TRANSFORM_SEEN = BUILDER.comment("Successful transformations so far; the hint about choosing a form in the Techniques tab hides after 3. Set to 0 to see it again.")
-            .translation("config.chakrajutsu.transform_hint_seen").defineInRange("transformHintSeen", 0, 0, 99);    private static final ModConfigSpec SPEC = BUILDER.build();
+            .translation("config.chakrajutsu.transform_hint_seen").defineInRange("transformHintSeen", 0, 0, 99);
+    private static final ModConfigSpec SPEC = BUILDER.build();
     public static int flipSpeed() { return SPEC.isLoaded() ? FLIP_SPEED.get() : FLIP_DEFAULT; }
     static int drillSeries() { return SPEC.isLoaded() ? DRILL_SERIES.get() : 0; }
     static void drillSeries(int to) { put(DRILL_SERIES, Math.max(0, Math.min(99, to))); }
+    static int transformSeen() { return SPEC.isLoaded() ? TRANSFORM_SEEN.get() : 0; }
+    static void transformSeen(int to) { put(TRANSFORM_SEEN, Math.max(0, Math.min(99, to))); }
     static void flipSpeed(int to) { put(FLIP_SPEED, Math.max(FLIP_MIN, Math.min(FLIP_MAX, to))); }
     public static double shoulderDistance() { return SPEC.isLoaded() ? SHOULDER_DIST.get() : SHOULDER_DIST_DEFAULT; }
     static void shoulderDistance(double to) { put(SHOULDER_DIST, Math.max(SHOULDER_DIST_MIN, Math.min(SHOULDER_DIST_MAX, to))); }
