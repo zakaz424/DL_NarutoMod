@@ -204,6 +204,8 @@
   "tooltip.chakrajutsu.scroll.how.rasengan.1": "Без стихии: открой колесо печатей и с пустой рукой зажми ПКМ на Обезьяне",
   "tooltip.chakrajutsu.scroll.how.rasengan.2": "Держи, пока шар не зазвенит, затем бей ЛКМ",
   "tooltip.chakrajutsu.scroll.how.rasengan.3": "Одному нужен контроль Саннина, с теневым клоном рядом хватает Джонина",
+  "tooltip.chakrajutsu.scroll.skip_rule": "Заряженные в стойке печати можно пропускать, кроме трёх последних; сколько — зависит от контроля",
+  "tooltip.chakrajutsu.scroll.skip_now": "Сейчас можно пропустить: %s",
   "tooltip.chakrajutsu.scroll.how.chidori.1": "Выбери стихию молнии на левом Alt",
   "tooltip.chakrajutsu.scroll.how.chidori.2": "Сложи все 11 печатей по порядку и влей чакру",
   "tooltip.chakrajutsu.scroll.how.chidori.3": "Когда шар в руке готов, бей ЛКМ. Нужен контроль Джонина",

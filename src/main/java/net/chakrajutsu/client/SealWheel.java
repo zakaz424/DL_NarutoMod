@@ -343,7 +343,7 @@ public final class SealWheel {
     }
 
     /** Проведённые в стойке печати (заряжены хотя бы на SealSkip.CONDUCTED): в колесе у них тусклая синяя метка. */
-    static Set<HandSeal> conducted() {
+    public static Set<HandSeal> conducted() {
         Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
         for (int id : ClientState.stance) if (id >= 0 && id < 12 && ClientState.pointFill[id] >= net.chakrajutsu.jutsu.SealSkip.CONDUCTED) out.add(HandSeal.values()[id]);
         return out;

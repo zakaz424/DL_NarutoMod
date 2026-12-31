@@ -243,6 +243,8 @@
   "rank.chakrajutsu.god": "Бог шиноби",
   "tooltip.chakrajutsu.scroll.use": "ПКМ — разучивать дзюцу",
   "tooltip.chakrajutsu.scroll.training": "Ты разучиваешь это дзюцу",
+  "tooltip.chakrajutsu.scroll.skip_rule": "Заряженные в стойке печати можно пропускать, кроме трёх последних; сколько — зависит от контроля",
+  "tooltip.chakrajutsu.scroll.skip_now": "Сейчас можно пропустить: %s",
   "journal.chakrajutsu.page.jutsu": "Дзюцу",
   "journal.chakrajutsu.shuriken": "Сюрикен-дзюцу",
   "journal.chakrajutsu.no_jutsu": "Ты ещё не развернул ни одного свитка с дзюцу.",

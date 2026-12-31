@@ -38,6 +38,15 @@ public final class SealSkip {
         return skippable(seq, i, conducted) && left > 0 && walk(seq, in, i + 1, k, left - 1, conducted);
     }
 
+    /** Какие шаги техники (с нуля) сейчас можно пропустить: проведённые в стойке, не из трёх последних; пусто — пропускать нельзя. */
+    public static List<Integer> skippableNow(Jutsu j, Set<HandSeal> conducted, int skips) {
+        List<Integer> out = new java.util.ArrayList<>();
+        List<Set<HandSeal>> seq = j.sequence();
+        if (skips <= 0 || seq.size() <= ALWAYS) return out;
+        for (int i = 0; i < seq.size(); i++) if (skippable(seq, i, conducted)) out.add(i);
+        return out;
+    }
+
     private static boolean skippable(List<Set<HandSeal>> seq, int i, Set<HandSeal> conducted) {
         if (i >= seq.size() - ALWAYS) return false;
         for (HandSeal s : seq.get(i)) if (conducted.contains(s)) return true;

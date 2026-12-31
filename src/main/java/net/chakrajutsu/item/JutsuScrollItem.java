@@ -59,6 +59,20 @@ public class JutsuScrollItem extends Item {
             tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll." + rank.name().toLowerCase(java.util.Locale.ROOT))
                     .withStyle(ChatFormatting.YELLOW, ChatFormatting.ITALIC));
             tooltip.add(rank.text().withStyle(rank.color));
+            // 0.9.1.10: пропуск печатей виден — правило и какие печати пропустить можно прямо сейчас (заряжены в стойке).
+            if (jutsu.sequence().size() > net.chakrajutsu.jutsu.SealSkip.ALWAYS) {
+                tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.skip_rule").withStyle(ChatFormatting.DARK_GRAY));
+                List<Integer> skip = net.chakrajutsu.jutsu.SealSkip.skippableNow(jutsu, net.chakrajutsu.client.SealWheel.conducted(),
+                        net.chakrajutsu.jutsu.SealSkip.skips(ClientState.control));
+                if (!skip.isEmpty()) {
+                    net.minecraft.network.chat.MutableComponent names = Component.empty();
+                    for (int k = 0; k < skip.size(); k++) {
+                        if (k > 0) names.append(", ");
+                        names.append(jutsu.sequence().get(skip.get(k)).iterator().next().displayName());
+                    }
+                    tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.skip_now", names).withStyle(ChatFormatting.AQUA));
+                }
+            }
             if (ClientState.training == jutsu) {
                 tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.training").withStyle(ChatFormatting.AQUA));
             }
