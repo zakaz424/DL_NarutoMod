@@ -76,13 +76,8 @@ public final class EyeGlow {
         return k == Dojutsu.SHARINGAN ? 3 : k == Dojutsu.SHARINGAN_1 ? 1 : k == Dojutsu.SHARINGAN_2 ? 2 : 0;
     }
 
-    /** Риннеган Саске (Dojutsu, номер 11): шесть томоэ на кольцах, только в левом глазу. */
+    /** Риннеган Саске (Dojutsu, номер 11): шесть томоэ на кольцах; пока в обоих глазах (хозяин 31.12). */
     static final int RINNEGAN_TOMOE = 11;
-
-    /** В каком глазу вид: 0 — в обоих, 1 — только в левом (своём), -1 — только в правом. */
-    static int seat(int k) {
-        return k == RINNEGAN_TOMOE ? 1 : 0;
-    }
 
     private static final RenderType[] TYPES = {type("chakrajutsu_eyes", RenderStateShard.TRANSLUCENT_TRANSPARENCY),
             type("chakrajutsu_eyes_add", RenderStateShard.LIGHTNING_TRANSPARENCY), type("chakrajutsu_eyes_ink", RenderStateShard.TRANSLUCENT_TRANSPARENCY)};
@@ -249,7 +244,7 @@ public final class EyeGlow {
 
     // ------------------------------------------------------------------ рисунок глаза
 
-    /** Клетка точного рисунка, сетка 21×21 от середины глаза: 0 — нет, 1 — фон, 2 — рисунок, 3 — кайма (не рисуется), 4 — тёмный край. */
+    /** Клетка точного рисунка, сетка 21×21 от середины глаза: 0 — нет, 1 — фон, 2 — рисунок, 3 — кайма (не рисуется), 4 — тёмный край, 5 — цветное кольцо. */
     static int cell(int k, float x, float y, float t) {
         if (k == Dojutsu.SAGE) { // жабий глаз: поперечный зрачок
             float o = Mth.sqrt(x * x + y * y * 1.21f);
@@ -263,7 +258,7 @@ public final class EyeGlow {
             if (Math.abs(x) < 1.7f * (1 - Math.abs(y) / 11f)) return 2;
             return Math.abs(x) > 6.4f || Math.abs(y) > h - 1.1f ? 4 : 1;
         }
-        if (Math.abs(y) > (k == RINNEGAN_TOMOE ? 8.7f : LID)) return 0; // этот глаз распахнут: иначе веки срежут томоэ
+        if (Math.abs(y) > LID) return 0;
         if (k == Dojutsu.TENSEIGAN) { // четырёхлучевая звезда вокруг зрачка
             float r = Mth.sqrt(x * x + y * y), e = 3 + 5.2f * Math.abs(Mth.cos((float) Math.atan2(y, x) * 4 + t * 0.25f));
             return r > 9.2f ? 0 : r < 1.6f || r > 2.6f && Math.abs(r - e) < 0.75f ? 2 : 1;
@@ -285,10 +280,7 @@ public final class EyeGlow {
         }
         if (k == Dojutsu.BYAKUGAN) return r < 3.6f && r > 2.6f ? 2 : 1; // бледный глаз, тонкое кольцо вместо зрачка
         if (k == Dojutsu.RINNEGAN) return r < 1.3f || Math.abs(r - 3.6f) < 0.55f || Math.abs(r - 6.6f) < 0.55f ? 2 : 1; // кольца
-        if (k == RINNEGAN_TOMOE) return r < 1f || Math.abs(r - 3.5f) < 0.34f || Math.abs(r - 6.9f) < 0.34f
-                || comma(x, y, 3.5f, Mth.HALF_PI) || comma(x, y, 6.9f, -Mth.HALF_PI) ? 2 : 1; // по три томоэ на двух кольцах, не вертятся
-        if (k == Dojutsu.RINNE_SHARINGAN) return r < 1.3f || Math.abs(r - 3.9f) < 0.4f || Math.abs(r - 7.2f) < 0.4f
-                || tomoe(x, y, 3, 3.9f, 0.75f, t) || tomoe(x, y, 6, 7.2f, 0.75f, -0.7f * t) ? 2 : 1; // кольца и девять томоэ
+        if (k == RINNEGAN_TOMOE || k == Dojutsu.RINNE_SHARINGAN) return drawn(k == RINNEGAN_TOMOE ? SIX : NINE, x, y);
         return 1;
     }
 
@@ -302,18 +294,39 @@ public final class EyeGlow {
         return false;
     }
 
-    /** Три томоэ на тонком кольце r0: круглая головка на кольце, хвостик загнут наружу. */
-    private static boolean comma(float x, float y, float r0, float turn) {
-        for (int i = 0; i < 3; i++) {
-            float q = turn + i * TAU / 3;
-            if (within(x, y, q, r0, 1.35f) || within(x, y, q - 1.5f / r0, r0 + 0.65f, 0.75f) || within(x, y, q - 2.5f / r0, r0 + 1.3f, 0.5f)) return true;
-        }
-        return false;
-    }
+    /** Томоэ на кольцах, нарисованы по клеткам той же сетки, что у остальных глаз. Не вертятся: на повороте хвостики рассыпались на отдельные точки (хозяин 31.12). */
+    private static final String[] SIX = {".....##............",
+            "....##ooooooo......",
+            "...##o.......oo#...",
+            "..###...###...###..",
+            "..##....##o....###.",
+            "..o....o...o....##.",
+            "..o...#o.#.o....o#.",
+            "..o...##...##...o..",
+            "..o...##ooo##...o..",
+            "...o.......#...o...",
+            "....oo..###..oo....",
+            "......o####oo......",
+            "......####........."};
+    private static final String[] NINE = {".....##..####......",
+            "....##oo####o......",
+            "...##o..###..oo#...",
+            "..###...###...###..",
+            "..##....##o....###.",
+            "..o....o...o....##.",
+            ".#o...#o.#.o....o#.",
+            ".##...##...##...o..",
+            ".###..##ooo##..##..",
+            "..###......#..###..",
+            "...#oo..###..o##...",
+            "......o####oo##....",
+            "......####..##....."};
 
-    /** Клеток в точном рисунке: шести томоэ с двумя кольцами в обычной сетке тесно. */
-    private static int grid(int k) {
-        return k == RINNEGAN_TOMOE ? 31 : GRID;
+    /** Точка — фон, решётка — чернила, o — кольцо: оно цветное, чтобы томоэ на нём не сливались в спираль. */
+    private static int drawn(String[] art, float x, float y) {
+        int i = Math.round(x) + 9, j = 6 - Math.round(y);
+        char c = i >= 0 && j >= 0 && j < art.length && i < art[j].length() ? art[j].charAt(i) : '.';
+        return c == '#' ? 2 : c == 'o' ? 5 : 1;
     }
 
     private static boolean within(float x, float y, float angle, float r, float size) {
@@ -334,7 +347,6 @@ public final class EyeGlow {
         private final Vector3f right, up, toward, front = new Vector3f(), v = new Vector3f(), o = new Vector3f();
         private final float unit, dist, t, sign, burst, zoom, power, force, size, sinceOn;
         private final int kind, color, tomoe;
-        private int only;
         private final boolean near, far;
         private final Function<Float, Float> past;
         private VertexConsumer vc;
@@ -347,7 +359,6 @@ public final class EyeGlow {
             this.t = t;
             this.past = past;
             this.sinceOn = sinceOn;
-            only = seat(this.kind);
             color = COLOR[this.kind];
             tomoe = tomoe(this.kind);
             power = POWER[this.kind];
@@ -367,16 +378,10 @@ public final class EyeGlow {
             sign = this.kind == Dojutsu.BYAKUGAN ? Math.max(0.8f, s) : s; // у бьякугана вздутые вены видны всегда
         }
 
-        /** Рисовать только один глаз: 1 — левый, -1 — правый, 0 — оба. */
-        Painter only(int side) {
-            only = side;
-            return this;
-        }
-
         void paint(VertexConsumer to, int layer) {
             vc = to;
             pass = layer;
-            for (int side = -1; side <= 1; side += 2) if (only == 0 || only == side) eye(side * EYE_X, EYE_Y);
+            for (int side = -1; side <= 1; side += 2) eye(side * EYE_X, EYE_Y);
         }
 
         private void eye(float x, float y) {
@@ -452,18 +457,17 @@ public final class EyeGlow {
         /** Точный рисунок: веки срезают верх и низ, к краю растворяется в сиянии; рисунок вида — чернилами поверх. */
         private void pattern(float x, float y, float light, float drawn, float alpha) {
             if (pass == ADD) return;
-            int n = grid(kind);
-            float s = (pass == DRAWING ? drawn : light) / n, one = 20f / (n - 1), dim = tomoe > 0 ? 0.45f + 0.55f * power : 1f;
+            float s = (pass == DRAWING ? drawn : light) / GRID, dim = tomoe > 0 ? 0.45f + 0.55f * power : 1f;
             int lit = kind == Dojutsu.BYAKUGAN ? 0xBCC2F0 : color, ink = ink();
-            for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
-                float px = i - n / 2, py = n / 2 - j;
-                int p = cell(kind, px * one, py * one, t);
+            for (int j = 0; j < GRID; j++) for (int i = 0; i < GRID; i++) {
+                float px = i - 10, py = 10 - j;
+                int p = cell(kind, px, py, t);
                 if (p == 0 || p == 3) continue;
                 if (pass == DRAWING) {
-                    if (p == 2) flat(x + px * s, y + py * s, 4.72f, s * 1.02f, s * 1.02f, ink, 1f, 0f);
+                    if (p == 2 || p == 5) flat(x + px * s, y + py * s, 4.72f, s * 1.02f, s * 1.02f, p == 2 ? ink : scale(color, 0.5f), 1f, 0f);
                     continue;
                 }
-                float r = Mth.sqrt(px * px + py * py) * one / 9.4f;
+                float r = Mth.sqrt(px * px + py * py) / 9.4f;
                 if (r >= 0.98f) continue;
                 if (p == 4) {
                     flat(x + px * s, y + py * s, 4.7f, s * 1.02f, s * 1.02f, scale(lit, 0.62f), alpha, 0f);
