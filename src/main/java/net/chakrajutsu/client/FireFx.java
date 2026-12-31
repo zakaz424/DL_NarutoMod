@@ -89,6 +89,9 @@ public final class FireFx {
     }
 
     private static final Map<Integer, Live> LIVE = new HashMap<>();
+
+    /** Дует ли он сейчас: по этому тело держит руку у рта (BreathPose). */
+    static boolean blows(int id) { Live l = LIVE.get(id); return l != null && l.end < 0; }
     private static final MultiBufferSource.BufferSource BUFFERS = MultiBufferSource.immediate(new ByteBufferBuilder(1 << 18));
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "Chakra & Jutsu fire");
