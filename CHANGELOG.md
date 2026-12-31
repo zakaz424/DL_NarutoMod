@@ -11,6 +11,13 @@
 - Fireball: keeping it after it has grown now costs chakra in creative mode too (the cast already did), and at least 4% of your full reserve a second, so a full reserve holds it about 22 s at most at any rank. A novice is unchanged (7 s), a Jonin goes from 40–60 s to about 20 s, a God of shinobi from 16–28 minutes to about 22 s. New server setting fireHoldFloor (0.04).
 - Great Fireball (artist): at the ground the fire tears into tongues and spreads over the tops of blocks and water instead of being cut by them; it bursts against the ground, a step or a wall instead of hiding inside, rests on water, and shrinks against a close wall so it no longer fills the screen; turning the head leaves cooling shreds for 0.4 s, on the ground they burn out in 0.7 s. Steam over water is smaller and sparser, and the one who breathes the fire sees no steam within 3 blocks of the eyes, so it no longer covers the screen.
 - Animations (animator): kicks along the line (round, spinning, bottom up, top down), a sharp recoil, the arm held back straight; in first person the hands in meditation, at the open wheel and in the Cross stand lower.
+- Great Fireball (artist): on a fast swing of the head the sphere no longer falls apart into squares, and the trail in the air stays attached to it.
+- Fireball breath (animator): while chakra flows into the Tiger the body takes a breath, shoulders spread, leaning back a little; on the exhale the right hand is at the mouth and the left leg forward; in first person the hand is at the bottom right and the crosshair stays free.
+- Seal wheel: a seal held long enough counts even if the cursor left it between two frames (at 15–30 fps quick chains lost seals). The seal click is louder and each next seal in the chain sounds a little higher. The cursor is larger: white middle, coloured ring, dark outline (also in the clone wheel).
+- Leaf exercise: the artist's own leaf picture (torn while the flow is too strong), the same for any foliage; in first person it lies in the top third of the screen facing you, the same size at any field of view. Above the hotbar until the flow has been steady for a few seconds: "Hold R to strengthen the flow, release it to weaken. Keep the leaf lying still", and "Too weak" / "Too strong"; after three steady series it stops.
+- Rasengan and Chidori say how they are made: on the scroll, in the Techniques tab and when the attempt fails (Rasengan with an element chosen; alone without Sannin control).
+- Seal skipping is visible: the unrolled scroll of a technique longer than three seals explains the rule and lists the seals you can skip right now.
+- Transformation: the scroll and the first three transformations tell where to pick the form (meditation, menu K, Techniques tab); the form strip there has a frame and a "Click a form to choose it" line.
 
 ### Русский
 
@@ -21,6 +28,13 @@
 - Огненный шар: удержание после роста теперь платное и в творческом режиме (каст там и так был платным) и стоит не меньше 4% полного запаса в секунду — полного запаса хватает примерно на 22 с на любом ранге. Новичок как был (7 с), Джонин — с 40–60 с до ~20 с, Бог шиноби — с 16–28 минут до ~22 с. Новая настройка сервера fireHoldFloor (0,04).
 - Огненный шар (художник): у земли огонь рвётся языками и стелется по верху блоков и воды, а не обрезается ими; разбивается о землю, ступеньку или стену, а не прячется в них, ложится на воду, а у стены вплотную становится меньше и не закрывает экран; при повороте головы 0,4 с висят остывающие клочья, на земле догорают 0,7 с. Пар над водой мельче и реже, а тому, кто выдыхает, его не видно ближе 3 блоков к глазам — экран он больше не закрывает.
 - Анимации (аниматор): удары ногами по линии (круговой, вертушка, снизу вверх, сверху вниз), резкий отскок, отведённая рука прямая; от первого лица руки в медитации, у открытого колеса и в Кресте стоят ниже.
+- Огненный шар (художник): при быстром повороте головы шар больше не рассыпается на квадратики, след в воздухе держится за ним.
+- Выдох огненного шара (аниматор): пока чакра вливается в Тигра, тело набирает воздух — плечи расходятся, немного отклоняется назад; на выдохе правая рука у рта, левая нога впереди; от первого лица кисть внизу справа, прицел свободен.
+- Колесо печатей: печать, которую продержали положенное, засчитывается, даже если курсор ушёл с неё между кадрами (при 15–30 кадрах быстрые цепочки теряли печати). Щелчок печати громче, и каждая следующая в цепочке чуть выше. Курсор крупнее: белая середина, цветное кольцо, тёмный контур (и в колесе клонов).
+- Упражнение с листиком: свой рисунок листа (рваный при слишком сильном потоке), один для любой листвы; от первого лица он в верхней трети экрана, лицом к вам, одного размера при любом поле зрения. Над полосой предметов, пока поток не был ровным несколько секунд: «Держи R, чтобы усилить поток, отпусти, чтобы ослабить. Листик должен лежать спокойно», и «Слишком слабо» / «Слишком сильно»; после трёх ровных серий подсказка пропадает.
+- Расенган и Чидори объясняют, как их сделать: в свитке, во вкладке «Техники» и при неудачной попытке (Расенган с выбранной стихией; одному без контроля Саннина).
+- Пропуск печатей виден: в развёрнутом свитке техники длиннее трёх печатей — правило и какие печати можно пропустить прямо сейчас.
+- Превращение: свиток и первые три превращения подсказывают, где выбрать облик (медитация, меню K, вкладка «Техники»); полоса обликов там в рамке, под ней «Нажми на облик, чтобы выбрать».
 
 ### Что проверить
 
@@ -30,6 +44,11 @@
 - Огненный шар в творческом и в выживании: тратится ли чакра на удержание, гаснет ли шар примерно через 20 с с полного запаса.
 - Огонь у земли, на склоне, у воды, под низким потолком; след при резком повороте.
 - Удары ногой в бою с другим игроком; руки от первого лица в медитации и в Кресте.
+- Огненный шар: вдох в Тигре и рука у рта на выдохе, со стороны и своими глазами; быстрый поворот головы с шаром в воздухе.
+- Чидори быстро: засчитывается ли каждая печать и слышен ли щелчок; видно ли курсор на снегу и ночью.
+- Листик: где он теперь от первого лица, понятна ли подсказка, нравится ли рисунок.
+- Свитки Чидори, Расенгана и Превращения: понятно ли, как сделать; с заряженными в стойке печатями — какие можно пропустить.
+- Где выбрать облик Превращения: медитация, меню K, вкладка «Техники».
 
 ## 0.9.1.9-alpha — technique ranks, single seals reworked, element wheel with fusions, Chidori with 11 seals, Transformation, control exercises, new fight, seal and running animations / Ранги техник, новые одиночные печати, колесо стихий со слияниями, Чидори из 11 печатей, Превращение, упражнения на контроль, новые анимации боя, печатей и бега
 
