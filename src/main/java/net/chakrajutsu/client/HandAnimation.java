@@ -68,6 +68,8 @@ public final class HandAnimation {
     private static final int RAISED = 12, CONCENTRATION = 13, HAND_FOCUS = 14, GRAB = 15;
     /** Печать Конфронтации (режим стойки, SealWheel.lastSeal): её номер как у печати, после 12 обычных и особых поз. */
     public static final int CONFRONT = 16;
+    /** Режим рук только у клиента: выдувает огонь, рука у рта (BreathAnim). Серверу не шлётся. */
+    static final int BREATH = 6;
 
     /**
      * Поворот кисти в запястье на печать (правая кисть, градусы: {сгиб вверх/вниз, разворот, наклон}; левая — зеркально).
@@ -148,10 +150,14 @@ public final class HandAnimation {
         if (SealWheel.handsShownSelf()) return new int[]{HandPosePayload.SEALING, SealWheel.lastSealSelf()};
         if (SoloSeal.holding()) return new int[]{HandPosePayload.SEALING, SoloSeal.seal()}; // одиночная печать по ЛКМ: держит, пока зажата
         if (ClientMovement.climb() > 0f) return new int[]{HandPosePayload.GRAB, -1}; // выжимается на уступ обеими руками
-        if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, ClientState.prepared == net.chakrajutsu.jutsu.Jutsu.SHADOW_CLONE ? HandPosePayload.CROSS : -1};
+        if (ClientEvents.infusing() && ClientState.prepared == net.chakrajutsu.jutsu.Jutsu.FIRE_FIREBALL) BreathAnim.infuses();
+        if (ClientEvents.infusing()) return new int[]{HandPosePayload.INFUSING, ClientState.prepared == net.chakrajutsu.jutsu.Jutsu.SHADOW_CLONE ? HandPosePayload.CROSS
+                : ClientState.prepared == net.chakrajutsu.jutsu.Jutsu.FIRE_FIREBALL ? net.chakrajutsu.jutsu.HandSeal.TIGER.ordinal() : -1}; // Тигр: набирает воздух (BreathAnim)
         if (SealWheel.crossHeld()) return new int[]{HandPosePayload.SEALING, HandPosePayload.CROSS}; // Крест сложен, ждёт впуска
         if (ClientState.concentration) return new int[]{HandPosePayload.CONCENTRATION, -1};
         if (ClientState.handFocusing && !charges(Minecraft.getInstance().player)) return new int[]{HandPosePayload.HAND_FOCUS, -1};
+        if (BreathAnim.breathes(Minecraft.getInstance().player)) return new int[]{BREATH, -1};
+        if (BreathAnim.waits()) return new int[]{HandPosePayload.INFUSING, net.chakrajutsu.jutsu.HandSeal.TIGER.ordinal()};
         return new int[]{ClientMovement.grabSide() >= 0 ? HandPosePayload.GRAB : HandPosePayload.NONE, -1};
     }
 
@@ -177,6 +183,7 @@ public final class HandAnimation {
         if (mode == HandPosePayload.CONCENTRATION) return CONCENTRATION;
         if (mode == HandPosePayload.HAND_FOCUS) return HAND_FOCUS;
         if (mode == HandPosePayload.GRAB) return GRAB;
+        if (mode == BREATH) return SealPose.MOUTH;
         if (mode == HandPosePayload.INFUSING) return seal >= 0 ? seal : 2; // вливание — в последней печати (или Тигр)
         return seal >= 0 ? seal : RAISED;
     }
@@ -220,10 +227,11 @@ public final class HandAnimation {
             else if (folded && !folds) raise = 0f; // руки печати уже ушли из кадра: сразу обычная рука
             raise += ((pose[0] != 0 && !(away && pose[0] == HandPosePayload.GRAB) ? 1f : 0f) - raise) * Math.min(1f, dt * 14f);
             sealLow += ((folded ? 1f : 0f) - sealLow) * Math.min(1f, dt * 14f);
-            float[] target = POSES[poseIndex(pose[0], pose[1])];
+            int shape = pose[0] == BREATH ? RAISED : poseIndex(pose[0], pose[1]);
+            float[] target = POSES[shape];
             float k = Math.min(1f, dt * 25f); // ~0,1 с на смену позы
             for (int i = 0; i < shown.length; i++) shown[i] += (target[i] - shown[i]) * k;
-            float[] wt = WRIST[poseIndex(pose[0], pose[1])];
+            float[] wt = WRIST[shape];
             for (int i = 0; i < 3; i++) shownWrist[i] += (wt[i] - shownWrist[i]) * k;
             boolean carried = TeethItem.carries(player);
             teeth += ((carried ? 1f : 0f) - teeth) * Math.min(1f, dt * 14f);
@@ -367,6 +375,7 @@ public final class HandAnimation {
         if (KunaiStance.chargesKunai(player)) return new int[]{HandPosePayload.NONE, -1}; // заряжает кунай — стоит в стойке для броска
         if (player == Minecraft.getInstance().player) return localPose();
         int[] pose = charges(player) ? new int[]{HandPosePayload.NONE, -1} : ClientState.pose(player.getId());
+        if (pose[0] == HandPosePayload.NONE && !charges(player) && BreathAnim.breathes(player)) return new int[]{BREATH, -1};
         return pose[0] == HandPosePayload.NONE && grabSide(player) >= 0 ? new int[]{HandPosePayload.GRAB, -1} : pose;
     }
 
