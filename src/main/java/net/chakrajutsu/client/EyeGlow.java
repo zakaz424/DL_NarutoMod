@@ -61,11 +61,11 @@ public final class EyeGlow {
     // ------------------------------------------------------------------ виды (номер — jutsu.Dojutsu)
 
     /** Свой цвет вида. */
-    private static final int[] COLOR = {0, 0xFF2E24, 0xFF2E24, 0xFF2E24, 0xFF1E1E, 0xE2E6FF, 0xB278FF, 0xFF343C, 0x46E1FF, 0xFFBE28, 0xFF781E};
+    private static final int[] COLOR = {0, 0xFF2E24, 0xFF2E24, 0xFF2E24, 0xFF1E1E, 0xE2E6FF, 0xB278FF, 0xFF343C, 0x46E1FF, 0xFFBE28, 0xFF781E, 0x9A78FF};
     /** Сила света: у шарингана растёт со стадией, у мангекьё и риннешарингана сильнее всех. */
-    private static final float[] POWER = {1, 1, 0.26f, 0.56f, 1.5f, 0.55f, 1, 1.5f, 1, 0.8f, 0.9f};
+    private static final float[] POWER = {1, 1, 0.26f, 0.56f, 1.5f, 0.55f, 1, 1.5f, 1, 0.8f, 0.9f, 1.2f};
     /** Размер сияния: у режимов мудреца и хвостатого глаз уже, сияние меньше. */
-    private static final float[] SIZE = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0.74f, 0.8f};
+    private static final float[] SIZE = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0.74f, 0.8f, 1};
 
     static int kind(int k) {
         if (k == Dojutsu.RINNEGAN_TOMOE) return Dojutsu.RINNEGAN; // риннеган с томоэ: до рисунка художника — как обычный риннеган
@@ -74,6 +74,14 @@ public final class EyeGlow {
 
     static int tomoe(int k) {
         return k == Dojutsu.SHARINGAN ? 3 : k == Dojutsu.SHARINGAN_1 ? 1 : k == Dojutsu.SHARINGAN_2 ? 2 : 0;
+    }
+
+    /** Риннеган Саске (Dojutsu, номер 11): шесть томоэ на кольцах, только в левом глазу. */
+    static final int RINNEGAN_TOMOE = 11;
+
+    /** В каком глазу вид: 0 — в обоих, 1 — только в левом (своём), -1 — только в правом. */
+    static int seat(int k) {
+        return k == RINNEGAN_TOMOE ? 1 : 0;
     }
 
     private static final RenderType[] TYPES = {type("chakrajutsu_eyes", RenderStateShard.TRANSLUCENT_TRANSPARENCY),
@@ -255,7 +263,7 @@ public final class EyeGlow {
             if (Math.abs(x) < 1.7f * (1 - Math.abs(y) / 11f)) return 2;
             return Math.abs(x) > 6.4f || Math.abs(y) > h - 1.1f ? 4 : 1;
         }
-        if (Math.abs(y) > LID) return 0;
+        if (Math.abs(y) > (k == RINNEGAN_TOMOE ? 8.7f : LID)) return 0; // этот глаз распахнут: иначе веки срежут томоэ
         if (k == Dojutsu.TENSEIGAN) { // четырёхлучевая звезда вокруг зрачка
             float r = Mth.sqrt(x * x + y * y), e = 3 + 5.2f * Math.abs(Mth.cos((float) Math.atan2(y, x) * 4 + t * 0.25f));
             return r > 9.2f ? 0 : r < 1.6f || r > 2.6f && Math.abs(r - e) < 0.75f ? 2 : 1;
@@ -277,6 +285,8 @@ public final class EyeGlow {
         }
         if (k == Dojutsu.BYAKUGAN) return r < 3.6f && r > 2.6f ? 2 : 1; // бледный глаз, тонкое кольцо вместо зрачка
         if (k == Dojutsu.RINNEGAN) return r < 1.3f || Math.abs(r - 3.6f) < 0.55f || Math.abs(r - 6.6f) < 0.55f ? 2 : 1; // кольца
+        if (k == RINNEGAN_TOMOE) return r < 1f || Math.abs(r - 3.5f) < 0.34f || Math.abs(r - 6.9f) < 0.34f
+                || comma(x, y, 3.5f, Mth.HALF_PI) || comma(x, y, 6.9f, -Mth.HALF_PI) ? 2 : 1; // по три томоэ на двух кольцах, не вертятся
         if (k == Dojutsu.RINNE_SHARINGAN) return r < 1.3f || Math.abs(r - 3.9f) < 0.4f || Math.abs(r - 7.2f) < 0.4f
                 || tomoe(x, y, 3, 3.9f, 0.75f, t) || tomoe(x, y, 6, 7.2f, 0.75f, -0.7f * t) ? 2 : 1; // кольца и девять томоэ
         return 1;
@@ -290,6 +300,20 @@ public final class EyeGlow {
             for (int j = 1; j < 4; j++) if (within(x, y, q - j * 0.21f * 6 / r0 * s, r0 + j * 0.45f * s, (1.35f - j * 0.22f) * s)) return true;
         }
         return false;
+    }
+
+    /** Три томоэ на тонком кольце r0: круглая головка на кольце, хвостик загнут наружу. */
+    private static boolean comma(float x, float y, float r0, float turn) {
+        for (int i = 0; i < 3; i++) {
+            float q = turn + i * TAU / 3;
+            if (within(x, y, q, r0, 1.35f) || within(x, y, q - 1.5f / r0, r0 + 0.65f, 0.75f) || within(x, y, q - 2.5f / r0, r0 + 1.3f, 0.5f)) return true;
+        }
+        return false;
+    }
+
+    /** Клеток в точном рисунке: шести томоэ с двумя кольцами в обычной сетке тесно. */
+    private static int grid(int k) {
+        return k == RINNEGAN_TOMOE ? 31 : GRID;
     }
 
     private static boolean within(float x, float y, float angle, float r, float size) {
@@ -310,6 +334,7 @@ public final class EyeGlow {
         private final Vector3f right, up, toward, front = new Vector3f(), v = new Vector3f(), o = new Vector3f();
         private final float unit, dist, t, sign, burst, zoom, power, force, size, sinceOn;
         private final int kind, color, tomoe;
+        private int only;
         private final boolean near, far;
         private final Function<Float, Float> past;
         private VertexConsumer vc;
@@ -322,6 +347,7 @@ public final class EyeGlow {
             this.t = t;
             this.past = past;
             this.sinceOn = sinceOn;
+            only = seat(this.kind);
             color = COLOR[this.kind];
             tomoe = tomoe(this.kind);
             power = POWER[this.kind];
@@ -341,10 +367,16 @@ public final class EyeGlow {
             sign = this.kind == Dojutsu.BYAKUGAN ? Math.max(0.8f, s) : s; // у бьякугана вздутые вены видны всегда
         }
 
+        /** Рисовать только один глаз: 1 — левый, -1 — правый, 0 — оба. */
+        Painter only(int side) {
+            only = side;
+            return this;
+        }
+
         void paint(VertexConsumer to, int layer) {
             vc = to;
             pass = layer;
-            for (int side = -1; side <= 1; side += 2) eye(side * EYE_X, EYE_Y);
+            for (int side = -1; side <= 1; side += 2) if (only == 0 || only == side) eye(side * EYE_X, EYE_Y);
         }
 
         private void eye(float x, float y) {
@@ -420,17 +452,18 @@ public final class EyeGlow {
         /** Точный рисунок: веки срезают верх и низ, к краю растворяется в сиянии; рисунок вида — чернилами поверх. */
         private void pattern(float x, float y, float light, float drawn, float alpha) {
             if (pass == ADD) return;
-            float s = (pass == DRAWING ? drawn : light) / GRID, dim = tomoe > 0 ? 0.45f + 0.55f * power : 1f;
+            int n = grid(kind);
+            float s = (pass == DRAWING ? drawn : light) / n, one = 20f / (n - 1), dim = tomoe > 0 ? 0.45f + 0.55f * power : 1f;
             int lit = kind == Dojutsu.BYAKUGAN ? 0xBCC2F0 : color, ink = ink();
-            for (int j = 0; j < GRID; j++) for (int i = 0; i < GRID; i++) {
-                float px = i - 10, py = 10 - j;
-                int p = cell(kind, px, py, t);
+            for (int j = 0; j < n; j++) for (int i = 0; i < n; i++) {
+                float px = i - n / 2, py = n / 2 - j;
+                int p = cell(kind, px * one, py * one, t);
                 if (p == 0 || p == 3) continue;
                 if (pass == DRAWING) {
                     if (p == 2) flat(x + px * s, y + py * s, 4.72f, s * 1.02f, s * 1.02f, ink, 1f, 0f);
                     continue;
                 }
-                float r = Mth.sqrt(px * px + py * py) / 9.4f;
+                float r = Mth.sqrt(px * px + py * py) * one / 9.4f;
                 if (r >= 0.98f) continue;
                 if (p == 4) {
                     flat(x + px * s, y + py * s, 4.7f, s * 1.02f, s * 1.02f, scale(lit, 0.62f), alpha, 0f);
@@ -447,7 +480,7 @@ public final class EyeGlow {
 
         /** Издалека точный рисунок не разобрать: у каждого вида своя простая крупная фигура. */
         private void figure(float x, float y) {
-            float q = (kind == Dojutsu.BYAKUGAN ? 0.2f : kind == Dojutsu.RINNEGAN || kind == Dojutsu.RINNE_SHARINGAN ? 0.18f : 0.4f) * 0.78f * SMALLER, w = q * 0.9f;
+            float q = (kind == Dojutsu.BYAKUGAN ? 0.2f : kind == Dojutsu.RINNEGAN || kind == RINNEGAN_TOMOE || kind == Dojutsu.RINNE_SHARINGAN ? 0.18f : 0.4f) * 0.78f * SMALLER, w = q * 0.9f;
             if (tomoe > 0) for (int i = 0; i < tomoe; i++) { // точки с хвостиком
                 float a = t * 1.2f + Mth.HALF_PI + i * TAU / tomoe;
                 dot(x, y, a, 0.74f, q * 1.1f);
@@ -458,11 +491,12 @@ public final class EyeGlow {
                 dot(x, y, 0, 0, w * 1.2f);
                 for (int i = 0; i < 3; i++) for (int j = 0; j < 8; j++) dot(x, y, t * 0.8f + i * TAU / 3 + j * 0.13f, 0.2f + j * 0.14f, w);
             } else if (kind == Dojutsu.BYAKUGAN) ring(x, y, 0.5f, w * 0.8f);
-            else if (kind == Dojutsu.RINNEGAN || kind == Dojutsu.RINNE_SHARINGAN) {
+            else if (kind == Dojutsu.RINNEGAN || kind == RINNEGAN_TOMOE || kind == Dojutsu.RINNE_SHARINGAN) {
                 dot(x, y, 0, 0, q * 1.2f);
                 ring(x, y, 0.56f, w * 0.8f);
                 ring(x, y, 1.12f, w * 0.8f);
                 if (kind == Dojutsu.RINNE_SHARINGAN) for (int i = 0; i < 3; i++) dot(x, y, t + i * TAU / 3, 1.12f, q * 2.1f);
+                if (kind == RINNEGAN_TOMOE) for (int i = 0; i < 6; i++) dot(x, y, Mth.HALF_PI + i * TAU / 6, i % 2 == 0 ? 0.56f : 1.12f, q * 1.9f);
             } else if (kind == Dojutsu.TENSEIGAN) {
                 for (int i = 0; i < 4; i++) for (int j = 0; j < 5; j++) dot(x, y, i * TAU / 4 + TAU / 8 + t * 0.25f, 0.3f + j * 0.2f, w);
             } else if (kind == Dojutsu.SAGE) flat(x, y, 4.72f, 1.5f * SMALLER, q, ink(), 1f, 0f);
@@ -492,10 +526,14 @@ public final class EyeGlow {
                     float a = t * 3 + i * TAU / 3 - j * 0.22f, r = (0.7f + j * 0.42f) * s * 1.15f, k = (0.8f - j * 0.1f) * s;
                     flat(x + Mth.cos(a) * r, y + Mth.sin(a) * r, 4.8f, k, k, j > 2 ? 0x280006 : color, al, 0f);
                 }
-            } else if (kind == Dojutsu.RINNEGAN || kind == Dojutsu.RINNE_SHARINGAN) { // квадраты расходятся волнами
+            } else if (kind == Dojutsu.RINNEGAN || kind == RINNEGAN_TOMOE || kind == Dojutsu.RINNE_SHARINGAN) { // квадраты расходятся волнами
                 for (int i = 0; i < 3; i++) {
                     float q = (t * 0.7f + i / 3f) % 1f, r = 0.6f + q * 1.75f * s;
                     square(x, y, r, 0.3f, color, al * (1 - q) * 1.1f);
+                    if (kind == RINNEGAN_TOMOE) for (int m = 0; m < 6; m++) for (int j = 0; j < 3; j++) { // шесть томоэ расходятся вместе с волной
+                        float a = t * 1.6f + m * TAU / 6 - j * 0.2f, k = (0.5f - j * 0.12f) * s;
+                        flat(x + Mth.cos(a) * r, y + Mth.sin(a) * r, 4.84f, k, k, 0xE6DCFF, al * (1 - q) * 1.1f, 0f);
+                    }
                     if (kind == Dojutsu.RINNE_SHARINGAN) for (int m = 0; m < 3; m++) {
                         float a = t * 4 + m * TAU / 3 + i, cx = Mth.cos(a), cy = Mth.sin(a), u = r / Math.max(Math.abs(cx), Math.abs(cy));
                         flat(x + cx * u, y + cy * u, 4.84f, 0.55f, 0.55f, 0x32000A, al * (1 - q * 0.7f), 0f);
