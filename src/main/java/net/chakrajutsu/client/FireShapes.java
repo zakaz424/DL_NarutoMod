@@ -9,6 +9,8 @@ import static net.chakrajutsu.client.ChakraPixels.lerp;
 import static net.chakrajutsu.client.JutsuSheet.noise;
 import static net.chakrajutsu.client.JutsuSheet.square;
 
+import java.util.List;
+
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -28,7 +30,9 @@ final class FireShapes {
 
     private FireShapes() {}
 
-    private static final JutsuSheet SHEET = new JutsuSheet(STEP, HEAT, SOLID);
+    private static final JutsuSheet SHEET = new JutsuSheet(STEP, HEAT, SOLID), LOW = new JutsuSheet(STEP, HEAT, SOLID), TAIL = new JutsuSheet(STEP, HEAT, SOLID);
+    /** Сколько секунд за огнём держится след в воздухе и сколько догорает земля, где он прошёл. */
+    static final double TRAIL = .4, SCORCH = .7;
 
     // ------------------------------------------------------------------ шар
 
@@ -39,14 +43,28 @@ final class FireShapes {
         double at(double x, double z);
     }
 
+    /** Где огонь был age секунд назад: рот и середина шара от нынешней камеры. */
+    record Pose(Vector3f mouth, Vector3f at, double r, double age) {}
+
+    /** Земля глазами камеры: высота пола относительно глаз в точке, заданной от глаз. */
+    private record Earth(Floor floor, double eye, JutsuShapes.View v) {
+        /** Высота точки над полом; пола нет — очень высоко. */
+        double above(double x, double y, double z) {
+            double g = floor.at(x + v.camX(), z + v.camZ());
+            return Double.isNaN(g) ? 99 : y - (g - eye);
+        }
+    }
+
     /**
      * Шар целиком за один вызов. mouth — рот, at — середина шара, r — радиус (блоки); chaos — насколько рваный 0…1 (слабый контроль); out — распад 0…1,
      * меньше нуля — ещё дуют; near — свой шар от первого лица: прозрачнее, чтобы видеть врага. В игре тело считается отдельно (Tape), см. FireFx.
      */
     static void ball(VertexConsumer vc, JutsuShapes.View v, Vector3f mouth, Vector3f at, double r, double chaos, double out, boolean near, double t) {
         if (r < .05) return;
-        light(vc, v, (x, z) -> v.ground(), 0, at, r, out, near);
-        flame(vc, v, mouth, at, r, chaos, out, near, t);
+        Floor floor = (x, z) -> v.ground();
+        light(vc, v, floor, 0, at, r, out, near);
+        wake(vc, v, floor, 0, mouth, at, r, List.of(), out, near, t);
+        flame(vc, v, floor, 0, mouth, at, r, chaos, out, near, t);
         embers(vc, v, at, new Vector3f(at).sub(mouth).normalize(), r, Math.max(0, out), t);
     }
 
@@ -58,12 +76,12 @@ final class FireShapes {
     }
 
     /** Тело огня: самое дорогое, несколько миллисекунд. Сетка общая, поэтому звать только с одного потока. */
-    static void flame(VertexConsumer vc, JutsuShapes.View v, Vector3f mouth, Vector3f at, double r, double chaos, double out, boolean near, double t) {
+    static void flame(VertexConsumer vc, JutsuShapes.View v, Floor floor, double eye, Vector3f mouth, Vector3f at, double r, double chaos, double out, boolean near, double t) {
         double gone = Math.max(0, out), beat = beat(t);
         Vector3f dir = new Vector3f(at).sub(mouth);
         double far = dir.length();
         dir.normalize();
-        body(vc, v, new Body(mouth, dir, far, r, out < 0 ? 1 : Math.max(0, 1 - gone * 4), beat), chaos, gone, near ? .72 : 1, beat);
+        body(vc, v, new Earth(floor, eye, v), new Body(mouth, dir, far, r, out < 0 ? 1 : Math.max(0, 1 - gone * 4), beat), chaos, gone, near ? .72 : 1, beat);
     }
 
     /** Рисунок сменяется 18 раз в секунду, как в аниме. */
@@ -81,6 +99,11 @@ final class FireShapes {
         Tape(Vector3f mouth, Vector3f dir) {
             this.mouth = new Vector3f(mouth);
             this.dir = new Vector3f(dir);
+        }
+
+        /** То, что осталось в мире: только сдвиг на то, насколько с тех пор ушла камера. */
+        void stay(VertexConsumer vc, Vector3f shift) {
+            for (int i = 0; i < count; i++) vc.addVertex(at[i * 3] + shift.x, at[i * 3 + 1] + shift.y, at[i * 3 + 2] + shift.z).setColor(color[i]);
         }
 
         void play(VertexConsumer vc, Vector3f mouth, Vector3f dir) {
@@ -208,7 +231,7 @@ final class FireShapes {
     }
 
     /** Весь огонь на одной сетке: в каждой клетке луч ищет поверхность, рисунок течёт по ней ото рта вперёд. */
-    private static void body(VertexConsumer vc, JutsuShapes.View v, Body f, double chaos, double gone, double alpha, double t) {
+    private static void body(VertexConsumer vc, JutsuShapes.View v, Earth earth, Body f, double chaos, double gone, double alpha, double t) {
         double r = f.r, far = f.far, look = Math.abs(f.dir.dot(v.back()));
         Vector3f o = new Vector3f(f.mouth).fma((float) lerp(look * look, (far + r) * .5, far), f.dir), q = new Vector3f(), a = new Vector3f(f.dir).cross(0, 1, 0);
         if (a.length() < .1f) a.set(1, 0, 0);
@@ -294,10 +317,217 @@ final class FireShapes {
             wave -= Math.floor(wave);
             heat += (.4 * wave * wave * wave * Math.sqrt(wave) - .09) * (1 - .45 * u);
             if (gone > 0) heat -= gone * 1.9 * noise(ea / r * 4, eb / r * 4, s / r * 4 - t * 2) + gone * .45;
-            SHEET.put(i, j, Math.max(heat, u < .93 && gone == 0 ? .09 : 0), SHEET.dist + hit * q.dot(v.back()));
+            // У самой земли огонь рвётся языками, а не срезается по линейке; под землёй его нет: там он уже растёкся (wake).
+            double px = q.x * hit, py = q.y * hit, pz = q.z * hit, high = earth.above(px, py, pz), band = r * .42;
+            if (high < 0) continue;
+            boolean torn = high < band;
+            if (torn) heat -= Math.pow(1 - high / band, 1.4) * (.15 + 1.5 * noise((px + v.camX()) * 3 / r, (pz + v.camZ()) * 3 / r + (py - high) * .1, t * 2.4 - high * 3 / r));
+            SHEET.put(i, j, Math.max(heat, u < .93 && gone == 0 && !torn ? .09 : 0), SHEET.dist + hit * q.dot(v.back()));
         }
         if (gone == 0) darts(f, a, b, v, t);
         SHEET.draw(vc, alpha);
+    }
+
+    // ------------------------------------------------------------------ земля и след
+
+    /** Пятно, где огонь упёрся в землю: середина, радиус, сила 0…1 и куда дуло. */
+    private record Spot(double x, double y, double z, double wide, double power, double dx, double dz, double r) {}
+
+    private static Spot spot(Earth earth, Vector3f mouth, Vector3f at, double r, double power) {
+        Vector3f dir = new Vector3f(at).sub(mouth), p = new Vector3f();
+        double far = dir.length();
+        dir.normalize();
+        // Ось уходит в землю раньше середины шара: весь огонь растекается оттуда.
+        for (int i = 1; i <= 32; i++) {
+            double s = far * i / 32;
+            p.set(mouth).fma((float) s, dir);
+            double high = earth.above(p.x, p.y, p.z);
+            if (high <= 0) return new Spot(p.x, p.y - high, p.z, r * (.35 + .6 * s / far), power, dir.x, dir.z, r);
+        }
+        double high = earth.above(at.x, at.y, at.z) / r;
+        if (high > 1.25) return null;
+        return new Spot(at.x, at.y - high * r, at.z, r * Math.max(.3, Math.sqrt(Math.max(0, 1 - high * high))), power * clamp((1.25 - high) / .35), dir.x, dir.z, r);
+    }
+
+    /**
+     * То, что остаётся в мире и не поворачивается за головой: огонь, стелющийся по земле, и след в воздухе за повернувшимся шаром. Рисуется под телом.
+     * past — где огонь был раньше, от свежего к старому.
+     */
+    static void wake(VertexConsumer vc, JutsuShapes.View v, Floor floor, double eye, Vector3f mouth, Vector3f at, double r, List<Pose> past, double out, boolean near, double t) {
+        if (r < .05) return;
+        Earth earth = new Earth(floor, eye, v);
+        double beat = beat(t), left = 1 - Math.max(0, out), alpha = near ? .72 : 1;
+        trail(vc, v, earth, mouth, at, r, past, left, alpha, beat);
+        Spot[] spots = new Spot[8];
+        int n = 0;
+        Spot now = spot(earth, mouth, at, r, left);
+        if (now != null) spots[n++] = now;
+        for (int i = 1; i < past.size() && n < spots.length; i += 2) {
+            Pose p = past.get(i);
+            Spot s = p.age >= SCORCH || p.r < .05 ? null : spot(earth, p.mouth, p.at, p.r, left * .75 * (1 - p.age / SCORCH));
+            if (s != null) spots[n++] = s;
+        }
+        if (n > 0) creep(vc, v, earth, spots, n, alpha, beat);
+    }
+
+    /** Насколько жарко на земле в точке: языки бегут от середины пятна наружу и дальше всего туда, куда дули. */
+    private static double burn(Spot[] spots, int n, double x, double z, double t, double camX, double camZ) {
+        double best = 0, fine = -1;
+        for (int i = 0; i < n; i++) {
+            Spot s = spots[i];
+            double dx = x - s.x, dz = z - s.z, d = Math.sqrt(dx * dx + dz * dz), k = Math.max(.001, d), ox = dx / k, oz = dz / k;
+            double a = 1 - (d - s.wide * .8) / (s.r * (.85 + .5 * (ox * s.dx + oz * s.dz)));
+            // Дальше этого языкам не дотянуться, а более слабое пятно не перебьёт уже найденное.
+            if (a <= .05 || (Math.min(1, a) * 1.15 + .52) * s.power <= best) continue;
+            double lick = noise(ox * 4.5 + 30, oz * 4.5 + 30, d / s.r * 2 - t * 2.6);
+            if (fine < 0) fine = noise((x + camX) * 5 / s.r, (z + camZ) * 5 / s.r, t * 3.2);
+            best = Math.max(best, (Math.min(1, a) * 1.15 + (lick - .5) * 1.1 + (fine - .5) * .5 - .28) * s.power);
+        }
+        return best;
+    }
+
+    /** Стелющийся огонь: низкий слой языков на верхе блоков, той же сеткой пикселей, что и шар. */
+    private static void creep(VertexConsumer vc, JutsuShapes.View v, Earth earth, Spot[] spots, int n, double alpha, double t) {
+        double x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, y = 0, r = 0;
+        for (int i = 0; i < n; i++) {
+            Spot s = spots[i];
+            double w = s.wide * .8 + s.r * 1.3;
+            x0 = Math.min(x0, s.x - w);
+            x1 = Math.max(x1, s.x + w);
+            z0 = Math.min(z0, s.z - w);
+            z1 = Math.max(z1, s.z + w);
+            r = Math.max(r, s.r);
+            y += s.y / n;
+        }
+        double tall = r * .4, wide = Math.hypot(x1 - x0, z1 - z0) / 2, px = 0, py = 0, qx = 0, qy = 0;
+        Vector3f o = new Vector3f((float) (x0 + x1) / 2, (float) y, (float) (z0 + z1) / 2), q = new Vector3f(), c = new Vector3f(o);
+        // Камера внутри пятна или пятно за спиной: плоскость сетки держим перед глазами.
+        double deep = -o.dot(v.back());
+        if (deep < wide * .5) o.fma((float) (deep - wide * .5), v.back());
+        double cell = Math.max(PX, r / 23) * (o.length() > 40 ? 2 : 1);
+        while (wide * 1.15 / cell > JutsuSheet.N * 1.6) cell *= 2;
+        LOW.begin(v, o, cell);
+        double cc = c.lengthSquared(), far = wide + 1;
+        for (int j = -JutsuSheet.N; j < JutsuSheet.N; j++) for (int i = -JutsuSheet.N; i < JutsuSheet.N; i++) {
+            q.set(o).fma((float) ((i + .5) * cell), v.right()).fma((float) ((j + .5) * cell), v.up()).normalize();
+            // Луч сквозь плоский слой у земли, где может гореть.
+            double ql = q.dot(c), miss = cc - ql * ql;
+            if (miss >= far * far) continue;
+            double half = Math.sqrt(far * far - Math.max(0, miss)), l0 = Math.max(.7, ql - half), l1 = ql + half, top = y + tall + 1.5, low = y - 2.5;
+            if (Math.abs(q.y) > 1e-4) {
+                double a = top / q.y, b = low / q.y;
+                l0 = Math.max(l0, Math.min(a, b));
+                l1 = Math.min(l1, Math.max(a, b));
+            } else if (0 > top || 0 < low) continue;
+            if (l1 <= l0) continue;
+            double step = Math.max((l1 - l0) / 24, tall * .4), was = l0, best = 0, at = 0;
+            for (double l = l0; l <= l1 + step; l += step) {
+                double high = earth.above(q.x * l, q.y * l, q.z * l);
+                boolean floor = high < 0;
+                if (floor) { // нашли землю: точное место между двумя шагами
+                    if (l == l0) break;
+                    double a = was, b = l;
+                    for (int k = 0; k < 6; k++) {
+                        double m = (a + b) / 2;
+                        if (earth.above(q.x * m, q.y * m, q.z * m) < 0) b = m;
+                        else a = m;
+                    }
+                    l = a;
+                    high = 0;
+                }
+                if (high < tall) {
+                    double x = q.x * l, z = q.z * l, hot = burn(spots, n, x, z, t, v.camX(), v.camZ());
+                    if (hot > .08) {
+                        // Язык тем выше, чем жарче под ним; кончик холоднее.
+                        double up = high / (tall * Math.min(1, hot * 1.3)), h = Math.min(.8, hot * .85) - up * up * .55;
+                        if (up < 1 && h > best) {
+                            best = h;
+                            at = l;
+                        }
+                    }
+                }
+                if (floor) break;
+                was = l;
+            }
+            // Клетка стоит лицом к глазу и нижней половиной уходила бы под землю: придвигаем её ровно настолько, чтобы не уходила.
+            if (best > 0) LOW.put(i, j, best, LOW.dist + at * q.dot(v.back()) + .03 + Math.min(Math.min(1.2, at * .3), cell * at / LOW.dist * .6 / Math.max(.02, Math.abs(q.y))));
+        }
+        LOW.draw(vc, alpha);
+    }
+
+    private static final float[] NEAR = new float[JutsuSheet.W * JutsuSheet.W], DEEP = new float[JutsuSheet.W * JutsuSheet.W];
+    private static final double[] PART = {1, .8, .6};
+
+    /** След: где шар прошёл, ещё мгновение висят рвущиеся остывающие клочья. Без поворота его нет: сдвиг вдоль огня не считается. */
+    private static void trail(VertexConsumer vc, JutsuShapes.View v, Earth earth, Vector3f mouth, Vector3f at, double r, List<Pose> past, double left, double alpha, double t) {
+        if (past.isEmpty()) return;
+        java.util.ArrayList<double[]> puffs = new java.util.ArrayList<>();
+        Vector3f dir = new Vector3f(at).sub(mouth), p = new Vector3f(), b = new Vector3f(), side = new Vector3f();
+        dir.normalize();
+        double reach = 0, scale = Math.max(PX, r / 23) * (at.length() > 40 ? 2 : 1);
+        TAIL.begin(v, at, scale);
+        for (double part : PART) {
+            Vector3f to = new Vector3f(mouth).lerp(at, (float) part);
+            double size = part == 1 ? r : r * (.1 * Math.sqrt(part) + .74 * Math.pow(part, 2.9)), age = 0;
+            for (Pose q : past) {
+                p.set(q.mouth).lerp(q.at, (float) part);
+                int n = Math.max(1, Math.min(10, (int) Math.ceil(p.distance(to) / Math.max(.1, size * .3))));
+                for (int k = 1; k <= n; k++) {
+                    double g = lerp(k / (double) n, age, q.age) / TRAIL;
+                    if (g >= 1) break;
+                    b.set(to).lerp(p, k / (float) n);
+                    side.set(b).sub(mouth);
+                    side.fma(-side.dot(dir), dir);
+                    double moved = clamp((side.length() / Math.max(.1, size) - .12) / .4), rad = size * (.88 - .6 * g), deep = -b.dot(v.back());
+                    if (moved <= 0 || deep < .7) continue;
+                    double z = TAIL.dist / deep;
+                    side.set(b).mul((float) z).sub(at);
+                    double x = side.dot(v.right()), y = side.dot(v.up()) + g * r * .2 * z;
+                    puffs.add(new double[] {x, y, rad * z, (1 - g) * moved, TAIL.dist - deep});
+                    reach = Math.max(reach, Math.max(Math.abs(x), Math.abs(y)) + rad * z);
+                }
+                to.set(p);
+                age = q.age;
+                if (age >= TRAIL) break;
+            }
+        }
+        if (puffs.isEmpty()) return;
+        while (reach / scale > JutsuSheet.N && scale < r) scale *= 2;
+        TAIL.begin(v, at, scale);
+        int N = JutsuSheet.N, W = JutsuSheet.W, a0 = W, a1 = 0, b0 = W, b1 = 0;
+        for (double[] f : puffs) {
+            int i0 = Math.max(0, floor((f[0] - f[2]) / scale) + N), i1 = Math.min(W - 1, floor((f[0] + f[2]) / scale) + N), j0 = Math.max(0, floor((f[1] - f[2]) / scale) + N), j1 = Math.min(W - 1, floor((f[1] + f[2]) / scale) + N);
+            for (int j = j0; j <= j1; j++) for (int i = i0; i <= i1; i++) {
+                double dx = ((i - N + .5) * scale - f[0]) / f[2], dy = ((j - N + .5) * scale - f[1]) / f[2], d = dx * dx + dy * dy;
+                if (d >= 1) continue;
+                float h = (float) (Math.min(1, (1 - Math.sqrt(d)) * 2) * f[3]);
+                int k = j * W + i;
+                if (h <= NEAR[k]) continue;
+                NEAR[k] = h;
+                DEEP[k] = (float) f[4];
+            }
+            a0 = Math.min(a0, i0);
+            a1 = Math.max(a1, i1);
+            b0 = Math.min(b0, j0);
+            b1 = Math.max(b1, j1);
+        }
+        double ball = at.lengthSquared(), hide = r * r * .7;
+        for (int j = b0; j <= b1; j++) for (int i = a0; i <= a1; i++) {
+            int k = j * W + i;
+            double h = NEAR[k];
+            if (h <= 0) continue;
+            NEAR[k] = 0;
+            p.set(at).fma((float) ((i - N + .5) * scale), v.right()).fma((float) ((j - N + .5) * scale), v.up());
+            double c = p.dot(at);
+            if (ball - c * c / p.lengthSquared() < hide) continue; // за самим шаром не видно
+            p.mul((float) ((TAIL.dist - DEEP[k]) / TAIL.dist));
+            double high = earth.above(p.x, p.y, p.z), x = (p.x + v.camX()) / r, z = (p.z + v.camZ()) / r, y = p.y / r;
+            if (high < 0) continue;
+            double heat = (h * .95 + (noise(x * 2.4, y * 2.4 - t * 1.5, z * 2.4) - .5) * 1.5 + (noise(x * 6, y * 6 - t * 3, z * 6) - .5) * .5 - .34) * left;
+            if (high < r * .3) heat -= (1 - high / (r * .3)) * .3;
+            TAIL.put(i - N, j - N, Math.min(alpha < 1 ? .5 : .6, heat), DEEP[k]);
+        }
+        TAIL.draw(vc, alpha * .9);
     }
 
     /** Росчерки ото рта через весь шар к дальней точке: голова белая, хвост остывает. */
