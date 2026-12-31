@@ -13,10 +13,12 @@
 - Animations (animator): kicks along the line (round, spinning, bottom up, top down), a sharp recoil, the arm held back straight; in first person the hands in meditation, at the open wheel and in the Cross stand lower.
 - Great Fireball (artist): on a fast swing of the head the sphere no longer falls apart into squares, and the trail in the air stays attached to it.
 - Fireball breath (animator): while chakra flows into the Tiger the body takes a breath, shoulders spread, leaning back a little; on the exhale the right hand is at the mouth and the left leg forward; in first person the hand is at the bottom right and the crosshair stays free.
-- Seal wheel: a seal held long enough counts even if the cursor left it between two frames (at 15–30 fps quick chains lost seals). The seal click is louder and each next seal in the chain sounds a little higher. The cursor is larger: white middle, coloured ring, dark outline (also in the clone wheel).
+- Seal wheel: a seal held long enough counts even if the cursor left it between two frames (at 15–30 fps quick chains lost seals), with half a frame of tolerance, and seals the cursor only flew over are never counted. The seal click is louder and each next seal in the chain sounds a little higher. The cursor is larger: white middle, coloured ring, dark outline (also in the clone wheel).
 - Leaf exercise: the artist's own leaf picture (torn while the flow is too strong), the same for any foliage; in first person it lies in the top third of the screen facing you, the same size at any field of view. Above the hotbar until the flow has been steady for a few seconds: "Hold R to strengthen the flow, release it to weaken. Keep the leaf lying still", and "Too weak" / "Too strong"; after three steady series it stops.
+- While a point is charged through its seal (right button on a stance seal in the wheel) the seal is folded in the hands, for you and for others (God-level seals stay hidden from others); a strike breaks it for a moment, releasing the button ends it.
+- Leaf exercise: darker leaf pictures; in first person the leaf takes the light where you stand and no longer glows at night.
 - Rasengan and Chidori say how they are made: on the scroll, in the Techniques tab and when the attempt fails (Rasengan with an element chosen; alone without Sannin control).
-- Seal skipping is visible: the unrolled scroll of a technique longer than three seals explains the rule and lists the seals you can skip right now.
+- Seal skipping is simpler: any seal that is in your stance can be skipped, no charge needed (the last three are always made, how many by control as before). In the seal wheel stance seals have a blue outline; with the scroll unrolled the ones you can skip right now have a double pulsing outline. The unrolled scroll explains the rule and lists them.
 - Transformation: the scroll and the first three transformations tell where to pick the form (meditation, menu K, Techniques tab); the form strip there has a frame and a "Click a form to choose it" line.
 
 ### Русский
@@ -30,10 +32,12 @@
 - Анимации (аниматор): удары ногами по линии (круговой, вертушка, снизу вверх, сверху вниз), резкий отскок, отведённая рука прямая; от первого лица руки в медитации, у открытого колеса и в Кресте стоят ниже.
 - Огненный шар (художник): при быстром повороте головы шар больше не рассыпается на квадратики, след в воздухе держится за ним.
 - Выдох огненного шара (аниматор): пока чакра вливается в Тигра, тело набирает воздух — плечи расходятся, немного отклоняется назад; на выдохе правая рука у рта, левая нога впереди; от первого лица кисть внизу справа, прицел свободен.
-- Колесо печатей: печать, которую продержали положенное, засчитывается, даже если курсор ушёл с неё между кадрами (при 15–30 кадрах быстрые цепочки теряли печати). Щелчок печати громче, и каждая следующая в цепочке чуть выше. Курсор крупнее: белая середина, цветное кольцо, тёмный контур (и в колесе клонов).
+- Колесо печатей: печать, которую продержали положенное, засчитывается, даже если курсор ушёл с неё между кадрами (при 15–30 кадрах быстрые цепочки теряли печати), с допуском в полкадра; печати, над которыми курсор только пролетел, не засчитываются. Щелчок печати громче, и каждая следующая в цепочке чуть выше. Курсор крупнее: белая середина, цветное кольцо, тёмный контур (и в колесе клонов).
 - Упражнение с листиком: свой рисунок листа (рваный при слишком сильном потоке), один для любой листвы; от первого лица он в верхней трети экрана, лицом к вам, одного размера при любом поле зрения. Над полосой предметов, пока поток не был ровным несколько секунд: «Держи R, чтобы усилить поток, отпусти, чтобы ослабить. Листик должен лежать спокойно», и «Слишком слабо» / «Слишком сильно»; после трёх ровных серий подсказка пропадает.
+- Пока точка заряжается через свою печать (ПКМ по печати стойки в колесе), эта печать сложена в руках — видно себе и другим (печать уровня Бога другим не видна); удар ненадолго прерывает, отпускание ПКМ снимает.
+- Упражнение с листиком: лист темнее; от первого лица он освещён светом с места, где стоишь, и ночью больше не светится.
 - Расенган и Чидори объясняют, как их сделать: в свитке, во вкладке «Техники» и при неудачной попытке (Расенган с выбранной стихией; одному без контроля Саннина).
-- Пропуск печатей виден: в развёрнутом свитке техники длиннее трёх печатей — правило и какие печати можно пропустить прямо сейчас.
+- Пропуск печатей проще: пропустить можно любую печать, которая есть в стойке, заряжать её не нужно (три последние складываются всегда, сколько — по контролю, как раньше). В колесе печатей у печатей стойки голубая обводка, при развёрнутом свитке у тех, что можно пропустить прямо сейчас, — двойная и пульсирует. Развёрнутый свиток объясняет правило и перечисляет их.
 - Превращение: свиток и первые три превращения подсказывают, где выбрать облик (медитация, меню K, вкладка «Техники»); полоса обликов там в рамке, под ней «Нажми на облик, чтобы выбрать».
 
 ### Что проверить
@@ -47,7 +51,8 @@
 - Огненный шар: вдох в Тигре и рука у рта на выдохе, со стороны и своими глазами; быстрый поворот головы с шаром в воздухе.
 - Чидори быстро: засчитывается ли каждая печать и слышен ли щелчок; видно ли курсор на снегу и ночью.
 - Листик: где он теперь от первого лица, понятна ли подсказка, нравится ли рисунок.
-- Свитки Чидори, Расенгана и Превращения: понятно ли, как сделать; с заряженными в стойке печатями — какие можно пропустить.
+- Свитки Чидори, Расенгана и Превращения: понятно ли, как сделать; видна ли в колесе голубая обводка у печатей стойки и не путает ли двойная при свитке.
+- Заряд точки через печать: сложены ли руки, со стороны и у друга.
 - Где выбрать облик Превращения: медитация, меню K, вкладка «Техники».
 
 ## 0.9.1.9-alpha — technique ranks, single seals reworked, element wheel with fusions, Chidori with 11 seals, Transformation, control exercises, new fight, seal and running animations / Ранги техник, новые одиночные печати, колесо стихий со слияниями, Чидори из 11 печатей, Превращение, упражнения на контроль, новые анимации боя, печатей и бега
