@@ -7,9 +7,9 @@
 - Move icons near the crosshair are more transparent (0.45 instead of 0.7). Holding Ctrl shows the dash icon (Ctrl + jump) whenever a dash would really work; holding Shift shows the jump icon also for a plain chakra leap, not only with a highlighted spot.
 - Element wheel is 1.6 times bigger: fusions are 32 interface points, one to one with their pictures, the rest in proportion, same layout. Where it does not fit with its labels (small window, large interface scale) the whole wheel shrinks: 1920×1080 at scale 2 is the full 1.6, at scale 3 about 1.26, at scale 4 the same as before.
 - Byakugan: the jump and dash target highlight is in colour (other block outlines stay grey); the ghost crosshair is bluish and denser.
-- Byakugan sees mobs differently: an ordinary mob shows one chakra point in the middle of its body; the training dummy and humanoid mobs (zombies, skeletons, piglins, villagers, illagers, witches) show all 12 points, like players. Sharingan and the ordinary Bird are unchanged.
+- Byakugan sees mobs differently: an ordinary mob shows one chakra point in the middle of its body, always on top of the body (spiders, slimes and chickens no longer hide it); the training dummy and humanoid mobs (zombies, skeletons, piglins, villagers, illagers, witches) show all 12 points, like players. Sharingan and the ordinary Bird are unchanged.
 - Fireball: keeping it after it has grown now costs chakra in creative mode too (the cast already did), and at least 4% of your full reserve a second, so a full reserve holds it about 22 s at most at any rank. A novice is unchanged (7 s), a Jonin goes from 40–60 s to about 20 s, a God of shinobi from 16–28 minutes to about 22 s. New server setting fireHoldFloor (0.04).
-- Great Fireball (artist): at the ground the fire tears into tongues and spreads over the tops of blocks and water instead of being cut by them; turning the head leaves cooling shreds for 0.4 s, on the ground they burn out in 0.7 s.
+- Great Fireball (artist): at the ground the fire tears into tongues and spreads over the tops of blocks and water instead of being cut by them; it bursts against the ground, a step or a wall instead of hiding inside; turning the head leaves cooling shreds for 0.4 s, on the ground they burn out in 0.7 s.
 - Animations (animator): kicks along the line (round, spinning, bottom up, top down), a sharp recoil, the arm held back straight; in first person the hands in meditation, at the open wheel and in the Cross stand lower.
 
 ### Русский
@@ -17,9 +17,9 @@
 - Значки движений у прицела прозрачнее (0,45 вместо 0,7). Зажат Ctrl — значок рывка (Ctrl + пробел), когда рывок правда сработает; зажат Shift — значок прыжка и для обычного прыжка на чакре, не только с подсвеченным местом.
 - Колесо стихий в 1,6 раза крупнее: слияния — 32 точки интерфейса, один к одному с картинкой, остальное в той же пропорции, раскладка прежняя. Где с подписями не помещается (маленькое окно, крупный масштаб), колесо уменьшается целиком: на 1920×1080 при масштабе 2 — все 1,6, при 3 — около 1,26, при 4 — как раньше.
 - Бьякуган: подсветка цели прыжка и рывка цветная (остальные рамки блоков серые), призрачный прицел голубоватый и плотнее.
-- Бьякуган видит мобов иначе: у обычного моба одна точка чакры в середине тела, у манекена и человекоподобных (зомби, скелеты, пиглины, жители, разбойники, ведьмы) — все 12, как у игроков. Шаринган и обычная Птица не менялись.
+- Бьякуган видит мобов иначе: у обычного моба одна точка чакры в середине тела, всегда поверх тела (паук, слизень, курица её больше не прячут), у манекена и человекоподобных (зомби, скелеты, пиглины, жители, разбойники, ведьмы) — все 12, как у игроков. Шаринган и обычная Птица не менялись.
 - Огненный шар: удержание после роста теперь платное и в творческом режиме (каст там и так был платным) и стоит не меньше 4% полного запаса в секунду — полного запаса хватает примерно на 22 с на любом ранге. Новичок как был (7 с), Джонин — с 40–60 с до ~20 с, Бог шиноби — с 16–28 минут до ~22 с. Новая настройка сервера fireHoldFloor (0,04).
-- Огненный шар (художник): у земли огонь рвётся языками и стелется по верху блоков и воды, а не обрезается ими; при повороте головы 0,4 с висят остывающие клочья, на земле догорают 0,7 с.
+- Огненный шар (художник): у земли огонь рвётся языками и стелется по верху блоков и воды, а не обрезается ими; разбивается о землю, ступеньку или стену, а не прячется в них; при повороте головы 0,4 с висят остывающие клочья, на земле догорают 0,7 с.
 - Анимации (аниматор): удары ногами по линии (круговой, вертушка, снизу вверх, сверху вниз), резкий отскок, отведённая рука прямая; от первого лица руки в медитации, у открытого колеса и в Кресте стоят ниже.
 
 ### Что проверить
