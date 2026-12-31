@@ -19,7 +19,9 @@ public record HandPosePayload(int entityId, int mode, int seal) implements Custo
     public static final int CROSS = 17;
     public static final int NONE = 0, SEALING = 1, INFUSING = 2, CONCENTRATION = 3, HAND_FOCUS = 4,
             /** Только локально: зацеп за стену (другим — через BodyStatePayload). */
-            GRAB = 5;
+            GRAB = 5,
+            /** Заряжает точку стойки через её печать (ПКМ по печати в колесе): seal — эта печать. Сервер ставит сам по своей стойке (CastState.focusPoint). 6 занят BREATH. */
+            POINT_CHARGE = 7;
     public static final Type<HandPosePayload> TYPE = new Type<>(ChakraJutsuMod.id("hand_pose"));
     public static final StreamCodec<ByteBuf, HandPosePayload> STREAM_CODEC = StreamCodec.composite(
             ByteBufCodecs.VAR_INT, HandPosePayload::entityId,

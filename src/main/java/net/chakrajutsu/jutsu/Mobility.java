@@ -621,10 +621,16 @@ public final class Mobility {
     }
 
     private static int poseMode(CastState st) {
-        return st.infusing ? HandPosePayload.INFUSING : st.handMode;
+        return st.infusing ? HandPosePayload.INFUSING : charging(st) >= 0 ? HandPosePayload.POINT_CHARGE : st.handMode;
+    }
+
+    /** Какую печать игрок сейчас держит сложенной, заряжая её точку (ПКМ по печати стойки), или −1. Сервер берёт это из своей стойки. */
+    public static int charging(CastState st) {
+        return st.focusPoint >= 0 && !st.faint ? st.focusPoint : -1;
     }
 
     private static int poseSeal(CastState st) {
+        if (!st.infusing && charging(st) >= 0) return charging(st);
         if (st.infusing && st.prepared == Jutsu.SHADOW_CLONE) return HandPosePayload.CROSS; // печать Креста
         if (st.infusing && !st.preparedSeals.isEmpty()) return st.preparedSeals.get(st.preparedSeals.size() - 1).ordinal();
         return st.handSeal;

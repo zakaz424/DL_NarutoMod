@@ -15,11 +15,26 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * печати, поэтому заряд точки — только если в цепочке не больше одной печати и это печать под курсором; иначе ПКМ работает как раньше.
  * В режиме стойки ПКМ, как раньше, собирает стойку. Пробная схема: выключается в меню мода («Экран»).
  */
-final class PointCharge {
+public final class PointCharge {
     private static int held = -1;
 
     static boolean holding() {
         return held >= 0;
+    }
+
+    /** Печать, которую свой игрок сейчас держит сложенной, заряжая её точку, или −1 (для позы рук от первого лица и своей модели). */
+    public static int seal() {
+        return held;
+    }
+
+    /**
+     * То же для любого игрока: свой — по локальному зажатию, чужой — по позе от сервера (HandPosePayload.POINT_CHARGE, печать во втором числе).
+     * Пока аниматор не дал позе свою ветку, чужие уже видят обычную позу этой печати (HandAnimation.poseIndex берёт печать при неизвестном режиме).
+     */
+    public static int sealOf(net.minecraft.world.entity.player.Player p) {
+        if (p == Minecraft.getInstance().player) return held;
+        int[] pose = ClientState.pose(p.getId());
+        return pose[0] == net.chakrajutsu.network.HandPosePayload.POINT_CHARGE ? pose[1] : -1;
     }
 
     /** Подходит ли ПКМ сейчас для заряда точки (колесо открыто). */
