@@ -94,14 +94,17 @@ public final class MobSense {
         if (!humanoid(e, model)) { // обычный моб: одна точка в середине тела
             float q = LEAST + (1f - LEAST) * MobChakra.share(chakra);
             Vector3f c = new Matrix4f(pose).transformPosition(new Vector3f(0, e.getBbHeight() * 0.55f, 0));
-            DojutsuSight.one(buffers.getBuffer(SPOTS), c, q, up, bright, dist > FAR, t, false);
-            if (walls) DojutsuSight.one(buffers.getBuffer(SPOTS_WALL), c, q, up, bright, dist > FAR, t, true);
+            // Точка видна поверх тела у любого моба: выносим её к камере на полтела (паук, слизень, курица прятали её внутри).
+            float reach = Math.max(e.getBbWidth(), e.getBbHeight()) * 0.6f + 0.05f;
+            DojutsuSight.one(buffers.getBuffer(SPOTS), c, reach, q, up, bright, dist > FAR, t, false);
+            if (walls) DojutsuSight.one(buffers.getBuffer(SPOTS_WALL), c, reach, q, up, bright, dist > FAR, t, true);
             return;
         }
         // Части тела, как их ставит LivingEntityRenderer: поворот тела, переворот модели, подъём на 1,501.
         float yaw = Mth.rotLerp(event.getPartialTick(), e.yBodyRotO, e.yBodyRot);
         boolean modelled = model instanceof net.minecraft.client.model.HumanoidModel<?>;
-        float k = modelled ? e.getScale() * (e instanceof net.chakrajutsu.entity.DummyEntity ? 0.9375f : 1f) : e.getBbHeight() / 1.9f;
+        // Жителей, разбойников и ведьму рендер уменьшает до 0,9375, как и манекен (раньше бралось по высоте хитбокса — силуэт съезжал вверх).
+        float k = e.getScale() * (modelled && !(e instanceof net.chakrajutsu.entity.DummyEntity) ? 1f : 0.9375f);
         Matrix4f base = new Matrix4f(pose).rotateY((float) Math.toRadians(180f - yaw)).scale(-k, -k, k).translate(0, -1.501f, 0);
         Matrix4f[] parts = new Matrix4f[6];
         net.chakrajutsu.client.BendPart[] bends = new net.chakrajutsu.client.BendPart[6];

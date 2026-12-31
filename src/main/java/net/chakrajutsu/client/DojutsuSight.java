@@ -209,7 +209,13 @@ final class DojutsuSight {
      * Вид точки тот же, что у точек игрока (pointAt), размер — как у печати Лошади (у сердца).
      */
     static void one(VertexConsumer vc, Vector3f center, double q, Vector3f cameraUp, double bright, boolean far, double t, boolean wall) {
-        mid = new Vector3f(center);
+        one(vc, center, 0f, q, cameraUp, bright, far, t, wall);
+    }
+
+    /** reach — на сколько блоков точку вынести к камере: точка в середине тела иначе прячется в нём (паук, слизень), её закрывает само тело. */
+    static void one(VertexConsumer vc, Vector3f center, float reach, double q, Vector3f cameraUp, double bright, boolean far, double t, boolean wall) {
+        float len = center.length();
+        mid = len > reach + .3f ? new Vector3f(center).mul((len - reach) / len) : new Vector3f(center);
         dist = mid.length();
         if (dist < .3f) return;
         z = new Vector3f(mid).div(-dist);
