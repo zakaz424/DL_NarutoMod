@@ -99,6 +99,9 @@ public final class PalmJutsu {
         }
         Jutsu j = forNature(StanceServer.nature(p));
         if (j == null) {
+            // Расенган выучен, но выбрана стихия: подсказать, почему вышел только заряд ладони (0.9.1.10).
+            if (p.getData(ModAttachments.SKILL).isUnlocked(Jutsu.RASENGAN))
+                p.displayClientMessage(Component.translatable("msg.chakrajutsu.rasengan_nature"), true);
             PALM_FILL.add(p.getUUID());
             return;
         }
@@ -209,6 +212,8 @@ public final class PalmJutsu {
             // Клон держит форму: с ним хватает контроля Джонина, без него Расенгану нужен Саннин.
             float need = h.helped && j == Jutsu.RASENGAN ? net.chakrajutsu.chakra.ServerConfig.rasenganHelpedControl() : j.controlNeed();
             if (!JutsuServer.controlEnough(p, j, need)) { // 0.9.1.9: порог жёсткий
+                // Одному Расенгану нужен Саннин; с клоном хватает Джонина — сказать об этом, а не только «нужен Саннин» (0.9.1.10).
+                if (j == Jutsu.RASENGAN && !h.helped) p.displayClientMessage(Component.translatable("msg.chakrajutsu.rasengan_alone"), true);
                 level.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(), SoundSource.PLAYERS, 0.8f, 0.7f);
                 fizzle(p, h, true);
                 return false;

@@ -116,6 +116,10 @@ final class TechniquesScreen extends ModMenuScreen {
                 cx += step;
             }
         }
+        // 0.9.1.10: как сделать технику, если по печатям не видно (Расенган без печатей, Чидори — стихия и удар): короткая строка в листе.
+        String how = "screen.chakrajutsu.techniques.how." + j.key();
+        if (net.minecraft.locale.Language.getInstance().has(how))
+            g.drawWordWrap(font, Component.translatable(how), x, j.sequence().isEmpty() ? y + 14 : y + 12 + ICON + 2, W - 32, FADED);
         if (j == Jutsu.TRANSFORM) {
             Component f = forms(g, cx + 4, y + 12, x + W - 30, mouseX, mouseY);
             if (f != null) over = f;

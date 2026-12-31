@@ -43,8 +43,15 @@ public class JutsuScrollItem extends Item {
         if (ClientState.control + 1e-6f < jutsu.controlNeed())
             tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.need", Jutsu.rankFor(jutsu.controlNeed()).text()).withStyle(ChatFormatting.RED));
         List<Component> seals = jutsu.sealsLines(6); // 0.9.1.9: у Чидори 11 печатей — двумя строками
-        tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.seals", seals.get(0)).withStyle(ChatFormatting.GRAY));
+        if (!jutsu.sequence().isEmpty()) // Расенган — без печатей: пустая строка «Печати:» сбивала с толку
+            tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.seals", seals.get(0)).withStyle(ChatFormatting.GRAY));
         for (int i = 1; i < seals.size(); i++) tooltip.add(seals.get(i).copy().withStyle(ChatFormatting.GRAY));
+        // 0.9.1.10: как сделать технику, если это не очевидно по печатям (Расенган, Чидори): строки .how.<id>.1, .2, … пока есть в языке.
+        for (int i = 1; i <= 6; i++) {
+            String key = "tooltip.chakrajutsu.scroll.how." + jutsu.key() + "." + i;
+            if (!net.minecraft.locale.Language.getInstance().has(key)) break;
+            tooltip.add(Component.translatable(key).withStyle(ChatFormatting.DARK_AQUA));
+        }
         if (!ClientState.isUnlocked(jutsu)) {
             tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.unread").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));
         } else {
