@@ -42,7 +42,7 @@ public final class JutsuParticles {
             yd = vy;
             zd = vz;
             lifetime = 26 + random.nextInt(22);
-            size = 0.45f + random.nextFloat() * 0.45f;
+            size = 0.3f + random.nextFloat() * 0.3f;
             roll = oRoll = random.nextFloat() * Mth.TWO_PI;
             quadSize = size;
             hasPhysics = false;
@@ -75,7 +75,7 @@ public final class JutsuParticles {
 
         @Override
         public float getQuadSize(float pt) {
-            return size * (0.7f + 1.3f * (age + pt) / lifetime);
+            return size * (0.7f + 0.8f * (age + pt) / lifetime);
         }
 
         @Override

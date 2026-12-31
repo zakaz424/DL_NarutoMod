@@ -194,13 +194,13 @@ public final class FireBreath {
 
         b.lastCenter = center;
         if (b.age % SHOW_INTERVAL == 0) show(p, b);
-        Elements.steam(level, rnd, center, radius, b.age);
+        Elements.steam(level, rnd, center, radius, b.age, p);
         WorldEffects.burnMists(level, center, b.burntMists);
         // Двойники «выдыхают» такой же шар туда, куда смотрят сами: он не жжёт и ничего не поджигает.
         for (net.chakrajutsu.entity.CloneEntity clone : net.chakrajutsu.entity.CloneEntity.of(p)) {
             Vec3 way = CloneEcho.look(clone).add(b.jitterX, b.jitterY, b.jitterZ).normalize(), lips = mouth(clone, way);
             Vec3 at = lips.add(way.scale(distance));
-            Elements.steam(level, rnd, at, radius, b.age);
+            Elements.steam(level, rnd, at, radius, b.age, p);
         }
 
         if (b.age % 6 == 0) {

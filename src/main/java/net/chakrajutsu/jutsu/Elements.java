@@ -39,7 +39,9 @@ public final class Elements {
     private static final float FIRE_IN_MIST = 0.75f;
 
     /** Пар за тик: клубов с воды под шаром и в тумане; раз в сколько тиков шипит и как громко; с какой высоты жар достаёт воду (блоки). */
-    private static final int WATER_PUFFS = 8, MIST_PUFFS = 4, HISS_TICKS = 12;
+    private static final int WATER_PUFFS = 5, MIST_PUFFS = 3, HISS_TICKS = 12;
+    /** Тому, кто выдыхает, пар ближе этого к глазам не показываем: иначе он закрывает весь экран. */
+    private static final double STEAM_CLEAR_EYES = 3.0;
     private static final float HISS_VOLUME = 0.25f;
     private static final double STEAM_DEPTH = 1.5;
 
@@ -64,6 +66,10 @@ public final class Elements {
 
     /** Огненный шар проходит над водой или сквозь туман: густые клубы пара и тихое шипение. */
     static void steam(ServerLevel level, RandomSource rnd, Vec3 center, double radius, int age) {
+        steam(level, rnd, center, radius, age, null);
+    }
+
+    static void steam(ServerLevel level, RandomSource rnd, Vec3 center, double radius, int age, Entity source) {
         boolean any = false;
         for (int i = 0; i < WATER_PUFFS + MIST_PUFFS; i++) {
             boolean water = i < WATER_PUFFS;
@@ -71,7 +77,12 @@ public final class Elements {
             double y = water ? surface(level, at, radius * 2 + STEAM_DEPTH) : WorldEffects.inMist(level, at) ? at.y : Double.NaN;
             if (Double.isNaN(y)) continue;
             any = true;
-            level.sendParticles(net.chakrajutsu.effect.ModParticles.STEAM.get(), at.x, y, at.z, 0, (rnd.nextDouble() - 0.5) * 0.06, 0.05 + 0.07 * rnd.nextDouble(), (rnd.nextDouble() - 0.5) * 0.06, 1);
+            double vx = (rnd.nextDouble() - 0.5) * 0.06, vy = 0.05 + 0.07 * rnd.nextDouble(), vz = (rnd.nextDouble() - 0.5) * 0.06;
+            Vec3 puff = new Vec3(at.x, y, at.z);
+            for (ServerPlayer viewer : level.players()) {
+                if (viewer == source && viewer.getEyePosition().distanceToSqr(puff) < STEAM_CLEAR_EYES * STEAM_CLEAR_EYES) continue;
+                level.sendParticles(viewer, net.chakrajutsu.effect.ModParticles.STEAM.get(), false, at.x, y, at.z, 0, vx, vy, vz, 1);
+            }
         }
         if (any && age % HISS_TICKS == 0) {
             level.playSound(null, center.x, center.y, center.z, SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, HISS_VOLUME, 1.4f);
