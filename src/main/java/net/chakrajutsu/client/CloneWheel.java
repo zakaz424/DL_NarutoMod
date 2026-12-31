@@ -247,7 +247,7 @@ public final class CloneWheel {
             for (int i = 0; i < count; i++) dot(g, cx - total / 2f + i * 4 + 0.5f, cy + 11, 1, i == who - 1 ? HudStyle.CHAKRA_LIGHT : HudStyle.CHAKRA_LOW, i == who - 1 ? 0.95f : 0.5f);
         }
         // Курсор колеса.
-        HudStyle.point(HudStyle.on(g), cx + cursorX * rr, cy + cursorY * rr, 3f, HudStyle.rgb(hovered >= 0 ? HudStyle.AMBER : HudStyle.CHAKRA), -1, 0f, 0.9f, false);
+        HudStyle.cursor(HudStyle.on(g), cx + cursorX * rr, cy + cursorY * rr, 4f, HudStyle.rgb(hovered >= 0 ? HudStyle.AMBER : HudStyle.CHAKRA), 1f);
         g.flush();
     }
 

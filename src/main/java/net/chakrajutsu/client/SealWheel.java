@@ -504,7 +504,7 @@ public final class SealWheel {
 
         // Виртуальный курсор.
         if (!ClientState.concentration) {
-            HudStyle.point(HudStyle.on(g), cx + (float) vx * rx, cy + (float) vy * ry, 3.5f, HudStyle.rgb(hovered >= 0 ? HudStyle.AMBER : HudStyle.CHAKRA), -1, 0f, 0.95f, false);
+            HudStyle.cursor(HudStyle.on(g), cx + (float) vx * rx, cy + (float) vy * ry, 4.5f, HudStyle.rgb(hovered >= 0 ? HudStyle.AMBER : HudStyle.CHAKRA), 1f);
             g.flush();
         }
 

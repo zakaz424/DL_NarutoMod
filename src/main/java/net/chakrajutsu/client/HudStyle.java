@@ -349,6 +349,18 @@ final class HudStyle {
         if (approach) approach(ink, x, y, rad, c, left, alpha);
     }
 
+    private static final float[] CURSOR_DARK = {0.04f, 0.05f, 0.08f};
+
+    /**
+     * Курсор в колесе: белая середина, тёмный контур и цветное кольцо (accent: что под курсором).
+     * Читается на снегу (тёмный контур), ночью (белое) и поверх ярких печатей (цветное кольцо между ними).
+     */
+    static void cursor(Ink ink, float x, float y, float rad, float[] accent, float alpha) {
+        ink.put(FILL, x, y, rad * 2f + 4f, CURSOR_DARK, alpha * 0.85f);
+        ink.put(FILL, x, y, rad * 2f + 1.5f, accent, alpha);
+        ink.put(FILL, x, y, rad * 1.25f, WHITE, alpha);
+        ink.put(APPROACH, x, y, rad * 2f + 4f, CURSOR_DARK, alpha * 0.9f);
+    }
     /** Круг сжимается к радиусу rad, пока left идёт от 1 к 0, и белеет. */
     static void approach(Ink ink, float x, float y, float rad, float[] c, float left, float alpha) {
         ring(ink, x, y, rad * 2f * (1f + 2.2f * left), mix(c, WHITE, 1f - left), alpha * (0.35f + 0.65f * (1f - left)));
