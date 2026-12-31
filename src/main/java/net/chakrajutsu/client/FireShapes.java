@@ -32,7 +32,7 @@ final class FireShapes {
 
     private static final JutsuSheet SHEET = new JutsuSheet(STEP, HEAT, SOLID), LOW = new JutsuSheet(STEP, HEAT, SOLID), TAIL = new JutsuSheet(STEP, HEAT, SOLID);
     /** Сколько секунд за огнём держится след в воздухе и сколько догорает земля, где он прошёл. */
-    static final double TRAIL = .4, SCORCH = .7;
+    static final double TRAIL = .32, SCORCH = .5;
 
     // ------------------------------------------------------------------ шар
 
@@ -48,7 +48,7 @@ final class FireShapes {
 
     /** Радиус шара, который упёрся в преграду в hit блоках ото рта: чем ближе, тем меньше, чтобы не накрыть самого себя. */
     static double burst(double r, double hit) {
-        return Math.min(r, .3 + .45 * hit);
+        return Math.min(r, .12 + .45 * hit);
     }
 
     /** На сколько при этом растекается по земле. */
@@ -374,7 +374,7 @@ final class FireShapes {
         if (now != null) spots[n++] = now;
         for (int i = 1; i < past.size() && n < spots.length; i += 2) {
             Pose p = past.get(i);
-            Spot s = p.age >= SCORCH || p.r < .05 ? null : spot(earth, p.mouth, p.at, p.r, p.spread, left * .75 * (1 - p.age / SCORCH));
+            Spot s = p.age >= SCORCH || p.r < .05 ? null : spot(earth, p.mouth, p.at, p.r * (1 - .5 * p.age / SCORCH), p.spread * (1 - .6 * p.age / SCORCH), left * .65 * (1 - p.age / SCORCH));
             if (s != null) spots[n++] = s;
         }
         if (n > 0) creep(vc, v, earth, spots, n, alpha, beat);
