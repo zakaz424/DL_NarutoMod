@@ -182,6 +182,12 @@ public final class ClientEvents {
         int mode = SealWheel.handsShown() || solo || cross ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION
                 : ClientState.handFocusing ? HandPosePayload.HAND_FOCUS : HandPosePayload.NONE;
         int seal = SealWheel.handsShown() ? SealWheel.lastSeal() : solo ? SoloSeal.seal() : cross ? HandPosePayload.CROSS : SealWheel.lastSeal();
+        // Заряд точки через её печать (ПКМ по печати стойки): печать сложена и для других, если руки ничем другим не заняты; печать Бога чужим не видна.
+        int point = HandAnimation.pointSeal();
+        if (mode == HandPosePayload.NONE && point >= 0 && !SealWheel.god(net.chakrajutsu.jutsu.HandSeal.values()[point])) {
+            mode = HandPosePayload.SEALING;
+            seal = point;
+        }
         int packed = (mode << 8) | (seal + 1);
         if (packed != sentPose) {
             sentPose = packed;
