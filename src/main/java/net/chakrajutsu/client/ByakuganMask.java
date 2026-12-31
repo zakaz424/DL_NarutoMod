@@ -60,6 +60,13 @@ public final class ByakuganMask {
         mark(true);
     }
 
+    /** Своя отрисовка, которую в Бьякугане видно в цвете, хотя её слой обычный (подсветка цели прыжка): закрывается end(). */
+    public static void beginOwn() {
+        if (!on || marking) return;
+        depth++;
+        mark(true);
+    }
+
     public static void end() {
         if (depth <= 0) return;
         depth--;
