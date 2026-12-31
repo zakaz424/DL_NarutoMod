@@ -47,6 +47,8 @@ public final class FireFx {
     private static final int SILENCE = 20, SEEN = 160;
     /** Пол снимаем не дальше стольких блоков от середины шара. */
     private static final int WIDE = 18;
+    /** На сколько (в радианах) может повернуться взгляд, пока тело огня не пересчитано. */
+    private static final double TURN = .04;
 
     private static final class Live {
         float radius, reach, chaos;
@@ -64,6 +66,8 @@ public final class FireFx {
         volatile Drawn drawn;
         volatile boolean busy;
         double beat = -1;
+        /** Куда смотрел огонь, когда его считали в последний раз. */
+        Vector3f aim = new Vector3f();
         /** Верх пола вокруг огня; снимается заново с каждой сменой рисунка. */
         Ground ground;
         /** Где огонь был раньше, от свежего к старому: по нему рисуется след и догорает земля. */
@@ -194,14 +198,17 @@ public final class FireFx {
         JutsuShapes.View view = new JutsuShapes.View(new Vector3f(camera.getLeftVector()).negate(), new Vector3f(camera.getUpVector()), new Vector3f(camera.getLookVector()).negate(),
                 Double.NaN, cam.x, cam.z);
         double beat = FireShapes.beat(t), r = l.r, chaos = l.chaos;
-        if (!l.busy && beat != l.beat) {
+        // На быстром повороте считаем чаще, чем сменяется рисунок: чем свежее тело, тем меньше его приходится сдвигать.
+        if (!l.busy && (beat != l.beat || l.aim.distanceSquared(dir) > TURN * TURN)) {
+            boolean next = beat != l.beat;
             l.beat = beat;
+            l.aim.set(dir);
             l.busy = true;
             while (!l.past.isEmpty() && (t - l.past.peekLast().t > FireShapes.SCORCH || l.past.peekFirst().t > t)) l.past.pollLast();
             List<FireShapes.Pose> past = new ArrayList<>();
             for (Was w : l.past) past.add(new FireShapes.Pose(w.mouth.subtract(cam).toVector3f(), w.at.subtract(cam).toVector3f(), w.r, w.full, t - w.t));
             Ground ground = l.ground = ground(l);
-            l.past.addFirst(new Was(l.mouth, l.at, r, l.full, t));
+            if (next) l.past.addFirst(new Was(l.mouth, l.at, r, l.full, t));
             double full = l.full;
             Vector3f from = new Vector3f(mouth), to = new Vector3f(at);
             WORKER.execute(() -> {
@@ -219,7 +226,7 @@ public final class FireFx {
         Drawn drawn = l.drawn;
         if (drawn != null && out < 1) {
             drawn.wake.stay(vc, drawn.cam.subtract(cam).toVector3f());
-            drawn.fire.play(vc, mouth, dir);
+            drawn.fire.play(vc, mouth, dir, near);
         }
         FireShapes.embers(vc, view, at, dir, r, Math.max(0, out), t);
     }
