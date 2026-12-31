@@ -43,8 +43,18 @@ final class FireShapes {
         double at(double x, double z);
     }
 
-    /** Где огонь был age секунд назад: рот и середина шара от нынешней камеры. */
-    record Pose(Vector3f mouth, Vector3f at, double r, double age) {}
+    /** Где огонь был age секунд назад: рот и середина шара от нынешней камеры; spread — радиус шара без преграды: по земле растекается весь огонь. */
+    record Pose(Vector3f mouth, Vector3f at, double r, double spread, double age) {}
+
+    /** Радиус шара, который упёрся в преграду в hit блоках ото рта: чем ближе, тем меньше, чтобы не накрыть самого себя. */
+    static double burst(double r, double hit) {
+        return Math.min(r, .3 + .45 * hit);
+    }
+
+    /** На сколько при этом растекается по земле. */
+    static double spill(double r, double hit) {
+        return Math.min(r, .5 + .65 * hit);
+    }
 
     /** Земля глазами камеры: высота пола относительно глаз в точке, заданной от глаз. */
     private record Earth(Floor floor, double eye, JutsuShapes.View v) {
@@ -63,7 +73,7 @@ final class FireShapes {
         if (r < .05) return;
         Floor floor = (x, z) -> v.ground();
         light(vc, v, floor, 0, at, r, out, near);
-        wake(vc, v, floor, 0, mouth, at, r, List.of(), out, near, t);
+        wake(vc, v, floor, 0, mouth, at, r, r, List.of(), out, near, t);
         flame(vc, v, floor, 0, mouth, at, r, chaos, out, near, t);
         embers(vc, v, at, new Vector3f(at).sub(mouth).normalize(), r, Math.max(0, out), t);
     }
@@ -333,7 +343,7 @@ final class FireShapes {
     /** Пятно, где огонь упёрся в землю: середина, радиус, сила 0…1 и куда дуло. */
     private record Spot(double x, double y, double z, double wide, double power, double dx, double dz, double r) {}
 
-    private static Spot spot(Earth earth, Vector3f mouth, Vector3f at, double r, double power) {
+    private static Spot spot(Earth earth, Vector3f mouth, Vector3f at, double r, double spread, double power) {
         Vector3f dir = new Vector3f(at).sub(mouth), p = new Vector3f();
         double far = dir.length();
         dir.normalize();
@@ -342,29 +352,29 @@ final class FireShapes {
             double s = far * i / 32;
             p.set(mouth).fma((float) s, dir);
             double high = earth.above(p.x, p.y, p.z);
-            if (high <= 0) return new Spot(p.x, p.y - high, p.z, r * (.35 + .6 * s / far), power, dir.x, dir.z, r);
+            if (high <= 0) return new Spot(p.x, p.y - high, p.z, r * (.35 + .6 * s / far), power, dir.x, dir.z, spread);
         }
         double high = earth.above(at.x, at.y, at.z) / r;
         if (high > 1.25) return null;
-        return new Spot(at.x, at.y - high * r, at.z, r * Math.max(.3, Math.sqrt(Math.max(0, 1 - high * high))), power * clamp((1.25 - high) / .35), dir.x, dir.z, r);
+        return new Spot(at.x, at.y - high * r, at.z, r * Math.max(.3, Math.sqrt(Math.max(0, 1 - high * high))), power * clamp((1.25 - high) / .35), dir.x, dir.z, spread);
     }
 
     /**
      * То, что остаётся в мире и не поворачивается за головой: огонь, стелющийся по земле, и след в воздухе за повернувшимся шаром. Рисуется под телом.
      * past — где огонь был раньше, от свежего к старому.
      */
-    static void wake(VertexConsumer vc, JutsuShapes.View v, Floor floor, double eye, Vector3f mouth, Vector3f at, double r, List<Pose> past, double out, boolean near, double t) {
+    static void wake(VertexConsumer vc, JutsuShapes.View v, Floor floor, double eye, Vector3f mouth, Vector3f at, double r, double spread, List<Pose> past, double out, boolean near, double t) {
         if (r < .05) return;
         Earth earth = new Earth(floor, eye, v);
         double beat = beat(t), left = 1 - Math.max(0, out), alpha = near ? .72 : 1;
         trail(vc, v, earth, mouth, at, r, past, left, alpha, beat);
         Spot[] spots = new Spot[8];
         int n = 0;
-        Spot now = spot(earth, mouth, at, r, left);
+        Spot now = spot(earth, mouth, at, r, spread, left);
         if (now != null) spots[n++] = now;
         for (int i = 1; i < past.size() && n < spots.length; i += 2) {
             Pose p = past.get(i);
-            Spot s = p.age >= SCORCH || p.r < .05 ? null : spot(earth, p.mouth, p.at, p.r, left * .75 * (1 - p.age / SCORCH));
+            Spot s = p.age >= SCORCH || p.r < .05 ? null : spot(earth, p.mouth, p.at, p.r, p.spread, left * .75 * (1 - p.age / SCORCH));
             if (s != null) spots[n++] = s;
         }
         if (n > 0) creep(vc, v, earth, spots, n, alpha, beat);
@@ -440,6 +450,7 @@ final class FireShapes {
                     if (hot > .08) {
                         // Язык тем выше, чем жарче под ним; кончик холоднее.
                         double up = high / (tall * Math.min(1, hot * 1.3)), h = Math.min(.8, hot * .85) - up * up * .55;
+                        if (alpha < 1) h -= clamp((2.4 - l) / 1.4) * .7; // своё пламя у самых глаз не заслоняет экран
                         if (up < 1 && h > best) {
                             best = h;
                             at = l;
