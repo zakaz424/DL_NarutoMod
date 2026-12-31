@@ -32,7 +32,7 @@ final class FireShapes {
 
     private static final JutsuSheet SHEET = new JutsuSheet(STEP, HEAT, SOLID), LOW = new JutsuSheet(STEP, HEAT, SOLID), TAIL = new JutsuSheet(STEP, HEAT, SOLID);
     /** Сколько секунд за огнём держится след в воздухе и сколько догорает земля, где он прошёл. */
-    static final double TRAIL = .32, SCORCH = .5;
+    static final double TRAIL = .42, SCORCH = .7;
 
     // ------------------------------------------------------------------ шар
 
@@ -116,12 +116,30 @@ final class FireShapes {
             for (int i = 0; i < count; i++) vc.addVertex(at[i * 3] + shift.x, at[i * 3 + 1] + shift.y, at[i * 3 + 2] + shift.z).setColor(color[i]);
         }
 
-        void play(VertexConsumer vc, Vector3f mouth, Vector3f dir) {
-            Quaternionf turn = new Quaternionf().rotationTo(this.dir, dir);
+        /**
+         * Огонь на новом месте. turned — камера повернулась вместе с огнём (свой, от первого лица): поворачиваем как есть. Со стороны поворот раздвинул бы
+         * пиксели разной глубины, и шар рассыпался на квадраты (хозяин 31.12), поэтому каждый сдвигается вбок по своему расстоянию от рта и чуть растёт.
+         */
+        void play(VertexConsumer vc, Vector3f mouth, Vector3f dir, boolean turned) {
             Vector3f p = new Vector3f();
-            for (int i = 0; i < count; i++) {
-                turn.transform(p.set(at[i * 3], at[i * 3 + 1], at[i * 3 + 2])).add(mouth);
-                vc.addVertex(p.x, p.y, p.z).setColor(color[i]);
+            if (turned) {
+                Quaternionf turn = new Quaternionf().rotationTo(this.dir, dir);
+                for (int i = 0; i < count; i++) {
+                    turn.transform(p.set(at[i * 3], at[i * 3 + 1], at[i * 3 + 2])).add(mouth);
+                    vc.addVertex(p.x, p.y, p.z).setColor(color[i]);
+                }
+                return;
+            }
+            Vector3f way = new Vector3f(dir).sub(this.dir), c = new Vector3f(), to = new Vector3f();
+            float grow = 1 + Math.min(1, way.length() * 3);
+            for (int i = 0; i + 3 < count; i += 4) {
+                int k = i * 3;
+                c.set(at[k] + at[k + 6], at[k + 1] + at[k + 7], at[k + 2] + at[k + 8]).mul(.5f);
+                to.set(c).fma(Math.max(0, c.dot(this.dir)), way).add(mouth);
+                for (int j = 0; j < 12; j += 3) {
+                    p.set(at[k + j], at[k + j + 1], at[k + j + 2]).sub(c).mul(grow).add(to);
+                    vc.addVertex(p.x, p.y, p.z).setColor(color[i]);
+                }
             }
         }
 
@@ -374,7 +392,7 @@ final class FireShapes {
         if (now != null) spots[n++] = now;
         for (int i = 1; i < past.size() && n < spots.length; i += 2) {
             Pose p = past.get(i);
-            Spot s = p.age >= SCORCH || p.r < .05 ? null : spot(earth, p.mouth, p.at, p.r * (1 - .5 * p.age / SCORCH), p.spread * (1 - .6 * p.age / SCORCH), left * .65 * (1 - p.age / SCORCH));
+            Spot s = p.age >= SCORCH || p.r < .05 ? null : spot(earth, p.mouth, p.at, p.r * (1 - .3 * p.age / SCORCH), p.spread * (1 - .3 * p.age / SCORCH), left * .75 * (1 - p.age / SCORCH));
             if (s != null) spots[n++] = s;
         }
         if (n > 0) creep(vc, v, earth, spots, n, alpha, beat);
@@ -489,7 +507,7 @@ final class FireShapes {
                     b.set(to).lerp(p, k / (float) n);
                     side.set(b).sub(mouth);
                     side.fma(-side.dot(dir), dir);
-                    double moved = clamp((side.length() / Math.max(.1, size) - .12) / .4), rad = size * (.88 - .6 * g), deep = -b.dot(v.back());
+                    double moved = clamp((side.length() / Math.max(.1, size) - .12) / .4), rad = size * (.95 - .6 * g), deep = -b.dot(v.back());
                     if (moved <= 0 || deep < .7) continue;
                     double z = TAIL.dist / deep;
                     side.set(b).mul((float) z).sub(at);
@@ -503,7 +521,7 @@ final class FireShapes {
             }
         }
         if (puffs.isEmpty()) return;
-        while (reach / scale > JutsuSheet.N && scale < r) scale *= 2;
+        if (reach / scale > JutsuSheet.N) scale *= 2; // дальний край просто не рисуем: клетки ещё крупнее смотрятся чужими
         TAIL.begin(v, at, scale);
         int N = JutsuSheet.N, W = JutsuSheet.W, a0 = W, a1 = 0, b0 = W, b1 = 0;
         for (double[] f : puffs) {
@@ -522,7 +540,7 @@ final class FireShapes {
             b0 = Math.min(b0, j0);
             b1 = Math.max(b1, j1);
         }
-        double ball = at.lengthSquared(), hide = r * r * .7;
+        double ball = at.lengthSquared(), hide = r * r * (alpha < 1 ? .7 : .45);
         for (int j = b0; j <= b1; j++) for (int i = a0; i <= a1; i++) {
             int k = j * W + i;
             double h = NEAR[k];
@@ -534,9 +552,9 @@ final class FireShapes {
             p.mul((float) ((TAIL.dist - DEEP[k]) / TAIL.dist));
             double high = earth.above(p.x, p.y, p.z), x = (p.x + v.camX()) / r, z = (p.z + v.camZ()) / r, y = p.y / r;
             if (high < 0) continue;
-            double heat = (h * .95 + (noise(x * 2.4, y * 2.4 - t * 1.5, z * 2.4) - .5) * 1.5 + (noise(x * 6, y * 6 - t * 3, z * 6) - .5) * .5 - .34) * left;
+            double heat = (h * 1.15 + (noise(x * 2.4, y * 2.4 - t * 1.5, z * 2.4) - .5) * 1.3 + (noise(x * 6, y * 6 - t * 3, z * 6) - .5) * .5 - .3) * left;
             if (high < r * .3) heat -= (1 - high / (r * .3)) * .3;
-            TAIL.put(i - N, j - N, Math.min(alpha < 1 ? .5 : .6, heat), DEEP[k]);
+            TAIL.put(i - N, j - N, alpha < 1 ? Math.min(.62, heat * .72) : Math.min(.7, heat), DEEP[k]);
         }
         TAIL.draw(vc, alpha * .9);
     }
