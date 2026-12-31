@@ -25,12 +25,14 @@ final class FistPose {
 
     /** Замах входит; полный замах; кулак стоит в цели; проводка; возврат в стойку. */
     private static final float IN = .16f, DEEP = net.chakrajutsu.jutsu.Taijutsu.STRONG / 20f, STAY = .06f, THRU = .15f, BACK = .26f;
-    /** Сам удар рукой и ногой; нога следом за другим ударом: сперва колено, потом выпрямляется, и раньше FOOT_GAP не успевает. */
-    private static final float GO = .13f, GO_FOOT = .17f, GO_NEXT = .24f, FOOT_GAP = .2f;
+    /** Сам удар рукой; нога раскручивается дольше: шаг опорной, таз, колено, хлёст. Раньше FOOT_GAP после другого удара не успевает. */
+    private static final float GO = .13f, KICK = .38f, FOOT_GAP = .26f;
     /** Блок встаёт, уходит; пустой держит руки опущенными. */
     private static final float GUARD_IN = .085f, GUARD_OUT = .2f, EMPTY = net.chakrajutsu.jutsu.DuelBody.GUARD_LOCK / 20f;
     /** Удары ближе друг к другу, чем столько, — серия; столько без ударов — снова начинает с правой. */
     private static final float CHAIN = .35f, REST = 1f;
+    /** Отскок на место: сколько после касания рукой и ногой, сколько в воздухе. */
+    private static final float FIST_HOME = .17f, KICK_HOME = .25f, LEAP = .17f;
     /** Кисть не ближе к плечу; нога от бедра достаёт досюда по земле. */
     private static final float NEAR = 6.4f, REACH = 10.8f;
     /** Быстрее этого (пиксели в секунду) боец идёт приставным шагом. */
@@ -38,12 +40,25 @@ final class FistPose {
 
     /** Один удар: замах с t0, отпустил в open, придёт в c. */
     private static final class Move {
-        boolean foot, strong;
+        boolean foot, strong, drawn, back;
         int a;
+        /** Линия удара ногой: откуда и куда ведут; u, v — её середина. */
+        float u0, v0, u1, v1;
         float t0, u, v, open = NEVER, issued, c = NEVER, off = NEVER, keep = NEVER, d = 33f;
+
+        void line(float a0, float b0, float a1, float b1) {
+            u0 = a0;
+            v0 = b0;
+            u1 = a1;
+            v1 = b1;
+            u = (a0 + a1) * .5f;
+            v = (b0 + b1) * .5f;
+            drawn = true;
+        }
     }
 
-    private record Hurt(float t, float u, float v, float m, boolean big) {}
+    /** du, dv — куда бьёт линия (единичная), у точки нули. */
+    private record Hurt(float t, float u, float v, float m, boolean big, float du, float dv) {}
 
     private record Shove(float t, float k) {}
 
@@ -68,6 +83,8 @@ final class FistPose {
     /** Приставной шаг: доля цикла, какая нога шагает первой, кто уже шагнул; пружина в ногах. */
     private float phase, beat, hop, pushX, pushZ;
     private int lead;
+    /** До какого мига отскакивает: обе стопы в воздухе. */
+    private float leap = -9f;
     private boolean striding;
     private final boolean[] stepped = new boolean[2];
 
@@ -91,9 +108,17 @@ final class FistPose {
         Move m = winding();
         if (m == null) m = next(now, foot);
         m.foot = foot;
+        if (!m.drawn) {
+            m.u0 = u;
+            m.v0 = v;
+            m.drawn = true;
+        }
         m.u = u;
         m.v = v;
-        if (foot) m.a = -1;
+        if (foot) {
+            m.a = -1;
+            m.line(m.u0, m.v0, u, v);
+        }
     }
 
     void unwind(float now) {
@@ -113,6 +138,17 @@ final class FistPose {
         m.open = now;
         m.keep = now + keep;
         lastStrike = now;
+    }
+
+    /** Удар ногой по линии (u0, v0) — (u1, v1). */
+    void release(float now, float u0, float v0, float u1, float v1, float keep) {
+        release(now, true, (u0 + u1) * .5f, (v0 + v1) * .5f, keep);
+        moves.stream().filter(m -> m.foot && m.open == now).forEach(m -> m.line(u0, v0, u1, v1));
+    }
+
+    void blow(float now, float u0, float v0, float u1, float v1, float in) {
+        blow(now, true, (u0 + u1) * .5f, (v0 + v1) * .5f, in);
+        moves.stream().filter(m -> m.foot && m.c != NEVER && m.issued == now).forEach(m -> m.line(u0, v0, u1, v1));
     }
 
     /** Удар в точку (u, v) приходит через ms. */
@@ -180,8 +216,14 @@ final class FistPose {
     }
 
     void hurt(float now, float u, float v, boolean big) {
+        hurt(now, u, v, u, v, big);
+    }
+
+    /** Линия, что пришла по телу: тело уходит туда, куда она вела. */
+    void hurt(float now, float u0, float v0, float u1, float v1, boolean big) {
+        float u = (u0 + u1) * .5f, v = (v0 + v1) * .5f, len = (float) Math.hypot(u1 - u0, v1 - v0), du = len < .1f ? 0f : (u1 - u0) / len, dv = len < .1f ? 0f : (v1 - v0) / len;
         boolean soon = !hurts.isEmpty() && now - hurts.get(hurts.size() - 1).t < CHAIN;
-        hurts.add(new Hurt(now, u, v, big ? 1f : soon ? .45f : .8f, big));
+        hurts.add(new Hurt(now, u, dv > .7f ? Math.max(v0, v1) : v, big ? 1f : soon ? .45f : .8f, big, du, dv));
         if (hurts.size() > 4) hurts.remove(0);
     }
 
@@ -342,6 +384,8 @@ final class FistPose {
             Move a = moves.get(i - 1), b = moves.get(i);
             if (b.c != NEVER && b.c - a.c < CHAIN) soft = Math.max(soft, 1f + .9f * seg(time, a.c - .16f, a.c - .1f) * (1f - seg(time, b.c + .1f, b.c + .3f)));
         }
+        for (Move m : moves) if (m.foot && m.c != NEVER) soft = Math.max(soft, 1f + .8f * seg(time, m.c - .22f, m.c - .12f) * (1f - seg(time, m.c + .45f, m.c + .6f)));
+        soft = Math.max(soft, 1f + .8f * (1f - seg(time, leap, leap + .1f)));
         for (int i = 0; i < SIZE; i++) {
             float to = p[i];
             if (i >= FL) {
@@ -412,9 +456,12 @@ final class FistPose {
         if (past != null) {
             float e = past.c + STAY + THRU;
             if (past.foot) {
-                float[] h = hit(past, seg(t, past.c, past.c + .05f));
-                p = mix(mix(h, chamber(past), seg(t, past.c + .17f, past.c + .29f)), rest, seg(t, past.c + .29f, past.c + .55f));
-            } else p = mix(hit(past, seg(t, past.c + STAY, e, OUT) * (past.strong ? 1f : .12f)), rest, seg(t, e, e + BACK));
+                p = home(kick(past, t - past.c, null), rest, t - past.c - KICK_HOME);
+            } else {
+                float[] h = hit(past, seg(t, past.c + STAY, e, OUT) * (past.strong ? 1f : .12f));
+                p = soon(past, t) ? mix(h, rest, seg(t, e, e + BACK)) : home(h, rest, t - past.c - FIST_HOME);
+            }
+            if (past.foot) e = past.c + KICK_HOME;
             float left = 1f - seg(t, e, e + .2f);
             if (left > busy) {
                 busy = left;
@@ -424,13 +471,10 @@ final class FistPose {
         if (next != null && next.c != NEVER) {
             boolean chain = past != null && next.c - past.c < CHAIN + .1f;
             float from = chain ? Math.max(next.issued, past.c + .03f) : next.issued;
-            float go = Math.min(next.foot ? chain ? GO_NEXT : GO_FOOT : GO, next.c - from), k = go < .01f ? 1f : (t - next.c + go) / Math.max(.01f, go - .004f);
+            float go = Math.min(next.foot ? KICK : GO, next.c - from), k = go < .01f ? 1f : (t - next.c + go) / Math.max(.01f, go - .004f);
             if (k > 0f) {
-                float[] h = hit(next, 0f);
-                if (next.foot && chain) {
-                    float[] c = chamber(next);
-                    p = k < .58f ? mix(p, c, ease(k / .58f, IO)) : mix(c, h, seg(k, .58f, .92f, FAST));
-                } else p = mix(p, h, ease(k, chain ? IO : FAST));
+                if (next.foot) p = kick(next, (t - next.c) * KICK / Math.max(.01f, go), p);
+                else p = mix(p, hit(next, 0f), ease(k, chain ? IO : FAST));
             }
         }
         float gw = guardOn < -5f ? 0f : seg(t, guardOn, guardOn + GUARD_IN, OUT);
@@ -460,8 +504,47 @@ final class FistPose {
         for (Hurt h : hurts) {
             float u = t - h.t;
             if (u < 0f || u > .75f) continue;
-            p = mix(p, hurtPose(h.u, h.v, h.m), seg(u, 0f, .05f, OUT) * (1f - seg(u, .2f, .7f)));
+            p = mix(p, driven(hurtPose(h.u, h.v, h.m), h), seg(u, 0f, .05f, OUT) * (1f - seg(u, .2f, .7f)));
         }
+        return p;
+    }
+
+    /** Удар ногой уводит тело по своей линии. */
+    private static float[] driven(float[] q, Hurt h) {
+        float up = Math.max(0f, h.dv), down = Math.max(0f, -h.dv);
+        q[HIP] -= 3f * h.du;
+        q[HIP + 1] += 1.6f * up - 3.4f * down;
+        q[PEL + 1] -= .3f * h.du;
+        q[PEL + 2] += .15f * h.du;
+        q[TORSO] += .55f * down - .25f * up;
+        q[TORSO + 1] -= .6f * h.du;
+        q[TORSO + 2] += .38f * h.du;
+        q[HEAD] += .5f * down - .35f * up;
+        q[HEAD + 1] -= .7f * h.du;
+        q[HEAD + 2] += .3f * h.du;
+        for (int c = HL; c <= HR; c += 3) {
+            q[c] -= 3.5f * h.du;
+            q[c + 1] += 4f * up - 3f * down;
+        }
+        return q;
+    }
+
+    /** Следом уже идёт другой удар: на место не отскакивает. */
+    private boolean soon(Move past, float t) {
+        for (Move m : moves) if (m != past && m.off == NEVER && m.c > past.c && (m.c != NEVER ? m.c - past.c < CHAIN + .15f : m.t0 < past.c + .1f)) return true;
+        return false;
+    }
+
+    /** Отскок: толкнулся передней, обе ноги по воздуху, таз первым, и сел в стойку; u — время от толчка. */
+    private static float[] home(float[] from, float[] rest, float u) {
+        if (u <= 0f) return from;
+        float[] p = mix(from, rest, ease(u / LEAP, IO));
+        float hip = ease(u / (LEAP * .8f), OUT), z = lerp(from[HIP + 2], rest[HIP + 2], hip) - p[HIP + 2];
+        p[HIP + 2] += z;
+        for (int c = HL; c <= HR; c += 3) p[c + 2] += z * .6f;
+        float land = seg(u, LEAP - .03f, LEAP + .05f) * (1f - seg(u, LEAP + .07f, LEAP + .24f));
+        p[HIP + 1] += 1.1f * (float) Math.sin(PI * clamp(u / LEAP, 0f, 1f)) - 2.2f * land;
+        p[TORSO] += .16f * (float) Math.sin(PI * clamp(u / (LEAP * 1.3f), 0f, 1f)) + .1f * land;
         return p;
     }
 
@@ -502,27 +585,268 @@ final class FistPose {
                 3f, 0f, 5f, -3.5f, 0f, -5.2f, .55f, -.8f, -.2f, -.6f, -.8f, -.1f, .2f, 0f, 1f, -.45f, 0f, 1f};
     }
 
-    /** Колено поднято к поясу: замах ногой. */
-    private static float[] knee(float u, float v, float hx, float hy, float hz, float k) {
-        return new float[] {hx, hy, hz, -.2f, .05f, 0f, -.12f - .06f * k, 0f, 0f, .1f, 0f, 0f, 4.5f, 20f, hz + 8f, -6.5f, 17.5f, hz + 5f,
-                1.7f, 0f, hz - .4f, -2.6f - u * 6f, lerp(9.5f, 12.5f, seg(v, .5f, 1.3f)), hz + 5f + .8f * k,
-                .7f, -.7f, -.1f, -.8f, -.5f, -.2f, .35f, 0f, 1f, -.3f, 1f, .55f};
+    // ------------------------------------------------------------------ удары ногой: пружина
+
+    /**
+     * Какой удар даёт линия: доли кругового (справа налево), вертушки (слева направо), снизу вверх и сверху вниз.
+     * Все бьют правой: корпус закручен до упора, ударная на носке, опорная разворачивается, и всё это отпускается разом.
+     */
+    private static float[] kinds(Move m) {
+        float du = m.u1 - m.u0, dv = m.v1 - m.v0, len = (float) Math.hypot(du, dv);
+        if (len < .08f) return new float[] {1f, 0f, 0f, 0f};
+        du /= len;
+        dv /= len;
+        float rise = seg(Math.abs(dv), .72f, .86f);
+        return new float[] {du >= 0f ? 1f - rise : 0f, du < 0f ? 1f - rise : 0f, dv > 0f ? rise : 0f, dv <= 0f ? rise : 0f};
     }
 
-    private float[] chamber(Move m) {
-        float[] h = hit(m, 0f);
-        return knee(m.u, m.v, h[HIP], h[HIP + 1] + .2f, h[HIP + 2] - 3.5f, 1f);
+    /** Кисть и локоть в осях корпуса: руки уходят вместе с закруткой. */
+    private static void arm(float[] p, int side, float x, float y, float z, float ex, float ey, float ez) {
+        Quaternionf q = turn(p, TORSO);
+        Vector3f waist = turn(p, PEL).transform(new Vector3f(0f, 5f, 0f)).add(vec(p, HIP));
+        Vector3f h = q.transform(new Vector3f(side * x, y, z)).add(waist), e = q.transform(new Vector3f(side * ex, ey, ez));
+        set(p, side > 0 ? HL : HR, h.x, h.y, h.z);
+        set(p, side > 0 ? EL : ER, e.x, e.y, e.z);
+    }
+
+    private static float[] body(float hx, float hy, float hz, float px, float py, float pz, float tx, float ty, float tz, float head, float headYaw) {
+        float[] p = new float[SIZE];
+        set(p, HIP, hx, hy, hz);
+        set(p, PEL, px, py, pz);
+        set(p, TORSO, tx, ty, tz);
+        set(p, HEAD, head, headYaw, 0f);
+        return p;
+    }
+
+    /** Замах: обе ноги на земле, вес на опорной, ударная на носке, корпус взведён в сторону от удара. */
+    private static float[] coil(Move m, float k, float sh) {
+        float[] w = kinds(m), o = new float[SIZE];
+        float lo = low(m.v), dip = 1.1f * k + .8f * lo;
+        for (int i = 0; i < 4; i++) {
+            if (w[i] == 0f) continue;
+            float[] p;
+            switch (i) {
+                case 0 -> {
+                    p = body(.9f + sh, 9.7f - dip, 1.3f, .14f, -.55f - .3f * k, .04f, .34f, -.95f - .55f * k, .1f, .15f, 0f);
+                    arm(p, 1, 3f, 5.5f, 8.4f, .7f, -.7f, 0f);
+                    arm(p, -1, 8f, .2f, -3f - 1.5f * k, .3f, -.1f, -1f);
+                    set(p, KL, .5f, 0f, 1f);
+                    set(p, KR, .1f, 0f, 1f);
+                }
+                case 1 -> {
+                    p = body(.9f + sh, 9.7f - dip, 1.2f, .14f, .1f + .25f * k, 0f, .32f, .35f + .5f * k, -.08f, .12f, 0f);
+                    arm(p, 1, 8f, .2f, -3f - 1.5f * k, .3f, -.1f, -1f);
+                    arm(p, -1, .5f, 5f, 8f, .7f, -.7f, 0f);
+                    set(p, KL, -.35f, 0f, 1f);
+                    set(p, KR, .25f, 0f, 1f);
+                }
+                case 2 -> {
+                    p = body(.6f + sh, 9.3f - dip, .8f, .22f, -.35f - .15f * k, 0f, .5f + .16f * k, -.5f - .2f * k, 0f, -.05f, 0f);
+                    arm(p, 1, 2.5f, 5.5f, 8f, .7f, -.7f, 0f);
+                    arm(p, -1, 7.5f, -2.5f, -3f - 2f * k, .3f, -.1f, -1f);
+                    set(p, KL, .35f, 0f, 1f);
+                    set(p, KR, -.1f, 0f, 1f);
+                }
+                default -> {
+                    p = body(.6f + sh, 9.5f - dip, .8f, .1f, -.35f - .15f * k, 0f, .16f - .1f * k, -.5f - .2f * k, 0f, .1f, 0f);
+                    arm(p, 1, 3f, 7f, 7f, .7f, -.7f, 0f);
+                    arm(p, -1, 8.5f, 1.5f, -6f, .3f, -.1f, -1f);
+                    set(p, KL, .4f, 0f, 1f);
+                    set(p, KR, -.2f, 0f, 1f);
+                }
+            }
+            set(p, FL, 3f, 0f, 5f);
+            set(p, FR, -3.6f, 1.2f, -5.8f);
+            for (int j = 0; j < SIZE; j++) o[j] += p[j] * w[i];
+        }
+        return o;
+    }
+
+    /** Нога вытянута от бедра к точке q на расстояние r; q — на теле противника. */
+    private static void leg(float[] p, float qx, float qy, float qz, float r) {
+        Vector3f j = joint(p), d = new Vector3f(qx, qy, qz).sub(j);
+        d.normalize(r).add(j);
+        set(p, FR, d.x, d.y, d.z);
+    }
+
+    private static Vector3f joint(float[] p) {
+        return BijuGait.euler(0f, p[PEL + 1], p[PEL + 2]).transform(new Vector3f(-1.9f, 0f, 0f)).add(vec(p, HIP));
+    }
+
+    private static void tuck(float[] p, float x, float y, float z) {
+        Vector3f j = joint(p);
+        set(p, FR, j.x + x, j.y + y, j.z + z);
+    }
+
+    /** Ключи удара: 0 — колено, 1 — начало линии, 2 — касание, 3 — конец линии, 4 — нога упала на землю, тело провалилось следом. */
+    private static float[] key(Move m, int kind, int n) {
+        float du = m.u1 - m.u0, dv = m.v1 - m.v0, len = Math.max(.01f, (float) Math.hypot(du, dv)), half = clamp(len * 8f, 5f, 9f);
+        if (len < .08f) {
+            du = 1f;
+            dv = 0f;
+            len = 1f;
+        }
+        du /= len;
+        dv /= len;
+        float x = m.u * 16f, y = m.v * 16f, z = m.d - 3f, hi = high(m.v), lo = low(m.v), at = n <= 1 ? -half : n == 2 ? 0f : half + 2f;
+        // Таз стоит так, что в касании прямая нога ровно достаёт до точки.
+        float r = 11.9f + .9f * hi, hy = 11.2f + 1.5f * hi - 2f * lo, dy = Math.min(Math.abs(y - hy - .5f), r * .84f);
+        float side = kind < 2 ? 1.7f : .8f, hz = clamp(z - side - (float) Math.sqrt(Math.max(9f, r * r - dy * dy)), -1f, 17f);
+        float qx = x + du * at, qy = y + dv * at;
+        float[] p;
+        switch (kind) {
+            case 0 -> { // круговой: таз открывается первым, корпус за ним, голень хлещет последней
+                float[] py = {.35f, .85f, 1.2f, 1.55f, 1.15f}, ty = {-.55f, .35f, .95f, 1.5f, 1.35f}, fz = {-3.5f, -.8f, 0f, 0f, -2f}, kx = {.7f, .9f, 1f, 1f, .8f};
+                float roll = n == 0 ? .5f : n == 4 ? 0f : 1f;
+                p = body(.4f, hy - (n == 4 ? 2.4f + .5f * hi : 0f), hz + fz[n], .02f, py[n], -(.2f + .22f * hi) * roll, n == 4 ? .42f : .12f, ty[n], -(.22f + .4f * hi - .3f * lo) * roll, .12f, n == 4 ? .35f : .1f);
+                arm(p, 1, 2.6f, 6f, 6f, .7f, -.7f, 0f);
+                arm(p, -1, 8f + .4f * n, -3.6f, n == 0 ? -1f : -3.5f, .3f, 0f, -1f);
+                set(p, KL, kx[n], 0f, n == 0 ? .6f : .15f);
+                if (n == 0) tuck(p, -4.6f, -2.6f + 1.5f * hi, -1.5f);
+                else if (n == 4) set(p, FR, 1.2f, 0f, hz + 4f);
+                else leg(p, qx, qy, z, n == 1 ? r - 2.6f : r);
+                set(p, KR, n == 4 ? .5f : .9f, n == 0 ? .5f : .3f, n == 0 ? .8f : n == 4 ? .9f : .3f);
+            }
+            case 1 -> { // вертушка: полный оборот спиной вперёд (его добавляет spin), пятка проходит слева направо
+                float[] py = {.55f, 1.35f, 1.15f, .8f, -.15f}, ty = {.75f, 1.25f, .85f, .4f, -.7f}, fz = {-4f, -.6f, 0f, 0f, -2.5f};
+                float roll = n == 0 ? .3f : n == 4 ? 0f : 1f;
+                p = body(.4f, hy - (n == 0 ? 1f : n == 4 ? 1.9f + .5f * hi : 0f), hz + fz[n], .02f, py[n], -(.2f + .22f * hi) * roll, n == 4 ? .36f : .14f, ty[n], -(.25f + .4f * hi - .3f * lo) * roll, .12f, 0f);
+                if (n == 0) {
+                    arm(p, 1, 2f, 4f, 6f, .7f, -.7f, 0f);
+                    arm(p, -1, 2f, 4f, 6f, .7f, -.7f, 0f);
+                } else {
+                    arm(p, 1, 3f, 5.5f, 6f, .7f, -.7f, 0f);
+                    arm(p, -1, 10f, -2.4f, -3.4f, .3f, 0f, -1f);
+                }
+                set(p, KL, n == 4 ? .3f : .9f, 0f, n == 4 ? 1f : .4f);
+                if (n == 0) tuck(p, -1f, -5.4f, 2f);
+                else if (n == 4) set(p, FR, -4.4f, 0f, hz - 5f);
+                else leg(p, qx, qy, z, r);
+                set(p, KR, n == 4 ? -.3f : .9f, .3f, n == 0 || n == 4 ? .9f : .3f);
+            }
+            case 2 -> { // снизу вверх, как Рок Ли: падает на руки под противника и выстреливает ногой в подбородок
+                hz = clamp(z - 6.5f, 0f, 19f);
+                float[] py = {-.15f, -.55f, -.75f, -.8f, .1f}, tx = {.1f, -.85f, -1.2f, -1.25f, .35f}, hh = {7.6f, 6.8f, 7.8f, 8.6f, 8.2f}, fz = {-4f, -1.5f, 0f, .4f, -4f};
+                p = body(.6f, hh[n], hz + fz[n], py[n], .12f, 0f, tx[n], .05f, 0f, n == 0 || n == 4 ? .1f : -.55f, 0f);
+                if (n == 4) {
+                    arm(p, 1, 3.5f, 5.5f, 7f, .7f, -.7f, 0f);
+                    arm(p, -1, 5f, 3.5f, 7f, .7f, -.7f, 0f);
+                } else {
+                    float gone = n == 0 ? .55f : 0f;
+                    set(p, HL, 6.5f, 1f + 5f * gone, hz - 13.5f + 3f * gone);
+                    set(p, HR, -6.5f, 1f + 5f * gone, hz - 13.5f + 3f * gone);
+                    set(p, EL, .5f, .1f, -1f);
+                    set(p, ER, -.5f, .1f, -1f);
+                }
+                set(p, KL, .8f, .2f, .8f);
+                if (n == 0) tuck(p, -.2f, -2.4f, 5.6f);
+                else if (n == 4) set(p, FR, -3f, 0f, hz - 7f);
+                else leg(p, qx, qy + (n == 3 ? 5f : 1f), z - (n == 3 ? 2.5f : 0f), n == 1 ? 8.5f : n == 2 ? r + 3.8f : r + 4.2f);
+                set(p, KR, -.2f, .5f, 1f);
+                set(p, FL, 2.6f, 0f, hz - (n == 4 ? -.5f : 1f));
+                return p;
+            }
+            default -> { // сверху вниз, как Рок Ли: взлетает, нога вытянута в небо, и падает пяткой всем телом
+                hz = clamp(z - 10.5f, 0f, 17f);
+                float[] tx = {-.3f, -.42f, .35f, .75f, .85f}, px = {-.35f, -.45f, .1f, .3f, .25f}, hh = {15f, 17.5f, 15f, 11.5f, 7f}, fz = {-3f, -1.5f, 0f, .4f, -1f};
+                p = body(.5f, hh[n], hz + fz[n], px[n], .25f, n == 4 ? 0f : -.12f, tx[n], n < 2 ? -.1f : .3f, 0f, n < 2 ? -.05f : .4f, 0f);
+                if (n < 2) { // руки раскинуты, тело натянуто струной
+                    arm(p, 1, 13f, 9f + 2f * n, 1f, .2f, -.2f, -1f);
+                    arm(p, -1, 13f, 7f + 2f * n, -4f, .2f, -.2f, -1f);
+                } else if (n < 4) {
+                    arm(p, 1, 9f, -2f, -6f, .3f, 0f, -1f);
+                    arm(p, -1, 9f, -3f, -7f, .3f, 0f, -1f);
+                } else {
+                    arm(p, 1, 3.5f, 4f, 7f, .7f, -.7f, 0f);
+                    set(p, HR, -6.5f, 1f, hz + 4.5f); // приземлился на руку
+                    set(p, ER, -.7f, .2f, -.5f);
+                }
+                Vector3f j = joint(p);
+                if (n < 2) leg(p, j.x - .6f - du * 2f, j.y + 11f, j.z + (n == 0 ? 5f : 2.5f), n == 0 ? r + 1.5f : r + 4.5f);
+                else if (n == 4) set(p, FR, -2.4f, 0f, hz + 6f);
+                else leg(p, qx, qy, z, r + 3f);
+                set(p, KR, -.1f, .7f, .8f);
+                set(p, KL, .4f, .1f, 1f);
+                if (n == 4) set(p, FL, 3f, 0f, hz - 5f);
+                else set(p, FL, 2.6f, hh[n] - (n < 2 ? 8.5f : 10f), hz + fz[n] - (n < 2 ? 6f : 7f)); // толчковая поджата сзади
+                return p;
+            }
+        }
+        set(p, FL, 1.9f, n == 0 || n == 4 ? 0f : .3f + .9f * hi, Math.min(hz - .6f, m.d - 10f));
+        return p;
+    }
+
+    private static float[] keys(Move m, int n) {
+        float[] w = kinds(m), o = new float[SIZE];
+        for (int i = 0; i < 4; i++) {
+            if (w[i] == 0f) continue;
+            float[] p = key(m, i, n);
+            for (int j = 0; j < SIZE; j++) o[j] += p[j] * w[i];
+        }
+        return o;
+    }
+
+    private static final float[] KEYS = {-.14f, -.045f, 0f, .1f, .26f};
+    /** Нога вязнет в теле. */
+    private static final float STUCK = .045f;
+
+    /** Удар в миг e от касания; from — из чего раскручивается. */
+    private static float[] kick(Move m, float e, float[] from) {
+        if (e < -.14f && from != null) { // шаг опорной: таз поехал, корпус ещё взведён
+            float[] to = keys(m, 0), c = coil(m, 1f, 0f);
+            float go = seg(e, -KICK, -.2f), up = seg(e, -.23f, -.14f), hip = Math.max(.42f * go, up), turn = seg(e, -.28f, -.14f);
+            c = mix(from, c, seg(e, -KICK, -KICK + .1f));
+            float[] p = mix(c, to, up);
+            for (int j = 0; j < 3; j++) {
+                p[HIP + j] = lerp(c[HIP + j], to[HIP + j], hip);
+                p[PEL + j] = lerp(c[PEL + j], to[PEL + j], turn);
+                p[KL + j] = lerp(c[KL + j], to[KL + j], go);
+            }
+            float rise = Math.max(0f, to[FL + 1]), jump = rise < 1.3f ? 0f : up;
+            set(p, FL, to[FL], rise < 1.3f ? to[FL + 1] : rise * jump, rise < 1.3f ? to[FL + 2] : lerp(Math.max(c[FL + 2], to[HIP + 2] - 1f), to[FL + 2], jump));
+            return p;
+        }
+        if (e <= -.045f) return mix(keys(m, 0), keys(m, 1), ease((e + .14f) / .095f, IO));
+        if (e <= 0f) return mix(keys(m, 1), keys(m, 2), clamp((e + .045f) / .045f, 0f, 1f));
+        if (e <= .1f) return mix(keys(m, 2), keys(m, 3), seg(e, STUCK * .6f, .1f));
+        return mix(keys(m, 3), keys(m, 4), seg(e, .11f, .26f));
+    }
+
+    /** Вертушка: таз и корпус проходят полный оборот вправо к началу линии; голова догоняет последней. */
+    private void spin(float[] p) {
+        for (Move m : moves) {
+            if (!m.foot || m.c == NEVER || m.off != NEVER || time >= m.c - .03f) continue;
+            float share = kinds(m)[1], go = Math.min(KICK, m.c - m.issued), e = clamp((time - m.c + go * .8f) / (go * .8f - .03f), 0f, 1f);
+            if (share <= 0f || e <= 0f) continue;
+            float a = -2f * PI * (share < .5f ? 0f : 1f) * (e * e * (2.2f - 1.2f * e)), c = (float) Math.cos(a), s = (float) Math.sin(a), ox = p[HIP], oz = p[HIP + 2];
+            float all = a + p[TORSO + 1], back = seg(-all, 2.3f, 3.9f);
+            for (int j : new int[] {HL, HR, FR}) {
+                if (j == FR && feet[1].mode != AIR) continue;
+                float x = p[j] - ox, z = p[j + 2] - oz;
+                p[j] = ox + x * c + z * s;
+                p[j + 2] = oz - x * s + z * c;
+            }
+            for (int j : new int[] {EL, ER, KL, KR}) {
+                if (j == KR && feet[1].mode != AIR) continue;
+                float x = p[j], z = p[j + 2];
+                p[j] = x * c + z * s;
+                p[j + 2] = z * c - x * s;
+            }
+            p[PEL + 1] += a;
+            p[TORSO + 1] += a;
+            p[HEAD + 1] = clamp(lerp(0f, -2f * PI, back), all + lerp(-1.25f, -1.25f, back), all + 1.25f);
+        }
     }
 
     /** Замах: кулак уходит назад, корпус закручивается; пока держит — глубже, полный дрожит. */
     private float[] wind(Move m, float t) {
         float z = t - m.t0, k = Math.max(m.open == NEVER ? 0f : .35f, ease((Math.min(t, m.open) - m.t0) / DEEP, IO));
+        if (m.foot) return coil(m, k, m.open == NEVER && k > .98f ? (float) Math.sin(z * 46f) * .14f : 0f);
         return wind(m.foot, m.a, m.u, m.v, k, m.open == NEVER || m.strong ? z : 0f);
     }
 
     float[] wind(boolean foot, int a, float u, float v, float k, float z) {
         float lo = low(v), hi = high(v), x = u * 16f, sh = k > .98f ? (float) Math.sin(z * 46f) * .16f : 0f;
-        if (foot) return knee(u, v, 1f + sh, 11.2f + .3f * k, -1f - 1.2f * k, k);
         float[] s = stance(u, v, 0f);
         boolean right = a < 0;
         float yaw = right ? -.95f - .4f * k : .5f + .35f * k;
@@ -549,11 +873,6 @@ final class FistPose {
     /** Удар: выпад такой, чтобы кулак или стопа легли точно в точку; th — проводка (0…1). */
     static float[] hit(boolean foot, int a, float u, float v, float th, float d) {
         float qx = u * 16f, qy = v * 16f, qz = d - 3f, lo = low(v), hi = high(v);
-        if (foot) {
-            float hy = 11.3f + .9f * hi, tilt = clamp((qy - 10f) / 14f, 0f, 1f), hz = clamp(qz - (float) Math.sqrt(Math.max(4f, 12.2f * 12.2f - (qy - hy) * (qy - hy))), 0f, 18f);
-            return new float[] {1f, hy, hz, -.35f - .3f * tilt, .35f, -.05f, -.3f - .25f * tilt, .3f, -.05f, .15f, -.05f, 0f, 5f, 18.5f, hz + 3.5f, -8.5f, 14.5f, hz - 3f,
-                    1.8f, 0f, hz - 1.2f, qx, qy - .6f * th, qz + .8f * th, .7f, -.7f, -.1f, -.8f, -.2f, -.5f, .4f, 0f, 1f, -.25f, 1f, .2f};
-        }
         boolean right = a < 0;
         float yaw = right ? .95f + .3f * th : -1.15f - .2f * th, lean = .32f + .55f * lo - .18f * hi + .08f * th, pel = .12f + .15f * lo;
         float hy = 9.4f - 3.4f * lo + .5f * hi, hx = -a * .4f + u * 3f;
@@ -658,6 +977,12 @@ final class FistPose {
         return vec(p, i == 0 ? FL : FR).add(vx * ahead, 0f, vz * ahead + root(time + ahead));
     }
 
+    private Vector3f flatWant(int i, float left) {
+        Vector3f to = want(raw(time + Math.max(0f, left)), i, Math.max(0f, left));
+        to.y = 0f;
+        return to;
+    }
+
     private Vector3f hip(int i, float ahead) {
         Vector3f h = BijuGait.euler(y[PEL], y[PEL + 1], y[PEL + 2]).transform(new Vector3f(i == 0 ? 2f : -2f, 0f, 0f));
         return h.add(pushX + y[HIP] + v[HIP] * ahead + vx * ahead, 0f, pushZ + y[HIP + 2] + v[HIP + 2] * ahead + vz * ahead + root(time + ahead));
@@ -709,9 +1034,27 @@ final class FistPose {
                 stepped[0] = stepped[1] = false;
             }
         }
+        for (Move m : moves) {
+            if (m.back || m.c == NEVER || m.off != NEVER || t < m.c + (m.foot ? KICK_HOME : FIST_HOME) || soon(m, t)) continue;
+            m.back = true;
+            if (feet[0].at.z < 9f && feet[1].at.z < 1f && feet[0].mode == ON && feet[1].mode == ON) continue;
+            leap = t + LEAP;
+            for (int i = 0; i < 2; i++) {
+                Foot f = feet[i];
+                f.mode = GOES;
+                f.t0 = t;
+                f.d = LEAP - .02f * i;
+                f.land = -1f;
+                f.h = 1.9f;
+                f.from.set(f.at);
+                f.to.set(want(raw(t + LEAP), i, LEAP));
+                f.to.y = 0f;
+            }
+        }
+        if (t < leap) walks = false;
         striding = walks;
         int first = walks ? lead : off[0] >= off[1] + (vz < -2f || vx < -2f ? .4f : 0f) ? 0 : 1;
-        for (int n = 0; n < 2; n++) {
+        for (int n = t < leap ? 2 : 0; n < 2; n++) {
             int i = n == 0 ? first : 1 - first;
             Foot f = feet[i], o = feet[1 - i];
             if (walks && f.mode == GOES && f.land < 0f && !stepped[i] && phase < .3f) { // уже переступал, когда пошёл: этот шаг и есть первый
@@ -764,9 +1107,11 @@ final class FistPose {
         }
         for (int i = 0; i < 2; i++) {
             Foot f = feet[i];
-            if (f.mode == GOES) {
+            if (f.mode == ON) f.at.y += (Math.min(1.3f, want(soon, i, 0f).y) - f.at.y) * (1f - (float) Math.exp(-h / .03f)); // на носок и обратно
+            else if (f.mode == GOES) {
                 // Разогнался, повернул или остановился посреди шага: стопа приходит туда, где боец встанет.
-                if (walks ? f.land >= 0f : calm && f.to.y == 0f) f.to.lerp(lands(i, f, t), 1f - (float) Math.exp(-h / .04f));
+                if (t < leap) f.to.lerp(flatWant(i, f.t0 + f.d - t), 1f - (float) Math.exp(-h / .03f));
+                else if (walks ? f.land >= 0f : calm && f.to.y == 0f) f.to.lerp(lands(i, f, t), 1f - (float) Math.exp(-h / .04f));
                 float u = Math.min(1f, (t - f.t0) / f.d);
                 f.at.set(f.from).lerp(f.to, u * u * (3f - 2f * u));
                 if (u < 1f) f.at.y += f.h * (float) Math.sin(PI * Math.min(1f, u * 1.02f));
@@ -793,6 +1138,7 @@ final class FistPose {
         float back = root(time);
         set(p, FL, feet[0].at.x, feet[0].at.y, feet[0].at.z - back);
         set(p, FR, feet[1].at.x, feet[1].at.y, feet[1].at.z - back);
+        spin(p);
         // Таз опускается ровно настолько, чтобы стоящая нога достала до земли; не хватило и этого — ступня встаёт на носок.
         float high = p[HIP + 1];
         for (int i = 0; i < 2; i++) {
@@ -803,10 +1149,15 @@ final class FistPose {
             high = Math.min(high, p[c + 1] - h.y + (float) Math.sqrt(11.9f * 11.9f - r * r));
         }
         p[HIP + 1] = Math.max(high, p[HIP + 1] - 3.2f);
+        float pull = 0f;
+        for (Move m : moves) if (m.foot && m.c != NEVER) {
+            float[] w = kinds(m);
+            pull = Math.max(pull, (w[2] + w[3]) * seg(time, m.c - .2f, m.c - .08f) * (1f - seg(time, m.c + .12f, m.c + KICK_HOME)));
+        }
         Vector3f hip = vec(p, HIP);
         Quaternionf pq = turn(p, PEL), tq = turn(p, TORSO), hips = BijuGait.euler(0f, p[PEL + 1], p[PEL + 2]), all = new Quaternionf();
         Vector3f waist = pq.transform(new Vector3f(0f, 5f, 0f)).add(hip);
-        spread(p, tq, waist);
+        spread(p, tq, waist, kicking());
         Vector3f move = new Vector3f(0f, 0f, back), neck = tq.transform(new Vector3f(0f, 7f, 0f)).add(waist).add(move);
         parts.body.bend = p[PEL] - p[TORSO];
         BijuGait.put(parts.head, all, new Vector3f(neck), turn(p, HEAD));
@@ -815,18 +1166,53 @@ final class FistPose {
             boolean left = i == BijuGait.LEFT;
             float s = left ? 1f : -1f;
             Vector3f shoulder = tq.transform(new Vector3f(5f * s, 5f, 0f)).add(waist).add(move), thigh = hips.transform(new Vector3f(1.9f * s, 0f, 0f)).add(hip).add(move);
+            // Удары Рока Ли: конечности отрываются от тела и дотягиваются дальше своей длины.
+            pull(shoulder, vec(p, left ? HL : HR).add(move), 10.2f, 4f * pull);
+            pull(thigh, vec(p, left ? FL : FR).add(move), 11.9f, 4.5f * pull);
             BijuGait.limb(parts.arms[i], all, shoulder, vec(p, left ? HL : HR).add(move), vec(p, left ? EL : ER), true, 0f, 0f);
             BijuGait.limb(parts.legs[i], all, thigh, vec(p, left ? FL : FR).add(move), vec(p, left ? KL : KR), false, 0f, 0f);
         }
     }
 
+    private static void pull(Vector3f from, Vector3f to, float reach, float most) {
+        Vector3f d = to.sub(from);
+        float len = d.length(), over = clamp(len - reach, 0f, most);
+        if (over > 0f) from.fma(over / len, d);
+    }
+
+    private static final float STRAIGHT = 10.1f;
+
+    /** Насколько тело сейчас занято ударом ногой (0…1): от замаха до возврата в стойку, но не раньше, чем пришёл прошлый удар рукой. */
+    private float kicking() {
+        float most = 0f;
+        for (Move m : moves) {
+            if (!m.foot) continue;
+            float from = m.t0, to = m.off != NEVER ? m.off : m.c != NEVER ? m.c + KICK_HOME : NEVER;
+            for (Move o : moves) if (!o.foot && o.c != NEVER && (m.c == NEVER || o.c < m.c)) from = Math.max(from, o.c + .03f);
+            most = Math.max(most, seg(time, from, from + .08f) * (1f - seg(time, to, to + .2f)));
+        }
+        return most;
+    }
+
     /** Рука не складывается сильнее, чем может: кисть обходит плечо спереди, а локоть не перескакивает, когда рука почти вдоль его направления. */
-    private static void spread(float[] p, Quaternionf tq, Vector3f waist) {
+    private static void spread(float[] p, Quaternionf tq, Vector3f waist, float kick) {
         for (int i = 0; i < 2; i++) {
             float s = i == 0 ? 1f : -1f;
             int h = i == 0 ? HL : HR, e = i == 0 ? EL : ER;
             Vector3f from = tq.transform(new Vector3f(5f * s, 5f, 0f)).add(waist), d = vec(p, h).sub(from);
             float len = Math.max(d.length(), .001f);
+            // В ударе ногой отведённая назад рука прямая: за спиной локоть не сгибается. В ударе рукой кулак взведён, локоть согнут.
+            Vector3f own = new Quaternionf(tq).conjugate().transform(new Vector3f(d));
+            float gone = kick * seg(-own.z, -1.5f, 2.5f);
+            if (gone > 0f && len < STRAIGHT) {
+                own.div(len);
+                own.y = lerp(own.y, Math.min(own.y, -.45f), gone);
+                own.x = lerp(own.x, s * Math.max(own.x * s, .2f), gone);
+                len = lerp(len, STRAIGHT, gone);
+                tq.transform(own.normalize(len), d);
+                Vector3f to = new Vector3f(from).add(d);
+                set(p, h, to.x, to.y, to.z);
+            }
             if (len < NEAR + 1.6f) {
                 float w = seg(len, NEAR + 1.6f, 2.2f), over = Math.max(0f, len - NEAR + 1.6f);
                 d.div(len).lerp(new Vector3f(s * .35f, -.5f, .8f).normalize(), .85f * w).normalize();
