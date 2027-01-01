@@ -41,6 +41,12 @@ public final class ModNetwork {
                 else net.chakrajutsu.client.DrillLeaf.received(payload);
             });
         });
+        registrar.playBidirectional(PaperPayload.TYPE, PaperPayload.STREAM_CODEC, (payload, ctx) -> {
+            ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer player) net.chakrajutsu.jutsu.PaperTraining.received(player, payload);
+                else net.chakrajutsu.client.PaperTrain.received(payload);
+            });
+        });
         registrar.playToClient(FusionPayload.TYPE, FusionPayload.STREAM_CODEC, (payload, ctx) -> {
             ctx.enqueueWork(() -> ClientState.fusion = payload.id());
         });
