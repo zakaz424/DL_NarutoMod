@@ -5,19 +5,15 @@ import static net.chakrajutsu.client.HudStyle.*;
 import net.minecraft.util.Mth;
 
 /**
- * Тайдзюцу: какая точка врага под прицелом и какая задета, искры блока, кольцо сильного удара. Набросок художника (01.01), в игру не подключён.
+ * Тайдзюцу: какая точка врага под прицелом и какая задета, искры блока, сильный удар. Печать точки не показываем: это слишком точно (хозяин 01.01);
+ * вместо колец вокруг ударов воздух искривляется (SpaceWarp). Набросок художника (01.01), в игру не подключён.
  * Рисуется поверх мира метками дуэли (HudStyle.Ink), размеры — от величины блока на экране, поэтому вдали всё мельче. Сами точки тела рисует
  * DojutsuSight. Место p везде {x, y, сколько пикселей интерфейса в блоке}; dir — куда шёл удар на экране {x, y}, длина 1.
  */
 final class DuelPoints {
     private DuelPoints() {}
 
-    /** Картинка печати (SealIcons) серединой в (x, y). */
-    interface Icon {
-        void put(int seal, float x, float y, float size, float a);
-    }
-
-    static final long EXACT_MS = 900, DULL_MS = 320, BLOCK_MS = 420, RING_MS = 480, KICK_MS = 200;
+    static final long EXACT_MS = 900, DULL_MS = 320, BLOCK_MS = 420, HEAVY_MS = 420, KICK_MS = 200, TWITCH_MS = 420, WARP_MS = 300, WARP_HEAVY_MS = 480;
     private static final float[] MINE = rgb(GREEN), HOT = rgb(ChakraPixels.HOT), MID = rgb(ChakraPixels.MID), DEEP = rgb(ChakraPixels.DEEP), GUARD = {.4f, .8f, 1f},
             INK = rgb(0x060A16), GREY = rgb(0xD8D2C4), EMBER = rgb(0xFF8A24), HURT = rgb(0xE03A30);
 
@@ -26,32 +22,21 @@ final class DuelPoints {
     }
 
     /**
-     * Прицел прилип к точке: уголки сходятся к ней, от перекрестья тянется пунктир, рядом с перекрестьем её печать. icon — null, если печать
-     * показывать нельзя (глаз нет): тогда видно только, куда придёт удар. since — мс с тех пор, как точка поймана.
+     * Прицел прилип к точке: к ней сходятся небольшие уголки. eyes — открыты шаринган или бьякуган: точка ещё и
+     * загорается. since — мс с тех пор, как точка поймана.
      */
-    static void aim(Ink ink, float[] p, float[] cross, int seal, Icon icon, long since, long t) {
-        float w = w(p), in = Math.min(1, since / 110f), r = w * (2.9f + 3.2f * (1 - in) * (1 - in)) + w * .25f * Mth.sin(t * .012f), s = Math.max(1, w * .55f);
-        ink.put(GLOW, p[0], p[1], w * 9, icon != null ? MID : MINE, .75f * in);
-        if (icon != null) ink.put(FILL, p[0], p[1], w * 1.7f, mix(MID, WHITE, .65f), in);
+    static void aim(Ink ink, float[] p, boolean eyes, long since) {
+        float w = w(p), in = Math.min(1, since / 110f), r = w * (2.5f + 2f * (1 - in) * (1 - in)), s = Math.max(.7f, w * .35f);
+        ink.put(GLOW, p[0], p[1], w * 7, eyes ? MID : MINE, .55f * in);
+        if (eyes) ink.put(FILL, p[0], p[1], w * 1.7f, mix(MID, WHITE, .65f), in);
         for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) { // четыре уголка, сначала тёмная кайма
             int sx = (i & 1) == 0 ? -1 : 1, sy = (i & 2) == 0 ? -1 : 1;
-            float pad = pass == 0 ? s : 0, x = p[0] + sx * r, y = p[1] + sy * r, len = w * 1.5f;
+            float pad = pass == 0 ? s : 0, x = p[0] + sx * r, y = p[1] + sy * r, len = w * .9f;
             float[] c = pass == 0 ? INK : mix(MINE, WHITE, .25f);
-            float a = (pass == 0 ? .7f : 1f) * in;
+            float a = (pass == 0 ? .5f : .8f) * in;
             ink.put(PIX, x - sx * len / 2, y, len + s + pad, s + pad, 0, c, a);
             ink.put(PIX, x, y - sy * len / 2, s + pad, len + s + pad, 0, c, a);
         }
-        float dx = p[0] - cross[0], dy = p[1] - cross[1], d = Mth.sqrt(dx * dx + dy * dy);
-        for (float k = w * 2.5f; k < d - r - w; k += w * 1.6f) ink.put(PIX, cross[0] + dx / d * k, cross[1] + dy / d * k, s, s, 0, MINE, .75f * in);
-        if (icon != null) badge(ink, cross, seal, icon, 1f, .8f * in, MINE);
-    }
-
-    /** Печать в кружке справа снизу от перекрестья. */
-    private static void badge(Ink ink, float[] cross, int seal, Icon icon, float size, float a, float[] c) {
-        float x = cross[0] + 24, y = cross[1] + 18, r = 10 * size;
-        ink.put(FILL, x, y, r * 2.35f, dark(c), .9f * a);
-        ink.put(FRAME, x, y, r * 2.5f, mix(c, WHITE, .55f), a);
-        icon.put(seal, x, y, r * 1.75f, a);
     }
 
     /** Раненая точка, пока открыты глаза: тёмное гнездо с красными трещинами, чем тяжелее рана, тем они длиннее; из неё сочится чакра. wound — 0…1. */
@@ -69,11 +54,8 @@ final class DuelPoints {
         }
     }
 
-    /**
-     * Попал точно в точку: она вспыхивает, по ходу удара из неё брызжет чакра, остаётся трещина; у перекрестья печать этой точки выскакивает
-     * крупнее и гаснет. icon — null без глаз: вспышка та же, печати нет.
-     */
-    static void exact(Ink ink, float[] p, float[] cross, int seal, Icon icon, float[] dir, long age) {
+    /** Попал точно в точку: она вспыхивает, по ходу удара из неё брызжет чакра, остаётся трещина. Вместе с этим — warp и twitch. */
+    static void exact(Ink ink, float[] p, int seal, float[] dir, long age) {
         if (age < 0 || age >= EXACT_MS) return;
         float w = w(p), f = age / (float) EXACT_MS, q = age / 1000f, hit = Mth.clamp(1 - age / 160f, 0f, 1f);
         ink.put(GLOW, p[0], p[1], w * (14 + 10 * hit), MID, (1 - f) * (1 - f));
@@ -82,7 +64,6 @@ final class DuelPoints {
         ink.put(CRACK, p[0], p[1], w * 9.5f, mix(MID, WHITE, Math.max(hit, .35f)), 1 - f * f);
         if (age < 380) {
             float g = age / 380f;
-            ink.put(APPROACH, p[0], p[1], w * (4 + 13 * (float) Math.sqrt(g)), HOT, 1 - g);
             float s = w * 7.5f * (g < .2f ? .6f + g * 3 : 1.2f - .5f * g);
             ink.put(STAR, p[0], p[1], s * 1.2f, s * 1.2f, g * .5f, INK, .8f * (1 - g * g));
             ink.put(STAR, p[0], p[1], s, s, g * .5f, mix(WHITE, HOT, g), 1 - g * g);
@@ -95,10 +76,9 @@ final class DuelPoints {
             ink.put(PIX, grid(x, sz), grid(y, sz), sz * 2, sz * 2, 0, DEEP, .45f * a);
             ink.put(PIX, grid(x, sz), grid(y, sz), sz, sz, 0, mix(MID, HOT, a), Math.min(1, a * 2));
         }
-        if (icon != null) badge(ink, cross, seal, icon, age < 90 ? 1 + age / 90f * .7f : Math.max(1.25f, 1.7f - (age - 90) / 300f), Math.min(1, 3 * (1 - f)), HOT);
     }
 
-    /** Мимо точки: тусклая искра, без печати и чакры. */
+    /** Мимо точки: тусклая искра, без чакры. */
     static void dull(Ink ink, float[] p, long age) {
         if (age < 0 || age >= DULL_MS) return;
         float w = w(p), f = age / (float) DULL_MS, s = w * (5.6f - 2f * f);
@@ -116,7 +96,6 @@ final class DuelPoints {
         float w = w(p), f = age / (float) BLOCK_MS, q = age / 1000f, hit = Mth.clamp(1 - age / 120f, 0f, 1f);
         ink.put(GLOW, p[0], p[1], w * 16, GUARD, .8f * (1 - f));
         ink.put(GLOW, p[0], p[1], w * 9, WHITE, hit);
-        ink.put(FRAME, p[0], p[1], w * (5 + 5 * f), mix(GUARD, WHITE, .4f), 1 - f);
         for (int n = 0; n < 18; n++) {
             float life = .18f + .24f * rnd(n, 7, 1), a = 1 - q / life;
             if (a <= 0) continue;
@@ -128,23 +107,28 @@ final class DuelPoints {
         }
     }
 
-    /** Сильный удар: два кольца одно за другим и пыль из-под удара. */
-    static void ring(Ink ink, float[] p, long age) {
-        if (age < 0 || age >= RING_MS) return;
-        float w = w(p), hit = Mth.clamp(1 - age / 110f, 0f, 1f);
+    /** Сильный удар: белая вспышка и осколки воздуха; вместе с ним сильный warp. */
+    static void heavy(Ink ink, float[] p, long age) {
+        if (age < 0 || age >= HEAVY_MS) return;
+        float w = w(p), hit = Mth.clamp(1 - age / 110f, 0f, 1f), f = age / (float) HEAVY_MS;
         ink.put(GLOW, p[0], p[1], w * 26, WHITE, .8f * hit);
-        for (int i = 0; i < 2; i++) {
-            float f = (age - i * 70) / (RING_MS - 90f);
-            if (f <= 0 || f >= 1) continue;
-            float r = w * (5 + (i == 0 ? 34 : 22) * (float) Math.sqrt(f));
-            ink.put(APPROACH, p[0], p[1], r * 1.06f, INK, .5f * (1 - f));
-            ink.put(APPROACH, p[0], p[1], r, i == 0 ? WHITE : rgb(0xFFB060), 1 - f * f);
-        }
-        float f = age / (float) RING_MS;
-        for (int n = 0; n < 14; n++) {
-            float ang = n * Mth.TWO_PI / 14 + rnd(n, 3, 1) * .4f, d = w * (4 + (11 + 7 * rnd(n, 3, 2)) * (float) Math.sqrt(f)), sz = Math.max(1, w * (1.1f - .6f * f));
+        for (int n = 0; n < 11; n++) {
+            float ang = n * Mth.TWO_PI / 11 + rnd(n, 3, 1) * .5f, d = w * (4 + (9 + 9 * rnd(n, 3, 2)) * (float) Math.sqrt(f)), sz = Math.max(1, w * (1.1f - .6f * f));
             ink.put(SHARD, p[0] + Mth.cos(ang) * d, p[1] + Mth.sin(ang) * d, sz * 4 * (1 - f) + sz, sz, ang, WHITE, .8f * (1 - f));
         }
+    }
+
+    /** Искривление воздуха вокруг удара: обычный точный — маленькое, сильный — большое. Рисуется до меток, прямо по кадру мира. */
+    static void warp(SpaceWarp.Sink sink, float[] p, boolean strong, long age) {
+        float f = age / (float) (strong ? WARP_HEAVY_MS : WARP_MS);
+        SpaceWarp.mesh(sink, SpaceWarp.Kind.WAVE, p[0], p[1], p[2] * (strong ? .95f : .42f), 0, f, strong ? .75f : .5f);
+    }
+
+    /** Задетая часть тела вздрагивает: прибавка к её повороту, радианы {x, z}; тем сильнее, чем тяжелее рана (wound 0…1). dir — куда шёл удар на экране. */
+    static float[] twitch(float[] dir, float wound, boolean strong, long age) {
+        if (age < 0 || age >= TWITCH_MS) return new float[2];
+        float f = 1 - age / (float) TWITCH_MS, a = (strong ? .4f : .24f) * (1 + .7f * wound) * f * f * Mth.cos(age * .038f);
+        return new float[]{-a * (.5f + .5f * Math.abs(dir[1])), -a * dir[0]};
     }
 
     /** Толчок камеры от своего удара, пиксели интерфейса {x, y}: по ходу руки и назад. */
