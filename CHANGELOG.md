@@ -26,6 +26,7 @@
 - Requirements no longer name ranks: "Not enough chakra control", and right at the threshold "Almost: just a little chakra control missing"; on the scroll "Not enough chakra control for this technique yet"; Rasengan says a shadow clone nearby needs noticeably less; the Tiger hint for C-rank techniques says a single Tiger may help. Rank labels of your own abilities (meditation, journal) and the technique letter on the scroll stay.
 - Water on the paper sheet: hold the chakra key and carry the wet spot from hand to hand and back; six passes soak the sheet. Too fast and the spot fades and dries, too slow or standing still and the edges go soft and tear.
 - Fire on the paper sheet: the ember breathes; push the mouse away while it flares, pull back to let it cool, like pumping a swing, each time a bigger swing. Overdone and it darkens and smokes, too little and it dims; enough good pushes and the sheet catches fire.
+- Lightning on the paper sheet: hold the chakra key and wait; a spark flashes somewhere, jerk onto it and release while it burns (the window shrinks). Eight sparks crumple the sheet; a missed spark blackens and burns it.
 
 ### Русский
 
@@ -51,6 +52,7 @@
 - Требования без названий рангов: «Не хватает контроля чакры», а у самого порога — «Почти получилось, контроля чакры чуть не хватает»; в свитке — «Контроля чакры для этой техники пока не хватает»; у Расенгана — что с теневым клоном нужно заметно меньше; Тигр для техник ранга C — «может помочь одиночный Тигр». Подписи рангов своих умений в медитации и дневнике и буква ранга техники на свитке остались.
 - Вода на листе бумаги: держишь клавишу чакры и ведёшь мокрое пятно из руки в руку и обратно; шесть проходов — лист промок. Слишком быстро — пятно светлеет и сохнет, слишком медленно или стоишь — края раскисают и лист рвётся.
 - Огонь на листе бумаги: уголёк дышит; толкаешь мышь от себя, пока разгорается, на себя — остыть, как качели, и каждый раз размах побольше. Перестарался — темнеет и дымит, мало — тускнеет; хватит удачных толчков — лист загорается.
+- Молния на листе бумаги: держишь клавишу чакры и ждёшь; где-то вспыхивает искра — рывком на неё и отпусти, пока горит (окно сужается). Восемь искр — лист смялся; пропустил искру — почернел и сгорел.
 
 ### Что проверить
 
