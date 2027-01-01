@@ -195,8 +195,8 @@ final class HudStyle {
 
     // ------------------------------------------------------------------ метки
 
-    static final int FILL = 0, FRAME = 1, GLOW = 2, APPROACH = 3, RIBBON = 4, ARROW = 5, SHARD = 6, CRACK = 7, FIST = 8, KUNAI = 9, UP = 10, STAR = 11, HAND = 12, PIX = 13, MOUSE = 14;
-    static final String[] NAMES = {"fill", "frame", "glow", "approach", "ribbon", "arrow", "shard", "crack", "icon_fist", "icon_kunai", "icon_up", "icon_star", "icon_hand", "pix", "icon_mouse"};
+    static final int FILL = 0, FRAME = 1, GLOW = 2, APPROACH = 3, RIBBON = 4, ARROW = 5, SHARD = 6, CRACK = 7, FIST = 8, KUNAI = 9, UP = 10, STAR = 11, ARM_IN = 12, PIX = 13, MOUSE = 14, ARM_OUT = 15;
+    static final String[] NAMES = {"fill", "frame", "glow", "approach", "ribbon", "arrow", "shard", "crack", "icon_fist", "icon_kunai", "icon_up", "icon_star", "icon_arm_in", "pix", "icon_mouse", "icon_arm_out"};
     private static final RenderType[] TYPES = new RenderType[NAMES.length];
 
     private static RenderType type(int tex) {
