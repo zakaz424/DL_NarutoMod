@@ -65,7 +65,7 @@ public final class PaperTraining {
         return SESSIONS.containsKey(p.getUUID());
     }
 
-    /** Какие стихии уже можно учить листом (остальные — следующими этапами). */
+    /** Какие стихии можно учить листом: с 0.9.1.10 все пять. */
     public static boolean ready(Nature n) {
         return n == Nature.WIND || n == Nature.WATER || n == Nature.FIRE || n == Nature.LIGHTNING || n == Nature.EARTH;
     }
