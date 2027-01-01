@@ -41,7 +41,7 @@ public class JutsuScrollItem extends Item {
         // 0.9.1.9: ранг техники; если контроля мало — какой нужен, словами.
         tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.rank", jutsu.rankLetter()).withStyle(ChatFormatting.GOLD));
         if (ClientState.control + 1e-6f < jutsu.controlNeed())
-            tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.need", Jutsu.rankFor(jutsu.controlNeed()).text()).withStyle(ChatFormatting.RED));
+            tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.need").withStyle(ChatFormatting.RED)); // без ранга (автор 01.01)
         List<Component> seals = jutsu.sealsLines(6); // 0.9.1.9: у Чидори 11 печатей — двумя строками
         if (!jutsu.sequence().isEmpty()) // Расенган — без печатей: пустая строка «Печати:» сбивала с толку
             tooltip.add(Component.translatable("tooltip.chakrajutsu.scroll.seals", seals.get(0)).withStyle(ChatFormatting.GRAY));
