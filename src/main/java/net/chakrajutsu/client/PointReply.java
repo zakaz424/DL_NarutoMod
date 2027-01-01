@@ -22,7 +22,7 @@ final class PointReply {
     static final double TIME = 2.3;
     private static final int WHITE = 0xFFFFFF;
     /** Части: x, y, z угла и размеры, в пикселях. */
-    private static final float[][] BOX = {{-4, -8, -4, 8, 8, 8}, {-4, 0, -2, 8, 12, 4}, {-3, -2, -2, 4, 12, 4}, {-1, -2, -2, 4, 12, 4}, {-2, 0, -2, 4, 12, 4}, {-2, 0, -2, 4, 12, 4}};
+    static final float[][] BOX = {{-4, -8, -4, 8, 8, 8}, {-4, 0, -2, 8, 12, 4}, {-3, -2, -2, 4, 12, 4}, {-1, -2, -2, 4, 12, 4}, {-2, 0, -2, 4, 12, 4}, {-2, 0, -2, 4, 12, 4}};
     /** Где точка на теле, порядок HandSeal: часть, x, y, z; пары — по две. */
     static final float[][][] POINTS = {{{0, 0, -6.5f, -4.3f}}, {{1, 1.5f, 3, -2.4f}}, {{4, 0, 3, -2.4f}, {5, 0, 3, -2.4f}}, {{0, -4.4f, -4, 0}, {0, 4.4f, -4, 0}}, {{1, 0, .3f, -2.4f}},
             {{4, 0, 10.5f, -2.4f}, {5, 0, 10.5f, -2.4f}}, {{1, -1.5f, 3.4f, -2.4f}}, {{1, 0, 6.2f, -2.4f}}, {{2, -1, 9, -2.4f}, {3, 1, 9, -2.4f}},
@@ -33,16 +33,16 @@ final class PointReply {
 
     private PointReply() {}
 
-    private static double ease(double v) {
+    static double ease(double v) {
         v = clamp(v);
         return v * v * (3 - 2 * v);
     }
 
-    private static Vector3f at(Matrix4f[] parts, int part, double x, double y, double z) {
+    static Vector3f at(Matrix4f[] parts, int part, double x, double y, double z) {
         return parts[part].transformPosition(new Vector3f((float) x, (float) y, (float) z).div(16));
     }
 
-    private static void quad(VertexConsumer vc, Vector3f a, Vector3f b, Vector3f c, Vector3f d, int color) {
+    static void quad(VertexConsumer vc, Vector3f a, Vector3f b, Vector3f c, Vector3f d, int color) {
         if (color >>> 24 < 5) return;
         ChakraPixels.vertex(vc, a, color);
         ChakraPixels.vertex(vc, b, color);
@@ -51,17 +51,27 @@ final class PointReply {
     }
 
     /** Пиксель лицом к камере; size — в пикселях скина. */
-    private static void dot(VertexConsumer vc, Vector3f p, Vector3f right, Vector3f up, double size, int color) {
+    static void dot(VertexConsumer vc, Vector3f p, Vector3f right, Vector3f up, double size, int color) {
         float h = (float) (size / 32);
         quad(vc, new Vector3f(p).fma(-h, right).fma(h, up), new Vector3f(p).fma(-h, right).fma(-h, up), new Vector3f(p).fma(h, right).fma(-h, up), new Vector3f(p).fma(h, right).fma(h, up), color);
     }
 
     /** Точка на теле: белая середина, голубой квадрат, ореол. near — сдвиг к камере в блоках, чтобы не тонула в скине. */
-    private static void point(VertexConsumer vc, Vector3f p, Vector3f right, Vector3f up, double size, double alpha) {
+    static void point(VertexConsumer vc, Vector3f p, Vector3f right, Vector3f up, double size, double alpha) {
         Vector3f q = new Vector3f(p).mul(1 - .09f / Math.max(.3f, p.length()));
         dot(vc, q, right, up, size * 2.6, argb(.22 * alpha, DEEP));
         dot(vc, q.mul(.999f), right, up, size * 1.7, argb(.5 * alpha, MID));
         dot(vc, q.mul(.999f), right, up, size, argb(alpha, WHITE));
+    }
+
+    /**
+     * Отклик точки seal (порядок HandSeal). root — тело целиком: y вниз, земля на 24, перед −z, мерка 1/16; others — ступни тех, кто рядом, в пространстве камеры (для Птицы); own — от первого лица.
+     */
+    static void draw(VertexConsumer vc, int seal, Matrix4f[] parts, Matrix4f root, Vector3f right, Vector3f up, boolean own, Vector3f[] others, double sec) {
+        if (sec < 0 || sec >= TIME) return;
+        if (seal == 10) dog(vc, parts, right, up, sec);
+        else if (seal == 4) dragon(vc, parts, right, up, own, sec);
+        else new PointScenes(vc, parts, root, right, up, own, sec).play(seal, others);
     }
 
     // ------------------------------------------------------------------ Собака

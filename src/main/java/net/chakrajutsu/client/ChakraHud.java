@@ -310,6 +310,13 @@ public final class ChakraHud {
         if (s == net.chakrajutsu.jutsu.HandSeal.BIRD) birdRefusedAt = net.minecraft.Util.getMillis();
     }
 
+    /** Когда печать последний раз сложили: её точка на схеме мигает белым (хозяин 01.01: прежде всего в интерфейсе). Зовёт тот, кто складывает печати. */
+    private static final long[] sealedAt = new long[12];
+
+    static void sealed(net.chakrajutsu.jutsu.HandSeal s) {
+        sealedAt[s.ordinal()] = net.minecraft.Util.getMillis();
+    }
+
     static void drawPoints(GuiGraphics g, int ox, int oy, float[] fill, float[] wounds, int stance, boolean dodge, float refused) {
         drawPoints(g, ox, oy, fill, wounds, stance, dodge, refused, null, 0L);
     }
@@ -386,6 +393,12 @@ public final class ChakraHud {
                     g.fill(x0, y0, x0 + SQUARE, y0 + SQUARE, SpeedLines.argb((now - birdRefusedAt) / 75 % 2 == 0 ? 0.9f : 0.3f, HudStyle.RED));
                 if (dodge && s == net.chakrajutsu.jutsu.HandSeal.SNAKE) g.fill(x0, y0 + SQUARE + 1, x0 + SQUARE, y0 + SQUARE + 2, SpeedLines.argb(0.85f, HudStyle.CHAKRA_LIGHT));
             }
+        }
+        if (now > 0) for (int i = 0; i < 12; i++) { // вспышки сложенных печатей поверх всех точек
+            float[] at = net.chakrajutsu.chakra.StancePoints.AT[i];
+            int cy = oy + Math.round((2f - at[1]) * PER_BLOCK), dx = Math.round(at[0] * PER_BLOCK);
+            for (int side : dx == 0 ? new int[]{0} : new int[]{-1, 1})
+                SchemeBlink.draw(g::fill, ox + SCH_W / 2 + side * dx - (side < 0 ? 1 : 0), cy, i == net.chakrajutsu.jutsu.HandSeal.OX.ordinal(), (now - sealedAt[i]) / 1000.0);
         }
     }
     private static void draw(GuiGraphics g, ResourceLocation tex, int x, int y, float alpha, boolean light) {
