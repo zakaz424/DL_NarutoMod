@@ -120,6 +120,13 @@ public final class JutsuServer {
     }
 
     /** Печати, проведённые в стойке: в ней и заряжены хотя бы на SealSkip.CONDUCTED вместимости. */
+    /** Печати стойки — их можно пропускать (31.12, хозяин: «точка просто была включена в стойку»); заряд не нужен. Сервер берёт свою стойку. */
+    static java.util.Set<HandSeal> inStance(ServerPlayer p) {
+        java.util.Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
+        out.addAll(StanceServer.stance(p));
+        return out;
+    }
+
     static java.util.Set<HandSeal> conducted(ServerPlayer p) {
         java.util.Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
         ChakraData c = p.getData(ModAttachments.CHAKRA);
@@ -166,7 +173,7 @@ public final class JutsuServer {
 
         // Складывание печатей чакру не тратит: печати только формируют технику. Проведённые в стойке печати можно пропустить (SealSkip).
         JutsuSkill known = player.getData(ModAttachments.SKILL);
-        Jutsu jutsu = SealSkip.choose(seals, conducted(player), SealSkip.skips(player.getData(ModAttachments.CHAKRA).control()), known::isUnlocked, known::count);
+        Jutsu jutsu = SealSkip.choose(seals, inStance(player), SealSkip.skips(player.getData(ModAttachments.CHAKRA).control()), known::isUnlocked, known::count);
         if (jutsu == null) jutsu = Jutsu.match(seals); // полная цепочка неизвестной — «нужен свиток»
         ServerLevel level = player.serverLevel();
         if (jutsu == null) {
@@ -267,13 +274,16 @@ public final class JutsuServer {
      * Порог контроля техники (0.9.1.9): контроль сейчас (с усталостью и Драконом, без печати концентрации) не ниже need. Ниже — короткая
      * подсказка «нужен Чунин» и false.
      */
+    /** Насколько близко к порогу контроля — «почти получилось» (0.9.1.10, без рангов и чисел). */
+    static final float NEAR_CONTROL = 0.04f;
+
     public static boolean controlEnough(ServerPlayer player, Jutsu jutsu, float need) {
         if (player.getData(ModAttachments.CHAKRA).controlNow() + 1e-6f >= need) return true;
         // Порог ниже Генина (мерцание, 0,05) — середина Академии, не ранг: без ложного «нужен Генин».
         if (need < Rank.controlMark(Rank.GENIN)) player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control_train", jutsu.displayName()), true);
         else if (jutsu.rank() == SoloSeals.TIGER_LIFT_RANK && player.getData(ModAttachments.CHAKRA).controlNow() + 1e-6f >= Rank.controlMark(Rank.GENIN))
-            player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control_tiger", Jutsu.rankFor(need).text()), true); // Генину подсказать, что Тигр перед техникой пускает
-        else player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control", Jutsu.rankFor(need).text()), true);
+            player.displayClientMessage(Component.translatable("msg.chakrajutsu.need_control_tiger"), true); // Генину подсказать, что Тигр перед техникой пускает
+        else player.displayClientMessage(Component.translatable(need - player.getData(ModAttachments.CHAKRA).controlNow() < NEAR_CONTROL ? "msg.chakrajutsu.need_control_close" : "msg.chakrajutsu.need_control"), true); // без рангов (автор 01.01): «почти» или просто «не хватает»
         return false;
     }
 

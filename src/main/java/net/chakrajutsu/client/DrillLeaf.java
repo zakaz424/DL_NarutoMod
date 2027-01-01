@@ -223,6 +223,9 @@ public final class DrillLeaf {
         }
     }
 
+    /** Нижний предел света листа от первого лица (по свету блоков, 0–15). */
+    static final int LEAF_MIN_LIGHT = 5;
+
     /** От первого лица: листик в верхней трети экрана над прицелом, лицом к камере, при любом поле зрения одного размера на экране. */
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
@@ -245,7 +248,11 @@ public final class DrillLeaf {
         ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-12f)); // чуть наклонён, как лист на лбу, но рисунок виден
         ps.scale(0.018f * k, 0.018f * k, 0.018f * k);
         boolean strong = l.state == ControlDrill.STRONG;
-        quad(ps, buffers.getBuffer(type(strong)), l, LightTexture.FULL_BRIGHT, new float[] {o[0], 0f, o[2], o[3]}, strong, 1f);
+        // Свет с места глаз игрока, как у руки, а не FULL_BRIGHT — ночью тёмный лист не светится. Нижний предел 5 по свету блоков:
+        // в полной темноте лист ещё различим настолько, чтобы держать поток.
+        int at = net.minecraft.client.renderer.LevelRenderer.getLightColor(mc.level, net.minecraft.core.BlockPos.containing(mc.player.getEyePosition()));
+        int light = LightTexture.pack(Math.max(LEAF_MIN_LIGHT, LightTexture.block(at)), LightTexture.sky(at));
+        quad(ps, buffers.getBuffer(type(strong)), l, light, new float[] {o[0], 0f, o[2], o[3]}, strong, 1f);
         ps.popPose();
         buffers.endBatch(type(strong));
     }

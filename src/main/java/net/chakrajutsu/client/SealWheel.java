@@ -339,10 +339,28 @@ public final class SealWheel {
         Jutsu training = ClientState.training;
         if (training == null || ClientState.concentration || stance || scrollPhase(training) != LEAD) return null;
         // Подсказка ведёт по полной цепочке, но проведённые в стойке печати можно пропустить — следующей годится и печать после них.
-        return net.chakrajutsu.jutsu.SealSkip.next(training, sequence, conducted(), net.chakrajutsu.jutsu.SealSkip.skips(ClientState.control));
+        return net.chakrajutsu.jutsu.SealSkip.next(training, sequence, inStance(), net.chakrajutsu.jutsu.SealSkip.skips(ClientState.control));
     }
 
     /** Проведённые в стойке печати (заряжены хотя бы на SealSkip.CONDUCTED): в колесе у них тусклая синяя метка. */
+    /** Печати стойки: их можно пропускать в технике (кроме трёх последних), заряд не нужен. В колесе — голубая обводка. */
+    public static Set<HandSeal> inStance() {
+        Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
+        for (int id : ClientState.stance) if (id >= 0 && id < 12) out.add(HandSeal.values()[id]);
+        return out;
+    }
+
+    /** Печати развёрнутого свитка, которые сейчас можно пропустить: в стойке, на месте, до которого ввод ещё не дошёл, не из трёх последних. */
+    private static Set<HandSeal> skipNow(Set<HandSeal> in) {
+        Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
+        Jutsu training = ClientState.training;
+        if (training == null || in.isEmpty() || scrollPhase(training) != LEAD || net.chakrajutsu.jutsu.SealSkip.skips(ClientState.control) <= 0) return out;
+        var seq = training.sequence();
+        for (int k : net.chakrajutsu.jutsu.SealSkip.skippableNow(training, in, 99))
+            if (k >= sequence.size()) for (HandSeal s : seq.get(k)) if (in.contains(s)) out.add(s);
+        return out;
+    }
+
     public static Set<HandSeal> conducted() {
         Set<HandSeal> out = java.util.EnumSet.noneOf(HandSeal.class);
         for (int id : ClientState.stance) if (id >= 0 && id < 12 && ClientState.pointFill[id] >= net.chakrajutsu.jutsu.SealSkip.CONDUCTED) out.add(HandSeal.values()[id]);
@@ -414,7 +432,7 @@ public final class SealWheel {
         Font font = mc.font;
         int cx = width / 2, cy = height / 2, rx = radiusX(width, height), ry = radiusY(height);
         long time = Util.getMillis();
-        Set<HandSeal> expected = expected(), conducted = conducted();
+        Set<HandSeal> expected = expected(), inStance = inStance(), skipNow = skipNow(inStance);
         float pulse = 0.5f + 0.5f * (float) Math.sin(time / 150.0);
 
         // Манга-штрихи — по краю экрана, в колесе остаются только разделители.
@@ -479,11 +497,17 @@ public final class SealWheel {
                         0.45f * (1f - Math.min(1f, (time - hoverStart) / (float) ClientState.holdMs(HandSeal.values()[i]))), 0.9f);
                 g.flush();
             }
-            float side = SealIcons.draw(g, i, x, y - lines * 5f, most, SoloSeal.cooling(i) > 0f ? 0.5f : 1f); // на откате одиночной печати — притушена
-            if (!stance && !ClientState.concentration && conducted.contains(HandSeal.values()[i])) { // проведена в стойке — можно пропустить
-                HudStyle.ring(HudStyle.on(g), x + most * 0.42f, y - lines * 5f - most * 0.42f, 6f, HudStyle.rgb(HudStyle.CHAKRA), 0.55f);
+            if (!stance && !ClientState.concentration && inStance.contains(HandSeal.values()[i])) {
+                // Печать стойки — её можно пропускать: голубая обводка вокруг самой печати (31.12, хозяин: «точки видно слабенько»). С тёмной каймой —
+                // читается на снегу и ночью; наведение — янтарное свечение, подсказка свитка — зелёная, не путаются. Пропустить прямо сейчас — двойная и пульсирует.
+                boolean now = skipNow.contains(HandSeal.values()[i]);
+                float ry0 = y - lines * 5f;
+                HudStyle.Ink ink = HudStyle.on(g);
+                HudStyle.ring(ink, x, ry0, most * 1.22f, HudStyle.rgb(now ? HudStyle.CHAKRA_LIGHT : HudStyle.CHAKRA), now ? 0.75f + 0.25f * pulse : 0.6f);
+                if (now) HudStyle.ring(ink, x, ry0, most * 1.22f + 5f, HudStyle.rgb(HudStyle.CHAKRA_LIGHT), 0.35f + 0.3f * pulse);
                 g.flush();
             }
+            float side = SealIcons.draw(g, i, x, y - lines * 5f, most, SoloSeal.cooling(i) > 0f ? 0.5f : 1f); // на откате одиночной печати — притушена
             int many = sealCount(HandSeal.values()[i]);
             if (many > 0) { // свиток, фаза COUNTS: сколько раз эта печать есть в технике
                 g.drawString(font, "\u00d7" + many, Math.round(x + most * 0.38f), Math.round(y - lines * 5f - most * 0.55f), 0xFF9FE8A0, true);

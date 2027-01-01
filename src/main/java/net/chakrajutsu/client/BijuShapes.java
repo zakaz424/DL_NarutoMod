@@ -935,10 +935,13 @@ final class BijuShapes {
     // ------------------------------------------------------------------ глаза
 
     private static final double CELL = 2.9 / 21;
+    /** Яркость контура глаза от цвета глаза; та же у глаза хвостатого в EyeGlow. */
+    static final float RIM = .26f;
 
-    /** Глаз Курамы: круг света со срезанными верхом и низом, вместо томоэ чёрная щель. Издалека — пятно и щель. */
+    /** Глаз Курамы: форма шарингана в тонком тёмном контуре, вместо томоэ чёрная щель. Издалека — пятно и щель. */
     private static void eyes(VertexConsumer vc, Body b, boolean far) {
-        double u = b.unit(), up = wide(b, HEAD, .22) + 4;
+        double u = b.unit(), up = wide(b, HEAD, .22) + 4, near = b.at(HEAD, 0, 27.5, up).length();
+        double slit = CELL * (1 - .255 * Math.max(0, Math.min(1, near - 2.5))); // как чернила додзюцу: вплотную крупнее
         for (int s = -1; s <= 1; s += 2) {
             Vector3f p = b.at(HEAD, s * 2, 27.5, up);
             if (b.at(HEAD, s * 2, 27.5, up + 1).sub(p).dot(p) >= 0) continue;
@@ -956,19 +959,34 @@ final class BijuShapes {
                     int c = eye(x, y), from = x++;
                     if (c == 0) continue;
                     while (x <= 9 && eye(x, y) == c) x++;
-                    eyeRow(vc, b, s, up, z, (from - .5) * CELL, (x - .5) * CELL, (y - .5) * CELL, (y + .5) * CELL, (c & 0xFFFFFF) == 0x0A0003 ? 1.1f : 1.05f, c);
+                    eyeRow(vc, b, s, up, z, (from - .5) * CELL, (x - .5) * CELL, (y - .5) * CELL, (y + .5) * CELL, 1.05f, c);
                 }
+            }
+            for (int y = -5; y <= 5; y++) {
+                int w = 0;
+                while (beast(w, y) == 2) w++;
+                if (w > 0) eyeRow(vc, b, s, up, z, (.5 - w) * slit, (w - .5) * slit, (y - .5) * slit, (y + .5) * slit, 1.1f, argb(1, 0x0A0003));
             }
         }
     }
 
+    /** Глаз зверя по клеткам сетки додзюцу: 0 — нет, 1 — фон, 2 — щель, 4 — тёмный контур в клетку. Форма та же, что у шарингана (EyeGlow); контур хозяин просил 01.01, чтобы глаз не казался большим. */
+    static int beast(int x, int y) {
+        if (!inEye(x, y)) return 0;
+        if (!inEye(x - 1, y) || !inEye(x + 1, y) || !inEye(x, y - 1) || !inEye(x, y + 1)) return 4;
+        return Math.abs(x) <= (Math.abs(y) <= 3 ? 1 : 0) ? 2 : 1;
+    }
+
+    private static boolean inEye(int x, int y) {
+        return Math.abs(y) <= 5 && Math.hypot(x, y / .78) <= 7.6; // видимая часть шарингана, на клетку меньше: край у него тает раньше 9.2
+    }
+
+    /** Свет глаза: к краю растворяется в сиянии, как у додзюцу. */
     private static int eye(int x, int y) {
-        if (Math.abs(y) <= 5 && Math.abs(x) < 1.75 * (1 - y * y / 34.0) + .12) return argb(1, 0x0A0003);
-        double r = Math.hypot(x, y);
-        if (r >= 9.2) return 0;
-        if (r > 7.6) return argb(.9, lit(EYE, .72));
-        r /= 9.4;
-        return argb(Math.min(1, (1 - r) * 3.2), mix(EYE, 0xFFFFFF, .22 * (1 - r)));
+        double r = Math.hypot(x, y) / 9.4;
+        int p = beast(x, y);
+        if (p == 4) return argb(1, lit(EYE, RIM));
+        return p == 0 || r >= .98 ? 0 : argb(Math.min(1, (1 - r) * 3.2), mix(EYE, 0xFFFFFF, .5 * (1 - r)));
     }
 
     private static void eyeRow(VertexConsumer vc, Body b, int s, double z, Vector3f toward, double x0, double x1, double y0, double y1, float out, int c) {

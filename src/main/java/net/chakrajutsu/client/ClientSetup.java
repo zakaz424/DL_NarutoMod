@@ -119,6 +119,7 @@ public final class ClientSetup {
      */
     @SubscribeEvent
     public static void onClientExtensions(net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
+        event.registerItem(PaperTrain.paperPose(), net.minecraft.world.item.Items.PAPER); // 0.9.1.10: лист бумаги перед глазами виден и другим
         event.registerItem(new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
             @Override
             public boolean applyForgeHandTransform(com.mojang.blaze3d.vertex.PoseStack pose, net.minecraft.client.player.LocalPlayer player, net.minecraft.world.entity.HumanoidArm arm,

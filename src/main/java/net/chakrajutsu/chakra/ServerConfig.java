@@ -267,16 +267,41 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.kunai_wave_gap").defineInRange("kunaiWaveGap", 5, 1, 40);
     private static final ModConfigSpec.ConfigValue<String> KUNAI_WAVE_ORDER = BUILDER.comment("Order of those waves: front_sides_back (front first, then the sides, then behind) or random. Can be switched in game: /chakrajutsu kunaiwaves front_sides_back|random.")
             .translation("config.chakrajutsu.kunai_wave_order").define("kunaiWaveOrder", "front_sides_back");
-    private static final ModConfigSpec.ConfigValue<String> SECOND_NATURE_RANK = BUILDER.comment("Second element: least chakra control rank at which the chakra paper can train a second element (academy ... god).")
-            .translation("config.chakrajutsu.second_nature_rank").define("secondNatureRank", "jonin");
-    private static final ModConfigSpec.IntValue SECOND_NATURE_TRIES = BUILDER.comment("Second element: successful chakra paper attempts needed (each costs 15% of the full chakra).")
-            .translation("config.chakrajutsu.second_nature_tries").defineInRange("secondNatureTries", 30, 1, 1000);
-    private static final ModConfigSpec.ConfigValue<String> THIRD_NATURE_RANK = BUILDER.comment("Third element (only with the Third nature genome): least chakra control rank for training it with the chakra paper.")
-            .translation("config.chakrajutsu.third_nature_rank").define("thirdNatureRank", "sannin");
-    private static final ModConfigSpec.IntValue THIRD_NATURE_TRIES = BUILDER.comment("Third element: successful chakra paper attempts needed.")
-            .translation("config.chakrajutsu.third_nature_tries").defineInRange("thirdNatureTries", 30, 1, 1000);
-    private static final ModConfigSpec.ConfigValue<String> CHAKRA_PAPER_RANK = BUILDER.comment("Chakra paper: least chakra control rank at which the paper shows the element (academy, genin, chunin, jonin, sannin, god). Below it the paper only trembles.")
-            .translation("config.chakrajutsu.chakra_paper_rank").define("chakraPaperRank", "chunin");
+    private static final ModConfigSpec.DoubleValue TREE_REACH = BUILDER.comment("Three Stars at a tree: how close the trunk must be, in blocks.")
+            .translation("config.chakrajutsu.tree_reach").defineInRange("treeReach", 2.0, 1.0, 5.0);
+    private static final ModConfigSpec.DoubleValue TREE_MIN_SERIES = BUILDER.comment("Three Stars: a series of six strikes faster than this many seconds is not counted.")
+            .translation("config.chakrajutsu.tree_min_series").defineInRange("treeMinSeries", 3.0, 0.0, 60.0);
+    private static final ModConfigSpec.DoubleValue TREE_STRENGTH = BUILDER.comment("Three Stars: body strength gained for a clean series.")
+            .translation("config.chakrajutsu.tree_strength").defineInRange("treeStrength", 0.0012, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue TREE_EXHAUSTION = BUILDER.comment("Three Stars: food exhaustion for a clean series (4 = one hunger point).")
+            .translation("config.chakrajutsu.tree_exhaustion").defineInRange("treeExhaustion", 0.8, 0.0, 40.0);    private static final ModConfigSpec.IntValue PAPER_NATIVE_SHEETS = BUILDER.comment("Element training with plain paper: successful sheets to open an element you have an affinity for (the chakra paper shows it).")
+            .translation("config.chakrajutsu.paper_native_sheets").defineInRange("paperNativeSheets", 10, 1, 10000);
+    private static final ModConfigSpec.IntValue PAPER_FOREIGN_SHEETS = BUILDER.comment("Element training: successful sheets to open any other element (the same for each, author 01.01).")
+            .translation("config.chakrajutsu.paper_foreign_sheets").defineInRange("paperForeignSheets", 30, 1, 10000);
+    private static final ModConfigSpec.DoubleValue PAPER_INTELLECT = BUILDER.comment("Element training: the Intellect genome divides the sheets needed by this.")
+            .translation("config.chakrajutsu.paper_intellect").defineInRange("paperIntellect", 1.5, 1.0, 10.0);
+    private static final ModConfigSpec.IntValue PAPER_MIN_SECONDS = BUILDER.comment("Element training: a sheet finished faster than this many seconds is not counted (guards against a cheating client).")
+            .translation("config.chakrajutsu.paper_min_seconds").defineInRange("paperMinSeconds", 20, 0, 600);
+    private static final ModConfigSpec.DoubleValue PAPER_PRESS_COST = BUILDER.comment("Element training: chakra per press of the chakra key (wind).")
+            .translation("config.chakrajutsu.paper_press_cost").defineInRange("paperPressCost", 1.5, 0.0, 100.0);
+    private static final ModConfigSpec.DoubleValue PAPER_FLOW_COST = BUILDER.comment("Element training: chakra per second while the chakra key is held (elements trained by a steady flow).")
+            .translation("config.chakrajutsu.paper_flow_cost").defineInRange("paperFlowCost", 2.0, 0.0, 100.0);
+    private static final ModConfigSpec.IntValue PAPER_WIND_HITS = BUILDER.comment("Wind training: good hits that cut the sheet in half.")
+            .translation("config.chakrajutsu.paper_wind_hits").defineInRange("paperWindHits", 12, 1, 100);
+    private static final ModConfigSpec.IntValue PAPER_WIND_MISSES = BUILDER.comment("Wind training: misses that tear the sheet out of the hands.")
+            .translation("config.chakrajutsu.paper_wind_misses").defineInRange("paperWindMisses", 3, 1, 100);
+    private static final ModConfigSpec.IntValue PAPER_WATER_PASSES = BUILDER.comment("Water training: passes of the wet spot from hand to hand that soak the sheet.")
+            .translation("config.chakrajutsu.paper_water_passes").defineInRange("paperWaterPasses", 6, 1, 100);
+    private static final ModConfigSpec.IntValue PAPER_LIGHTNING_SPARKS = BUILDER.comment("Lightning training: sparks caught that crumple the sheet.")
+            .translation("config.chakrajutsu.paper_lightning_sparks").defineInRange("paperLightningSparks", 8, 1, 100);
+    private static final ModConfigSpec.IntValue PAPER_LIGHTNING_MISSES = BUILDER.comment("Lightning training: sparks missed that burn the sheet.")
+            .translation("config.chakrajutsu.paper_lightning_misses").defineInRange("paperLightningMisses", 1, 1, 100);
+    private static final ModConfigSpec.DoubleValue PAPER_EARTH_SECONDS = BUILDER.comment("Earth training: seconds of pressing into the dark spot that rot the sheet.")
+            .translation("config.chakrajutsu.paper_earth_seconds").defineInRange("paperEarthSeconds", 30.0, 1.0, 600.0);
+    private static final ModConfigSpec.DoubleValue PAPER_FIRE_SWINGS = BUILDER.comment("Fire training: good pushes in rhythm that light the ember (each asks for a bigger swing).")
+            .translation("config.chakrajutsu.paper_fire_swings").defineInRange("paperFireSwings", 18.0, 1.0, 200.0);
+    private static final ModConfigSpec.BooleanValue PAPER_OPENS_NATIVE = BUILDER.comment("Chakra paper: besides showing the element you learn fastest, it opens it at once (the old way).")
+            .translation("config.chakrajutsu.paper_opens_native").define("paperOpensNative", false);
     private static final ModConfigSpec.BooleanValue PROJECTILE_CLASH = BUILDER.comment("Thrown kunai and shuriken knock oncoming projectiles (kunai, shuriken, arrows, bolts, tridents) out of the air: both fly apart and fall.")
             .translation("config.chakrajutsu.projectile_clash").define("projectileClash", true);
     private static final ModConfigSpec.DoubleValue CLASH_RADIUS = BUILDER.comment("Projectiles meet in the air when their paths pass closer than this many blocks during one tick (only between projectiles; hits on mobs and blocks do not change).")
@@ -388,28 +413,25 @@ public final class ServerConfig {
     public static boolean cloneSurround() { return !SPEC.isLoaded() || CLONE_SURROUND.get(); }
     public static long kunaiPackMs() { return SPEC.isLoaded() ? KUNAI_PACK_MS.get() : 200; }
     public static int kunaiWaveGap() { return SPEC.isLoaded() ? KUNAI_WAVE_GAP.get() : 5; }
-    /** С какого ранга контроля листик показывает стихию; неизвестное слово — Чунин. */
-    public static net.chakrajutsu.chakra.Rank secondNatureRank() {
-        if (!SPEC.isLoaded()) return net.chakrajutsu.chakra.Rank.JONIN;
-        try { return net.chakrajutsu.chakra.Rank.valueOf(SECOND_NATURE_RANK.get().trim().toUpperCase(java.util.Locale.ROOT)); }
-        catch (IllegalArgumentException e) { return net.chakrajutsu.chakra.Rank.JONIN; }
-    }
-
-    public static int secondNatureTries() { return SPEC.isLoaded() ? SECOND_NATURE_TRIES.get() : 30; }
-
-    public static net.chakrajutsu.chakra.Rank thirdNatureRank() {
-        if (!SPEC.isLoaded()) return net.chakrajutsu.chakra.Rank.SANNIN;
-        try { return net.chakrajutsu.chakra.Rank.valueOf(THIRD_NATURE_RANK.get().trim().toUpperCase(java.util.Locale.ROOT)); }
-        catch (IllegalArgumentException e) { return net.chakrajutsu.chakra.Rank.SANNIN; }
-    }
-
-    public static int thirdNatureTries() { return SPEC.isLoaded() ? THIRD_NATURE_TRIES.get() : 30; }
-
-    public static net.chakrajutsu.chakra.Rank chakraPaperRank() {
-        if (!SPEC.isLoaded()) return net.chakrajutsu.chakra.Rank.CHUNIN;
-        try { return net.chakrajutsu.chakra.Rank.valueOf(CHAKRA_PAPER_RANK.get().trim().toUpperCase(java.util.Locale.ROOT)); }
-        catch (IllegalArgumentException e) { return net.chakrajutsu.chakra.Rank.CHUNIN; }
-    }
+    public static float treeReach() { return SPEC.isLoaded() ? num(TREE_REACH) : 2f; }
+    public static float treeMinSeries() { return SPEC.isLoaded() ? num(TREE_MIN_SERIES) : 3f; }
+    public static float treeStrength() { return SPEC.isLoaded() ? num(TREE_STRENGTH) : 0.0012f; }
+    public static float treeExhaustion() { return SPEC.isLoaded() ? num(TREE_EXHAUSTION) : 0.8f; }    /** Тренировка стихий листом бумаги (0.9.1.10): удачных листов до открытия родной (предрасположенной) стихии. */
+    public static int paperNativeSheets() { return SPEC.isLoaded() ? PAPER_NATIVE_SHEETS.get() : 10; }
+    /** Удачных листов до открытия любой чужой стихии — одно число для всех (автор 01.01: путь с каждой новой стихией не растёт). */
+    public static int paperForeignSheets() { return SPEC.isLoaded() ? PAPER_FOREIGN_SHEETS.get() : 30; }
+    public static float paperIntellect() { return SPEC.isLoaded() ? (float) Math.max(1.0, PAPER_INTELLECT.get()) : 1.5f; }
+    public static int paperMinSeconds() { return SPEC.isLoaded() ? PAPER_MIN_SECONDS.get() : 20; }
+    public static float paperPressCost() { return SPEC.isLoaded() ? num(PAPER_PRESS_COST) : 1.5f; }
+    public static float paperFlowCost() { return SPEC.isLoaded() ? num(PAPER_FLOW_COST) : 2f; }
+    public static int paperWindHits() { return SPEC.isLoaded() ? PAPER_WIND_HITS.get() : 12; }
+    public static int paperWindMisses() { return SPEC.isLoaded() ? PAPER_WIND_MISSES.get() : 3; }
+    public static int paperWaterPasses() { return SPEC.isLoaded() ? PAPER_WATER_PASSES.get() : 6; }
+    public static int paperLightningSparks() { return SPEC.isLoaded() ? PAPER_LIGHTNING_SPARKS.get() : 8; }
+    public static int paperLightningMisses() { return SPEC.isLoaded() ? PAPER_LIGHTNING_MISSES.get() : 1; }
+    public static float paperEarthSeconds() { return SPEC.isLoaded() ? num(PAPER_EARTH_SECONDS) : 30f; }
+    public static float paperFireSwings() { return SPEC.isLoaded() ? num(PAPER_FIRE_SWINGS) : 18f; }
+    public static boolean paperOpensNative() { return SPEC.isLoaded() && PAPER_OPENS_NATIVE.get(); }
     private static Boolean waveRandomNow;
     /** Порядок волн: из конфига, а после команды /chakrajutsu kunaiwaves — её выбор (без перезапуска). */
     public static boolean kunaiWaveRandom() { return waveRandomNow != null ? waveRandomNow : SPEC.isLoaded() && "random".equals(KUNAI_WAVE_ORDER.get()); }

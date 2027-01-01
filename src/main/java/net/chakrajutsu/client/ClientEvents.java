@@ -155,7 +155,7 @@ public final class ClientEvents {
         boolean able = mc.screen == null && !ClientState.faint;
         natureKey(mc, able);
         GenomeScreen.maybeOpen(mc);
-        boolean body = able && ClientSetup.CHAKRA_INFUSE.isDown(), technique = able && ClientSetup.CHAKRA_TECHNIQUE.isDown();
+        boolean body = able && !PaperTrain.active() && ClientSetup.CHAKRA_INFUSE.isDown(), technique = able && !PaperTrain.active() && ClientSetup.CHAKRA_TECHNIQUE.isDown(); // лист бумаги: клавиша чакры — игра, стойку не заряжает
         if (!bodyKey && !techniqueKey) shared = ClientSetup.CHAKRA_INFUSE.getKey().equals(ClientSetup.CHAKRA_TECHNIQUE.getKey());
         if (shared) body = technique = body || technique;
         boolean eyes = ClientState.legacyKeys && body && (eyesKey && !bodyKey || !(shared && ClientState.prepared != null) && ClientSetup.isHeld(ClientSetup.EYES));
@@ -182,6 +182,12 @@ public final class ClientEvents {
         int mode = SealWheel.handsShown() || solo || cross ? HandPosePayload.SEALING : ClientState.concentration ? HandPosePayload.CONCENTRATION
                 : ClientState.handFocusing ? HandPosePayload.HAND_FOCUS : HandPosePayload.NONE;
         int seal = SealWheel.handsShown() ? SealWheel.lastSeal() : solo ? SoloSeal.seal() : cross ? HandPosePayload.CROSS : SealWheel.lastSeal();
+        // Заряд точки через её печать (ПКМ по печати стойки): печать сложена и для других, если руки ничем другим не заняты; печать Бога чужим не видна.
+        int point = HandAnimation.pointSeal();
+        if (mode == HandPosePayload.NONE && point >= 0 && !SealWheel.god(net.chakrajutsu.jutsu.HandSeal.values()[point])) {
+            mode = HandPosePayload.SEALING;
+            seal = point;
+        }
         int packed = (mode << 8) | (seal + 1);
         if (packed != sentPose) {
             sentPose = packed;
@@ -255,7 +261,7 @@ public final class ClientEvents {
     /** Пока колесо открыто, мышь водит курсор колеса, а камера стоит. */
     @SubscribeEvent
     public static void onTurn(CalculatePlayerTurnEvent event) {
-        if (!SealWheel.active() && !NatureWheel.active() && !CloneWheel.active() && !BodyPose.cameraActive()) return;
+        if (!SealWheel.active() && !NatureWheel.active() && !CloneWheel.active() && !BodyPose.cameraActive() && !PaperTrain.active() && !TreeTrain.active()) return;
         // На стене мышь ведёт BodyPose (поворот относительно стены). Чувствительность −1/3 даёт множитель (s·0.6 + 0.2)³ = 0: поворота нет.
         event.setMouseSensitivity(-1.0 / 3.0);
         event.setCinematicCameraEnabled(false);
@@ -291,6 +297,27 @@ public final class ClientEvents {
             event.setSwingHand(false);
             return;
         }
+        if (TreeTrain.active()) {
+            // «Три звезды»: ЛКМ — удар, тренировка кончается; ПКМ — рисовать черту (TreeTrain), блок не трогает.
+            if (event.isAttack()) TreeTrain.exit();
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (event.isUseItem() && TreeTrain.wants()) {
+            // ПКМ пустой рукой по стволу рядом (0.9.1.10): «Три звезды».
+            TreeTrain.start();
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
+        if (PaperTrain.active() && !SealWheel.active()) {
+            // Лист бумаги перед глазами: ЛКМ — удар, тренировка кончается; ПКМ без колеса ничего не делает.
+            if (event.isAttack()) PaperTrain.exit();
+            event.setCanceled(true);
+            event.setSwingHand(false);
+            return;
+        }
         if (PointCharge.holding() && event.isUseItem()) {
             // ПКМ держит заряд точки: не ставит блоки и не ест.
             event.setCanceled(true);
@@ -312,7 +339,11 @@ public final class ClientEvents {
         if (SealWheel.active()) {
             // Если ПКМ уже держит печать концентрации (колесо открыто поверх неё — медитация), колесо не закрываем.
             boolean emptyHand = net.chakrajutsu.jutsu.HandStrike.weapon(Minecraft.getInstance().player).isEmpty() && Minecraft.getInstance().player.getMainHandItem().isEmpty();
-            if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal() && DrillLeaf.wants()) {
+            if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal() && PaperTrain.wants()) {
+                // ПКМ на Обезьяне с бумагой в руке (0.9.1.10): тренировка стихии на листе; второй раз — закончить.
+                SealWheel.cancel();
+                PaperTrain.toggle();
+            } else if (event.isUseItem() && !ClientState.concentration && SealWheel.hovered() == net.chakrajutsu.jutsu.HandSeal.MONKEY.ordinal() && DrillLeaf.wants()) {
                 // ПКМ на Обезьяне с листвой в руке (как зарядка куная, 0.9.1.9): листик на лоб — упражнение на контроль; второй раз — снять.
                 SealWheel.cancel();
                 net.neoforged.neoforge.network.PacketDistributor.sendToServer(net.chakrajutsu.network.DrillPayload.toggle());
