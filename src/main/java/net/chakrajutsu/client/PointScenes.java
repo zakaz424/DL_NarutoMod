@@ -22,6 +22,7 @@ import org.joml.Vector3f;
 final class PointScenes {
     static final int WHITE = 0xFFFFFF, GOLD = 0xFFD140, GOLD_LIGHT = 0xFFF2B0, GOLD_LOW = 0xB87A10, GHOST = 0x7CC4FF;
     private static final String[] HEART = {".XX.XX.", "XOXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."};
+    private static final String[] EYE = {"...RRRRR...", ".RRWWWWWRR.", "RWWWWWWWWWR", "RWWWWWWWWWR", "RWWWWWWWWWR", ".RRWWWWWRR.", "...RRRRR..."};
     private static final double GROUND = 23.8;
 
     private final VertexConsumer vc;
@@ -30,6 +31,8 @@ final class PointScenes {
     private final Vector3f right, up;
     private final boolean own;
     private final double sec, out;
+    /** Насколько плотна заливка призрака. */
+    private double fill = .45;
 
     PointScenes(VertexConsumer vc, Matrix4f[] parts, Matrix4f root, Vector3f right, Vector3f up, boolean own, double sec) {
         this.vc = vc;
@@ -107,8 +110,8 @@ final class PointScenes {
             n[v] = (v0 + v1) / 2;
             Vector3f mid = put(m, n, u, n[u], v, n[v], move), face = m.transformDirection(new Vector3f(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0)).mul(s % 2 == 0 ? 1 : -1);
             if (face.dot(mid) >= 0) continue;
-            plate(m, n, u, u0, u1, v, v0, v1, move, argb(a * .45, rgb));
-            int rim = argb(a, mix(rgb, WHITE, .45));
+            plate(m, n, u, u0, u1, v, v0, v1, move, argb(a * fill, rgb));
+            int rim = argb(a, mix(rgb, WHITE, fill > .5 ? .12 : .45));
             plate(m, n, u, u0, u1, v, v0, v0 + e, move, rim);
             plate(m, n, u, u0, u1, v, v1 - e, v1, move, rim);
             plate(m, n, u, u0, u0 + e, v, v0 + e, v1 - e, move, rim);
@@ -368,10 +371,69 @@ final class PointScenes {
 
     private static final int SCULK = 0x29DFEB, SCULK_LOW = 0x0E6F8C;
 
-    /** Крыса: от шагов идут волны вибраций, как у вардена; каждая меньше и тише прошлой, последняя еле видна (хозяин 01.01). */
+    private static final int COAT = 0x23262E, FELT = 0x3A3F4B, PALE = 0xDDE3EC;
+
+    /** Крыса, первая зарядка: тебя ищет глаз; сверху садятся шляпа и очки, как у режима инкогнито, свечение осыпается, тело темнеет, и глаз ни с чем закрывается (хозяин 01.01). */
     private void rat() {
-        for (int i = 0; i < 6; i++) hush(sec - .08 - i * .3, i / 5.0, i);
-        if (!own) body(0, 0, 0, .6, .6 * ease(sec / .15) * (1 - ease((sec - .2) / 1.3)), SCULK_LOW); // вместе с волнами гаснет и само тело
+        double gone = clamp((sec - .6) / .5), open = ease((sec - .05) / .15) * (1 - ease((sec - 1.6) / .15)), level = -9 + 34 * gone;
+        double fall = clamp((sec - .3) / .28), bounce = sec > .58 ? 1.3 * Math.exp(-(sec - .58) * 9) * Math.abs(Math.sin((sec - .58) * 17)) : 0, drop = -13 * (1 - fall * fall) - bounce, worn = ease((sec - .3) / .1) * out;
+        if (!own) {
+            for (int p = 0; p < 6; p++) {
+                float[] b = PointReply.BOX[p];
+                double top = p > 3 ? 12 : p == 0 ? -8 : 0;
+                float cut = (float) Math.max(0, Math.min(b[4], Math.round(level - top)));
+                if (cut < b[4]) ghost(parts[p], new float[]{b[0], b[1] + cut, b[2], b[3], b[4] - cut, b[5]}, new Vector3f(), .8, ease(sec / .2) * (.6 + .2 * Math.sin(sec * 25)), MID);
+                if (cut > 0) solid(parts[p], b[0], b[1], b[2], b[3], cut, b[5], .35, .86 * out, COAT); // уже не видно
+            }
+            solid(parts[0], -7, -8.9 + drop, -7, 14, 1, 14, 0, worn, FELT); // поля, лента, тулья
+            solid(parts[0], -4.7, -10.4 + drop, -4.7, 9.4, 1.5, 9.4, 0, worn, PALE);
+            solid(parts[0], -4.5, -13.6 + drop, -4.5, 9, 3.2, 9, 0, worn, FELT);
+            for (int side = -1; side <= 1; side += 2) {
+                solid(parts[0], side * 2.35 - 1.9, -5.3 + drop * 1.3, -5.4, 3.8, 3, .9, .3, worn, PALE);
+                solid(parts[0], side * 2.35 - 1.6, -5 + drop * 1.3, -5.9, 3.2, 2.4, .5, 0, worn, 0x12141A);
+            }
+            solid(parts[0], -.5, -4.6 + drop * 1.3, -5.4, 1, .8, .8, 0, worn, PALE);
+        }
+        for (int i = 0; i < 80; i++) { // осыпается: уносит вверх и гасит
+            double h = hash(i, 1), age = sec - .6 - .5 * h;
+            if (age <= 0 || age > .6) continue;
+            double q = hash(i, 2) * TAU, r = (own ? 15 : 5) + 9 * age;
+            dot(at(Math.cos(q) * r, -8 + 32 * h - 14 * age, Math.sin(q) * r * .8), 1.3 * (1 - age), 1 - age / .6, i % 3 == 0 ? HOT : i % 3 == 1 ? MID : DEEP);
+        }
+        boolean hunt = sec < .7;
+        Vector3f c = own ? at(0, -2.5, -44) : at(0, -27, 0);
+        double px = own ? 1.9 : 1.25, look = hunt ? 0 : 2.6 * Math.signum(Math.sin((sec - .7) * 7));
+        for (int j = 0; j < 7; j++) for (int i = 0; i < 11; i++) {
+            char k = EYE[j].charAt(i);
+            if (k == '.' || open < .05) continue;
+            boolean pupil = Math.abs(i - 5 - look) < 1.6 && Math.abs(j - 3) < 2;
+            Vector3f p = new Vector3f(c).fma((float) ((i - 5) * px / 16), right).fma((float) ((3 - j) * open * px / 16), up);
+            dot(p, px * 1.03, open, pupil ? hunt ? 0xFF4040 : 0x22305A : k == 'R' ? hunt ? 0xFFB0A0 : 0x9AA4B4 : hunt ? WHITE : 0xC8D0DC);
+        }
+        if (own) glasses(worn * (1 - ease((sec - 1.5) / .4)), drop / 13);
+    }
+
+    /** Из глаз: сверху опускаются поля шляпы и очки, мир сквозь них темнее. high −1…0 — ещё над глазами. */
+    private void glasses(double a, double high) {
+        if (a < .03) return;
+        double px = .034, lift = -high * .9;
+        for (int i = -34; i <= 34; i++) for (int j = -9; j <= 24; j++) {
+            double x = Math.abs(i) - 13.5, y = j;
+            boolean brim = j >= 18 + i * i / 260;
+            double lens = Math.max(Math.abs(x) / 11.0, Math.abs(y) / 8.0), corner = Math.abs(x) / 11.0 + Math.abs(y) / 8.0;
+            boolean in = lens <= 1 && corner < 1.72, rim = in && (Math.abs(x) > 9.5 || Math.abs(y) > 6.5 || corner > 1.5), bridge = Math.abs(i) < 3 && j > 1 && j < 4, arm = Math.abs(i) > 24 && j > 2 && j < 5;
+            if (!brim && !in && !bridge && !arm) continue;
+            Vector3f p = eye(i * px, j * px + lift, 1);
+            boolean shine = in && !rim && (i - j == (i > 0 ? 9 : -17) || i - j == (i > 0 ? 11 : -15));
+            PointReply.dot(vc, p, right, up, px * 16.02, argb(brim ? .96 * a : rim || bridge || arm ? .95 * a : shine ? .5 * a : .42 * a, brim ? FELT : rim || bridge || arm ? PALE : shine ? WHITE : 0x0A0C12));
+        }
+    }
+
+    /** Плотная коробка: почти не просвечивает. */
+    private void solid(Matrix4f m, double x, double y, double z, double w, double h, double d, double fat, double a, int rgb) {
+        fill = .95;
+        ghost(m, new float[]{(float) x, (float) y, (float) z, (float) w, (float) h, (float) d}, new Vector3f(), fat, a, rgb);
+        fill = .45;
     }
 
     /** Волна от одного шага; quiet 0…1 — насколько шаг уже тихий: радиус от трёх блоков до ладони. */
