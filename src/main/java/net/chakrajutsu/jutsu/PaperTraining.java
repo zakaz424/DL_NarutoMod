@@ -67,7 +67,7 @@ public final class PaperTraining {
 
     /** Какие стихии уже можно учить листом (остальные — следующими этапами). */
     public static boolean ready(Nature n) {
-        return n == Nature.WIND || n == Nature.WATER;
+        return n == Nature.WIND || n == Nature.WATER || n == Nature.FIRE;
     }
 
     /** Сколько единиц игры нужно на удачный лист (сверка с тем, что прислал клиент) и идут ли они по нажатиям. */

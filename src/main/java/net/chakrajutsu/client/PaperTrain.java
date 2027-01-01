@@ -114,6 +114,7 @@ public final class PaperTrain {
         game = switch (nature) {
             case WIND -> new WindGame(m.seed(), m.k(), now);
             case WATER -> new WaterGame(m.seed(), m.k(), now);
+            case FIRE -> new FireGame(m.seed(), m.k(), now);
             default -> null;
         };
         if (game == null) { exit(); return; }
