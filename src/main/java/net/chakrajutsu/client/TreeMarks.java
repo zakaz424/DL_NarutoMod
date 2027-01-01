@@ -40,10 +40,10 @@ final class TreeMarks {
 
     /** Половина красной линии, половина стрелки, сколько гаснет промах и горит серия, мс. */
     private static final float BAR = .13f, WAY = .13f;
-    private static final long FX_MS = 420, SHAKE_MS = 260, MISS_MS = 600, CHIP_MS = 750, LEAF_MS = 2600;
+    private static final long FX_MS = 420, SHAKE_MS = 260, MISS_MS = 700, CHIP_MS = 750, LEAF_MS = 2600;
     private static final int WOOD = 0xB08A55, WOOD_DARK = 0x2A1C10;
     private static final int[] LEAF = {0x3F8A2E, 0x5CAA3C, 0x2F6B26};
-    private static final float[] MARK = {1f, .35f, .2f}, GUARD = {.4f, .8f, 1f}, BLOOD = {.9f, .05f, .05f}, GO = rgb(GREEN), CUT = rgb(WOOD_DARK), CORE = rgb(0xFFF3D8);
+    private static final float[] MARK = {1f, .35f, .2f}, GUARD = {.4f, .8f, 1f}, BLOOD = {.9f, .05f, .05f}, GO = rgb(GREEN), CUT = rgb(WOOD_DARK), CORE = rgb(0xFFF3D8), DEAD = rgb(0x8C8680);
 
     /** Место на коре → {x, y} на экране. */
     interface Bark {
@@ -64,35 +64,29 @@ final class TreeMarks {
     /**
      * Кадр. k — какой удар ждём (−1 — никакой: пауза между сериями); left — сколько времени осталось, 1…0, или −1, пока ритм не пошёл; since — когда
      * линия появилась; done — проведённые линии серии {x0, y0, x1, y1} и when — когда; stroke — та, что ведёт сейчас, или null; cursor — где рука;
-     * missK и missAt — последний промах (−1 — не было); clear — когда сложилась вся серия (0 — нет).
+     * missK и missAt — последний промах (−1 — не было); lost — линии серии, которую он оборвал (или null); clear — когда сложилась вся серия (0 — нет).
      */
     static void draw(Ink ink, Bark bark, int k, float left, long since, float[][] done, long[] when, int count, float[] stroke, float[] cursor,
-                     int missK, long missAt, long clear, long t) {
+                     int missK, long missAt, float[][] lost, long clear, long t) {
         float[] o = bark.at(0, 0), e = bark.at(0, 1);
         float u = Math.abs(e[1] - o[1]), w = Mth.clamp(u * .045f, 3f, 14f); // блок и толщина ленты на экране
         for (int i = 0; i < count; i++) cross(ink, bark, i, done[i], w, t - when[i], clear > 0 ? t - clear : -1);
         for (int i = 0; i < count; i++) impact(ink, bark, i, done[i], w, t - when[i]);
         if (clear > 0) finale(ink, bark, w, t - clear);
-        if (missK >= 0 && t - missAt < MISS_MS) { // краснеет, трескается, коротко трясётся
-            long age = t - missAt;
-            float fade = 1 - age / (float) MISS_MS, shake = age < SHAKE_MS ? 2.5f * (1 - age / (float) SHAKE_MS) : 0;
-            float sx = shake * Mth.sin(age * .35f), sy = shake * Mth.cos(age * .47f);
-            bar(ink, (x, y) -> new float[]{bark.at(x, y)[0] + sx, bark.at(x, y)[1] + sy}, missK, w, BLOOD, fade);
-            float[] c = bark.at(HITS[missK][0], HITS[missK][1]);
-            ink.put(CRACK, c[0] + sx, c[1] + sy, w * 6f, WHITE, fade * .9f);
-        }
+        if (missK >= 0 && t - missAt < MISS_MS) miss(ink, bark, missK, w, t - missAt, lost);
         if (k >= 0) {
             float p = pop(t - since);
-            if (left >= 0 && k < 5) bar(ink, bark, k + 1, w * .7f, aim(k + 1), .3f); // куда дальше
+            if (left >= 0 && k < 5) bar(ink, bark, k + 1, w * .8f, mix(aim(k + 1), WHITE, .4f), .5f); // куда дальше
             bar(ink, bark, k, w * p, aim(k), .95f);
             way(ink, bark, k, left, w * p, 1f);
         }
         if (stroke != null) swoosh(ink, bark, stroke, w, own(Math.max(0, k)));
         if (cursor != null) {
             float[] c = bark.at(cursor[0], cursor[1]);
-            float r = w * .55f; // тот же курсор, что в колесе печатей: белая середина, тёмный контур, цветное кольцо
-            ink.put(FILL, c[0], c[1], r * 2 + 4, dark(GUARD), .85f);
-            ink.put(FILL, c[0], c[1], r * 2 + 1.5f, GUARD, 1f);
+            float[] hand = own(Math.max(0, k)); // в цвет руки, которая бьёт
+            float r = w * .6f; // тот же курсор, что в колесе печатей: белая середина, тёмный контур, цветное кольцо
+            ink.put(FILL, c[0], c[1], r * 2 + 4, dark(hand), .85f);
+            ink.put(FILL, c[0], c[1], r * 2 + 1.5f, hand, 1f);
             ink.put(FILL, c[0], c[1], r * 1.25f, WHITE, 1f);
         }
     }
@@ -119,7 +113,7 @@ final class TreeMarks {
     /** Стрелка поперёк и кисть у её начала. Время заливает стрелку: бледная впереди, яркая позади, к концу краснеет. */
     private static void way(Ink ink, Bark bark, int k, float left, float w, float a) {
         float[] h = HITS[k], from = bark.at(h[0] - h[2] * WAY, h[1] - h[3] * WAY), to = bark.at(h[0] + h[2] * WAY, h[1] + h[3] * WAY);
-        float rot = (float) Math.atan2(to[1] - from[1], to[0] - from[0]), r = w * 1.5f;
+        float rot = (float) Math.atan2(to[1] - from[1], to[0] - from[0]), r = w * 2f;
         float[] own = own(k), c = left >= 0 && left < .3f ? mix(rgb(RED), own, left / .3f) : own;
         boolean runs = left >= 0;
         ribbon(ink, from, to, w * .6f, c, runs ? .4f * a : a, true);
@@ -131,13 +125,34 @@ final class TreeMarks {
             ink.put(GLOW, at[0], at[1], w * 3.4f, WHITE, .8f * a);
             ink.put(FILL, at[0], at[1], w * .9f, WHITE, a);
         }
+        from = bark.at(h[0] - h[2] * (WAY + .055f), h[1] - h[3] * (WAY + .055f)); // кружок позади стрелки, чтобы её не закрыть
         ink.put(FILL, from[0], from[1], r * 2.35f, dark(c), .9f * a);
         ink.put(FRAME, from[0], from[1], r * 2.5f, mix(c, WHITE, .55f), a);
-        ink.put(HAND, from[0], from[1], (leftHand(k) ? -1 : 1) * r * 1.75f, r * 1.75f, 0f, WHITE, a); // левая — зеркально
+        ink.put(HAND, from[0], from[1], (leftHand(k) ? -1 : 1) * r * 1.85f, r * 1.85f, 0f, WHITE, a); // левая — зеркально
         boolean low = h[1] < -.3f; // мышка с горящей кнопкой: под кружком, а у самых нижних сбоку, чтобы не ушла под полоску предметов
-        float mx = from[0] + (low ? Math.signum(h[0]) * r * 2.3f : 0), my = from[1] + (low ? 0 : r * 2.45f);
-        ink.put(MOUSE, mx, my, (leftHand(k) ? -1 : 1) * r * 2.1f, r * 2.1f, 0f, WHITE, a);
-        ink.put(PIX, mx + (leftHand(k) ? 1 : -1) * r * .33f, my - r * .5f, r * .52f, r * .72f, 0f, c, a);
+        float mx = from[0] + (low ? Math.signum(h[0]) * r * 2.45f : 0), my = from[1] + (low ? 0 : r * 2.6f);
+        ink.put(MOUSE, mx, my, (leftHand(k) ? -1 : 1) * r * 2.6f, r * 2.6f, 0f, WHITE, a);
+        ink.put(PIX, mx + (leftHand(k) ? 1 : -1) * r * .48f, my - r * .57f, r * .82f, r * .97f, 0f, mix(c, WHITE, .2f), a);
+    }
+
+    /** Промах: красная вспышка, линия переламывается и половинки падают серыми, по коре трещина; кресты серии сереют и гаснут. */
+    private static void miss(Ink ink, Bark bark, int k, float w, long age, float[][] lost) {
+        float f = age / (float) MISS_MS, fade = 1 - f * f, q = age / 1000f, shake = age < SHAKE_MS ? .018f * (1 - age / (float) SHAKE_MS) * Mth.sin(age * .09f) : 0;
+        if (lost != null) for (int i = 0; i < lost.length; i++) {
+            bar(ink, bark, i, w * .75f, DEAD, .8f * (1 - f));
+            line(ink, bark, lost[i], w * .75f, DEAD, .8f * (1 - f));
+        }
+        float[] h = HITS[k], c = bark.at(h[0] + shake, h[1]);
+        float flash = Mth.clamp(1 - age / 220f, 0f, 1f);
+        ink.put(GLOW, c[0], c[1], w * 15, BLOOD, flash);
+        ink.put(CRACK, c[0], c[1], w * 13, CUT, fade);
+        ink.put(CRACK, c[0], c[1], w * 11, mix(WHITE, BLOOD, .25f), fade);
+        for (int side = -1; side <= 1; side += 2) {
+            float mid = side * (BAR * .55f + .05f * Math.min(1, q * 8)), turn = side * (.35f * Math.min(1, q * 8) + 1.6f * q), fall = 1.1f * q * q;
+            float x = h[0] + h[3] * mid + shake, y = h[1] - h[2] * mid - fall, cos = Mth.cos(turn) * BAR * .45f, sin = Mth.sin(turn) * BAR * .45f;
+            float dx = h[3] * cos + h[2] * sin, dy = -h[2] * cos + h[3] * sin;
+            line(ink, bark, new float[]{x - dx, y - dy, x + dx, y + dy}, w, mix(DEAD, BLOOD, flash), fade);
+        }
     }
 
     /** След руки: сходит на нет сзади, у самой руки широкий и белый. */
@@ -175,7 +190,7 @@ final class TreeMarks {
         float[] h = HITS[k], at = bark.at(h[0], h[1]);
         float power = (1 + k * .14f) * 1.2f;
         if (age < 130) { // разрез длиннее самой линии
-            float f = age / 130f, more = .22f * (1 - f) * power, dx = h[2] * more, dy = h[3] * more;
+            float f = age / 130f, more = .06f * (1 - f) * power, dx = h[2] * more, dy = h[3] * more;
             line(ink, bark, new float[]{s[0] - dx, s[1] - dy, s[2] + dx, s[3] + dy}, w * 1.5f * (1 - f * .7f), WHITE, 1 - f * .5f);
             ink.put(GLOW, at[0], at[1], w * 17 * power, CORE, .9f * (1 - f));
         }
