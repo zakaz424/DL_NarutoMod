@@ -242,4 +242,27 @@ final class PointReply {
             dot(vc, p, right, up, 1 + 1.6 * f, argb(.4 * (1 - f) * out, mix(0xFFFFFF, HOT, f)));
         }
     }
+
+    // ------------------------------------------------------------------ печати
+
+    static final double BLINK = .4;
+
+    /** Сложена печать seal (порядок HandSeal): её точка на теле вспыхивает белым. Вдали пятно не мельче заметного, чтобы технику можно было прочитать у врага. */
+    static void blink(VertexConsumer vc, Matrix4f[] parts, Vector3f right, Vector3f up, int seal, double sec) {
+        if (sec < 0 || sec >= BLINK) return;
+        double a = sec < .05 ? sec / .05 : 1 - ease((sec - .14) / (BLINK - .14)), swell = 1 + .7 * Math.max(0, 1 - sec / .12);
+        for (float[] g : POINTS[seal]) {
+            Vector3f p = at(parts, (int) g[0], g[1], g[2], g[3]);
+            double size = Math.max(1.8, p.length() * .17) * swell, r = size * (1 + 5 * sec);
+            Vector3f face = at(parts, (int) g[0], g[1], g[2], g[3] - 1).sub(p);
+            boolean front = (int) g[0] == 1 && face.dot(p) < 0; // грудь и живот спереди закрыты сложенными руками: вспышка выходит перед ними
+            p.mul(1 - (front ? .5f : .09f) / Math.max(.8f, p.length()));
+            dot(vc, p, right, up, size * 2.4, argb(.35 * a, HOT));
+            dot(vc, p.mul(.999f), right, up, size, argb(a, WHITE));
+            for (int i = 0; i < 4; i++) { // лучики крестом
+                Vector3f q = new Vector3f(p).fma((float) ((i < 2 ? i * 2 - 1 : 0) * r / 16), right).fma((float) ((i < 2 ? 0 : i * 2 - 5) * r / 16), up);
+                dot(vc, q, right, up, size * .45, argb(.9 * a, WHITE));
+            }
+        }
+    }
 }
