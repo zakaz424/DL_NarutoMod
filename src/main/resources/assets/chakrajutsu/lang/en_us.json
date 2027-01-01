@@ -674,5 +674,14 @@
   "config.chakrajutsu.tree_min_series": "Three Stars: shortest series, seconds",
   "config.chakrajutsu.tree_strength": "Three Stars: strength per clean series",
   "config.chakrajutsu.tree_exhaustion": "Three Stars: hunger per clean series",
-  "msg.chakrajutsu.need_control_close": "Almost: just a little chakra control missing"
+  "msg.chakrajutsu.need_control_close": "Almost: just a little chakra control missing",
+  "hud.chakrajutsu.paper_water_hint": "Hold %s and carry the wet spot from hand to hand. Too fast dries it, too slow soaks the edges through",
+  "hud.chakrajutsu.paper_fire_hint": "Hold %s: push the mouse away while the ember flares, pull back to let it cool. Each time it wants a bigger swing",
+  "hud.chakrajutsu.paper_lightning_hint": "Hold %s and wait for a spark: jerk onto it and release while it flashes",
+  "hud.chakrajutsu.paper_earth_hint": "Hold %s and press into the dark spot. The sheet jolts: stay on it until it rots",
+  "config.chakrajutsu.paper_water_passes": "Water: passes from hand to hand",
+  "config.chakrajutsu.paper_lightning_sparks": "Lightning: sparks to catch",
+  "config.chakrajutsu.paper_lightning_misses": "Lightning: missed sparks that burn the sheet",
+  "config.chakrajutsu.paper_earth_seconds": "Earth: seconds of pressing",
+  "config.chakrajutsu.paper_fire_swings": "Fire: good pushes to light it"
 }

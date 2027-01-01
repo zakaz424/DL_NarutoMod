@@ -341,5 +341,14 @@
   "config.chakrajutsu.tree_min_series": "Три звезды: самая короткая серия, секунд",
   "config.chakrajutsu.tree_strength": "Три звезды: сила за чистую серию",
   "config.chakrajutsu.tree_exhaustion": "Три звезды: голод за чистую серию",
-  "msg.chakrajutsu.need_control_close": "Почти получилось, контроля чакры чуть не хватает"
+  "msg.chakrajutsu.need_control_close": "Почти получилось, контроля чакры чуть не хватает",
+  "hud.chakrajutsu.paper_water_hint": "Держи %s и веди мокрое пятно из руки в руку. Быстро — высохнет, медленно — раскиснут края",
+  "hud.chakrajutsu.paper_fire_hint": "Держи %s: толкай мышь от себя, пока уголёк разгорается, на себя — дай остыть. Каждый раз он просит размах побольше",
+  "hud.chakrajutsu.paper_lightning_hint": "Держи %s и жди искру: рывком на неё и отпусти, пока горит",
+  "hud.chakrajutsu.paper_earth_hint": "Держи %s и дави в тёмное пятно. Лист дрожит — не срывайся, пока не сгниёт",
+  "config.chakrajutsu.paper_water_passes": "Вода: проходов из руки в руку",
+  "config.chakrajutsu.paper_lightning_sparks": "Молния: поймать искр",
+  "config.chakrajutsu.paper_lightning_misses": "Молния: пропущенных искр до сгорания",
+  "config.chakrajutsu.paper_earth_seconds": "Земля: секунд давить",
+  "config.chakrajutsu.paper_fire_swings": "Огонь: удачных толчков до огня"
 }

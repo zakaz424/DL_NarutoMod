@@ -290,6 +290,16 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.paper_wind_hits").defineInRange("paperWindHits", 12, 1, 100);
     private static final ModConfigSpec.IntValue PAPER_WIND_MISSES = BUILDER.comment("Wind training: misses that tear the sheet out of the hands.")
             .translation("config.chakrajutsu.paper_wind_misses").defineInRange("paperWindMisses", 3, 1, 100);
+    private static final ModConfigSpec.IntValue PAPER_WATER_PASSES = BUILDER.comment("Water training: passes of the wet spot from hand to hand that soak the sheet.")
+            .translation("config.chakrajutsu.paper_water_passes").defineInRange("paperWaterPasses", 6, 1, 100);
+    private static final ModConfigSpec.IntValue PAPER_LIGHTNING_SPARKS = BUILDER.comment("Lightning training: sparks caught that crumple the sheet.")
+            .translation("config.chakrajutsu.paper_lightning_sparks").defineInRange("paperLightningSparks", 8, 1, 100);
+    private static final ModConfigSpec.IntValue PAPER_LIGHTNING_MISSES = BUILDER.comment("Lightning training: sparks missed that burn the sheet.")
+            .translation("config.chakrajutsu.paper_lightning_misses").defineInRange("paperLightningMisses", 1, 1, 100);
+    private static final ModConfigSpec.DoubleValue PAPER_EARTH_SECONDS = BUILDER.comment("Earth training: seconds of pressing into the dark spot that rot the sheet.")
+            .translation("config.chakrajutsu.paper_earth_seconds").defineInRange("paperEarthSeconds", 30.0, 1.0, 600.0);
+    private static final ModConfigSpec.DoubleValue PAPER_FIRE_SWINGS = BUILDER.comment("Fire training: good pushes in rhythm that light the ember (each asks for a bigger swing).")
+            .translation("config.chakrajutsu.paper_fire_swings").defineInRange("paperFireSwings", 18.0, 1.0, 200.0);
     private static final ModConfigSpec.BooleanValue PAPER_OPENS_NATIVE = BUILDER.comment("Chakra paper: besides showing the element you learn fastest, it opens it at once (the old way).")
             .translation("config.chakrajutsu.paper_opens_native").define("paperOpensNative", false);
     private static final ModConfigSpec.BooleanValue PROJECTILE_CLASH = BUILDER.comment("Thrown kunai and shuriken knock oncoming projectiles (kunai, shuriken, arrows, bolts, tridents) out of the air: both fly apart and fall.")
@@ -416,6 +426,11 @@ public final class ServerConfig {
     public static float paperFlowCost() { return SPEC.isLoaded() ? num(PAPER_FLOW_COST) : 2f; }
     public static int paperWindHits() { return SPEC.isLoaded() ? PAPER_WIND_HITS.get() : 12; }
     public static int paperWindMisses() { return SPEC.isLoaded() ? PAPER_WIND_MISSES.get() : 3; }
+    public static int paperWaterPasses() { return SPEC.isLoaded() ? PAPER_WATER_PASSES.get() : 6; }
+    public static int paperLightningSparks() { return SPEC.isLoaded() ? PAPER_LIGHTNING_SPARKS.get() : 8; }
+    public static int paperLightningMisses() { return SPEC.isLoaded() ? PAPER_LIGHTNING_MISSES.get() : 1; }
+    public static float paperEarthSeconds() { return SPEC.isLoaded() ? num(PAPER_EARTH_SECONDS) : 30f; }
+    public static float paperFireSwings() { return SPEC.isLoaded() ? num(PAPER_FIRE_SWINGS) : 18f; }
     public static boolean paperOpensNative() { return SPEC.isLoaded() && PAPER_OPENS_NATIVE.get(); }
     private static Boolean waveRandomNow;
     /** Порядок волн: из конфига, а после команды /chakrajutsu kunaiwaves — её выбор (без перезапуска). */

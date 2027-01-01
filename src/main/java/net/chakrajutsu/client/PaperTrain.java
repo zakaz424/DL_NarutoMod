@@ -113,6 +113,7 @@ public final class PaperTrain {
         long now = Util.getMillis();
         game = switch (nature) {
             case WIND -> new WindGame(m.seed(), m.k(), now);
+            case WATER -> new WaterGame(m.seed(), m.k(), now);
             default -> null;
         };
         if (game == null) { exit(); return; }
@@ -139,7 +140,6 @@ public final class PaperTrain {
         boolean held = ClientSetup.CHAKRA_INFUSE.isDown();
         if (held != heldSent) {
             heldSent = held;
-            game.hold(Util.getMillis(), held);
             PacketDistributor.sendToServer(PaperPayload.of(PaperPayload.HOLD, held ? 1 : 0));
         }
         if (game.state() != PaperGame.RUNNING && !reported) {
@@ -172,17 +172,25 @@ public final class PaperTrain {
         }
         lastX = x;
         lastY = y;
+        float[] push = game.push(Util.getMillis());
+        if (push != null) { cu = Mth.clamp(cu + push[0], -1f, 1f); cv = Mth.clamp(cv + push[1], -1f, 1f); }
+        game.hold(Util.getMillis(), ClientSetup.CHAKRA_INFUSE.isDown() && mc.screen == null);
         game.frame(Util.getMillis(), cu, cv);
     }
 
     @SubscribeEvent
     public static void onKey(InputEvent.Key event) {
-        if (active && event.getAction() == 1 && Minecraft.getInstance().screen == null && ClientSetup.CHAKRA_INFUSE.matches(event.getKey(), event.getScanCode())) pressed();
+        if (active && Minecraft.getInstance().screen == null && ClientSetup.CHAKRA_INFUSE.matches(event.getKey(), event.getScanCode())) { if (event.getAction() == 1) pressed(); else if (event.getAction() == 0) released(); }
     }
 
     @SubscribeEvent
     public static void onMouse(InputEvent.MouseButton.Pre event) {
-        if (active && event.getAction() == 1 && Minecraft.getInstance().screen == null && ClientSetup.CHAKRA_INFUSE.matchesMouse(event.getButton())) pressed();
+        if (active && Minecraft.getInstance().screen == null && ClientSetup.CHAKRA_INFUSE.matchesMouse(event.getButton())) { if (event.getAction() == 1) pressed(); else if (event.getAction() == 0) released(); }
+    }
+
+    private static void released() {
+        if (game == null || game.state() != PaperGame.RUNNING) return;
+        if (game.release(Util.getMillis(), cu, cv)) PacketDistributor.sendToServer(PaperPayload.of(PaperPayload.PRESS, 0));
     }
 
     private static void pressed() {
@@ -204,7 +212,7 @@ public final class PaperTrain {
     }
 
     // ---- Звуки: шелест слева и справа сходится к середине.
-    enum Cue { RUSTLE, HIT, MISS }
+    enum Cue { RUSTLE, HIT, MISS, SLOSH, SIZZLE, IGNITE, SMOKE, SPARK, THUMP, CRUMBLE }
 
     static void sound(Cue c) {
         Minecraft mc = Minecraft.getInstance();
@@ -218,6 +226,13 @@ public final class PaperTrain {
             }
             case HIT -> play(SoundEvents.SHEEP_SHEAR, eye.add(look.scale(0.5)), 0.45f, 1.5f);
             case MISS -> play(SoundEvents.AZALEA_LEAVES_BREAK, eye.add(look.scale(0.5)), 0.5f, 0.7f);
+            case SLOSH -> play(SoundEvents.BUCKET_EMPTY, eye.add(look.scale(0.5)), 0.25f, 1.6f);
+            case SIZZLE -> play(SoundEvents.FIRE_AMBIENT, eye.add(look.scale(0.5)), 0.35f, 1.4f);
+            case IGNITE -> play(SoundEvents.FIRECHARGE_USE, eye.add(look.scale(0.5)), 0.5f, 1.2f);
+            case SMOKE -> play(SoundEvents.FIRE_EXTINGUISH, eye.add(look.scale(0.5)), 0.4f, 1.3f);
+            case SPARK -> play(SoundEvents.REDSTONE_TORCH_BURNOUT, eye.add(look.scale(0.5)), 0.4f, 1.8f);
+            case THUMP -> play(SoundEvents.ROOTED_DIRT_STEP, eye.add(look.scale(0.5)), 0.5f, 0.6f);
+            case CRUMBLE -> play(SoundEvents.ROOTED_DIRT_BREAK, eye.add(look.scale(0.5)), 0.6f, 0.8f);
         }
     }
 

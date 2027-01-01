@@ -33,7 +33,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  * листа и близость к открытию (чем ближе, тем труднее), сам снимает чакру и бумагу и засчитывает удачный лист (SecondNature.sheetDone), только если
  * он длился не меньше paperMinSeconds, чакра на него правда ушла и попаданий хватает. Неудачный лист не в счёт и прогресса не отнимает; бумага
  * тратится в обоих случаях; итог виден ~2 с, потом следующий лист. Выход: снова ПКМ на Обезьяне (клиент), удар, урон, шаг в сторону, кончилась
- * чакра или бумага, смерть, смена измерения, выход из игры. Пока только ветер; остальные стихии — следующими.
+ * чакра или бумага, смерть, смена измерения, выход из игры. Игры: ветер, вода, огонь, молния, земля (client.*Game).
  */
 @EventBusSubscriber(modid = ChakraJutsuMod.MODID)
 public final class PaperTraining {
@@ -67,7 +67,21 @@ public final class PaperTraining {
 
     /** Какие стихии уже можно учить листом (остальные — следующими этапами). */
     public static boolean ready(Nature n) {
-        return n == Nature.WIND;
+        return n == Nature.WIND || n == Nature.WATER;
+    }
+
+    /** Сколько единиц игры нужно на удачный лист (сверка с тем, что прислал клиент) и идут ли они по нажатиям. */
+    static int needHits(Nature n) {
+        return switch (n) {
+            case WIND -> ServerConfig.paperWindHits();
+            case WATER -> ServerConfig.paperWaterPasses();
+            case LIGHTNING -> ServerConfig.paperLightningSparks();
+            default -> 1;
+        };
+    }
+
+    static boolean byPresses(Nature n) {
+        return n == Nature.WIND || n == Nature.LIGHTNING;
     }
 
     public static void received(ServerPlayer p, PaperPayload m) {
@@ -134,7 +148,7 @@ public final class PaperTraining {
     static void done(ServerPlayer p, Session s, boolean success, int hits) {
         long now = p.level().getGameTime();
         if (!p.getAbilities().instabuild && holdsPaper(p)) p.getMainHandItem().shrink(1);
-        boolean honest = now - s.sheetStart >= ServerConfig.paperMinSeconds() * 20L && hits >= ServerConfig.paperWindHits() && s.presses >= hits
+        boolean honest = now - s.sheetStart >= ServerConfig.paperMinSeconds() * 20L && hits >= needHits(s.nature) && (!byPresses(s.nature) || s.presses >= hits)
                 && (s.spent > 0f || p.getAbilities().instabuild);
         s.nextAt = now + (s.sheets++ == 0 || !success || !honest ? RESULT_LONG_TICKS : RESULT_TICKS);
         if (!success || !honest) return;
