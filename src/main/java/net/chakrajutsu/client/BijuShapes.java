@@ -935,8 +935,10 @@ final class BijuShapes {
     // ------------------------------------------------------------------ глаза
 
     private static final double CELL = 2.9 / 21;
+    /** Яркость контура глаза от цвета глаза; та же у глаза хвостатого в EyeGlow. */
+    static final float RIM = .26f;
 
-    /** Глаз Курамы: тот же контур, что у шарингана, вместо томоэ чёрная щель. Издалека — пятно и щель. */
+    /** Глаз Курамы: форма шарингана в тонком тёмном контуре, вместо томоэ чёрная щель. Издалека — пятно и щель. */
     private static void eyes(VertexConsumer vc, Body b, boolean far) {
         double u = b.unit(), up = wide(b, HEAD, .22) + 4, near = b.at(HEAD, 0, 27.5, up).length();
         double slit = CELL * (1 - .255 * Math.max(0, Math.min(1, near - 2.5))); // как чернила додзюцу: вплотную крупнее
@@ -968,16 +970,23 @@ final class BijuShapes {
         }
     }
 
-    /** Глаз зверя по клеткам сетки додзюцу: 0 — нет, 1 — фон, 2 — щель. Контур тот же, что у шарингана (EyeGlow): хозяин 01.01 просил одну форму. */
+    /** Глаз зверя по клеткам сетки додзюцу: 0 — нет, 1 — фон, 2 — щель, 4 — тёмный контур в клетку. Форма та же, что у шарингана (EyeGlow); контур хозяин просил 01.01, чтобы глаз не казался большим. */
     static int beast(int x, int y) {
-        if (Math.abs(y) > 6 || Math.hypot(x, y / .74) > 9.2) return 0;
-        return Math.abs(y) <= 5 && Math.abs(x) < 1.75 * (1 - y * y / 34.0) + .12 ? 2 : 1;
+        if (!inEye(x, y)) return 0;
+        if (!inEye(x - 1, y) || !inEye(x + 1, y) || !inEye(x, y - 1) || !inEye(x, y + 1)) return 4;
+        return Math.abs(x) <= (Math.abs(y) <= 3 ? 1 : 0) ? 2 : 1;
+    }
+
+    private static boolean inEye(int x, int y) {
+        return Math.abs(y) <= 5 && Math.hypot(x, y / .78) <= 7.6; // видимая часть шарингана, на клетку меньше: край у него тает раньше 9.2
     }
 
     /** Свет глаза: к краю растворяется в сиянии, как у додзюцу. */
     private static int eye(int x, int y) {
         double r = Math.hypot(x, y) / 9.4;
-        return beast(x, y) == 0 || r >= .98 ? 0 : argb(Math.min(1, (1 - r) * 3.2), mix(EYE, 0xFFFFFF, .5 * (1 - r)));
+        int p = beast(x, y);
+        if (p == 4) return argb(1, lit(EYE, RIM));
+        return p == 0 || r >= .98 ? 0 : argb(Math.min(1, (1 - r) * 3.2), mix(EYE, 0xFFFFFF, .5 * (1 - r)));
     }
 
     private static void eyeRow(VertexConsumer vc, Body b, int s, double z, Vector3f toward, double x0, double x1, double y0, double y1, float out, int c) {
