@@ -64,8 +64,8 @@ public final class EyeGlow {
     private static final int[] COLOR = {0, 0xFF2E24, 0xFF2E24, 0xFF2E24, 0xFF1E1E, 0xE2E6FF, 0xB278FF, 0xFF343C, 0x46E1FF, 0xFFBE28, 0xFF781E, 0x9A78FF};
     /** Сила света: у шарингана растёт со стадией, у мангекьё и риннешарингана сильнее всех. */
     private static final float[] POWER = {1, 1, 0.26f, 0.56f, 1.5f, 0.55f, 1, 1.5f, 1, 0.8f, 0.9f, 1.2f};
-    /** Размер сияния: у режимов мудреца и хвостатого глаз уже, сияние меньше. */
-    private static final float[] SIZE = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0.74f, 0.8f, 1};
+    /** Размер сияния: у режима мудреца глаз уже, сияние меньше. */
+    private static final float[] SIZE = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0.74f, 1, 1};
 
     static int kind(int k) {
         return k > 0 && k < COLOR.length ? k : Dojutsu.SHARINGAN;
@@ -251,12 +251,7 @@ public final class EyeGlow {
             if (Math.abs(y) < 1.6f && Math.abs(x) < 5.6f) return 2;
             return o > 7.4f ? 4 : 1;
         }
-        if (k == Dojutsu.BIJUU) { // глаз зверя: узкий вертикальный зрачок, разрез сужается к краям
-            float h = LID * (1 - (float) Math.pow(Math.abs(x) / 10.4f, 2.4f));
-            if (Math.abs(y) > h) return 0;
-            if (Math.abs(x) < 1.7f * (1 - Math.abs(y) / 11f)) return 2;
-            return Math.abs(x) > 6.4f || Math.abs(y) > h - 1.1f ? 4 : 1;
-        }
+        if (k == Dojutsu.BIJUU) return BijuShapes.beast(Math.round(x), Math.round(y));
         if (Math.abs(y) > LID) return 0;
         if (k == Dojutsu.TENSEIGAN) { // четырёхлучевая звезда вокруг зрачка
             float r = Mth.sqrt(x * x + y * y), e = 3 + 5.2f * Math.abs(Mth.cos((float) Math.atan2(y, x) * 4 + t * 0.25f));
@@ -279,7 +274,9 @@ public final class EyeGlow {
         }
         if (k == Dojutsu.BYAKUGAN) return r < 3.6f && r > 2.6f ? 2 : 1; // бледный глаз, тонкое кольцо вместо зрачка
         if (k == Dojutsu.RINNEGAN) return r < 1.3f || Math.abs(r - 3.6f) < 0.55f || Math.abs(r - 6.6f) < 0.55f ? 2 : 1; // кольца
-        if (k == RINNEGAN_TOMOE || k == Dojutsu.RINNE_SHARINGAN) return drawn(k == RINNEGAN_TOMOE ? SIX : NINE, x, y);
+        if (k == RINNEGAN_TOMOE) return drawn(x, y);
+        if (k == Dojutsu.RINNE_SHARINGAN) return r < 1.3f || Math.abs(r - 3.9f) < 0.4f || Math.abs(r - 7.2f) < 0.4f
+                || tomoe(x, y, 3, 3.9f, 0.75f, t) || tomoe(x, y, 6, 7.2f, 0.75f, -0.7f * t) ? 2 : 1; // кольца и девять томоэ
         return 1;
     }
 
@@ -307,24 +304,11 @@ public final class EyeGlow {
             "....oo..###..oo....",
             "......o####oo......",
             "......####........."};
-    private static final String[] NINE = {".....##..####......",
-            "....##oo####o......",
-            "...##o..###..oo#...",
-            "..###...###...###..",
-            "..##....##o....###.",
-            "..o....o...o....##.",
-            ".#o...#o.#.o....o#.",
-            ".##...##...##...o..",
-            ".###..##ooo##..##..",
-            "..###......#..###..",
-            "...#oo..###..o##...",
-            "......o####oo##....",
-            "......####..##....."};
 
     /** Точка — фон, решётка — чернила, o — кольцо: оно цветное, чтобы томоэ на нём не сливались в спираль. */
-    private static int drawn(String[] art, float x, float y) {
+    private static int drawn(float x, float y) {
         int i = Math.round(x) + 9, j = 6 - Math.round(y);
-        char c = i >= 0 && j >= 0 && j < art.length && i < art[j].length() ? art[j].charAt(i) : '.';
+        char c = i >= 0 && j >= 0 && j < SIX.length && i < SIX[j].length() ? SIX[j].charAt(i) : '.';
         return c == '#' ? 2 : c == 'o' ? 5 : 1;
     }
 
