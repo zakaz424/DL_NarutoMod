@@ -22,7 +22,6 @@
 - Seal skipping is simpler: any seal that is in your stance can be skipped, no charge needed (the last three are always made, how many by control as before). In the seal wheel stance seals have a blue outline; with the scroll unrolled the ones you can skip right now have a double pulsing outline. The unrolled scroll explains the rule and lists them.
 - Transformation: the scroll and the first three transformations tell where to pick the form (meditation, menu K, Techniques tab); the form strip there has a frame and a "Click a form to choose it" line.
 - Elements are learned with plain paper (wind first): paper in hand, Alt can pick a closed element too (for training only), seal wheel, right-click on Monkey: the sheet is held in both hands in front of the eyes, the mouse moves the chakra, the chakra key plays the game and does not charge the stance. Wind: two streams from the hands meet at a wandering point; keep the chakra on it and press in the moment they meet to grow the cut, a miss tears the edge; 12 hits cut the sheet (counts), 3 misses rip it out (does not count, no progress lost). Each sheet spends one paper, each press some chakra. Your own element opens after 10 good sheets, any other after 30, Intellect divides by 1.5; no rank thresholds any more, old chakra paper attempts count. The chakra paper now only shows which element comes easiest (two with the Third nature genome); opening at once as before is a server option. Other elements next.
-- Tailed beast from four tails (artist): a light white glow from the eyes and the mouth.
 
 ### Русский
 
@@ -44,7 +43,6 @@
 - Пропуск печатей проще: пропустить можно любую печать, которая есть в стойке, заряжать её не нужно (три последние складываются всегда, сколько — по контролю, как раньше). В колесе печатей у печатей стойки голубая обводка, при развёрнутом свитке у тех, что можно пропустить прямо сейчас, — двойная и пульсирует. Развёрнутый свиток объясняет правило и перечисляет их.
 - Превращение: свиток и первые три превращения подсказывают, где выбрать облик (медитация, меню K, вкладка «Техники»); полоса обликов там в рамке, под ней «Нажми на облик, чтобы выбрать».
 - Элементы учат обычной бумагой (ветер первым): бумага в руке, на Alt можно выбрать и закрытую стихию (только для тренировки), колесо печатей, ПКМ на Обезьяне — лист перед глазами в двух руках, мышь водит чакрой, R — сама игра, стойку не заряжает. Ветер: от рук идут два потока и сходятся в гуляющей точке; держи чакру на ней и жми R в миг встречи — разрез растёт, промах надрывает край; 12 попаданий — лист разрезан (в счёт), 3 промаха — лист вырвало (не в счёт, прогресс не отнимается). Бумага уходит за каждый лист, чакра — за каждое нажатие. Родная стихия открывается за 10 удачных листов, любая другая за 30, «Интеллект» делит на 1,5; порогов ранга больше нет, прежние попытки листиком засчитаны. Листик чакры теперь только показывает, какая стихия даётся легче (с геномом «Третья стихия» — две); открывать сразу, как раньше, можно включить на сервере. Остальные стихии — следующими.
-- Зверь от четырёх хвостов (художник): лёгкое белое свечение из глаз и пасти.
 
 ### Что проверить
 
