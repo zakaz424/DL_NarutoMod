@@ -1,71 +1,101 @@
 package net.chakrajutsu.client;
 
 import net.minecraft.util.Mth;
+import org.joml.Vector3f;
 
 /**
- * Искривление пространства: кусок уже нарисованного кадра рисуется поверх себя же сеткой, у которой сдвинуты координаты картинки. Своего шейдера
- * не нужно: хватает копии кадра и обычной картинки с цветом. Здесь только расчёт сетки, снимает копию кадра и рисует тот, кто подключает.
- * Сила power (1 — обычная, 0 — ничего) и радиус задаются снаружи, поэтому один и тот же эффект годится удару, быстрому персонажу и Камуи.
+ * Волна от удара (вид принят хозяином 01.01): изгиб пространства даёт вес, тонкие линии дают форму и движение, а сама волна сложена из пикселей мира.
+ * Здесь только расчёт, в мире, от камеры; снимает копию кадра и рисует тот, кто подключает. Плитка показывает копию кадра со сдвигом, поэтому
+ * фигуры рядом с ударом надо оставить чёткими, нужна и копия глубины. Правило на каждую точку экрана: если она ближе, чем глубина плитки + KEEP,
+ * ничего не рисовать; если ближе та точка, откуда плитка берёт картинку, взять картинку без сдвига (иначе к краю прилипают куски тела).
+ * Линии: только первая половина правила. Быстрый персонаж и Камуи ещё дорабатываются, их набросок: preview-air/AIR-3.java.txt.
  */
 final class SpaceWarp {
     private SpaceWarp() {}
 
-    /** Волна от удара; воздух перед быстрым телом; закручивание внутрь (Камуи). */
-    enum Kind { WAVE, RUSH, SWIRL }
+    /** Пиксель мира, блоков. С размером волны не растёт: вокруг большой волны плиток просто больше. */
+    static final float TILE = 1 / 16f;
+    /** Насколько дальше плитки должна быть точка кадра, чтобы её сдвинуло, блоков: примерно толщина тела. */
+    static final float KEEP = .9f;
+    /** Радиус в начале и прибавка к концу, блоков; сдвиг на гребне, блоков; осветление; толщина гребня, блоков. */
+    private static final float START = .12f, GROW = 1f, SHIFT = .055f, LIGHT = .17f, CREST = .075f;
+    private static final int CHIPS = 26, ARCS = 4, TICKS = 7, ARC_STEPS = 24;
 
-    /** Клеток сетки по стороне. */
-    static final int CELLS = 32;
-
-    /** Угол клетки: место на экране, откуда взять картинку (те же пиксели экрана) и яркость (1 — как было, бывает чуть больше). */
     interface Sink {
-        void vertex(float x, float y, float fromX, float fromY, float shade);
+        /** Квадрат: четыре угла по кругу {x, y, z}×4 от камеры; какую точку мира показать вместо своей: угол + (sx, sy, sz); light — сколько белого. */
+        void tile(float[] corners, float sx, float sy, float sz, float light);
+
+        /** Белая линия через точки {x, y, z}×n; width — в пикселях экрана высотой 640, к концам сходит на нет (taper), alpha — в середине. */
+        void line(float[] points, float width, float alpha);
+    }
+
+    /** Толщина и непрозрачность линии по её длине, q 0…1. */
+    static float taper(float q) {
+        return Mth.sin(Mth.PI * (float) Math.pow(q, .8));
     }
 
     /**
-     * Сетка вокруг (cx, cy), четыре угла на клетку. f — ход эффекта 0…1; angle — куда летит тело (только RUSH), радианы на экране. Сдвиг у края
-     * круга сходит на нет, поэтому шва с остальным кадром нет.
+     * at — место удара от камеры, dir — куда он шёл (длина 1); size — 1 у сильного удара (радиус до 1,1 блока); power — сила 0…1;
+     * f — ход 0…1; seed — чтобы соседние удары отличались.
      */
-    static void mesh(Sink sink, Kind kind, float cx, float cy, float radius, float angle, float f, float power) {
-        if (power <= 0 || radius < 2 || f < 0 || f > 1) return;
-        float[] a = new float[3];
-        for (int j = 0; j < CELLS; j++) for (int i = 0; i < CELLS; i++) for (int k = 0; k < 4; k++) {
-            float nx = (i + (k == 1 || k == 2 ? 1 : 0)) * 2f / CELLS - 1, ny = (j + (k >= 2 ? 1 : 0)) * 2f / CELLS - 1;
-            shift(kind, nx, ny, angle, f, power, a);
-            sink.vertex(cx + nx * radius, cy + ny * radius, cx + (nx + a[0]) * radius, cy + (ny + a[1]) * radius, a[2]);
+    static void blow(Sink sink, Vector3f at, Vector3f dir, float size, float power, float f, int seed) {
+        if (f < 0 || f >= 1 || power <= 0 || size <= 0) return;
+        float r = size * (START + GROW * (1 - (float) Math.pow(1 - f, 2.4))), fade = (1 - f * f) * power;
+        Vector3f a = new Vector3f(dir).cross(0, 1, 0);
+        if (a.lengthSquared() < 1e-4f) a.set(1, 0, 0); // удар прямо вверх или вниз
+        a.normalize();
+        Vector3f b = new Vector3f(a).cross(dir).normalize(), c = new Vector3f(at).fma(.1f * (1 + f), dir);
+
+        // гребень: каждая плитка сдвинута целиком и на свою силу
+        int m = (int) ((r + 3 * CREST) / TILE) + 1;
+        for (int j = -m; j < m; j++) for (int i = -m; i < m; i++) {
+            float u = (i + .5f) * TILE, v = (j + .5f) * TILE, d = Mth.sqrt(u * u + v * v);
+            float x = (d - r) / CREST, y = (d - r * .74f) / .05f, z = (d - r - .02f) / .04f;
+            if (x > 3 || d < 1e-3f) continue;
+            float g = fade * (SHIFT * (float) Math.exp(-x * x) + .018f * (float) Math.exp(-y * y)) * (.45f + .9f * rnd(i, j, seed));
+            float light = LIGHT * fade * (float) Math.exp(-z * z) * (.35f + 1.1f * rnd(i, j, seed + 1));
+            if (g > .002f || light > .004f) tile(sink, c, a, b, u, v, TILE, -g * u / d, -g * v / d, light);
+        }
+        // редкие пиксели срываются с гребня
+        for (int n = 0; n < CHIPS; n++) {
+            if (rnd(n, 31, seed) > 1.1f * fade) continue;
+            float an = (n + rnd(n, 32, seed)) * Mth.TWO_PI / CHIPS, d = r * (1 + .16f * rnd(n, 33, seed)) + .02f, cos = Mth.cos(an), sin = Mth.sin(an);
+            tile(sink, c, a, b, d * cos, d * sin, .05f * (1 - .7f * f) * (.55f + .45f * rnd(n, 34, seed)), -.08f * cos, -.08f * sin, .3f * fade);
+        }
+        // дуги едут по самому гребню, от них короткие штрихи наружу
+        for (int n = 0; n < ARCS; n++) {
+            float from = n * Mth.TWO_PI / ARCS + rnd(n, 1, seed) * .8f + f * .2f, len = .5f + .55f * rnd(n, 2, seed), d = r * (.99f + .05f * rnd(n, 3, seed));
+            float[] p = new float[ARC_STEPS * 3];
+            for (int i = 0; i < ARC_STEPS; i++) put(p, i, c, a, b, d, from + len * i / (ARC_STEPS - 1));
+            sink.line(p, 1.1f + .7f * rnd(n, 4, seed), .8f * fade);
+        }
+        for (int n = 0; n < TICKS; n++) {
+            float an = n * Mth.TWO_PI / TICKS + rnd(n, 5, seed) * .4f, d = r * (1.07f + .08f * rnd(n, 6, seed)), len = size * (.06f + .16f * rnd(n, 7, seed)) * (1 - f);
+            float[] p = new float[9];
+            for (int i = 0; i < 3; i++) put(p, i, c, a, b, d + len * i / 2, an + .01f * i);
+            sink.line(p, .9f, .65f * fade);
         }
     }
 
-    /** Сдвиг в точке (nx, ny), в долях радиуса → out {dx, dy, яркость}. */
-    static void shift(Kind kind, float nx, float ny, float angle, float f, float power, float[] out) {
-        float d = Mth.sqrt(nx * nx + ny * ny), edge = Mth.clamp((1 - d) * 5, 0f, 1f);
-        out[0] = out[1] = 0;
-        out[2] = 1;
-        if (edge <= 0) return;
-        switch (kind) {
-            case WAVE -> { // пузырь расходится: у кромки картинку выталкивает наружу
-                float at = .08f + .78f * (1 - (1 - f) * (1 - f)), s = (d - at) / .15f, g = (float) Math.exp(-s * s) * (1 - f) * power * edge;
-                if (d < 1e-4f) return;
-                out[0] = -nx / d * g * .2f;
-                out[1] = -ny / d * g * .2f;
-                out[2] = 1 + .45f * g * s;
-            }
-            case RUSH -> { // дуга сжатого воздуха впереди и рябь позади
-                float cos = Mth.cos(angle), sin = Mth.sin(angle), x = nx * cos + ny * sin, y = -nx * sin + ny * cos;
-                float s = (x - .6f + 1.1f * y * y) / .13f, bow = (float) Math.exp(-s * s);
-                float wake = x < .2f ? (float) Math.exp(-y * y / .12f) * Mth.sin(x * 17 + f * 40) * Mth.clamp((.2f - x) * 3, 0f, 1f) * .45f : 0;
-                float fade = Mth.sin(Mth.PI * f), g = power * edge * fade;
-                float along = -.12f * bow * g, across = .1f * wake * g;
-                out[0] = along * cos - across * sin;
-                out[1] = along * sin + across * cos;
-                out[2] = 1 + (.3f * bow * s + .08f * wake) * g;
-            }
-            case SWIRL -> { // середина закручивается и проваливается
-                float in = (1 - d) * (1 - d), turn = 5.5f * in * f * power, pull = 1 + 1.6f * f * power * (1 - d) * Math.min(1, 1.5f * (1 - d));
-                float cos = Mth.cos(turn), sin = Mth.sin(turn);
-                out[0] = (nx * cos - ny * sin) * pull - nx;
-                out[1] = (nx * sin + ny * cos) * pull - ny;
-                out[2] = 1 - .75f * f * Math.min(1, power) * in * in;
-            }
+    private static void put(float[] p, int i, Vector3f c, Vector3f a, Vector3f b, float d, float angle) {
+        float u = d * Mth.cos(angle), v = d * Mth.sin(angle);
+        p[i * 3] = c.x + a.x * u + b.x * v;
+        p[i * 3 + 1] = c.y + a.y * u + b.y * v;
+        p[i * 3 + 2] = c.z + a.z * u + b.z * v;
+    }
+
+    private static void tile(Sink sink, Vector3f c, Vector3f a, Vector3f b, float u, float v, float s, float su, float sv, float light) {
+        float[] p = new float[12];
+        for (int k = 0; k < 4; k++) {
+            float x = u + (k == 1 || k == 2 ? s : -s) / 2, y = v + (k >= 2 ? s : -s) / 2;
+            p[k * 3] = c.x + a.x * x + b.x * y;
+            p[k * 3 + 1] = c.y + a.y * x + b.y * y;
+            p[k * 3 + 2] = c.z + a.z * x + b.z * y;
         }
+        sink.tile(p, a.x * su + b.x * sv, a.y * su + b.y * sv, a.z * su + b.z * sv, light);
+    }
+
+    private static float rnd(int a, int b, int seed) {
+        return (float) ChakraPixels.hash(a * 13 + 5, b * 7 + 3, seed % 97);
     }
 }

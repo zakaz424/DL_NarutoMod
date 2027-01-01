@@ -3,17 +3,18 @@ package net.chakrajutsu.client;
 import static net.chakrajutsu.client.HudStyle.*;
 
 import net.minecraft.util.Mth;
+import org.joml.Vector3f;
 
 /**
- * Тайдзюцу: какая точка врага задета, искры блока, сильный удар. Ни печати точки, ни меток наводки не показываем (хозяин 01.01);
- * вместо колец вокруг ударов воздух искривляется (SpaceWarp). Набросок художника (01.01), в игру не подключён.
+ * Тайдзюцу: какая точка врага задета, искры блока. Ни печати точки, ни меток наводки не показываем (хозяин 01.01);
+ * вместо колец по воздуху идёт волна (SpaceWarp), её вид хозяин принял, остальное — набросок. В игру не подключено.
  * Рисуется поверх мира метками дуэли (HudStyle.Ink), размеры — от величины блока на экране, поэтому вдали всё мельче. Сами точки тела рисует
  * DojutsuSight. Место p везде {x, y, сколько пикселей интерфейса в блоке}; dir — куда шёл удар на экране {x, y}, длина 1.
  */
 final class DuelPoints {
     private DuelPoints() {}
 
-    static final long EXACT_MS = 900, DULL_MS = 320, BLOCK_MS = 420, HEAVY_MS = 420, KICK_MS = 200, TWITCH_MS = 420, WARP_MS = 300, WARP_HEAVY_MS = 480;
+    static final long EXACT_MS = 900, DULL_MS = 320, BLOCK_MS = 420, KICK_MS = 200, TWITCH_MS = 420, WARP_MS = 300, WARP_HEAVY_MS = 500;
     private static final float[] HOT = rgb(ChakraPixels.HOT), MID = rgb(ChakraPixels.MID), DEEP = rgb(ChakraPixels.DEEP), GUARD = {.4f, .8f, 1f},
             INK = rgb(0x060A16), GREY = rgb(0xD8D2C4), EMBER = rgb(0xFF8A24), HURT = rgb(0xE03A30);
 
@@ -89,21 +90,9 @@ final class DuelPoints {
         }
     }
 
-    /** Сильный удар: белая вспышка и осколки воздуха; вместе с ним сильный warp. */
-    static void heavy(Ink ink, float[] p, long age) {
-        if (age < 0 || age >= HEAVY_MS) return;
-        float w = w(p), hit = Mth.clamp(1 - age / 110f, 0f, 1f), f = age / (float) HEAVY_MS;
-        ink.put(GLOW, p[0], p[1], w * 26, WHITE, .8f * hit);
-        for (int n = 0; n < 11; n++) {
-            float ang = n * Mth.TWO_PI / 11 + rnd(n, 3, 1) * .5f, d = w * (4 + (9 + 9 * rnd(n, 3, 2)) * (float) Math.sqrt(f)), sz = Math.max(1, w * (1.1f - .6f * f));
-            ink.put(SHARD, p[0] + Mth.cos(ang) * d, p[1] + Mth.sin(ang) * d, sz * 4 * (1 - f) + sz, sz, ang, WHITE, .8f * (1 - f));
-        }
-    }
-
-    /** Искривление воздуха вокруг удара: обычный точный — маленькое, сильный — большое. Рисуется до меток, прямо по кадру мира. */
-    static void warp(SpaceWarp.Sink sink, float[] p, boolean strong, long age) {
-        float f = age / (float) (strong ? WARP_HEAVY_MS : WARP_MS);
-        SpaceWarp.mesh(sink, SpaceWarp.Kind.WAVE, p[0], p[1], p[2] * (strong ? .95f : .42f), 0, f, strong ? .75f : .5f);
+    /** Волна в воздухе от точного удара: обычный — маленькая и тихая, сильный — большая. at и dir — в мире, от камеры. Рисуется до меток. */
+    static void warp(SpaceWarp.Sink sink, Vector3f at, Vector3f dir, boolean strong, long age, int seed) {
+        SpaceWarp.blow(sink, at, dir, strong ? 1 : .75f, strong ? 1 : .6f, age / (float) (strong ? WARP_HEAVY_MS : WARP_MS), seed);
     }
 
     /** Задетая часть тела вздрагивает: прибавка к её повороту, радианы {x, z}; тем сильнее, чем тяжелее рана (wound 0…1). dir — куда шёл удар на экране. */
