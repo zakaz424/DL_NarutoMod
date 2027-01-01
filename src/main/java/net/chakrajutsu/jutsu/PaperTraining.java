@@ -56,6 +56,11 @@ public final class PaperTraining {
 
     private static final Map<UUID, Session> SESSIONS = new HashMap<>();
 
+    /** Для автотестов. */
+    static Session session(ServerPlayer p) {
+        return SESSIONS.get(p.getUUID());
+    }
+
     public static boolean active(ServerPlayer p) {
         return SESSIONS.containsKey(p.getUUID());
     }
