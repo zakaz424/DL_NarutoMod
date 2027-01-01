@@ -279,6 +279,36 @@ final class BijuShapes {
         }
     }
 
+    /** Лёгкое белое свечение из глаз и пасти зверя (просьба хозяина 01.01); сбоку слабеет, сзади его нет. */
+    private static void faceGlow(VertexConsumer vc, Body b, double k, boolean far, double t) {
+        if (!b.shown[HEAD]) return;
+        Vector3f m = b.at(HEAD, 0, 26.4, 4.3), eye = new Vector3f(m).negate().normalize();
+        double seen = Math.max(0, Math.min(1, (b.at(HEAD, 0, 26.4, 5.3).sub(m).normalize().dot(eye) + .1) * 1.8)) * k * (.94 + .06 * Math.sin(t * 3));
+        if (seen < .05) return;
+        glow(vc, b, b.at(HEAD, 0, 28, 4.3), 10, 8.5, 0xFFC4B0, (far ? .26 : .12) * seen, 1.4, 1.2);
+        if (far) return;
+        double z = wide(b, HEAD, .17) + 4.12 + (b.armor ? .05 : 0);
+        for (int y = 0; y < HALO.length; y++) for (int x = 0; x < HALO.length; ) {
+            int from = x, h = HALO[y][x++];
+            while (x < HALO.length && HALO[y][x] == h) x++;
+            if (h == 0) continue;
+            double x0 = (from - REACH) / 2.0 - 4, x1 = (x - REACH) / 2.0 - 4, y0 = 32 - (y - REACH) / 2.0;
+            quad(vc, b.at(HEAD, x0, y0, z), b.at(HEAD, x1, y0, z), b.at(HEAD, x1, y0 - .5, z), b.at(HEAD, x0, y0 - .5, z), argb(new double[] {.44, .2, .1, .05}[h - 1] * seen, h == 1 ? 0xFFEDE4 : h == 2 ? 0xFFD2C2 : 0xFFB49E));
+        }
+    }
+
+    /** Ореол повторяет форму глаз и пасти: 1…4 — сколько клеток до белого, 0 — света нет; поля в REACH клеток выходят за голову. */
+    private static final int REACH = 4;
+    private static final int[][] HALO = new int[16 + 2 * REACH][16 + 2 * REACH];
+
+    static {
+        for (int y = 0; y < HALO.length; y++) for (int x = 0; x < HALO.length; x++) {
+            double d = 99;
+            for (int j = 0; j < 16; j++) for (int i = 0; i < 16; i++) if (FACE[j].charAt(i) == 'W') d = Math.min(d, Math.hypot(x - REACH - i, y - REACH - j));
+            HALO[y][x] = d < .5 || d > 4 ? 0 : (int) Math.ceil(d - .25);
+        }
+    }
+
     /** Отсвет чакры на теле: ярче к краям частей. */
     private static void light(VertexConsumer vc, Body b, int part, int rgb, double al) {
         if (!b.shown[part]) return;
@@ -1044,6 +1074,7 @@ final class BijuShapes {
             }
             ears(vc, b, tq, k, far);
             if (behind) tails(vc, b, stage, pal, k, true, run, tq, far);
+            faceGlow(vc, b, k, far, t);
             return;
         }
         if (bare) { // дым за хвостами и за телом; что ближе к глазу — последним
@@ -1051,9 +1082,11 @@ final class BijuShapes {
             tailSmoke(vc, b, stage, run, tq, k, far);
             if (behind) bareEars(vc, b, run, tq, k, far);
             tails(vc, b, stage, pal, k, true, run, tq, far);
-            if (behind) return;
-            bodySmoke(vc, b, run, tq, k, far);
-            bareEars(vc, b, run, tq, k, far);
+            if (!behind) {
+                bodySmoke(vc, b, run, tq, k, far);
+                bareEars(vc, b, run, tq, k, far);
+            }
+            faceGlow(vc, b, k, far, t);
             return;
         }
         if (!behind) tails(vc, b, stage, pal, k * (gold ? .85 : 1), false, run, tq, far);
