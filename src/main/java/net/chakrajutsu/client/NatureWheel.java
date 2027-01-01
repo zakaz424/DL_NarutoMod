@@ -73,6 +73,7 @@ public final class NatureWheel {
         // Отпустил без флика — обычная чакра; флик был только к закрытой или окно теряло фокус — выбор прежний.
         if (away || !Minecraft.getInstance().isWindowActive() || !flicked && refused != Nature.NONE) return;
         if (!flicked) hovered = Nature.NONE;
+        if (!Nature.isOpen(Nature.open(ClientState.nature), hovered) && PaperTrain.choose(hovered)) return; // закрытая с бумагой — цель тренировки, для техник остаётся закрытой
         if (Nature.isOpen(Nature.open(ClientState.nature), hovered) && hovered != Nature.selected(ClientState.nature)) {
             PacketDistributor.sendToServer(new NaturePayload(hovered.ordinal()));
             ClientState.nature = Nature.choose(ClientState.nature, hovered); // сразу, не дожидаясь сервера
@@ -91,7 +92,10 @@ public final class NatureWheel {
         // Флик: направление по накопленному сдвигу мыши от места, где открыл. Набрал порог — стихия выбрана, дальше мышь можно не вести.
         Nature f = flick(mc.mouseHandler.xpos() - originX, mc.mouseHandler.ypos() - originY);
         if (f != null) {
-            if (!flicked && !Nature.isOpen(Nature.open(ClientState.nature), f) && refused != f) {
+            if (PaperTrain.wants() && !Nature.isOpen(Nature.open(ClientState.nature), f)) {
+                hovered = f; // с бумагой в руке закрытую можно выбрать — только для тренировки (0.9.1.10)
+                flicked = true;
+            } else if (!flicked && !Nature.isOpen(Nature.open(ClientState.nature), f) && refused != f) {
                 refused = f;
                 refusedAt = Util.getMillis();
             }
