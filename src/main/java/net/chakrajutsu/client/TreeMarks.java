@@ -15,26 +15,26 @@ final class TreeMarks {
 
     private static final float COL = .25f, ROW = .44f, D = (float) Math.sqrt(.5);
     /**
-     * Шесть ударов: место {x, y} и куда вести {x, y}, y вверх. Правая: справа снизу вверх наружу, слева сверху вниз, слева по центру поперёк
-     * справа налево; левая — зеркально (руки поменяны местами, середина горизонтальная: хозяин 01.01).
+     * Шесть ударов: место {x, y} и куда вести {x, y}, y вверх. Рука ведёт от края ствола внутрь. Правая: внизу справа сверху вниз, вверху слева снизу вверх,
+     * слева по центру поперёк; левая — зеркально. Руки и стороны на выборе у хозяина (01.01), середина горизонтальная.
      */
     static final float[][] HITS = {
-            {COL, -ROW, D, D}, {-COL, ROW, -D, -D}, {-COL, 0, -1, 0},
-            {-COL, -ROW, -D, D}, {COL, ROW, D, -D}, {COL, 0, 1, 0}};
+            {COL, -ROW, -D, -D}, {-COL, ROW, D, D}, {-COL, 0, 1, 0},
+            {-COL, -ROW, D, -D}, {COL, ROW, -D, D}, {COL, 0, -1, 0}};
     /**
-     * Защитный удар (клавиша защиты, ПКМ) или атакующий (ЛКМ). Вид как в дуэли: защита — красная чужая линия, синяя стрелка, раскрытая ладонь;
-     * атака — светлая зарубка-цель, зелёная стрелка, кулак. Первые два удара каждой руки — атака, третий, средний — защита (хозяин 01.01).
+     * Кнопка по руке: правая — ЛКМ, левая — ПКМ (хозяин 01.01: «руки можно разделить»; какая рука какой кнопкой — прочтение Claude). Цвет тоже по
+     * руке: правая зелёная, левая синяя. Деления на атаку и защиту больше нет.
      */
-    static boolean guard(int k) {
-        return k % 3 == 2;
+    static boolean leftHand(int k) {
+        return k >= 3;
     }
 
     private static float[] aim(int k) {
-        return guard(k) ? MARK : TARGET;
+        return MARK;
     }
 
     private static float[] own(int k) {
-        return guard(k) ? GUARD : GO;
+        return leftHand(k) ? GUARD : GO;
     }
 
     /** Половина красной линии, половина стрелки, сколько гаснет промах и горит серия, мс. */
@@ -42,7 +42,7 @@ final class TreeMarks {
     private static final long FX_MS = 420, SHAKE_MS = 260, MISS_MS = 600, CHIP_MS = 750, LEAF_MS = 2600;
     private static final int WOOD = 0xB08A55, WOOD_DARK = 0x2A1C10;
     private static final int[] LEAF = {0x3F8A2E, 0x5CAA3C, 0x2F6B26};
-    private static final float[] MARK = {1f, .35f, .2f}, GUARD = {.4f, .8f, 1f}, BLOOD = {.9f, .05f, .05f}, GO = rgb(GREEN), CUT = rgb(WOOD_DARK), CORE = rgb(0xFFF3D8), TARGET = rgb(0xF2DCA8);
+    private static final float[] MARK = {1f, .35f, .2f}, GUARD = {.4f, .8f, 1f}, BLOOD = {.9f, .05f, .05f}, GO = rgb(GREEN), CUT = rgb(WOOD_DARK), CORE = rgb(0xFFF3D8);
 
     /** Место на коре → {x, y} на экране. */
     interface Bark {
@@ -132,10 +132,10 @@ final class TreeMarks {
         }
         ink.put(FILL, from[0], from[1], r * 2.35f, dark(c), .9f * a);
         ink.put(FRAME, from[0], from[1], r * 2.5f, mix(c, WHITE, .55f), a);
-        ink.put(guard(k) ? HAND : FIST, from[0], from[1], (k < 3 ? 1 : -1) * r * (guard(k) ? 1.75f : 2.5f), r * (guard(k) ? 1.75f : 2.5f), 0f, WHITE, a); // левая — зеркально
+        ink.put(HAND, from[0], from[1], (leftHand(k) ? -1 : 1) * r * 1.75f, r * 1.75f, 0f, WHITE, a); // левая — зеркально
         float up = h[3] < 0 ? -1 : 1; // мышка с горящей кнопкой — снаружи от кружка, чтобы не закрыть стрелку
-        ink.put(MOUSE, from[0], from[1] + up * r * 2.45f, (guard(k) ? -1 : 1) * r * 2.1f, r * 2.1f, 0f, WHITE, a);
-        ink.put(PIX, from[0] + (guard(k) ? 1 : -1) * r * .33f, from[1] + up * r * 2.45f - r * .5f, r * .52f, r * .72f, 0f, c, a);
+        ink.put(MOUSE, from[0], from[1] + up * r * 2.45f, (leftHand(k) ? -1 : 1) * r * 2.1f, r * 2.1f, 0f, WHITE, a);
+        ink.put(PIX, from[0] + (leftHand(k) ? 1 : -1) * r * .33f, from[1] + up * r * 2.45f - r * .5f, r * .52f, r * .72f, 0f, c, a);
     }
 
     /** След руки: сходит на нет сзади, у самой руки широкий и белый. */
@@ -171,7 +171,7 @@ final class TreeMarks {
     /** Удар: белая вспышка вдоль линии, кольцо, осколки, звезда, щепки от коры и листья из кроны. Каждый следующий в серии сильнее. */
     private static void impact(Ink ink, Bark bark, int k, float[] s, float w, long age) {
         float[] h = HITS[k], at = bark.at(h[0], h[1]);
-        float power = (1 + k * .14f) * (guard(k) ? 1 : 1.35f); // атака бьёт тяжелее
+        float power = (1 + k * .14f) * 1.2f;
         if (age < 130) { // разрез длиннее самой линии
             float f = age / 130f, more = .22f * (1 - f) * power, dx = h[2] * more, dy = h[3] * more;
             line(ink, bark, new float[]{s[0] - dx, s[1] - dy, s[2] + dx, s[3] + dy}, w * 1.5f * (1 - f * .7f), WHITE, 1 - f * .5f);
@@ -184,7 +184,7 @@ final class TreeMarks {
             ink.put(STAR, at[0], y, size * 1.18f, size * 1.18f, (f - .2f) * .5f, CUT, .7f * (1 - f * f));
             ink.put(STAR, at[0], y, size, size, (f - .2f) * .5f, mix(WHITE, GOLD, Math.min(1, f * 4)), 1 - f * f);
         }
-        if (age < CHIP_MS) for (int n = 0; n < (guard(k) ? 12 : 24); n++) { // щепки: куда шла рука, потом вниз
+        if (age < CHIP_MS) for (int n = 0; n < 18; n++) { // щепки: куда шла рука, потом вниз
             float q = age / 1000f, a1 = rnd(k, n, 1) * 2 - 1, v = .5f + 1.1f * rnd(k, n, 2);
             float x = h[0] + (h[2] * v + a1 * .55f) * q, y = h[1] + (h[3] * v + .35f + rnd(k, n, 3) * .7f) * q - 2.6f * q * q;
             float[] p = bark.at(x, y);
@@ -229,7 +229,7 @@ final class TreeMarks {
     /** Толчок камеры от удара, в пикселях интерфейса {x, y}: по ходу руки и назад. age — мс после удара k. */
     static float[] kick(int k, long age) {
         if (k < 0 || age < 0 || age > 220) return new float[2];
-        float f = 1 - age / 220f, a = (2.6f + k * .45f) * (guard(k) ? 1 : 1.5f) * f * f * Mth.cos(age * .045f);
+        float f = 1 - age / 220f, a = (2.6f + k * .45f) * 1.25f * f * f * Mth.cos(age * .045f);
         return new float[]{HITS[k][2] * a, -HITS[k][3] * a};
     }
 
