@@ -22,7 +22,6 @@ import org.joml.Vector3f;
 final class PointScenes {
     static final int WHITE = 0xFFFFFF, GOLD = 0xFFD140, GOLD_LIGHT = 0xFFF2B0, GOLD_LOW = 0xB87A10, GHOST = 0x7CC4FF;
     private static final String[] HEART = {".XX.XX.", "XOXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."};
-    private static final String[] EYE = {"...RRRRR...", ".RRWWWWWRR.", "RWWWWWWWWWR", "RWWWWWWWWWR", "RWWWWWWWWWR", ".RRWWWWWRR.", "...RRRRR..."};
     private static final double GROUND = 23.8;
 
     private final VertexConsumer vc;
@@ -367,29 +366,28 @@ final class PointScenes {
         }
     }
 
-    /** Крыса: тебя ищет глаз; свечение тела осыпается с головы до ног, и глаз, ничего не найдя, закрывается. */
+    private static final int SCULK = 0x29DFEB, SCULK_LOW = 0x0E6F8C;
+
+    /** Крыса: от шагов идут волны вибраций, как у вардена; каждая меньше и тише прошлой, последняя еле видна (хозяин 01.01). */
     private void rat() {
-        double gone = clamp((sec - .6) / .6), open = ease((sec - .1) / .2) * (1 - ease((sec - 1.65) / .15)), level = -9 + 34 * gone;
-        if (!own) for (int p = 0; p < 6; p++) {
-            float[] b = PointReply.BOX[p];
-            double top = p > 3 ? 12 : p == 0 ? -8 : 0;
-            float cut = (float) Math.max(0, Math.round(level - top));
-            if (cut < b[4]) ghost(parts[p], new float[]{b[0], b[1] + cut, b[2], b[3], b[4] - cut, b[5]}, new Vector3f(), .8, ease(sec / .2) * (.6 + .2 * Math.sin(sec * 25)), MID);
+        for (int i = 0; i < 6; i++) hush(sec - .08 - i * .3, i / 5.0, i);
+        if (!own) body(0, 0, 0, .6, .6 * ease(sec / .15) * (1 - ease((sec - .2) / 1.3)), SCULK_LOW); // вместе с волнами гаснет и само тело
+    }
+
+    /** Волна от одного шага; quiet 0…1 — насколько шаг уже тихий: радиус от трёх блоков до ладони. */
+    void hush(double age, double quiet, int step) {
+        if (age < 0 || age > .85) return;
+        double reach = 50 * Math.pow(1 - quiet, 1.5) + 3.5, loud = 1 - .55 * quiet, x = step % 2 == 0 ? -2.5 : 2.5, z = own ? -20 : 0, go = 1 - Math.exp(-4.5 * age), fade = 1 - ease((age - .25) / .6);
+        for (int k = 0; k < 3; k++) { // три гребня, передний ярче; гребень дрожит
+            double r = reach * go - k * (1.5 + 3.5 * (1 - quiet));
+            if (r < 1) continue;
+            int n = Math.max(10, Math.min(300, (int) (r * 5.5)));
+            double size = Math.max(1.1, r / 30), teeth = Math.max(6, Math.round(r / 2.2));
+            for (int i = 0; i < n; i++) {
+                double q = TAU * i / n, shake = Math.signum(Math.sin(q * teeth + step)) * (1 - quiet) * .9;
+                tile(x + Math.cos(q) * (r + shake), GROUND - .1 - .1 * k, z + Math.sin(q) * (r + shake), size, false, loud * fade * (1 - .3 * k), k == 0 ? mix(SCULK, WHITE, .55 * (1 - quiet)) : k == 1 ? SCULK : SCULK_LOW);
+            }
         }
-        for (int i = 0; i < 80; i++) { // осыпается: уносит вверх и гасит
-            double h = hash(i, 1), age = sec - .6 - .6 * h;
-            if (age <= 0 || age > .6) continue;
-            double q = hash(i, 2) * TAU, r = (own ? 15 : 5) + 9 * age;
-            dot(at(Math.cos(q) * r, -8 + 32 * h - 14 * age, Math.sin(q) * r * .8), 1.3 * (1 - age), 1 - age / .6, i % 3 == 0 ? HOT : i % 3 == 1 ? MID : DEEP);
-        }
-        Vector3f c = own ? at(0, -4, -44) : at(0, -21, 0);
-        double px = own ? 1.9 : 1.25, look = sec < .6 ? 0 : 2.6 * Math.signum(Math.sin((sec - .6) * 6.5)), hunt = sec < .7 ? 1 : 0;
-        for (int j = 0; j < 7; j++) for (int i = 0; i < 11; i++) {
-            char k = EYE[j].charAt(i);
-            if (k == '.' || open < .05) continue;
-            boolean pupil = Math.abs(i - 5 - look) < 1.6 && Math.abs(j - 3) < 2;
-            Vector3f p = new Vector3f(c).fma((float) ((i - 5) * px / 16), right).fma((float) ((3 - j) * open * px / 16), up);
-            dot(p, px * 1.03, open, pupil ? hunt > 0 ? 0xFF4040 : 0x22305A : k == 'R' ? hunt > 0 ? 0xFFB0A0 : 0x9AA4B4 : hunt > 0 ? WHITE : 0xC8D0DC);
-        }
+        if (age < .3) for (int i = 0; i < 9; i++) tile(x + (i % 3 - 1) * 1.1, GROUND - .3, z + (i / 3 - 1) * 1.4, 1.2, false, loud * (1 - age / .3), i == 4 ? WHITE : SCULK); // сам шаг
     }
 }

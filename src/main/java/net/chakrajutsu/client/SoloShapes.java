@@ -93,11 +93,8 @@ final class SoloShapes {
                     for (int j = 0; j < 8; j++) s.dot(s.at(Math.cos(q) * r, 8 + Math.sin(q) * r * .8, -46 + 92 * f - j * 1.5), 1, a * Math.sin(Math.PI * f) * (1 - j / 8.0), j == 0 ? WHITE : HOT);
                 }
             }
-            case 0 -> { // Крыса: от тебя осталась редкая рябь
-                for (int i = 0; i < 26; i++) {
-                    double f = (sec * .9 + hash(i, 1)) % 1, q = hash(i, 2) * TAU, r = own ? 15 : 6;
-                    s.dot(s.at(Math.cos(q) * r, 22 - 30 * hash(i, 3) - 5 * f, Math.sin(q) * r), 1.1 * (1 - f), .7 * a * (1 - f), i % 2 == 0 ? DEEP : 0x22305A);
-                }
+            case 0 -> { // Крыса: волны от шагов стихают, дальше от тебя только крохотные
+                for (int i = Math.max(0, floor(sec / .3) - 3); i * .3 <= sec; i++) s.hush(sec - i * .3, Math.min(1, i / 5.0), i);
             }
             case 4 -> { // Дракон: точки горят ровно
                 if (!own) for (float[][] p : PointReply.POINTS) for (float[] g : p) PointReply.point(vc, PointReply.at(parts, (int) g[0], g[1], g[2], g[3]), right, up, 1.1, .9 * a);
