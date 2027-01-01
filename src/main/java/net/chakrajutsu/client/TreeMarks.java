@@ -13,14 +13,15 @@ import net.minecraft.util.Mth;
 final class TreeMarks {
     private TreeMarks() {}
 
-    private static final float COL = .25f, ROW = .44f, D = (float) Math.sqrt(.5);
+    private static final float D = (float) Math.sqrt(.5), E = (float) Math.sqrt(.75);
     /**
-     * Шесть ударов: место {x, y} и куда вести {x, y}, y вверх. Рука ведёт от края ствола внутрь. Правая: внизу справа сверху вниз, вверху слева снизу вверх,
-     * слева по центру поперёк; левая — зеркально. Руки и стороны на выборе у хозяина (01.01), середина горизонтальная.
+     * Шесть ударов: место {x, y} и куда вести {x, y}, y вверх. На каждую руку два снизу и один сверху (хозяин 01.01), порядок «низ, верх, низ», как в
+     * хунгаре (чау, тиу, пек). Правая на правой половине ствола: снизу внутрь, сверху наружу, снизу наружу и вниз; левая — зеркально. Направления
+     * предложил Claude.
      */
     static final float[][] HITS = {
-            {COL, -ROW, -D, -D}, {-COL, ROW, D, D}, {-COL, 0, 1, 0},
-            {-COL, -ROW, D, -D}, {COL, ROW, -D, D}, {COL, 0, -1, 0}};
+            {.17f, -.42f, -E, .5f}, {.25f, .38f, 1, 0}, {.32f, -.14f, D, -D},
+            {-.17f, -.42f, E, .5f}, {-.25f, .38f, -1, 0}, {-.32f, -.14f, -D, -D}};
     /**
      * Кнопка по руке: правая — ЛКМ, левая — ПКМ (хозяин 01.01: «руки можно разделить»; какая рука какой кнопкой — прочтение Claude). Цвет тоже по
      * руке: правая зелёная, левая синяя. Деления на атаку и защиту больше нет.
@@ -38,7 +39,7 @@ final class TreeMarks {
     }
 
     /** Половина красной линии, половина стрелки, сколько гаснет промах и горит серия, мс. */
-    private static final float BAR = .17f, WAY = .15f;
+    private static final float BAR = .13f, WAY = .13f;
     private static final long FX_MS = 420, SHAKE_MS = 260, MISS_MS = 600, CHIP_MS = 750, LEAF_MS = 2600;
     private static final int WOOD = 0xB08A55, WOOD_DARK = 0x2A1C10;
     private static final int[] LEAF = {0x3F8A2E, 0x5CAA3C, 0x2F6B26};
