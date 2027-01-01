@@ -5,7 +5,7 @@ import static net.chakrajutsu.client.HudStyle.*;
 import net.minecraft.util.Mth;
 
 /**
- * Тайдзюцу: какая точка врага под прицелом и какая задета, искры блока, сильный удар. Печать точки не показываем: это слишком точно (хозяин 01.01);
+ * Тайдзюцу: какая точка врага задета, искры блока, сильный удар. Ни печати точки, ни меток наводки не показываем (хозяин 01.01);
  * вместо колец вокруг ударов воздух искривляется (SpaceWarp). Набросок художника (01.01), в игру не подключён.
  * Рисуется поверх мира метками дуэли (HudStyle.Ink), размеры — от величины блока на экране, поэтому вдали всё мельче. Сами точки тела рисует
  * DojutsuSight. Место p везде {x, y, сколько пикселей интерфейса в блоке}; dir — куда шёл удар на экране {x, y}, длина 1.
@@ -14,29 +14,11 @@ final class DuelPoints {
     private DuelPoints() {}
 
     static final long EXACT_MS = 900, DULL_MS = 320, BLOCK_MS = 420, HEAVY_MS = 420, KICK_MS = 200, TWITCH_MS = 420, WARP_MS = 300, WARP_HEAVY_MS = 480;
-    private static final float[] MINE = rgb(GREEN), HOT = rgb(ChakraPixels.HOT), MID = rgb(ChakraPixels.MID), DEEP = rgb(ChakraPixels.DEEP), GUARD = {.4f, .8f, 1f},
+    private static final float[] HOT = rgb(ChakraPixels.HOT), MID = rgb(ChakraPixels.MID), DEEP = rgb(ChakraPixels.DEEP), GUARD = {.4f, .8f, 1f},
             INK = rgb(0x060A16), GREY = rgb(0xD8D2C4), EMBER = rgb(0xFF8A24), HURT = rgb(0xE03A30);
 
     private static float w(float[] p) {
         return Mth.clamp(p[2] * .035f, 1.6f, 6f);
-    }
-
-    /**
-     * Прицел прилип к точке: к ней сходятся небольшие уголки. eyes — открыты шаринган или бьякуган: точка ещё и
-     * загорается. since — мс с тех пор, как точка поймана.
-     */
-    static void aim(Ink ink, float[] p, boolean eyes, long since) {
-        float w = w(p), in = Math.min(1, since / 110f), r = w * (2.5f + 2f * (1 - in) * (1 - in)), s = Math.max(.7f, w * .35f);
-        ink.put(GLOW, p[0], p[1], w * 7, eyes ? MID : MINE, .55f * in);
-        if (eyes) ink.put(FILL, p[0], p[1], w * 1.7f, mix(MID, WHITE, .65f), in);
-        for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 4; i++) { // четыре уголка, сначала тёмная кайма
-            int sx = (i & 1) == 0 ? -1 : 1, sy = (i & 2) == 0 ? -1 : 1;
-            float pad = pass == 0 ? s : 0, x = p[0] + sx * r, y = p[1] + sy * r, len = w * .9f;
-            float[] c = pass == 0 ? INK : mix(MINE, WHITE, .25f);
-            float a = (pass == 0 ? .5f : .8f) * in;
-            ink.put(PIX, x - sx * len / 2, y, len + s + pad, s + pad, 0, c, a);
-            ink.put(PIX, x, y - sy * len / 2, s + pad, len + s + pad, 0, c, a);
-        }
     }
 
     /** Раненая точка, пока открыты глаза: тёмное гнездо с красными трещинами, чем тяжелее рана, тем они длиннее; из неё сочится чакра. wound — 0…1. */
