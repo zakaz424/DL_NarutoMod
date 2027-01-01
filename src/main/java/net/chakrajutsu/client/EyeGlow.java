@@ -453,7 +453,7 @@ public final class EyeGlow {
                 float r = Mth.sqrt(px * px + py * py) / 9.4f;
                 if (r >= 0.98f) continue;
                 if (p == 4) {
-                    flat(x + px * s, y + py * s, 4.7f, s * 1.02f, s * 1.02f, scale(lit, 0.62f), alpha, 0f);
+                    flat(x + px * s, y + py * s, 4.7f, s * 1.02f, s * 1.02f, scale(lit, kind == Dojutsu.BIJUU ? BijuShapes.RIM : 0.62f), kind == Dojutsu.BIJUU ? 1f : alpha, 0f);
                     continue;
                 }
                 float e = alpha * Math.min(1f, (1 - r) * 3.2f);
