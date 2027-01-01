@@ -5,8 +5,8 @@ import static net.chakrajutsu.client.HudStyle.*;
 import net.minecraft.util.Mth;
 
 /**
- * «Три звезды» у дерева: что видно на коре. Всё из меток дуэли (Duel, HudStyle): красная линия — палочка напарника, зелёная стрелка поперёк — куда
- * вести, кисть в кружке у её начала — какой рукой (правая или левая), синяя лента — твоя линия. Вместе с красной она даёт крест, и он остаётся до
+ * «Три звезды» у дерева: что видно на коре. Всё из меток дуэли (Duel, HudStyle): красная линия — палочка напарника, стрелка поперёк — куда
+ * вести, кисть в кружке у её начала — какой рукой (правая или левая), мышка под ней — какой кнопкой, лента — твоя линия. Вместе с красной она даёт крест, и он остаётся до
  * конца серии. Шесть мест в шести сторонах. Пока игрок не ударил первым, картинка неподвижна: ничего не мигает и не отсчитывает (хозяин 01.01).
  * Дальше время видно по самой стрелке: её заливает от кисти к острию, и рукой идёшь вместе с заливкой. Мерки — в блоках от середины картинки.
  */
@@ -14,14 +14,35 @@ final class TreeMarks {
     private TreeMarks() {}
 
     private static final float COL = .25f, ROW = .44f, D = (float) Math.sqrt(.5);
-    /** Шесть ударов: место {x, y} и куда вести {x, y}, y вверх. Правая: снизу внутрь, сверху наружу, снизу вверх; левая — зеркально. */
+    /**
+     * Шесть ударов: место {x, y} и куда вести {x, y}, y вверх. Правая: справа снизу вверх наружу, слева сверху вниз, слева по центру поперёк
+     * справа налево; левая — зеркально (руки поменяны местами, середина горизонтальная: хозяин 01.01).
+     */
     static final float[][] HITS = {
-            {-COL, -ROW, -D, D}, {COL, ROW, D, -D}, {COL, 0, 0, 1},
-            {COL, -ROW, D, D}, {-COL, ROW, -D, -D}, {-COL, 0, 0, 1}};
+            {COL, -ROW, D, D}, {-COL, ROW, -D, -D}, {-COL, 0, -1, 0},
+            {-COL, -ROW, -D, D}, {COL, ROW, D, -D}, {COL, 0, 1, 0}};
+    /**
+     * Защитный удар (клавиша защиты, ПКМ) или атакующий (ЛКМ). Вид как в дуэли: защита — красная чужая линия, синяя стрелка, раскрытая ладонь;
+     * атака — светлая зарубка-цель, зелёная стрелка, кулак. Какие удары какие, предложено Claude: первые два каждой руки — защита, средний — атака.
+     */
+    static boolean guard(int k) {
+        return k % 3 != 2;
+    }
+
+    private static float[] aim(int k) {
+        return guard(k) ? MARK : TARGET;
+    }
+
+    private static float[] own(int k) {
+        return guard(k) ? GUARD : GO;
+    }
+
     /** Половина красной линии, половина стрелки, сколько гаснет промах и горит серия, мс. */
     private static final float BAR = .17f, WAY = .15f;
-    private static final long FX_MS = 420, SHAKE_MS = 260, MISS_MS = 600;
-    private static final float[] MARK = {1f, .35f, .2f}, GUARD = {.4f, .8f, 1f}, BLOOD = {.9f, .05f, .05f}, GO = rgb(GREEN);
+    private static final long FX_MS = 420, SHAKE_MS = 260, MISS_MS = 600, CHIP_MS = 750, LEAF_MS = 2600;
+    private static final int WOOD = 0xB08A55, WOOD_DARK = 0x2A1C10;
+    private static final int[] LEAF = {0x3F8A2E, 0x5CAA3C, 0x2F6B26};
+    private static final float[] MARK = {1f, .35f, .2f}, GUARD = {.4f, .8f, 1f}, BLOOD = {.9f, .05f, .05f}, GO = rgb(GREEN), CUT = rgb(WOOD_DARK), CORE = rgb(0xFFF3D8), TARGET = rgb(0xF2DCA8);
 
     /** Место на коре → {x, y} на экране. */
     interface Bark {
@@ -48,12 +69,9 @@ final class TreeMarks {
                      int missK, long missAt, long clear, long t) {
         float[] o = bark.at(0, 0), e = bark.at(0, 1);
         float u = Math.abs(e[1] - o[1]), w = Mth.clamp(u * .045f, 3f, 14f); // блок и толщина ленты на экране
-        for (int i = 0; i < count; i++) {
-            float age = (t - when[i]) / (float) FX_MS;
-            cross(ink, bark, i, done[i], w, clear > 0 ? GOLD : null, clear > 0 ? Mth.clamp(1.6f - (t - clear) / 500f, 0f, 1f) : .5f + .5f * Mth.clamp(1 - age, 0f, 1f));
-            if (age < 1) burst(ink, bark.at(HITS[i][0], HITS[i][1]), w, age, WHITE, when[i]);
-            if (clear > 0 && t - clear < FX_MS) burst(ink, bark.at(HITS[i][0], HITS[i][1]), w, (t - clear) / (float) FX_MS, GOLD, i * 37L);
-        }
+        for (int i = 0; i < count; i++) cross(ink, bark, i, done[i], w, t - when[i], clear > 0 ? t - clear : -1);
+        for (int i = 0; i < count; i++) impact(ink, bark, i, done[i], w, t - when[i]);
+        if (clear > 0) finale(ink, bark, w, t - clear);
         if (missK >= 0 && t - missAt < MISS_MS) { // краснеет, трескается, коротко трясётся
             long age = t - missAt;
             float fade = 1 - age / (float) MISS_MS, shake = age < SHAKE_MS ? 2.5f * (1 - age / (float) SHAKE_MS) : 0;
@@ -64,11 +82,11 @@ final class TreeMarks {
         }
         if (k >= 0) {
             float p = pop(t - since);
-            if (left >= 0 && k < 5) bar(ink, bark, k + 1, w * .7f, MARK, .28f); // куда дальше
-            bar(ink, bark, k, w * p, MARK, .95f);
+            if (left >= 0 && k < 5) bar(ink, bark, k + 1, w * .7f, aim(k + 1), .3f); // куда дальше
+            bar(ink, bark, k, w * p, aim(k), .95f);
             way(ink, bark, k, left, w * p, 1f);
         }
-        if (stroke != null) line(ink, bark, stroke, w, GUARD, .95f);
+        if (stroke != null) swoosh(ink, bark, stroke, w, own(Math.max(0, k)));
         if (cursor != null) {
             float[] c = bark.at(cursor[0], cursor[1]);
             float r = w * .55f; // тот же курсор, что в колесе печатей: белая середина, тёмный контур, цветное кольцо
@@ -82,7 +100,7 @@ final class TreeMarks {
     static void all(Ink ink, Bark bark) {
         float u = Math.abs(bark.at(0, 1)[1] - bark.at(0, 0)[1]), w = Mth.clamp(u * .045f, 3f, 14f);
         for (int i = 0; i < 6; i++) {
-            bar(ink, bark, i, w, MARK, .95f);
+            bar(ink, bark, i, w, aim(i), .95f);
             way(ink, bark, i, -1, w, 1f);
         }
     }
@@ -97,11 +115,11 @@ final class TreeMarks {
         line(ink, bark, new float[]{h[0] - h[3] * BAR, h[1] + h[2] * BAR, h[0] + h[3] * BAR, h[1] - h[2] * BAR}, w, c, a);
     }
 
-    /** Зелёная стрелка поперёк и кисть у её начала. Время заливает стрелку: бледная впереди, яркая позади, к концу краснеет. */
+    /** Стрелка поперёк и кисть у её начала. Время заливает стрелку: бледная впереди, яркая позади, к концу краснеет. */
     private static void way(Ink ink, Bark bark, int k, float left, float w, float a) {
         float[] h = HITS[k], from = bark.at(h[0] - h[2] * WAY, h[1] - h[3] * WAY), to = bark.at(h[0] + h[2] * WAY, h[1] + h[3] * WAY);
         float rot = (float) Math.atan2(to[1] - from[1], to[0] - from[0]), r = w * 1.5f;
-        float[] c = left >= 0 && left < .3f ? mix(rgb(RED), GO, left / .3f) : GO;
+        float[] own = own(k), c = left >= 0 && left < .3f ? mix(rgb(RED), own, left / .3f) : own;
         boolean runs = left >= 0;
         ribbon(ink, from, to, w * .6f, c, runs ? .4f * a : a, true);
         arrow(ink, to[0], to[1], w * 2.6f, rot, c, runs ? .6f * a : a, !runs);
@@ -114,13 +132,110 @@ final class TreeMarks {
         }
         ink.put(FILL, from[0], from[1], r * 2.35f, dark(c), .9f * a);
         ink.put(FRAME, from[0], from[1], r * 2.5f, mix(c, WHITE, .55f), a);
-        ink.put(HAND, from[0], from[1], (k < 3 ? 1 : -1) * r * 1.75f, r * 1.75f, 0f, WHITE, a); // левая — зеркально
+        ink.put(guard(k) ? HAND : FIST, from[0], from[1], (k < 3 ? 1 : -1) * r * (guard(k) ? 1.75f : 2.5f), r * (guard(k) ? 1.75f : 2.5f), 0f, WHITE, a); // левая — зеркально
+        float up = h[3] < 0 ? -1 : 1; // мышка с горящей кнопкой — снаружи от кружка, чтобы не закрыть стрелку
+        ink.put(MOUSE, from[0], from[1] + up * r * 2.45f, (guard(k) ? -1 : 1) * r * 2.1f, r * 2.1f, 0f, WHITE, a);
+        ink.put(PIX, from[0] + (guard(k) ? 1 : -1) * r * .33f, from[1] + up * r * 2.45f - r * .5f, r * .52f, r * .72f, 0f, c, a);
     }
 
-    private static void cross(Ink ink, Bark bark, int k, float[] s, float w, float[] c, float a) {
+    /** След руки: сходит на нет сзади, у самой руки широкий и белый. */
+    private static void swoosh(Ink ink, Bark bark, float[] s, float w, float[] c) {
+        float[] a = bark.at(s[0], s[1]), b = bark.at(s[2], s[3]);
+        for (int n = 0; n < 6; n++) {
+            float f = n / 6f, g = (n + 1.15f) / 6f;
+            ribbon(ink, new float[]{Mth.lerp(f, a[0], b[0]), Mth.lerp(f, a[1], b[1])}, new float[]{Mth.lerp(g, a[0], b[0]), Mth.lerp(g, a[1], b[1])},
+                    w * (.35f + 1.1f * f), mix(c, WHITE, f * .8f), .5f + .5f * f, n > 3);
+        }
+        ink.put(GLOW, b[0], b[1], w * 6, c, .8f);
+    }
+
+    /** Крест остаётся вмятиной в коре: тёмный вдавленный след, в нём догорает цвет. Вся серия — золотом. */
+    private static void cross(Ink ink, Bark bark, int k, float[] s, float w, long age, long clear) {
+        float[] h = HITS[k];
+        float[][] lines = {{h[0] - h[3] * BAR, h[1] + h[2] * BAR, h[0] + h[3] * BAR, h[1] - h[2] * BAR}, s};
+        float a = clear >= 0 ? Mth.clamp(1.9f - clear / 700f, 0f, 1f) : 1f, hot = Mth.clamp(1 - age / 500f, 0f, 1f);
         if (a <= .01f) return;
-        bar(ink, bark, k, w * .9f, c == null ? MARK : c, a);
-        line(ink, bark, s, w * .9f, c == null ? GUARD : c, a);
+        for (float[] l : lines) strip(ink, bark, l, w * 1.5f, CUT, .8f * a, w * .1f);
+        for (int i = 0; i < 2; i++) {
+            float[] c = clear >= 0 ? mix(GOLD, WHITE, Mth.clamp(1 - clear / 350f, 0f, 1f)) : mix(i == 0 ? aim(k) : own(k), WHITE, hot);
+            line(ink, bark, lines[i], w * (.75f + .9f * hot * hot), c, a * (.75f + .25f * hot));
+        }
+    }
+
+    private static void strip(Ink ink, Bark bark, float[] s, float w, float[] c, float a, float down) {
+        float[] p = bark.at(s[0], s[1]), q = bark.at(s[2], s[3]);
+        float dx = q[0] - p[0], dy = q[1] - p[1];
+        ink.put(PIX, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2 + down, Mth.sqrt(dx * dx + dy * dy) + w * .5f, w, (float) Math.atan2(dy, dx), c, a);
+    }
+
+    /** Удар: белая вспышка вдоль линии, кольцо, осколки, звезда, щепки от коры и листья из кроны. Каждый следующий в серии сильнее. */
+    private static void impact(Ink ink, Bark bark, int k, float[] s, float w, long age) {
+        float[] h = HITS[k], at = bark.at(h[0], h[1]);
+        float power = (1 + k * .14f) * (guard(k) ? 1 : 1.35f); // атака бьёт тяжелее
+        if (age < 130) { // разрез длиннее самой линии
+            float f = age / 130f, more = .22f * (1 - f) * power, dx = h[2] * more, dy = h[3] * more;
+            line(ink, bark, new float[]{s[0] - dx, s[1] - dy, s[2] + dx, s[3] + dy}, w * 1.5f * (1 - f * .7f), WHITE, 1 - f * .5f);
+            ink.put(GLOW, at[0], at[1], w * 17 * power, CORE, .9f * (1 - f));
+        }
+        if (age < FX_MS) {
+            float f = age / (float) FX_MS;
+            burst(ink, at, w * power, f, mix(own(k), WHITE, .6f), k * 37L);
+            float size = w * 5.2f * power * (f < .18f ? f / .18f * 1.25f : 1.25f - .35f * f), y = at[1] - w * 2.6f * f;
+            ink.put(STAR, at[0], y, size * 1.18f, size * 1.18f, (f - .2f) * .5f, CUT, .7f * (1 - f * f));
+            ink.put(STAR, at[0], y, size, size, (f - .2f) * .5f, mix(WHITE, GOLD, Math.min(1, f * 4)), 1 - f * f);
+        }
+        if (age < CHIP_MS) for (int n = 0; n < (guard(k) ? 12 : 24); n++) { // щепки: куда шла рука, потом вниз
+            float q = age / 1000f, a1 = rnd(k, n, 1) * 2 - 1, v = .5f + 1.1f * rnd(k, n, 2);
+            float x = h[0] + (h[2] * v + a1 * .55f) * q, y = h[1] + (h[3] * v + .35f + rnd(k, n, 3) * .7f) * q - 2.6f * q * q;
+            float[] p = bark.at(x, y);
+            float sz = w * (.35f + .5f * rnd(k, n, 4));
+            ink.put(PIX, p[0], p[1], sz * 1.6f, sz, a1 * 9 + q * 14 * a1, rgb(n % 3 == 0 ? 0x5A4226 : WOOD), Math.min(1, 3 * (1 - age / (float) CHIP_MS)));
+        }
+        int leaves = 2 + k;
+        if (age < LEAF_MS) for (int n = 0; n < leaves; n++) { // листья сверху, качаясь
+            float q = age / 1000f - .12f * n * rnd(k, n, 5), x = (rnd(k, n, 6) - .5f) * 2.3f;
+            if (q < 0) continue;
+            float[] p = bark.at(x + .1f * Mth.sin(q * 5 + n * 2), 1.15f - q * (.75f + .45f * rnd(k, n, 7)));
+            float sz = w * (.8f + .5f * rnd(k, n, 8)), rot = .9f * Mth.sin(q * 5 + n * 2 + 1);
+            ink.put(PIX, p[0], p[1], sz * 1.5f, sz, rot, rgb(LEAF[n % 3]), .95f * Mth.clamp(3 * (1 - age / (float) LEAF_MS), 0f, 1f));
+            ink.put(PIX, p[0], p[1], sz * 1.5f, sz * .2f, rot, rgb(0x2A5A20), .8f * Mth.clamp(3 * (1 - age / (float) LEAF_MS), 0f, 1f));
+        }
+    }
+
+    /** Вся серия: из шести крестов вылетают звёзды, сходятся в середине, и загорается одна большая с лучами. */
+    private static void finale(Ink ink, Bark bark, float w, long age) {
+        float[] o = bark.at(0, 0);
+        float fly = Mth.clamp((age - 120) / 330f, 0f, 1f), q = (age - 450) / 850f;
+        fly *= fly;
+        if (q < 0) for (int i = 0; i < 6; i++) {
+            float[] p = bark.at(HITS[i][0] * (1 - fly), HITS[i][1] * (1 - fly));
+            float sz = w * 3.6f * Math.min(1, age / 100f);
+            ink.put(GLOW, p[0], p[1], sz * 2, GOLD, .7f);
+            ink.put(STAR, p[0], p[1], sz * 1.25f, sz * 1.25f, fly * 5, CUT, .7f);
+            ink.put(STAR, p[0], p[1], sz, sz, fly * 5, GOLD, 1f);
+        }
+        if (q < 0 || q > 1) return;
+        float fade = 1 - q * q, grow = q < .12f ? .5f + q / .12f * .75f : 1.25f - .25f * Math.min(1, (q - .12f) * 5), sz = w * 11 * grow;
+        for (int n = 0; n < 12; n++) { // лучи
+            float ang = n * Mth.TWO_PI / 12 + q * .5f, len = w * (n % 2 == 0 ? 15 : 10) * Math.min(1, q * 9), mid = w * 4 + len / 2;
+            ink.put(SHARD, o[0] + Mth.cos(ang) * mid, o[1] + Mth.sin(ang) * mid, len, w * 1.7f, ang, GOLD, .75f * fade);
+        }
+        ink.put(GLOW, o[0], o[1], w * 30, GOLD, .7f * fade);
+        burst(ink, o, w * 3, Math.min(1, q * 1.8f), GOLD, 11);
+        ink.put(STAR, o[0], o[1], sz * 1.16f, sz * 1.16f, 0, CUT, .85f * fade);
+        ink.put(STAR, o[0], o[1], sz, sz, 0, mix(WHITE, GOLD, Math.min(1, q * 6)), fade);
+    }
+
+    /** Толчок камеры от удара, в пикселях интерфейса {x, y}: по ходу руки и назад. age — мс после удара k. */
+    static float[] kick(int k, long age) {
+        if (k < 0 || age < 0 || age > 220) return new float[2];
+        float f = 1 - age / 220f, a = (2.6f + k * .45f) * (guard(k) ? 1 : 1.5f) * f * f * Mth.cos(age * .045f);
+        return new float[]{HITS[k][2] * a, -HITS[k][3] * a};
+    }
+
+    private static float rnd(int a, int b, int c) {
+        float v = Mth.sin(a * 127.1f + b * 311.7f + c * 74.7f + 1.3f) * 43758.547f;
+        return v - (float) Math.floor(v);
     }
 
     /** Отбил: кольцо и осколки, как в дуэли. */
