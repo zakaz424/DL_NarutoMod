@@ -39,8 +39,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class PaperTraining {
     private PaperTraining() {}
 
-    /** Пауза после листа, в тиках: столько виден итог. */
-    public static final int RESULT_TICKS = 40;
+    /** Пауза после листа, в тиках: столько виден итог; после первого листа и после неудачного — дольше, чтобы рассмотреть (координатор 01.01). */
+    public static final int RESULT_TICKS = 40, RESULT_LONG_TICKS = 60;
     /** Насколько можно сместиться от места, где начал, в блоках. */
     static final double MOVE_LIMIT = 1.0;
 
@@ -48,7 +48,7 @@ public final class PaperTraining {
         Nature nature;
         Vec3 from;
         long sheetStart, nextAt = -1, stopAt = -1;
-        int presses;
+        int presses, sheets;
         float spent;
         boolean hold;
         int stopReason;
@@ -103,6 +103,7 @@ public final class PaperTraining {
         s.nature = n;
         s.from = p.position();
         SESSIONS.put(p.getUUID(), s);
+        pose(p, true);
         sheet(p, s);
     }
 
@@ -135,7 +136,7 @@ public final class PaperTraining {
         if (!p.getAbilities().instabuild && holdsPaper(p)) p.getMainHandItem().shrink(1);
         boolean honest = now - s.sheetStart >= ServerConfig.paperMinSeconds() * 20L && hits >= ServerConfig.paperWindHits() && s.presses >= hits
                 && (s.spent > 0f || p.getAbilities().instabuild);
-        s.nextAt = now + RESULT_TICKS;
+        s.nextAt = now + (s.sheets++ == 0 || !success || !honest ? RESULT_LONG_TICKS : RESULT_TICKS);
         if (!success || !honest) return;
         p.level().playSound(null, p.getX(), p.getEyeY(), p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.5f, 1.4f);
         if (SecondNature.sheetDone(p, s.nature)) {
@@ -149,6 +150,7 @@ public final class PaperTraining {
 
     public static void stop(ServerPlayer p, int reason) {
         if (SESSIONS.remove(p.getUUID()) == null) return;
+        pose(p, false);
         PacketDistributor.sendToPlayer(p, PaperPayload.of(PaperPayload.STOP, reason));
         if (reason == PaperPayload.NO_CHAKRA) p.displayClientMessage(Component.translatable("msg.chakrajutsu.paper.no_chakra"), true);
         else if (reason == PaperPayload.NO_PAPER) p.displayClientMessage(Component.translatable("msg.chakrajutsu.paper.no_paper"), true);
@@ -176,6 +178,17 @@ public final class PaperTraining {
         if (s.hold && !pay(p, s, ServerConfig.paperFlowCost() / 20f)) stop(p, PaperPayload.NO_CHAKRA);
     }
 
+    /** Лист перед глазами видят и другие: обе руки подняты (client.PaperTrain, поза предмета бумаги). */
+    static void pose(ServerPlayer p, boolean on) {
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(p, new PaperPayload(PaperPayload.POSE, p.getId(), 0L, 0f, on ? 1 : 0));
+    }
+
+    @SubscribeEvent
+    public static void onStartTracking(PlayerEvent.StartTracking event) {
+        if (event.getTarget() instanceof ServerPlayer t && active(t) && event.getEntity() instanceof ServerPlayer viewer)
+            PacketDistributor.sendToPlayer(viewer, new PaperPayload(PaperPayload.POSE, t.getId(), 0L, 0f, 1));
+    }
+
     @SubscribeEvent
     public static void onDamage(LivingDamageEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer p && active(p) && event.getNewDamage() > 0f) stop(p, PaperPayload.HURT);
@@ -198,6 +211,7 @@ public final class PaperTraining {
 
     @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer p && active(p)) pose(p, false);
         SESSIONS.remove(event.getEntity().getUUID());
     }
 }

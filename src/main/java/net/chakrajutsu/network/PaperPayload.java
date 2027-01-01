@@ -9,10 +9,11 @@ import net.chakrajutsu.ChakraJutsuMod;
 /**
  * Тренировка стихии листом бумаги (jutsu.PaperTraining, client.PaperTrain).
  * Клиент → сервер: START (value — стихия), PRESS (нажатие R), HOLD (value — R зажата 1/0), DONE (value — 1 удача, 0 провал; seed — попаданий), EXIT.
+ * Сервер → видящим: POSE (value — id игрока, hint 1 — держит лист перед глазами, 0 — опустил).
  * Сервер → клиенту: SHEET (value — стихия, seed — зерно листа, k — близость к открытию 0…1, hint 1 — показать подсказку словами), STOP (value — причина).
  */
 public record PaperPayload(int op, int value, long seed, float k, int hint) implements CustomPacketPayload {
-    public static final int START = 0, PRESS = 1, HOLD = 2, DONE = 3, EXIT = 4, SHEET = 10, STOP = 11;
+    public static final int START = 0, PRESS = 1, HOLD = 2, DONE = 3, EXIT = 4, SHEET = 10, STOP = 11, POSE = 12;
     /** Причины STOP. */
     public static final int BY_PLAYER = 0, NO_PAPER = 1, NO_CHAKRA = 2, HURT = 3, MOVED = 4, OPENED = 5, REFUSED = 6;
 

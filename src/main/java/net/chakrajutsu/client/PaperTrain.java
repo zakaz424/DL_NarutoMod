@@ -98,7 +98,15 @@ public final class PaperTrain {
         lastX = Double.NaN;
     }
 
+    /** Игроки, что держат лист перед глазами (для позы со стороны). */
+    static final java.util.Set<Integer> HOLDING = new java.util.HashSet<>();
+
+    public static boolean holding(net.minecraft.world.entity.Entity e) {
+        return HOLDING.contains(e.getId());
+    }
+
     public static void received(PaperPayload m) {
+        if (m.op() == PaperPayload.POSE) { if (m.hint() != 0) HOLDING.add(m.value()); else HOLDING.remove(m.value()); return; }
         if (m.op() == PaperPayload.STOP) { end(); return; }
         if (m.op() != PaperPayload.SHEET) return;
         nature = Nature.byId(m.value());
@@ -119,6 +127,7 @@ public final class PaperTrain {
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
         end();
+        HOLDING.clear();
         target = Nature.NONE;
     }
 
@@ -137,11 +146,17 @@ public final class PaperTrain {
             reported = true;
             PacketDistributor.sendToServer(new PaperPayload(PaperPayload.DONE, game.state() == PaperGame.WON ? 1 : 0, game.hits(), 0f, 0));
         }
-        long now = Util.getMillis();
-        if (hint && game.state() == PaperGame.RUNNING && now - lastHint > 1000) {
-            lastHint = now;
-            mc.player.displayClientMessage(Component.translatable(game.hintKey(), ClientSetup.CHAKRA_INFUSE.getTranslatedKeyMessage()), true);
-        }
+    }
+
+    /** Подсказка словами на первых листах — над листом, подписью HudStyle (тёмная плашка), не поверх бумаги. */
+    @SubscribeEvent
+    public static void onGui(net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!active || !hint || game == null || game.state() != PaperGame.RUNNING || mc.options.hideGui) return;
+        if (lastHint == 0) lastHint = Util.getMillis();
+        var g = event.getGuiGraphics();
+        HudStyle.label(g, mc.font, Component.translatable(game.hintKey(), ClientSetup.CHAKRA_INFUSE.getTranslatedKeyMessage()), g.guiWidth() / 2f, 4f, HudStyle.CHAKRA, 0.95f, Util.getMillis() - lastHint);
+        g.flush();
     }
 
     /** Мышь водит чакрой по листу; камера стоит (ClientEvents.onTurn). */
@@ -174,6 +189,18 @@ public final class PaperTrain {
         if (game == null || game.state() != PaperGame.RUNNING) return;
         game.press(Util.getMillis(), cu, cv);
         PacketDistributor.sendToServer(PaperPayload.of(PaperPayload.PRESS, 0));
+    }
+
+    /** Поза со стороны: обе руки вытянуты к лицу, лист между ними — готовая ванильная поза «держит арбалет» (свои позы в 1.21 — только через расширение enum). */
+    static final net.minecraft.client.model.HumanoidModel.ArmPose HOLD_SHEET = net.minecraft.client.model.HumanoidModel.ArmPose.CROSSBOW_HOLD;
+
+    static net.neoforged.neoforge.client.extensions.common.IClientItemExtensions paperPose() {
+        return new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {
+            @Override
+            public net.minecraft.client.model.HumanoidModel.ArmPose getArmPose(net.minecraft.world.entity.LivingEntity e, InteractionHand hand, net.minecraft.world.item.ItemStack stack) {
+                return hand == InteractionHand.MAIN_HAND && holding(e) ? HOLD_SHEET : null;
+            }
+        };
     }
 
     // ---- Звуки: шелест слева и справа сходится к середине.
