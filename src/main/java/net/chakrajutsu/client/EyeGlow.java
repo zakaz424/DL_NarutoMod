@@ -68,16 +68,12 @@ public final class EyeGlow {
     private static final float[] SIZE = {1, 1, 1, 1, 1, 1, 1, 1, 1, 0.74f, 1, 1};
 
     static int kind(int k) {
-        if (k == Dojutsu.RINNEGAN_TOMOE) return Dojutsu.RINNEGAN; // риннеган с томоэ: до рисунка художника — как обычный риннеган
         return k > 0 && k < COLOR.length ? k : Dojutsu.SHARINGAN;
     }
 
     static int tomoe(int k) {
         return k == Dojutsu.SHARINGAN ? 3 : k == Dojutsu.SHARINGAN_1 ? 1 : k == Dojutsu.SHARINGAN_2 ? 2 : 0;
     }
-
-    /** Риннеган Саске (Dojutsu, номер 11): шесть томоэ на кольцах; пока в обоих глазах (хозяин 31.12). */
-    static final int RINNEGAN_TOMOE = 11;
 
     private static final RenderType[] TYPES = {type("chakrajutsu_eyes", RenderStateShard.TRANSLUCENT_TRANSPARENCY),
             type("chakrajutsu_eyes_add", RenderStateShard.LIGHTNING_TRANSPARENCY), type("chakrajutsu_eyes_ink", RenderStateShard.TRANSLUCENT_TRANSPARENCY)};
@@ -275,7 +271,7 @@ public final class EyeGlow {
         }
         if (k == Dojutsu.BYAKUGAN) return r < 3.6f && r > 2.6f ? 2 : 1; // бледный глаз, тонкое кольцо вместо зрачка
         if (k == Dojutsu.RINNEGAN) return r < 1.3f || Math.abs(r - 3.6f) < 0.55f || Math.abs(r - 6.6f) < 0.55f ? 2 : 1; // кольца
-        if (k == RINNEGAN_TOMOE) return drawn(x, y);
+        if (k == Dojutsu.RINNEGAN_TOMOE) return drawn(x, y);
         if (k == Dojutsu.RINNE_SHARINGAN) return r < 1.3f || Math.abs(r - 3.9f) < 0.4f || Math.abs(r - 7.2f) < 0.4f
                 || tomoe(x, y, 3, 3.9f, 0.75f, t) || tomoe(x, y, 6, 7.2f, 0.75f, -0.7f * t) ? 2 : 1; // кольца и девять томоэ
         return 1;
@@ -468,7 +464,7 @@ public final class EyeGlow {
 
         /** Издалека точный рисунок не разобрать: у каждого вида своя простая крупная фигура. */
         private void figure(float x, float y) {
-            float q = (kind == Dojutsu.BYAKUGAN ? 0.2f : kind == Dojutsu.RINNEGAN || kind == RINNEGAN_TOMOE || kind == Dojutsu.RINNE_SHARINGAN ? 0.18f : 0.4f) * 0.78f * SMALLER, w = q * 0.9f;
+            float q = (kind == Dojutsu.BYAKUGAN ? 0.2f : kind == Dojutsu.RINNEGAN || kind == Dojutsu.RINNEGAN_TOMOE || kind == Dojutsu.RINNE_SHARINGAN ? 0.18f : 0.4f) * 0.78f * SMALLER, w = q * 0.9f;
             if (tomoe > 0) for (int i = 0; i < tomoe; i++) { // точки с хвостиком
                 float a = t * 1.2f + Mth.HALF_PI + i * TAU / tomoe;
                 dot(x, y, a, 0.74f, q * 1.1f);
@@ -479,12 +475,12 @@ public final class EyeGlow {
                 dot(x, y, 0, 0, w * 1.2f);
                 for (int i = 0; i < 3; i++) for (int j = 0; j < 8; j++) dot(x, y, t * 0.8f + i * TAU / 3 + j * 0.13f, 0.2f + j * 0.14f, w);
             } else if (kind == Dojutsu.BYAKUGAN) ring(x, y, 0.5f, w * 0.8f);
-            else if (kind == Dojutsu.RINNEGAN || kind == RINNEGAN_TOMOE || kind == Dojutsu.RINNE_SHARINGAN) {
+            else if (kind == Dojutsu.RINNEGAN || kind == Dojutsu.RINNEGAN_TOMOE || kind == Dojutsu.RINNE_SHARINGAN) {
                 dot(x, y, 0, 0, q * 1.2f);
                 ring(x, y, 0.56f, w * 0.8f);
                 ring(x, y, 1.12f, w * 0.8f);
                 if (kind == Dojutsu.RINNE_SHARINGAN) for (int i = 0; i < 3; i++) dot(x, y, t + i * TAU / 3, 1.12f, q * 2.1f);
-                if (kind == RINNEGAN_TOMOE) for (int i = 0; i < 6; i++) dot(x, y, Mth.HALF_PI + i * TAU / 6, i % 2 == 0 ? 0.56f : 1.12f, q * 1.9f);
+                if (kind == Dojutsu.RINNEGAN_TOMOE) for (int i = 0; i < 6; i++) dot(x, y, Mth.HALF_PI + i * TAU / 6, i % 2 == 0 ? 0.56f : 1.12f, q * 1.9f);
             } else if (kind == Dojutsu.TENSEIGAN) {
                 for (int i = 0; i < 4; i++) for (int j = 0; j < 5; j++) dot(x, y, i * TAU / 4 + TAU / 8 + t * 0.25f, 0.3f + j * 0.2f, w);
             } else if (kind == Dojutsu.SAGE) flat(x, y, 4.72f, 1.5f * SMALLER, q, ink(), 1f, 0f);
@@ -514,11 +510,11 @@ public final class EyeGlow {
                     float a = t * 3 + i * TAU / 3 - j * 0.22f, r = (0.7f + j * 0.42f) * s * 1.15f, k = (0.8f - j * 0.1f) * s;
                     flat(x + Mth.cos(a) * r, y + Mth.sin(a) * r, 4.8f, k, k, j > 2 ? 0x280006 : color, al, 0f);
                 }
-            } else if (kind == Dojutsu.RINNEGAN || kind == RINNEGAN_TOMOE || kind == Dojutsu.RINNE_SHARINGAN) { // квадраты расходятся волнами
+            } else if (kind == Dojutsu.RINNEGAN || kind == Dojutsu.RINNEGAN_TOMOE || kind == Dojutsu.RINNE_SHARINGAN) { // квадраты расходятся волнами
                 for (int i = 0; i < 3; i++) {
                     float q = (t * 0.7f + i / 3f) % 1f, r = 0.6f + q * 1.75f * s;
                     square(x, y, r, 0.3f, color, al * (1 - q) * 1.1f);
-                    if (kind == RINNEGAN_TOMOE) for (int m = 0; m < 6; m++) for (int j = 0; j < 3; j++) { // шесть томоэ расходятся вместе с волной
+                    if (kind == Dojutsu.RINNEGAN_TOMOE) for (int m = 0; m < 6; m++) for (int j = 0; j < 3; j++) { // шесть томоэ расходятся вместе с волной
                         float a = t * 1.6f + m * TAU / 6 - j * 0.2f, k = (0.5f - j * 0.12f) * s;
                         flat(x + Mth.cos(a) * r, y + Mth.sin(a) * r, 4.84f, k, k, 0xE6DCFF, al * (1 - q) * 1.1f, 0f);
                     }
