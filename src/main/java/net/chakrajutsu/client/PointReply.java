@@ -126,7 +126,7 @@ final class PointReply {
         quad(vc, a, d, c, e, color);
     }
 
-    private static void shield(VertexConsumer vc, Matrix4f[] parts, double sec, double hit, double out) {
+    static void shield(VertexConsumer vc, Matrix4f[] parts, double sec, double hit, double out) {
         double rise = ease((sec - .62) / .2), back = hit < 0 ? 0 : 1.4 * Math.exp(-hit * 9) * Math.cos(hit * 26), z = -7.5 + 3 * (1 - rise) + back;
         if (rise <= 0) return;
         for (int j = 0; j < SHIELD.length; j++) for (int i = 0; i < 12; i++) {

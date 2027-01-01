@@ -20,7 +20,7 @@ import org.joml.Vector3f;
  * Места сценок — в root: y вниз, земля на 24, перед −z, пиксель 1/16. Классов игры здесь нет.
  */
 final class PointScenes {
-    private static final int WHITE = 0xFFFFFF, GOLD = 0xFFD140, GOLD_LIGHT = 0xFFF2B0, GOLD_LOW = 0xB87A10, GHOST = 0x7CC4FF;
+    static final int WHITE = 0xFFFFFF, GOLD = 0xFFD140, GOLD_LIGHT = 0xFFF2B0, GOLD_LOW = 0xB87A10, GHOST = 0x7CC4FF;
     private static final String[] HEART = {".XX.XX.", "XOXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."};
     private static final String[] EYE = {"...RRRRR...", ".RRWWWWWRR.", "RWWWWWWWWWR", "RWWWWWWWWWR", "RWWWWWWWWWR", ".RRWWWWWRR.", "...RRRRR..."};
     private static final double GROUND = 23.8;
@@ -62,22 +62,22 @@ final class PointScenes {
 
     // ------------------------------------------------------------------ кисти
 
-    private Vector3f at(double x, double y, double z) {
+    Vector3f at(double x, double y, double z) {
         return root.transformPosition(new Vector3f((float) x, (float) y, (float) z).div(16));
     }
 
-    private void dot(Vector3f p, double size, double a, int rgb) {
+    void dot(Vector3f p, double size, double a, int rgb) {
         PointReply.dot(vc, p, right, up, size, argb(a, rgb));
     }
 
     /** Пиксель, лежащий на земле (wall = false) или на стене впереди. */
-    private void tile(double x, double y, double z, double size, boolean wall, double a, int rgb) {
+    void tile(double x, double y, double z, double size, boolean wall, double a, int rgb) {
         double h = size / 2, dy = wall ? h : 0, dz = wall ? 0 : h;
         PointReply.quad(vc, at(x - h, y - dy, z - dz), at(x - h, y + dy, z + dz), at(x + h, y + dy, z + dz), at(x + h, y - dy, z - dz), argb(a, rgb));
     }
 
     /** Кольцо по земле радиуса r. */
-    private void ring(double x, double z, double r, double a, int rgb, int seed) {
+    void ring(double x, double z, double r, double a, int rgb, int seed) {
         if (a < .03 || r < .5) return;
         int n = Math.max(8, Math.min(260, (int) (r * 5)));
         double size = Math.max(1.05, r / 45);
@@ -87,17 +87,17 @@ final class PointScenes {
         }
     }
 
-    private void box(double x0, double y0, double z0, double x1, double y1, double z1, double a, int rgb) {
+    void box(double x0, double y0, double z0, double x1, double y1, double z1, double a, int rgb) {
         ghost(root, new float[]{(float) x0, (float) y0, (float) z0, (float) (x1 - x0), (float) (y1 - y0), (float) (z1 - z0)}, new Vector3f(), 0, a, rgb);
     }
 
     /** Призрак тела, сдвинутый на (x, y, z) в пикселях; fat — насколько шире тела. */
-    private void body(double x, double y, double z, double fat, double a, int rgb) {
+    void body(double x, double y, double z, double fat, double a, int rgb) {
         Vector3f move = root.transformDirection(new Vector3f((float) x, (float) y, (float) z).div(16));
         for (int p = 0; p < 6; p++) ghost(parts[p], PointReply.BOX[p], move, fat, a, rgb);
     }
 
-    private void ghost(Matrix4f m, float[] b, Vector3f move, double fat, double a, int rgb) {
+    void ghost(Matrix4f m, float[] b, Vector3f move, double fat, double a, int rgb) {
         if (a < .03) return;
         for (int s = 0; s < 6; s++) {
             int axis = s / 2, u = (axis + 1) % 3, v = (axis + 2) % 3;
@@ -128,7 +128,7 @@ final class PointScenes {
         PointReply.quad(vc, put(m, n, u, u0, v, v0, move), put(m, n, u, u1, v, v0, move), put(m, n, u, u1, v, v1, move), put(m, n, u, u0, v, v1, move), c);
     }
 
-    private void heart(Vector3f c, double px, double a, int rgb, int light) {
+    void heart(Vector3f c, double px, double a, int rgb, int light) {
         for (int j = 0; j < HEART.length; j++) for (int i = 0; i < 7; i++) {
             char k = HEART[j].charAt(i);
             if (k == '.') continue;
@@ -138,7 +138,7 @@ final class PointScenes {
     }
 
     /** Осколки из точки c: f 0…1. */
-    private void shards(Vector3f c, double f, double reach, int count, int rgb) {
+    void shards(Vector3f c, double f, double reach, int count, int rgb) {
         if (f <= 0 || f >= 1) return;
         for (int i = 0; i < count; i++) {
             double q = hash(i, 41) * TAU, r = reach * (.4 + .6 * hash(i, 42)) * (1 - (1 - f) * (1 - f)) / 16;
@@ -209,7 +209,7 @@ final class PointScenes {
     }
 
     /** Место перед глазами: вправо, вверх, вперёд, в блоках. */
-    private Vector3f eye(double x, double y, double ahead) {
+    Vector3f eye(double x, double y, double ahead) {
         return new Vector3f(right).cross(up).mul((float) -ahead).fma((float) x, right).fma((float) y, up);
     }
 
