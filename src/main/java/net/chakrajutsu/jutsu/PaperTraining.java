@@ -156,7 +156,10 @@ public final class PaperTraining {
 
     @SubscribeEvent
     public static void onTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer p)) return;
+        if (event.getEntity() instanceof ServerPlayer p) tick(p);
+    }
+
+    static void tick(ServerPlayer p) {
         Session s = SESSIONS.get(p.getUUID());
         if (s == null) return;
         long now = p.level().getGameTime();

@@ -141,13 +141,15 @@ final class WindGame implements PaperGame {
             float s = Math.min(1f, in / (float) meet);
             for (int side = 0; side < 2; side++) {
                 float su = side == 0 ? -1f : 1f, sv = 0.9f;
-                for (int i = 0; i <= 24; i++) {
-                    float f = i / 24f;
+                for (int i = 0; i <= 40; i++) {
+                    float f = i / 40f;
                     if (f > s) break;
                     float fade = in > meet ? Math.max(0f, 1f - (in - meet) / 300f) : 1f;
-                    int a = (int) (40 + 150 * (f / Math.max(0.01f, s)) * fade);
+                    int a = (int) ((90 + 165 * (f / Math.max(0.01f, s))) * fade);
                     float wob = 0.04f * Mth.sin(f * 11f + now / 90f + side * 2f);
-                    PaperTrain.blend(px, Mth.lerp(f, su, qu) + wob, Mth.lerp(f, sv, qv) + wob, (a << 24) | 0xC8F0FF);
+                    float uu = Mth.lerp(f, su, qu) + wob, vv = Mth.lerp(f, sv, qv) + wob;
+                    PaperTrain.blend(px, uu, vv, (a << 24) | 0x3C8CE6);
+                    PaperTrain.blend(px, uu + 0.047f, vv, (a / 2 << 24) | 0x6EB4FF); // поток в две точки, чакра голубая, как везде
                 }
             }
             if (Math.abs(now - meetOf(c)) < 120) PaperTrain.ring(px, qu, qv, 0.08f, 0xE0FFFFFF);

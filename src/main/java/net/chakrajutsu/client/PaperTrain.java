@@ -252,7 +252,7 @@ public final class PaperTrain {
             int c = 0xFFF1ECDC - (noise << 16) - (noise << 8) - (noise << 1);
             if (x == LEFT || x == RIGHT || y == TOP || y == BOTTOM) c = 0xFFCFC7B2;
             int xx = x < 32 ? x - gap : x + gap;
-            if (torn > 0f && (x - LEFT) + (y - TOP) * 0.8f < torn * 40f) continue;
+            if (torn > 0f && (x - LEFT) + (y - TOP) * 0.8f + ((y * 37 + x * 11) % 5) - 2 < torn * 40f) continue; // рваный край, не ровный срез
             put(px, xx, y, c);
         }
     }
@@ -271,6 +271,12 @@ public final class PaperTrain {
         texture.upload();
     }
 
+    /** Прицел посреди листа только мешает: пока лист перед глазами, его нет. */
+    @SubscribeEvent
+    public static void onCrosshair(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre event) {
+        if (active && event.getName().equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.CROSSHAIR)) event.setCanceled(true);
+    }
+
     private static java.lang.reflect.Method mapHand;
     private static boolean mapHandTried;
 
@@ -286,7 +292,8 @@ public final class PaperTrain {
         upload();
         PoseStack ps = event.getPoseStack();
         MultiBufferSource buf = event.getMultiBufferSource();
-        int light = event.getPackedLight();
+        // Ночью лист не тонет во тьме: свет не ниже, чем от факела рядом (читаемость важнее; сам мир не светлеет).
+        int light = net.minecraft.client.renderer.LightTexture.pack(Math.max(11, net.minecraft.client.renderer.LightTexture.block(event.getPackedLight())), net.minecraft.client.renderer.LightTexture.sky(event.getPackedLight()));
         ps.pushPose();
         ps.translate(0.0F, 0.04F, -0.72F);
         if (mc.player != null && !mc.player.isInvisible()) {
