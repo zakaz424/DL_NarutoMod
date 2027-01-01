@@ -335,5 +335,10 @@
   "config.chakrajutsu.paper_wind_misses": "Ветер: промахов до потери листа",
   "config.chakrajutsu.paper_wind_misses.tooltip": "Сколько промахов вырывают лист из рук.",
   "config.chakrajutsu.paper_opens_native": "Листик чакры открывает свою стихию",
-  "config.chakrajutsu.paper_opens_native.tooltip": "Как раньше: листик чакры сразу открывает стихию, а не только показывает её."
+  "config.chakrajutsu.paper_opens_native.tooltip": "Как раньше: листик чакры сразу открывает стихию, а не только показывает её.",
+  "hud.chakrajutsu.tree_hint": "Зажми %s и проведи свою черту поперёк зарубки на коре: крестик — удар. Три правой, три левой",
+  "config.chakrajutsu.tree_reach": "Три звезды: до ствола",
+  "config.chakrajutsu.tree_min_series": "Три звезды: самая короткая серия, секунд",
+  "config.chakrajutsu.tree_strength": "Три звезды: сила за чистую серию",
+  "config.chakrajutsu.tree_exhaustion": "Три звезды: голод за чистую серию"
 }

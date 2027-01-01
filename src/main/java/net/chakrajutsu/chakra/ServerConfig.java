@@ -267,7 +267,14 @@ public final class ServerConfig {
             .translation("config.chakrajutsu.kunai_wave_gap").defineInRange("kunaiWaveGap", 5, 1, 40);
     private static final ModConfigSpec.ConfigValue<String> KUNAI_WAVE_ORDER = BUILDER.comment("Order of those waves: front_sides_back (front first, then the sides, then behind) or random. Can be switched in game: /chakrajutsu kunaiwaves front_sides_back|random.")
             .translation("config.chakrajutsu.kunai_wave_order").define("kunaiWaveOrder", "front_sides_back");
-    private static final ModConfigSpec.IntValue PAPER_NATIVE_SHEETS = BUILDER.comment("Element training with plain paper: successful sheets to open an element you have an affinity for (the chakra paper shows it).")
+    private static final ModConfigSpec.DoubleValue TREE_REACH = BUILDER.comment("Three Stars at a tree: how close the trunk must be, in blocks.")
+            .translation("config.chakrajutsu.tree_reach").defineInRange("treeReach", 2.0, 1.0, 5.0);
+    private static final ModConfigSpec.DoubleValue TREE_MIN_SERIES = BUILDER.comment("Three Stars: a series of six strikes faster than this many seconds is not counted.")
+            .translation("config.chakrajutsu.tree_min_series").defineInRange("treeMinSeries", 3.0, 0.0, 60.0);
+    private static final ModConfigSpec.DoubleValue TREE_STRENGTH = BUILDER.comment("Three Stars: body strength gained for a clean series.")
+            .translation("config.chakrajutsu.tree_strength").defineInRange("treeStrength", 0.0012, 0.0, 1.0);
+    private static final ModConfigSpec.DoubleValue TREE_EXHAUSTION = BUILDER.comment("Three Stars: food exhaustion for a clean series (4 = one hunger point).")
+            .translation("config.chakrajutsu.tree_exhaustion").defineInRange("treeExhaustion", 0.8, 0.0, 40.0);    private static final ModConfigSpec.IntValue PAPER_NATIVE_SHEETS = BUILDER.comment("Element training with plain paper: successful sheets to open an element you have an affinity for (the chakra paper shows it).")
             .translation("config.chakrajutsu.paper_native_sheets").defineInRange("paperNativeSheets", 10, 1, 10000);
     private static final ModConfigSpec.IntValue PAPER_FOREIGN_SHEETS = BUILDER.comment("Element training: successful sheets to open any other element (the same for each, author 01.01).")
             .translation("config.chakrajutsu.paper_foreign_sheets").defineInRange("paperForeignSheets", 30, 1, 10000);
@@ -396,7 +403,10 @@ public final class ServerConfig {
     public static boolean cloneSurround() { return !SPEC.isLoaded() || CLONE_SURROUND.get(); }
     public static long kunaiPackMs() { return SPEC.isLoaded() ? KUNAI_PACK_MS.get() : 200; }
     public static int kunaiWaveGap() { return SPEC.isLoaded() ? KUNAI_WAVE_GAP.get() : 5; }
-    /** Тренировка стихий листом бумаги (0.9.1.10): удачных листов до открытия родной (предрасположенной) стихии. */
+    public static float treeReach() { return SPEC.isLoaded() ? num(TREE_REACH) : 2f; }
+    public static float treeMinSeries() { return SPEC.isLoaded() ? num(TREE_MIN_SERIES) : 3f; }
+    public static float treeStrength() { return SPEC.isLoaded() ? num(TREE_STRENGTH) : 0.0012f; }
+    public static float treeExhaustion() { return SPEC.isLoaded() ? num(TREE_EXHAUSTION) : 0.8f; }    /** Тренировка стихий листом бумаги (0.9.1.10): удачных листов до открытия родной (предрасположенной) стихии. */
     public static int paperNativeSheets() { return SPEC.isLoaded() ? PAPER_NATIVE_SHEETS.get() : 10; }
     /** Удачных листов до открытия любой чужой стихии — одно число для всех (автор 01.01: путь с каждой новой стихией не растёт). */
     public static int paperForeignSheets() { return SPEC.isLoaded() ? PAPER_FOREIGN_SHEETS.get() : 30; }

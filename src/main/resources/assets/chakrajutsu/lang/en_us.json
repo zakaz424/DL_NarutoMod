@@ -668,5 +668,10 @@
   "config.chakrajutsu.paper_wind_misses": "Wind: misses to lose the sheet",
   "config.chakrajutsu.paper_wind_misses.tooltip": "Misses that tear the sheet out of the hands.",
   "config.chakrajutsu.paper_opens_native": "Chakra paper opens your element",
-  "config.chakrajutsu.paper_opens_native.tooltip": "The old way: the chakra paper opens your element at once instead of only showing it."
+  "config.chakrajutsu.paper_opens_native.tooltip": "The old way: the chakra paper opens your element at once instead of only showing it.",
+  "hud.chakrajutsu.tree_hint": "Hold %s and draw your line across the notch in the bark: a cross is a strike. Three with the right, three with the left",
+  "config.chakrajutsu.tree_reach": "Three Stars: trunk reach",
+  "config.chakrajutsu.tree_min_series": "Three Stars: shortest series, seconds",
+  "config.chakrajutsu.tree_strength": "Three Stars: strength per clean series",
+  "config.chakrajutsu.tree_exhaustion": "Three Stars: hunger per clean series"
 }
