@@ -27,6 +27,7 @@
 - Water on the paper sheet: hold the chakra key and carry the wet spot from hand to hand and back; six passes soak the sheet. Too fast and the spot fades and dries, too slow or standing still and the edges go soft and tear.
 - Fire on the paper sheet: the ember breathes; push the mouse away while it flares, pull back to let it cool, like pumping a swing, each time a bigger swing. Overdone and it darkens and smokes, too little and it dims; enough good pushes and the sheet catches fire.
 - Lightning on the paper sheet: hold the chakra key and wait; a spark flashes somewhere, jerk onto it and release while it burns (the window shrinks). Eight sparks crumple the sheet; a missed spark blackens and burns it.
+- Earth on the paper sheet: press the chakra into the dark spot; the sheet jolts and knocks the mouse off. While you hold on, rot spreads; slip off too long and it dries. Rotted through, the sheet crumbles. All five elements can now be trained with paper.
 
 ### Русский
 
@@ -53,6 +54,7 @@
 - Вода на листе бумаги: держишь клавишу чакры и ведёшь мокрое пятно из руки в руку и обратно; шесть проходов — лист промок. Слишком быстро — пятно светлеет и сохнет, слишком медленно или стоишь — края раскисают и лист рвётся.
 - Огонь на листе бумаги: уголёк дышит; толкаешь мышь от себя, пока разгорается, на себя — остыть, как качели, и каждый раз размах побольше. Перестарался — темнеет и дымит, мало — тускнеет; хватит удачных толчков — лист загорается.
 - Молния на листе бумаги: держишь клавишу чакры и ждёшь; где-то вспыхивает искра — рывком на неё и отпусти, пока горит (окно сужается). Восемь искр — лист смялся; пропустил искру — почернел и сгорел.
+- Земля на листе бумаги: давишь чакрой в тёмное пятно, лист дрожит толчками и сталкивает мышь. Пока держишься — расползается гниль; сорвался надолго — подсохло. Сгнил — рассыпался. Теперь бумагой учатся все пять стихий.
 
 ### Что проверить
 
@@ -70,6 +72,7 @@
 - Где выбрать облик Превращения: медитация, меню K, вкладка «Техники».
 - Тренировка бумагой (ветер): с бумагой в руке выбрать на Alt закрытый ветер, колесо, ПКМ на Обезьяне. Читается ли лист в руках, понятно ли, куда вести чакру и когда жать R; не мешает ли это кунаю и листику на лбу через Обезьяну; камера возвращается после каждого выхода; лист из старого сохранения 0.9.1.9 — прежние попытки листиком засчитаны.
 - «Три звезды»: начинается ли ПКМ по стволу пустой рукой и не мешает ли зацепу за стену (Shift + ПКМ), стойке тайдзюцу и зарядке точки; видна ли зарубка и черта на коре днём и ночью; успеваешь ли рисовать и не слишком ли быстро ускоряется.
+- Вода, огонь, молния, земля на бумаге: понятно ли без цифр, что делать (подсказка сверху первые три листа); не слишком ли строго или легко; хватает ли ~45 с на лист; при низком FPS.
 
 ## 0.9.1.9-alpha — technique ranks, single seals reworked, element wheel with fusions, Chidori with 11 seals, Transformation, control exercises, new fight, seal and running animations / Ранги техник, новые одиночные печати, колесо стихий со слияниями, Чидори из 11 печатей, Превращение, упражнения на контроль, новые анимации боя, печатей и бега
 

@@ -116,6 +116,7 @@ public final class PaperTrain {
             case WATER -> new WaterGame(m.seed(), m.k(), now);
             case FIRE -> new FireGame(m.seed(), m.k(), now);
             case LIGHTNING -> new LightningGame(m.seed(), m.k(), now);
+            case EARTH -> new EarthGame(m.seed(), m.k(), now);
             default -> null;
         };
         if (game == null) { exit(); return; }
